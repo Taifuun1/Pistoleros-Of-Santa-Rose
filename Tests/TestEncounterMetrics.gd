@@ -91,7 +91,7 @@ func _run() -> void:
 			file.close()
 		print("NOTE: recorded a new Whispering Pines Reach metric fixture from seed %s" % str(baselinePines.get("seed", "?")))
 	var measuredPines := await measureEncounter(pinesWaylay, int(baselinePines.get("seed", 20261119)), MAX_TURNS, "kipley_wilds", pinesPath)
-	_check(measuredPines == baselinePines, "the Whispering Pines Reach fixture replays exactly")
+	_check(measuredPines == baselinePines, "the Kipley Wilds fixture replays exactly")
 
 	print("\n--- Commit 18: the measurement batch covers the new Zone ---")
 	var pinesStandoffScript = preload("res://Data/Shootout/Encounters/PinesStandoff.gd")
@@ -114,9 +114,9 @@ func _run() -> void:
 		if file != null:
 			file.store_string(JSON.stringify(baseline, "  "))
 			file.close()
-		print("NOTE: recorded a new Whispering Pines Reach standoff fixture from seed %s" % str(baselineStandoff.get("seed", "?")))
+		print("NOTE: recorded a new Kipley Wilds standoff fixture from seed %s" % str(baselineStandoff.get("seed", "?")))
 	var measuredStandoff := await measureEncounter(pinesStandoff, int(baselineStandoff.get("seed", 20261121)), MAX_TURNS, "kipley_wilds", standoffPath)
-	_check(measuredStandoff == baselineStandoff, "the Whispering Pines Reach standoff fixture replays exactly")
+	_check(measuredStandoff == baselineStandoff, "the Kipley Wilds standoff fixture replays exactly")
 
 	var pinesPatrolScript = preload("res://Data/Shootout/Encounters/PinesPatrol.gd")
 	var pinesPatrolHolder = pinesPatrolScript.new()

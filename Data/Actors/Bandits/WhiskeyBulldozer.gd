@@ -1,7 +1,7 @@
 extends Node
 
 
-# Whispering Pines Reach bandit (commit 17): the Bottle Courage Bulldozer
+# Kipley Wilds bandit (commit 17): the Bottle Courage Bulldozer
 # tank. Holds the line at the front and buffs itself; the authored rifle sheet
 # decides the carried weapon (Docs/Combat.md's revolver-only note awaits the
 # art follow-up).

@@ -53,7 +53,7 @@ func _run() -> void:
 	_testRequestValidation()
 	_testPoolSelection()
 	_testEventOutcomeDispatch()
-	await _testWhisperingPinesRoute()
+	await _testKipleyWildsRoute()
 	await _testSceneRouter()
 	await _testQuestEncounterProgression()
 
@@ -137,8 +137,8 @@ func _testPoolSelection() -> void:
 	_check(pools.selectEncounter("not_a_zone", rng, catalog).reason == "invalid_zone", "a non-canonical Zone fails closed")
 	_check(pools.selectEncounter("wild_west", null, catalog).reason == "invalid_rng", "selection requires an injected RNG")
 
-	print("\n--- Deterministic Whispering Pines Reach pool selection ---")
-	_check(pools.hasZone(PINES_ZONE), "the Whispering Pines Reach pool is authored")
+	print("\n--- Deterministic Kipley Wilds pool selection ---")
+	_check(pools.hasZone(PINES_ZONE), "the Kipley Wilds pool is authored")
 	var pinesFirst: Dictionary = pools.selectEncounter(PINES_ZONE, _seededRng(12345), catalog)
 	var pinesSecond: Dictionary = pools.selectEncounter(PINES_ZONE, _seededRng(12345), catalog)
 	_check(pinesFirst.success and pinesSecond.success, "valid pines pools select an encounter")
@@ -213,7 +213,7 @@ func _testEventOutcomeDispatch() -> void:
 	OverworldEvents.encounterLauncher = Callable()
 	canyonData.free()
 
-	print("\n--- The Whispering Pines Reach event outcome launches its pool ---")
+	print("\n--- The Kipley Wilds event outcome launches its pool ---")
 	var pinesPool = PoolScript.new()
 	pinesPool.loadProductionPools()
 	var forestData = ForestEventsScript.new()
@@ -234,7 +234,7 @@ func _testEventOutcomeDispatch() -> void:
 	var pinesResult: Dictionary = resolver.resolve("Hidden Trapper", trapperData, trapperChoice, pinesContext)
 	_check(pinesResult.success and pinesResult.launched, "the trapper encounter choice launches")
 	_check(pinesLaunches.size() == 1 and pinesLaunches[0].isValid(), "the launched pines request is valid")
-	_check(pinesLaunches[0].encounterPath in [PINES_PATROL, PINES_WAYLAY, PINES_STANDOFF], "the request resolves through the Whispering Pines Reach pool")
+	_check(pinesLaunches[0].encounterPath in [PINES_PATROL, PINES_WAYLAY, PINES_STANDOFF], "the request resolves through the Kipley Wilds pool")
 	_check(pinesLaunches[0].zoneId == PINES_ZONE and pinesLaunches[0].source == "overworld_event", "the request keeps Zone and source")
 	_check(pinesLaunches[0].sourceId == "Hidden Trapper", "the request keeps the event identity")
 	forestData.free()
@@ -243,7 +243,7 @@ func _testEventOutcomeDispatch() -> void:
 ## Commit 18 exit gate: a seeded encounter from the new Zone runs the real
 ## launch/return route, and its fight loot rolls through the production
 ## generator with the Zone propagated into equipment selection.
-func _testWhisperingPinesRoute() -> void:
+func _testKipleyWildsRoute() -> void:
 	print("\n--- Whispering Pines Reach launch, loot and return ---")
 	var catalog = ZoneCatalogScript.new()
 	sceneManager.change_scene("overworld")

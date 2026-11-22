@@ -1,7 +1,7 @@
 extends Node
 
 
-# Whispering Pines Reach bandit (commit 17): the support/affliction class.
+# Kipley Wilds bandit (commit 17): the support/affliction class.
 # Offense is the actor's own authored Sharp Shot; the class list is
 # utility-only (see Data/Shootout/Classes/DustWhisperer.gd).
 var data = {

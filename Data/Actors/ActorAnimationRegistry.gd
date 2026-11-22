@@ -125,7 +125,7 @@ var actors = {
 			"Throw": { "sheet": "res://Assets/Characters/Named People/Morrison Branson/MorrisonBransonAnimationThrow.png", "frames": 7 },
 		},
 	},
-	# Whispering Pines Reach bandits (commit 17): rifle fighters carry the two
+	# Kipley Wilds bandits (commit 17): rifle fighters carry the two
 	# authored rifle states; the revolver-carrying Pistolero carries the revolver
 	# pair. defaultIdle matches the carried weapon.
 	"BobtailGuard": {
@@ -133,8 +133,8 @@ var actors = {
 		"idleByWeapon": { "rifle": "Idle Rifle" },
 		"spriteOffset": Vector2(0, -15),
 		"states": {
-			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Whispering Pines Reach/BobtailGuardAnimationWhisperingPinesReachIdleRifle.png", "frames": 8 },
-			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Whispering Pines Reach/BobtailGuardAnimationWhisperingPinesReachDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/BobtailGuardAnimationKipleyWildsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/BobtailGuardAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
 		},
 	},
 	"DustWhisperer": {
@@ -142,8 +142,8 @@ var actors = {
 		"idleByWeapon": { "rifle": "Idle Rifle" },
 		"spriteOffset": Vector2(0, -15),
 		"states": {
-			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Whispering Pines Reach/DustWhispererAnimationWhisperingPinesReachIdleRifle.png", "frames": 8 },
-			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Whispering Pines Reach/DustWhispererAnimationWhisperingPinesReachDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/DustWhispererAnimationKipleyWildsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/DustWhispererAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
 		},
 	},
 	"LineRider": {
@@ -151,8 +151,8 @@ var actors = {
 		"idleByWeapon": { "rifle": "Idle Rifle" },
 		"spriteOffset": Vector2(0, -15),
 		"states": {
-			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Whispering Pines Reach/LineRiderAnimationWhisperingPinesReachIdleRifle.png", "frames": 8 },
-			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Whispering Pines Reach/LineRiderAnimationWhisperingPinesReachDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/LineRiderAnimationKipleyWildsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/LineRiderAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
 		},
 	},
 	"WhiskeyBulldozer": {
@@ -160,8 +160,8 @@ var actors = {
 		"idleByWeapon": { "rifle": "Idle Rifle" },
 		"spriteOffset": Vector2(0, -15),
 		"states": {
-			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Whispering Pines Reach/WhiskeyBulldozerAnimationWhisperingPinesReachIdleRifle.png", "frames": 8 },
-			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Whispering Pines Reach/WhiskeyBulldozerAnimationWhisperingPinesReachDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/WhiskeyBulldozerAnimationKipleyWildsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/WhiskeyBulldozerAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
 		},
 	},
 	"Pistolero": {
@@ -169,8 +169,8 @@ var actors = {
 		"idleByWeapon": { "revolver": "Idle Revolver" },
 		"spriteOffset": Vector2(0, -15),
 		"states": {
-			"Idle Revolver": { "sheet": "res://Assets/Characters/Bandits/Whispering Pines Reach/PistoleroAnimationWhisperingPinesReachIdleRevolver.png", "frames": 8 },
-			"Shoot Revolver": { "sheet": "res://Assets/Characters/Bandits/Whispering Pines Reach/PistoleroAnimationWhisperingPinesReachDrawRevolver.png", "frames": 11, "frameTimes": [0.5, 0.05, 0.15, 0.05, 0.05, 0.05, 0.05, 0.45, 0.05, 0.15, 0.1] },
+			"Idle Revolver": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/PistoleroAnimationKipleyWildsIdleRevolver.png", "frames": 8 },
+			"Shoot Revolver": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/PistoleroAnimationKipleyWildsDrawRevolver.png", "frames": 11, "frameTimes": [0.5, 0.05, 0.15, 0.05, 0.05, 0.05, 0.05, 0.45, 0.05, 0.15, 0.1] },
 		},
 	},
 	# Location player (commit 19): the embedded Idle/Idle2/Run/Run2 set of

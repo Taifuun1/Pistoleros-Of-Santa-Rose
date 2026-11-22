@@ -1,7 +1,7 @@
 extends Node
 
 
-# Whispering Pines Reach regular encounter (commit 17): a Pistolero patrol.
+# Kipley Wilds regular encounter (commit 17): a Pistolero patrol.
 # Same rout win condition and shared background as the canyon encounters, so
 # the newspaper projection matches real content.
 var data = {

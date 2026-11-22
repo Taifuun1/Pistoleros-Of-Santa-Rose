@@ -73,10 +73,10 @@ func _run() -> void:
 
 	print("\n--- The second authored Zone projects real news ---")
 	var pinesReport = builder.buildReport("kipley_wilds", productionPools, _resolver(), productionCopy)
-	_check(pinesReport.success and pinesReport.available, "the Whispering Pines Reach report is available")
+	_check(pinesReport.success and pinesReport.available, "the Kipley Wilds report is available")
 	_check(pinesReport.zoneId == "kipley_wilds", "the pines report keeps its Zone")
 	_check(str(pinesReport.headline) == productionCopy.getHeadline("kipley_wilds"), "the pines headline comes from the authored copy")
-	_check(pinesReport.parties.size() == productionPools.getPublicEntries("kipley_wilds").size(), "every published Whispering Pines Reach entry is projected")
+	_check(pinesReport.parties.size() == productionPools.getPublicEntries("kipley_wilds").size(), "every published Kipley Wilds entry is projected")
 	for party in pinesReport.parties:
 		_check(!party.composition.is_empty(), "pines party '%s' lists at least one enemy" % party.encounterId)
 		_check(!party.damageTypes.is_empty(), "pines party '%s' names its damage types" % party.encounterId)

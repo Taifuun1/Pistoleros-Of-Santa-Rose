@@ -2,7 +2,7 @@ extends Node
 
 
 # Loot table (Docs/System Design/Shootout/Rewards.md), keyed by enemy party:
-# the Whispering Pines Reach bandit parties (commit 17). Values are balance
+# the Kipley Wilds bandit parties (commit 17). Values are balance
 # placeholders like the Rats table.
 var data = {
 	"name": "Bandits",

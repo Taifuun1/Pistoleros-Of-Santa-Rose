@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d1bj78rrnwdxs"
-path="res://.godot/imported/LineRiderAnimationWhisperingPinesReachIdleRifle.png-b192598936f4583e3490393b9b6c87e2.ctex"
+uid="uid://byb46pastlssp"
+path="res://.godot/imported/BobtailGuardAnimationKipleyWildsDrawRifle.png-e72f09a51dcbe9573a5613bc173ba045.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Characters/Bandits/Whispering Pines Reach/LineRiderAnimationWhisperingPinesReachIdleRifle.png"
-dest_files=["res://.godot/imported/LineRiderAnimationWhisperingPinesReachIdleRifle.png-b192598936f4583e3490393b9b6c87e2.ctex"]
+source_file="res://Assets/Characters/Bandits/Kipley Wilds/BobtailGuardAnimationKipleyWildsDrawRifle.png"
+dest_files=["res://.godot/imported/BobtailGuardAnimationKipleyWildsDrawRifle.png-e72f09a51dcbe9573a5613bc173ba045.ctex"]
 
 [params]
 

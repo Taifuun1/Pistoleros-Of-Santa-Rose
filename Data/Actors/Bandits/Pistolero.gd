@@ -1,7 +1,7 @@
 extends Node
 
 
-# Whispering Pines Reach bandit grunt (commit 17): a revolver Gunslinger.
+# Kipley Wilds bandit grunt (commit 17): a revolver Gunslinger.
 # Animations resolve through the commit-17a registry (Docs/System Design/
 # Actor Animations.md).
 var data = {

@@ -1,7 +1,7 @@
 extends Node
 
 
-# Whispering Pines Reach regular encounter (commit 17): a waylay with the
+# Kipley Wilds regular encounter (commit 17): a waylay with the
 # anti-Style guard anchoring the back column behind two Pistoleros. Aiyana
 # fights from her authored Data/Actors file (the live Party still only
 # carries Walker Langley).

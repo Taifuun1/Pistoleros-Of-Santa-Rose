@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://62p5qofocbh1"
-path="res://.godot/imported/PistoleroAnimationWhisperingPinesReachIdleRevolver.png-eb56fa434e1890dfef7f6ec3c8d0a701.ctex"
+path="res://.godot/imported/PistoleroAnimationKipleyWildsIdleRevolver.png-4bbb61b703e7a168309bfbd2d677c669.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Characters/Bandits/Whispering Pines Reach/PistoleroAnimationWhisperingPinesReachIdleRevolver.png"
-dest_files=["res://.godot/imported/PistoleroAnimationWhisperingPinesReachIdleRevolver.png-eb56fa434e1890dfef7f6ec3c8d0a701.ctex"]
+source_file="res://Assets/Characters/Bandits/Kipley Wilds/PistoleroAnimationKipleyWildsIdleRevolver.png"
+dest_files=["res://.godot/imported/PistoleroAnimationKipleyWildsIdleRevolver.png-4bbb61b703e7a168309bfbd2d677c669.ctex"]
 
 [params]
 
