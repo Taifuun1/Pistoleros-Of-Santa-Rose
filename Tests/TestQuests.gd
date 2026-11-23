@@ -93,15 +93,17 @@ func testProductionCatalog() -> void:
 	_check(catalog is QuestCatalog, "the production catalog resource loads as QuestCatalog")
 	if !(catalog is QuestCatalog):
 		return
-	_check(catalog.definitions.size() == 2, "the production catalog contains the tutorial and its follow-up")
+	_check(catalog.definitions.size() == 1, "the production catalog contains only the canonical tutorial")
 	_check(catalog.validate().is_empty(), "the production catalog is valid")
 	_check(service.loadCatalog(catalog), "the production catalog loads through the service")
 	_check(service.isQuestDataAvailable(), "the production catalog is available")
 	_check(service.getQuestJournalEntries().is_empty(), "the production catalog has no known quests before start")
 	_check(service.getCurrentMapMarkers().is_empty(), "the production catalog has no markers before start")
 
+	_check(catalog.definitions.size() == 1, "the production catalog contains exactly the canonical tutorial quest")
 	var definition: QuestDefinition = _definitionById(catalog, "pistoleros_regroup")
 	_check(definition != null, "the tutorial quest definition exists")
+	_check(_definitionById(catalog, "road_to_lazysprings") == null, "the non-canonical follow-up is absent")
 	_check(definition.quest_id == "pistoleros_regroup" and definition.title == "Pistoleros Regroup", "the production quest identity is correct")
 	var expectedObjectiveIds := [
 		"find_gwyneth",
@@ -127,22 +129,18 @@ func testProductionCatalog() -> void:
 	_check(service.isCurrentObjective("pistoleros_regroup", "find_gwyneth"), "the service confirms the current objective")
 	_check(!service.isCurrentObjective("pistoleros_regroup", "find_aiyana"), "the service rejects the next objective")
 	_check(!service.isCurrentObjective("missing_quest", "find_gwyneth"), "the service rejects an unknown quest")
+	_check(service.isQuestKnown("pistoleros_regroup"), "a started quest is known")
+	_check(!service.isQuestKnown("missing_quest"), "an unknown quest is not known")
+	_check(!service.isObjectiveCompleted("pistoleros_regroup", "find_gwyneth"), "an unchecked objective is not completed")
+	_check(service.getCurrentObjectiveText("pistoleros_regroup") == "Find Gwyneth.", "the current objective text is exposed read-only")
 	_check(service.completeCurrentObjective("pistoleros_regroup", "find_gwyneth"), "the production first objective completes")
+	_check(service.isObjectiveCompleted("pistoleros_regroup", "find_gwyneth"), "a completed objective is recorded")
 	_check(service.getCurrentObjectiveId("pistoleros_regroup") == "find_aiyana", "the current-objective query advances")
+	_check(service.getCurrentObjectiveText("pistoleros_regroup") == "Find Aiyana.", "the current objective text advances")
 	_check(service.getCurrentMapMarkers().is_empty(), "the tutorial has no map markers while all its targets are empty")
 
 	var followUp: QuestDefinition = _definitionById(catalog, "road_to_lazysprings")
-	_check(followUp != null and followUp.title == "Road to Lazysprings", "the production catalog contains the follow-up quest")
-	_check(followUp != null and followUp.objectives.size() == 1 and followUp.objectives[0].objective_id == "travel_to_lazysprings", "the follow-up quest starts at travel_to_lazysprings")
-	if followUp != null:
-		var followTarget := followUp.objectives[0].map_target_id
-		_check(followTarget == "Lazysprings", "the follow-up objective carries its authored map target")
-		_check(mapData != null and !mapData.resolveLocation(followTarget).is_empty(), "the follow-up map target resolves through the manifest")
-	_check(service.startQuest("road_to_lazysprings"), "the follow-up quest starts alongside the tutorial")
-	var followMarkers: Array[Dictionary] = service.getCurrentMapMarkers()
-	_check(followMarkers.size() == 1 and followMarkers[0]["quest_id"] == "road_to_lazysprings" and followMarkers[0]["target_id"] == "Lazysprings", "the follow-up quest publishes its map marker while the tutorial stays targetless, got %s" % [followMarkers])
-	_check(service.completeCurrentObjective("road_to_lazysprings", "travel_to_lazysprings"), "reaching Lazysprings completes the follow-up quest")
-	_check(_entryById(service.getQuestJournalEntries(), "road_to_lazysprings")["status"] == "completed", "the completed follow-up quest is recorded")
+	_check(followUp == null, "the production catalog has no non-canonical follow-up")
 
 
 func testInvalidCatalogClearsState() -> void:

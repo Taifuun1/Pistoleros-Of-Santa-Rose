@@ -9,6 +9,11 @@ var wait = true
 var pendingAnimations: int = 0
 var pendingMoves: int = 0
 
+## Narrative transaction state: a cutscene is committed exactly once, and only
+## when every required quest/party shot succeeded.
+var narrativeFailed := false
+var narrativeCommitted := false
+
 
 func _ready():
 	initCutscene(Cutscene.cutsceneArc, Cutscene.cutsceneName)
@@ -61,6 +66,7 @@ func advanceScene() -> void:
 
 	if scene == null:
 		wait = true
+		_commitNarrative()
 		$Fade.playAnimation("Fade Out")
 	else:
 		match scene.object:
@@ -196,13 +202,15 @@ func _playQuestShot(data: Dictionary) -> void:
 	var accepted := false
 	match action:
 		"start":
-			accepted = Quests.startQuest(questId)
+			accepted = Quests.startQuest(questId) or Quests.isQuestKnown(questId)
 		"complete_objective":
-			accepted = Quests.completeCurrentObjective(questId, objectiveId)
+			accepted = Quests.completeCurrentObjective(questId, objectiveId) or Quests.isObjectiveCompleted(questId, objectiveId)
 		_:
+			narrativeFailed = true
 			push_warning("Cutscene: unknown quest action '%s'." % action)
 			return
 	if !accepted:
+		narrativeFailed = true
 		push_warning("Cutscene: quest shot rejected (%s, %s, %s)." % [action, questId, objectiveId])
 
 
@@ -215,11 +223,27 @@ func _playPartyShot(data: Dictionary) -> void:
 	var action := str(data.get("action", ""))
 	var member := str(data.get("member", ""))
 	if action != "recruit":
+		narrativeFailed = true
 		push_warning("Cutscene: unknown party action '%s'." % action)
 		return
 	var result: Dictionary = Party.recruitMember(member)
-	if !bool(result.get("success", false)):
-		push_warning("Cutscene: party shot rejected (%s, %s, %s)." % [action, member, result.get("reason", "")])
+	var reason := str(result.get("reason", ""))
+	if !bool(result.get("success", false)) and reason != "already_recruited":
+		narrativeFailed = true
+		push_warning("Cutscene: party shot rejected (%s, %s, %s)." % [action, member, reason])
+
+
+## Commits the played flag only after the terminating shot. A cutscene with a
+## rejected gameplay shot stays unplayed so its trigger can be retried.
+func _commitNarrative() -> void:
+	if narrativeCommitted:
+		return
+	narrativeCommitted = true
+	if narrativeFailed:
+		push_warning("Cutscene: narrative transaction failed; '%s' stays unplayed." % Cutscene.cutsceneName)
+		return
+	if !Cutscene.commitPlayed(Cutscene.cutsceneName):
+		push_warning("Cutscene: failed to commit played flag for '%s'." % Cutscene.cutsceneName)
 
 
 # ── Existing signal handlers ──────────────────────────────────────────────────

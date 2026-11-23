@@ -10,6 +10,11 @@ signal activated(target)
 @onready var promptLabel: Label = get_node_or_null("Prompt")
 
 var currentTarget: Node = null
+## Timed world hint used by inert story gates. A real interactable target always
+## takes precedence over the hint.
+var hintText := ""
+var hintPosition := Vector2.ZERO
+var hintRemaining := 0.0
 
 
 func _ready() -> void:
@@ -17,13 +22,27 @@ func _ready() -> void:
 	_updatePrompt()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	if hintRemaining > 0.0:
+		hintRemaining = maxf(0.0, hintRemaining - delta)
 	var best = _findBestTarget()
 	if best == currentTarget:
+		_updatePrompt()
 		return
 	currentTarget = best
 	_updatePrompt()
 	targetChanged.emit(currentTarget)
+
+
+## Shows a temporary prerequisite hint at a world position. It never activates
+## a target, changes quest state or blocks the interaction input.
+func showHint(text: String, worldPosition: Vector2, duration := 2.0) -> void:
+	if text.strip_edges().is_empty():
+		return
+	hintText = text
+	hintPosition = worldPosition
+	hintRemaining = maxf(0.0, duration)
+	_updatePrompt()
 
 
 ## The exact target an INTERACT press would activate, or null.
@@ -65,9 +84,14 @@ func _unhandled_input(event: InputEvent) -> void:
 func _updatePrompt() -> void:
 	if promptLabel == null:
 		return
-	if currentTarget == null:
-		promptLabel.visible = false
+	if currentTarget != null:
+		promptLabel.visible = true
+		promptLabel.text = str(currentTarget.interactionPrompt)
+		promptLabel.global_position = currentTarget.global_position + Vector2(-40.0, -46.0)
 		return
-	promptLabel.visible = true
-	promptLabel.text = str(currentTarget.interactionPrompt)
-	promptLabel.global_position = currentTarget.global_position + Vector2(-40.0, -46.0)
+	if hintRemaining > 0.0 and !hintText.is_empty():
+		promptLabel.visible = true
+		promptLabel.text = hintText
+		promptLabel.global_position = hintPosition + Vector2(-40.0, -46.0)
+		return
+	promptLabel.visible = false

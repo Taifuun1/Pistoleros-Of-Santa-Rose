@@ -163,6 +163,33 @@ func isCurrentObjective(questId: String, objectiveId: String) -> bool:
 	return !objectiveId.is_empty() and getCurrentObjectiveId(questId) == objectiveId
 
 
+## True when a quest has been started or completed. Used by cutscene shots to
+## make a start idempotent when a transaction is retried.
+func isQuestKnown(questId: String) -> bool:
+	return _dataAvailable and _states.has(questId)
+
+
+## True when the exact objective appears in a known quest's completion history.
+## Used by cutscene shots to make a completion idempotent during replay/recovery.
+func isObjectiveCompleted(questId: String, objectiveId: String) -> bool:
+	if !_states.has(questId):
+		return false
+	var completed = _states[questId].get("completed_objective_ids", [])
+	return completed is Array and (completed as Array).has(objectiveId)
+
+
+## The authored text of a known active quest's current objective, or empty.
+## Gate prompts use this instead of exposing the mutable state Dictionary.
+func getCurrentObjectiveText(questId: String) -> String:
+	if !_dataAvailable or !_states.has(questId):
+		return ""
+	var definition: QuestDefinition = _definitions.get(questId, null)
+	if definition == null:
+		return ""
+	var objective := _currentObjectiveFor(definition, _states[questId])
+	return objective.objective_text if objective != null else ""
+
+
 ## The authored map target of the highest-priority active quest's current
 ## objective, or "" when no checkpoint is available. Vamoose resolves its
 ## destination from this instead of a copied flag.

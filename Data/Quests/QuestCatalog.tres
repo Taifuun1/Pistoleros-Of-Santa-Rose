@@ -1,9 +1,8 @@
-[gd_resource type="Resource" script_class="QuestCatalog" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="QuestCatalog" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://Data/Quests/QuestCatalog.gd" id="1_catalog"]
 [ext_resource type="Resource" path="res://Data/Quests/Definitions/PistolerosRegroup.tres" id="2_pistoleros_regroup"]
-[ext_resource type="Resource" path="res://Data/Quests/Definitions/RoadToLazysprings.tres" id="3_road_to_lazysprings"]
 
 [resource]
 script = ExtResource("1_catalog")
-definitions = Array[Resource]([ExtResource("2_pistoleros_regroup"), ExtResource("3_road_to_lazysprings")])
+definitions = Array[Resource]([ExtResource("2_pistoleros_regroup")])

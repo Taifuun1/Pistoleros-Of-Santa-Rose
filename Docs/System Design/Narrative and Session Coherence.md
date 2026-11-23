@@ -1,6 +1,6 @@
 # Narrative and session coherence — commit 24 design
 
-**Status: planned, not implemented.** This is the code-level design for commit 24 of the [Next Steps Implementation Plan](Next%20Steps%20Implementation%20Plan.md). It addresses the failure class found by the first prologue playtest: domain state was correct in tests while production scene wiring could consume story progress out of order.
+**Status: steps 0–2 implemented; steps 3–6 planned.** This is the code-level design for commit 24 of the [Next Steps Implementation Plan](Next%20Steps%20Implementation%20Plan.md). It addresses the failure class found by the first prologue playtest: domain state was correct in tests while production scene wiring could consume story progress out of order. Implemented: placeholder removal, transactional cutscene progress/idempotence, and visible locked-gate feedback. Remaining: cross-domain save audit, production narrative lint, real scene/restart suites and typed Location resume.
 
 ## Scope and invariants
 
@@ -11,20 +11,20 @@
 - No active cutscene shot, fade, actor node, pending encounter, combat state or animation state is serialized.
 - The prologue ends before the canonical Bank Robbery quest. No synthetic “next quest” is invented to keep the Journal non-empty.
 
-## 0. Remove the non-canonical follow-up
+## 0. ✅ Remove the non-canonical follow-up
 
-`road_to_lazysprings` was added during the tutorial commit as a placeholder travel quest. It is not canonical and must be removed rather than extended:
+`road_to_lazysprings` was added during the tutorial commit as a placeholder travel quest. It is not canonical and was removed rather than extended:
 
-- Delete `Data/Quests/Definitions/RoadToLazysprings.tres`.
-- Remove its `ext_resource` and catalog entry from `Data/Quests/QuestCatalog.tres`.
-- Remove the final `start` quest shot from `Data/Cutscenes/Pistoleros Regroup/LittlehillGrove.gd`; the cutscene still recruits Morrison and completes the tutorial.
-- Update `Tests/TestQuests.gd` to the single-definition production catalog and remove the placeholder's map-marker/completion assertions.
-- Update `Tests/TestQuestTriggers.gd`: remove `NEXT_QUEST_ID`, the follow-up start/entry checks and the extra progression signal; the expected progression is tutorial start + five objective completions.
-- Update any test status/docs that treat the placeholder as a follow-up or bridge. The next canonical quest is Bank Robbery, whose definition does not exist yet, so the post-prologue Journal may legitimately show only the completed tutorial.
+- `Data/Quests/Definitions/RoadToLazysprings.tres` is deleted.
+- Its `ext_resource` and catalog entry are removed from `Data/Quests/QuestCatalog.tres`.
+- The final `start` quest shot is removed from `Data/Cutscenes/Pistoleros Regroup/LittlehillGrove.gd`; the cutscene still recruits Morrison and completes the tutorial.
+- `Tests/TestQuests.gd` now asserts the single-definition production catalog and the absence of the placeholder.
+- `Tests/TestQuestTriggers.gd` no longer defines `NEXT_QUEST_ID`; the expected progression is tutorial start + five objective completions, with no follow-up entry, marker or signal.
+- The post-prologue Journal legitimately shows only the completed tutorial. The next canonical quest is Bank Robbery, whose definition does not exist yet.
 
 Do not add a replacement travel quest. Bank Robbery's own opening scene begins in Lazysprings.
 
-## 1. Transactional cutscene progress
+## 1. ✅ Transactional cutscene progress
 
 ### Current defect
 
@@ -37,7 +37,7 @@ Do not add a replacement travel quest. Bank Robbery's own opening scene begins i
 - Add `commitPlayed(cutsceneName: String) -> bool`. It validates a non-empty authored name, sets `playedCutscenes[name] = true` once and returns whether it committed. This is the only writer of played flags.
 - Keep `canPlayCutscene()` as the prerequisite query, but return `false` for an already-played cutscene as well as for an inapplicable completion. `_cutsceneData()` remains a read-only data loader.
 - Add `prerequisiteText(cutsceneName: String) -> String` for gate feedback. It returns the current objective text blocking the first applicable completion, or `"Watch the cutscene"` when the beat is live but unplayed. It returns empty for played/missing content.
-- Add `narrativeErrors(played: Dictionary, questStates: Dictionary, memberKeys: Dictionary) -> Array[String]`, a pure payload audit. For every played cutscene it checks, in shot order:
+- Add `narrativeErrors(played: Dictionary, questStates: Dictionary, memberKeys: Dictionary, arc := "") -> Array[String]`, a pure payload audit. For every played cutscene it checks, in shot order:
   - `start`: the quest exists in `questStates`;
   - `complete_objective`: the objective is in that quest's `completed_objective_ids`;
   - `party/recruit`: the member key exists in `memberKeys`.
@@ -73,7 +73,7 @@ A quest shot accepts either a successful mutation or the already-target state (`
 4. Return to the Location; committed triggers disable and dependent exits unlock.
 5. Any interruption before step 3 commits no flag and writes no checkpoint.
 
-## 2. Visible, recoverable gates
+## 2. ✅ Visible, recoverable gates
 
 Do not add a second quest-state flag or a parallel hint UI. Reuse `LocationInteractionDirector` and the current objective projection.
 
@@ -93,7 +93,7 @@ Only the five tutorial scenes instantiate this raw Exit scene, so TownExit/Vendo
 
 **`BaseLocation.playCutscene()`** also calls the director's `showHint()` with `prerequisiteText()` when a cutscene is not live. The prerequisite trigger remains enabled; retrying the Littlehill Approach is the recovery path. No backtracking exits are needed: forward exits already prevent skipping earlier beats, and a failed/fled Shootout leaves its quest trigger available on the reloaded Location.
 
-## 3. Typed safe Location resume
+## 3. Typed safe Location resume (planned)
 
 ### Resume payload
 
@@ -136,13 +136,13 @@ Bump `SaveGame.SAVE_FORMAT_VERSION` to **4** and add migration step `3: "migrate
 - `_auditLocations()` validates the Locations domain version and the complete resume shape, including allowed scene key, String/Dictionary location forms, selector type and finite position coordinates.
 - `SceneManager.continueGame()` retains its current behavior for migrated saves because their resume context is Overworld.
 
-## 4. Cross-domain narrative audit
+## 4. Cross-domain narrative audit (helper implemented; SaveGame wiring planned)
 
 Add `SaveGame._auditNarrative(payload)` after the Party/Quest/Cutscene audits. It calls `Cutscene.narrativeErrors()` with the payload's played flags, quest states and Party member keys, returning `_fail("narrative_inconsistent")` on the first contradiction. Validation remains pure and runs before any domain import.
 
 A pre-gate save whose ending is marked played while `find_morrison` or `regroup_pistoleros_of_santa_rose` is incomplete is rejected explicitly rather than silently accepted or “repaired” by fabricating completion. `migrationNotice("narrative_inconsistent")` tells the player the story state is incompatible and a New Game is required. Valid current saves need no repair.
 
-## 5. Production narrative/scene lint
+## 5. Production narrative/scene lint (planned)
 
 Extend `Tests/TestContentLint.gd` with `_testNarrativeContent()` and pure per-file checkers. It loads `QuestCatalog.tres` and walks `Data/Cutscenes` recursively with the existing `_gdFiles()` helper.
 
@@ -164,7 +164,7 @@ Do not require missing setting scenes, bespoke actors or music for the Bank Robb
 
 Add broken fixtures proving the checker rejects an unknown quest objective, an unknown recruit, a malformed shot, a missing prologue scene and an impossible exit requirement.
 
-## 6. Real prologue scene-flow and restart tests
+## 6. Real prologue scene-flow and restart tests (planned)
 
 ### `Tests/TestPrologueFlow.tscn`
 
@@ -201,17 +201,17 @@ The verify scene deliberately has no `Test` prefix, so `RunAll` cannot execute i
 
 ## 7. Implementation order and file map
 
-1. **Remove the non-canonical placeholder:** `Data/Quests/Definitions/RoadToLazysprings.tres`, `Data/Quests/QuestCatalog.tres`, `Data/Cutscenes/Pistoleros Regroup/LittlehillGrove.gd`, `Tests/TestQuests.gd`, `Tests/TestQuestTriggers.gd`.
-2. **Narrative transaction + idempotence:** `Globals/Cutscene.gd`, `Cutscenes/Cutscene.gd`, `Globals/Quests.gd`, `Location/Locations/BaseLocation.gd`, `Tests/TestQuestTriggers.gd`, `Tests/TestCutsceneState.gd`.
-3. **Gate feedback:** `Nodes/Exit/Exit.gd`, `Nodes/Interaction/LocationInteractionDirector.gd`, `BaseLocation.gd`, objective-text coverage in `TestQuestTriggers`.
-4. **Resume + migration + narrative audit:** `Globals/Locations.gd`, `Nodes/Scene Manager/SceneManager.gd`, `Globals/SaveGame.gd`, `Tests/TestSaveGame.gd`, `Tests/TestNewGameReset.gd`, `Tests/TestSaveRestart.gd`.
-5. **Production lint:** `Tests/TestContentLint.gd` with pure broken-fixture proof.
-6. **Real scene/restart proof:** `Tests/TestPrologueFlow.{gd,tscn}`, `Tests/PrologueResumeVerify.{gd,tscn}`, then the relevant suites and `RunAll`.
+1. ✅ **Remove the non-canonical placeholder:** `Data/Quests/Definitions/RoadToLazysprings.tres`, `Data/Quests/QuestCatalog.tres`, `Data/Cutscenes/Pistoleros Regroup/LittlehillGrove.gd`, `Tests/TestQuests.gd`, `Tests/TestQuestTriggers.gd`.
+2. ✅ **Narrative transaction + idempotence:** `Globals/Cutscene.gd`, `Cutscenes/Cutscene.gd`, `Globals/Quests.gd`, `Location/Locations/BaseLocation.gd`, `Tests/TestQuestTriggers.gd`, `Tests/TestCutsceneState.gd`.
+3. ✅ **Gate feedback:** `Nodes/Exit/Exit.gd`, `Nodes/Interaction/LocationInteractionDirector.gd`, `BaseLocation.gd`, objective-text coverage in `TestQuestTriggers`.
+4. **Resume + migration + narrative audit (planned):** `Globals/Locations.gd`, `Nodes/Scene Manager/SceneManager.gd`, `Globals/SaveGame.gd`, `Tests/TestSaveGame.gd`, `Tests/TestNewGameReset.gd`, `Tests/TestSaveRestart.gd`.
+5. **Production lint (planned):** `Tests/TestContentLint.gd` with pure broken-fixture proof.
+6. **Real scene/restart proof (planned):** `Tests/TestPrologueFlow.{gd,tscn}`, `Tests/PrologueResumeVerify.{gd,tscn}`, then the relevant suites and `RunAll`.
 
 No `.tscn` layout changes are required for the five prologue Locations. New scripts receive their normal Godot `.uid` files through the editor import pass.
 
 ## Acceptance and non-goals
 
-Commit 24 is complete only when the non-canonical follow-up is removed, the real prologue flow passes with no out-of-order or duplicate narrative commits and no fabricated next quest, malformed narrative content fails lint, contradictory saves are rejected before mutation, and a safe mid-prologue checkpoint resumes the same Location in a fresh process. New Game and existing Overworld saves retain their current behavior.
+Commit 24 is complete only when the non-canonical follow-up is removed (✅), the real prologue flow passes with no out-of-order or duplicate narrative commits and no fabricated next quest (planned), malformed narrative content fails lint (planned), contradictory saves are rejected before mutation (planned), and a safe mid-prologue checkpoint resumes the same Location in a fresh process (planned). Transactional progress and visible gate feedback are implemented; New Game and existing Overworld saves retain their current behavior.
 
 Explicitly out of scope: quest rewards/level projection, the canonical main quests themselves (the next is Bank Robbery), canonical recruitment/actor-roster unification, legacy `get_tree().current_scene` migration, new Zones/bosses, mid-cutscene or mid-combat saving, full asset lint for unwired future arcs, and additional backtracking scenes. These remain follow-ups after the state-machine contract is proven.

@@ -9,11 +9,11 @@ const QuestObjectiveDefinitionScript = preload("res://Data/Quests/QuestObjective
 const QuestDefinitionScript = preload("res://Data/Quests/QuestDefinition.gd")
 const QuestCatalogScript = preload("res://Data/Quests/QuestCatalog.gd")
 const SceneManagerScript = preload("res://Nodes/Scene Manager/SceneManager.gd")
+const LocationInteractionDirectorScript = preload("res://Nodes/Interaction/LocationInteractionDirector.gd")
 
 const PRODUCTION_CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
 const CUTSCENE_DIR := "res://Data/Cutscenes/Pistoleros Regroup/"
 const QUEST_ID := "pistoleros_regroup"
-const NEXT_QUEST_ID := "road_to_lazysprings"
 const RECRUIT_ORDER := ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
 const TUTORIAL_EXIT_CHUNK := Vector2i(8, 18)
 
@@ -69,7 +69,6 @@ const EXPECTED_SHOTS := {
 	"LittlehillGrove.gd": [
 		{ "object": "party", "action": "recruit", "member": "Morrison Branson" },
 		{ "object": "quest", "action": "complete_objective", "quest_id": QUEST_ID, "objective_id": "regroup_pistoleros_of_santa_rose" },
-		{ "object": "quest", "action": "start", "quest_id": NEXT_QUEST_ID, "objective_id": "" },
 	],
 }
 
@@ -104,6 +103,8 @@ func _ready() -> void:
 	await testProductionCutsceneShots(productionCatalog)
 	await testLocationScenes()
 	await testCutsceneAndExitGating(productionCatalog)
+	await testNarrativeTransaction(productionCatalog)
+	await testGateHint()
 	await testFullProgression(productionCatalog)
 	await testQuestShotDispatch()
 	await testPartyShotDispatch()
@@ -218,8 +219,6 @@ func testProductionCutsceneShots(productionCatalog: QuestCatalog) -> void:
 				check(str(data.get("objective_id", "")) == expectedObjectiveId, "cutscene '%s' shot %d objective is '%s'" % [fileName, index, expectedObjectiveId])
 				check(definition.objectiveIndex(expectedObjectiveId) >= 0, "cutscene objective '%s' exists in the production quest" % expectedObjectiveId)
 				completedObjectiveIds.append(expectedObjectiveId)
-			elif str(expected["quest_id"]) == NEXT_QUEST_ID:
-				check(_definitionById(productionCatalog, NEXT_QUEST_ID) != null, "the final cutscene starts an authored follow-up quest")
 
 	var expectedObjectiveOrder := []
 	for objective in definition.objectives:
@@ -315,7 +314,7 @@ func testLocationScenes() -> void:
 ## Regression: a tutorial cutscene may only consume its beat while that beat's
 ## objective is current, and an exit only opens once its beat has played. Without
 ## both gates the final cutscene could run before the Shootout, its completion
-## shot would be rejected, and the tutorial would stay active beside the follow-up.
+## shot would be rejected, and the tutorial would stay active beside the placeholder.
 func testCutsceneAndExitGating(productionCatalog: QuestCatalog) -> void:
 	print("\n--- Cutscene and exit gating ---")
 	check(Quests.loadCatalog(productionCatalog), "the production catalog loads for the gating test")
@@ -326,10 +325,13 @@ func testCutsceneAndExitGating(productionCatalog: QuestCatalog) -> void:
 		check(Quests.completeCurrentObjective(QUEST_ID, objectiveId), "the gating test completes %s" % objectiveId)
 	check(Quests.isCurrentObjective(QUEST_ID, str(QUEST_ENCOUNTER["objective_id"])), "find_morrison is current before the Shootout")
 	check(!Cutscene.canPlayCutscene("Littlehill Grove"), "the final cutscene waits for find_morrison")
+	check(Cutscene.prerequisiteText("Littlehill Grove") == "Find Morrison.", "the gate hint names the blocking objective")
 	check(!Cutscene.canPlayCutscene("Pine Meadows"), "a completed beat's cutscene is not live again")
 
 	var packed = load(str(PROLOGUE_LOCATIONS["Littlehill Grove"]["path"]))
 	var gatedLocation = packed.instantiate()
+	add_child(gatedLocation)
+	await get_tree().process_frame
 	var wasPlayed = bool(Cutscene.playedCutscenes.get("Littlehill Grove", false))
 	Cutscene.playedCutscenes["Littlehill Grove"] = false
 	gatedLocation.playCutscene(null, "Littlehill Grove")
@@ -337,20 +339,95 @@ func testCutsceneAndExitGating(productionCatalog: QuestCatalog) -> void:
 	check(!bool(Cutscene.playedCutscenes["Littlehill Grove"]), "an inert trigger does not consume the cutscene")
 	var gatedExit = gatedLocation.get_node_or_null("Exits/Overworld/Exit")
 	check(gatedExit != null and !gatedExit.isUnlocked(), "the Overworld exit stays locked before the final cutscene")
+	gatedExit.playerNearby = true
+	gatedExit._refreshPrompt()
+	check(gatedExit.canActivate(), "a locked exit is an interaction target while the player is near")
+	check(str(gatedExit.interactionPrompt).contains("Find Morrison."), "the locked exit exposes the blocking objective, got '%s'" % str(gatedExit.interactionPrompt))
 	gatedLocation.free()
 
 	check(Quests.completeCurrentObjective(QUEST_ID, str(QUEST_ENCOUNTER["objective_id"])), "the Shootout result advances to regroup")
 	check(Cutscene.canPlayCutscene("Littlehill Grove"), "the final cutscene is live once regroup is current")
+	check(Cutscene.prerequisiteText("Littlehill Grove") == "Watch the cutscene", "a live unplayed beat asks the player to watch it")
 	Cutscene.playedCutscenes["Littlehill Grove"] = true
+	check(!Cutscene.canPlayCutscene("Littlehill Grove"), "a played cutscene is no longer live")
+	check(Cutscene.prerequisiteText("Littlehill Grove").is_empty(), "a played cutscene has no prerequisite hint")
 	var unlockedLocation = packed.instantiate()
 	var unlockedExit = unlockedLocation.get_node_or_null("Exits/Overworld/Exit")
 	check(unlockedExit != null and unlockedExit.isUnlocked(), "the Overworld exit opens after the final cutscene plays")
+	unlockedExit.playerNearby = true
+	check(!unlockedExit.canActivate(), "an unlocked exit uses its automatic transition, not interaction")
 	unlockedLocation.free()
 	Cutscene.playedCutscenes["Littlehill Grove"] = wasPlayed
 
 
 func _onProgressionSignal(questId: String) -> void:
 	progressionSignals.append(questId)
+
+
+## Step 1 regression: played flags belong to the end of the cutscene, not its
+## trigger. Idempotent shots are accepted, rejected shots block the commit, and
+## the narrative payload audit catches effects missing from saved state.
+func testNarrativeTransaction(productionCatalog: QuestCatalog) -> void:
+	print("\n--- Transactional cutscene progress ---")
+	await get_tree().process_frame
+	check(Quests.loadCatalog(productionCatalog), "the production catalog loads for the transaction test")
+	Quests.resetForNewGame()
+	Party.resetForNewGame()
+	Cutscene.resetForNewGame()
+	Cutscene.cutsceneName = "Finch Pond"
+	var handler = CutsceneScript.new()
+	handler._playQuestShot({ "action": "start", "quest_id": QUEST_ID })
+	check(!handler.narrativeFailed, "a valid start shot keeps the transaction healthy")
+	check(Quests.isQuestKnown(QUEST_ID), "the start shot made the quest known")
+	handler._commitNarrative()
+	check(bool(Cutscene.playedCutscenes.get("Finch Pond", false)), "the cutting edge commits the played flag")
+	check(!Cutscene.canPlayCutscene("Finch Pond"), "a committed cutscene is not live again")
+	handler.free()
+
+	var failed = CutsceneScript.new()
+	Cutscene.cutsceneName = "Pine Meadows"
+	failed._playQuestShot({ "action": "complete_objective", "quest_id": QUEST_ID, "objective_id": "missing_objective" })
+	check(failed.narrativeFailed, "a rejected quest shot fails the transaction")
+	failed._commitNarrative()
+	check(!bool(Cutscene.playedCutscenes.get("Pine Meadows", false)), "a failed transaction consumes no played flag")
+	failed.free()
+
+	var state: Dictionary = Quests.exportState()
+	var played := { "Finch Pond": true }
+	check(Cutscene.narrativeErrors(played, state.get("states", {}), Party.party, Cutscene.cutsceneArc).is_empty(), "committed starter state passes the narrative audit")
+	var brokenPlayed := { "Pine Meadows": true }
+	check(!Cutscene.narrativeErrors(brokenPlayed, state.get("states", {}), Party.party, Cutscene.cutsceneArc).is_empty(), "a played beat with missing quest effects fails the audit")
+
+	var idempotent = CutsceneScript.new()
+	idempotent._playQuestShot({ "action": "start", "quest_id": QUEST_ID })
+	check(!idempotent.narrativeFailed, "starting an already-known quest is idempotent")
+	idempotent._playQuestShot({ "action": "complete_objective", "quest_id": QUEST_ID, "objective_id": "find_gwyneth" })
+	check(!idempotent.narrativeFailed, "completing the current objective is accepted")
+	idempotent._playQuestShot({ "action": "complete_objective", "quest_id": QUEST_ID, "objective_id": "find_gwyneth" })
+	check(!idempotent.narrativeFailed, "replaying a completed objective is idempotent")
+	idempotent.free()
+
+	Cutscene.resetForNewGame()
+	Party.resetForNewGame()
+	Quests.resetForNewGame()
+
+
+## Step 2 regression: the hint path shows and expires independently of targets.
+func testGateHint() -> void:
+	print("\n--- Gate hint prompt ---")
+	var director = LocationInteractionDirectorScript.new()
+	var label := Label.new()
+	label.name = "Prompt"
+	director.add_child(label)
+	director.promptLabel = label
+	add_child(director)
+	await get_tree().process_frame
+	director.showHint("Find Morrison.", Vector2(10, 20), 0.5)
+	check(label.visible and label.text == "Find Morrison.", "the hint renders the prerequisite")
+	director._physics_process(0.6)
+	check(!label.visible, "the hint hides after its duration")
+	director.queue_free()
+	await get_tree().process_frame
 
 
 func testFullProgression(productionCatalog: QuestCatalog) -> void:
@@ -388,7 +465,7 @@ func testFullProgression(productionCatalog: QuestCatalog) -> void:
 			check(str(marker.get("quest_id", "")) != QUEST_ID, "the tutorial never publishes a map marker (after '%s')" % fileName)
 
 	var entries: Array[Dictionary] = Quests.getQuestJournalEntries()
-	check(entries.size() == 2, "the full run leaves the completed tutorial plus the started follow-up, got %d" % entries.size())
+	check(entries.size() == 1, "the full run leaves only the completed tutorial, got %d" % entries.size())
 	var tutorialEntry := _entryById(entries, QUEST_ID)
 	check(str(tutorialEntry.get("status", "")) == "completed", "the full run completes Pistoleros Regroup")
 	check((tutorialEntry.get("current_objective", {}) as Dictionary).is_empty(), "the completed tutorial has no current objective")
@@ -405,13 +482,7 @@ func testFullProgression(productionCatalog: QuestCatalog) -> void:
 	]
 	check(history.size() == 5, "the full run records five completed objectives, got %d" % history.size())
 	check(historyIds == expectedIds, "the full run history is in objective order, got %s" % [historyIds])
-
-	var followEntry := _entryById(entries, NEXT_QUEST_ID)
-	check(str(followEntry.get("status", "")) == "active", "the final cutscene starts the follow-up quest")
-	check(str((followEntry.get("current_objective", {}) as Dictionary).get("objective_id", "")) == "travel_to_lazysprings", "the follow-up quest starts at travel_to_lazysprings")
-	check(Quests.isCurrentObjective(NEXT_QUEST_ID, "travel_to_lazysprings"), "the follow-up objective is current")
-	var markers: Array[Dictionary] = Quests.getCurrentMapMarkers()
-	check(markers.size() == 1 and str(markers[0]["quest_id"]) == NEXT_QUEST_ID and str(markers[0]["target_id"]) == "Lazysprings", "only the follow-up quest publishes a marker, got %s" % [markers])
+	check(Quests.getCurrentMapMarkers().is_empty(), "the completed prologue has no follow-up quest or marker")
 
 	check(recruited == RECRUIT_ORDER, "the chain recruits the four main-party members in order, got %s" % [recruited])
 	for memberKey in RECRUIT_ORDER:
@@ -419,19 +490,18 @@ func testFullProgression(productionCatalog: QuestCatalog) -> void:
 		var fightData: Dictionary = Party.getFightData(memberKey)
 		check(!fightData.is_empty() and !(fightData.get("moves", []) as Array).is_empty(), "%s fields a fight loadout" % memberKey)
 	check(Party.party.size() == 5, "the regrouped party holds Walker plus four recruits, got %d" % Party.party.size())
-	check(progressionSignals.size() == 7, "the full run emits tutorial start, five completions and the follow-up start, got %d" % progressionSignals.size())
+	check(progressionSignals.size() == 6, "the full run emits tutorial start and five completions, got %d" % progressionSignals.size())
 
 	handler.cutscene = {
 		"shots": [
 			{ "object": "party", "data": { "action": "recruit", "member": "Morrison Branson" } },
 			{ "object": "quest", "data": { "action": "complete_objective", "quest_id": QUEST_ID, "objective_id": "regroup_pistoleros_of_santa_rose" } },
-			{ "object": "quest", "data": { "action": "start", "quest_id": NEXT_QUEST_ID } },
 		],
 	}
 	handler.advanceScene()
 	entries = Quests.getQuestJournalEntries()
-	check(entries.size() == 2 and (tutorialEntry.get("history", []) as Array).size() == 5, "replaying the final shots does not duplicate history")
-	check(progressionSignals.size() == 7, "replaying the final shots emits no extra signal")
+	check(entries.size() == 1 and (tutorialEntry.get("history", []) as Array).size() == 5, "replaying the final shots does not duplicate history")
+	check(progressionSignals.size() == 6, "replaying the final shots emits no extra signal")
 
 	Quests.questStateChanged.disconnect(_onProgressionSignal)
 	handler.free()

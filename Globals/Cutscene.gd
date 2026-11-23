@@ -63,19 +63,36 @@ func resetForNewGame() -> void:
 	playedCutscenes = PLAYED_CUTSCENES_DEFAULT.duplicate(true)
 
 
+## Commits one completed cutscene. This is the only production writer of the
+## played flags: triggers arm a cutscene, while the cutscene scene calls this
+## only after its terminating shot and successful gameplay shots. Committing an
+## already-played name is idempotent.
+func commitPlayed(cutsceneName: String) -> bool:
+	if cutsceneName.is_empty():
+		push_warning("Cutscene: cannot commit an empty cutscene name.")
+		return false
+	if _cutsceneData(cutsceneName) == null:
+		push_warning("Cutscene: cannot commit missing cutscene '%s'." % cutsceneName)
+		return false
+	if bool(playedCutscenes.get(cutsceneName, false)):
+		return true
+	playedCutscenes[cutsceneName] = true
+	return true
+
+
 ## True when the named cutscene's quest completion shots can apply right now.
 ## A cutscene that completes an objective stays inert until that objective is
 ## the quest's exact current objective, so a trigger cannot consume a story beat
-## before its gameplay prerequisite. Only the first completion per quest is
-## checked; later shots follow it in authored order, and a quest this cutscene
-## starts itself has no prior current objective.
+## before its gameplay prerequisite. Played cutscenes are never live again.
 func canPlayCutscene(cutsceneName: String) -> bool:
+	if bool(playedCutscenes.get(cutsceneName, false)):
+		return false
 	var data = _cutsceneData(cutsceneName)
 	if data == null:
 		return false
 	var startedQuests := {}
 	var checkedQuests := {}
-	var quests = null
+	var quests = _questsNode()
 	for shotValue in data.get("shots", []):
 		if typeof(shotValue) != TYPE_DICTIONARY:
 			continue
@@ -100,7 +117,7 @@ func canPlayCutscene(cutsceneName: String) -> bool:
 			continue
 		checkedQuests[questId] = true
 		if quests == null:
-			quests = get_node_or_null("/root/Quests")
+			quests = _questsNode()
 		if quests == null or !quests.has_method("isCurrentObjective"):
 			return false
 		if !bool(quests.call("isCurrentObjective", questId, objectiveId)):
@@ -108,8 +125,110 @@ func canPlayCutscene(cutsceneName: String) -> bool:
 	return true
 
 
+## Player-facing prerequisite for an inert trigger. It names the current
+## objective blocking the beat, or tells the player to watch a live cutscene.
+func prerequisiteText(cutsceneName: String) -> String:
+	if bool(playedCutscenes.get(cutsceneName, false)):
+		return ""
+	var data = _cutsceneData(cutsceneName)
+	if data == null:
+		return ""
+	var startedQuests := {}
+	var checkedQuests := {}
+	var quests = _questsNode()
+	for shotValue in data.get("shots", []):
+		if typeof(shotValue) != TYPE_DICTIONARY:
+			continue
+		var shot := shotValue as Dictionary
+		if str(shot.get("object", "")) != "quest":
+			continue
+		var shotData = shot.get("data", {})
+		if !(shotData is Dictionary):
+			continue
+		var action := str(shotData.get("action", ""))
+		var questId := str(shotData.get("quest_id", ""))
+		if action == "start":
+			startedQuests[questId] = true
+			continue
+		if action != "complete_objective":
+			continue
+		var objectiveId := str(shotData.get("objective_id", ""))
+		if questId.is_empty() or objectiveId.is_empty():
+			return "Complete the story prerequisite."
+		if startedQuests.has(questId) or checkedQuests.has(questId):
+			continue
+		checkedQuests[questId] = true
+		if quests == null or !quests.has_method("isCurrentObjective"):
+			return "Complete the story prerequisite."
+		if bool(quests.call("isCurrentObjective", questId, objectiveId)):
+			continue
+		var objectiveText := ""
+		if quests.has_method("getCurrentObjectiveText"):
+			objectiveText = str(quests.call("getCurrentObjectiveText", questId))
+		return objectiveText if !objectiveText.strip_edges().is_empty() else "Complete the story prerequisite."
+	return "Watch the cutscene"
+
+
+## Pure payload audit for committed narrative state. SaveGame will call this
+## before importing any domain; it never reads or mutates the live services.
+## `arc` defaults to the live arc; a save audit passes its own arc value.
+func narrativeErrors(played: Dictionary, questStates: Dictionary, memberKeys: Dictionary, arc := "") -> Array[String]:
+	var errors: Array[String] = []
+	var sourceArc: String = str(arc) if !str(arc).is_empty() else cutsceneArc
+	for nameValue in played:
+		if !bool(played[nameValue]):
+			continue
+		var name := str(nameValue)
+		var data = _cutsceneDataFor(name, sourceArc)
+		if data == null:
+			errors.append("played cutscene '%s' has no data" % name)
+			continue
+		for shotValue in data.get("shots", []):
+			if typeof(shotValue) != TYPE_DICTIONARY:
+				continue
+			var shot := shotValue as Dictionary
+			var objectType := str(shot.get("object", ""))
+			if objectType != "quest" and objectType != "party":
+				continue
+			var shotData = shot.get("data", {})
+			if !(shotData is Dictionary):
+				continue
+			if objectType == "party":
+				if str(shotData.get("action", "")) != "recruit":
+					continue
+				var member := str(shotData.get("member", ""))
+				if !memberKeys.has(member):
+					errors.append("cutscene '%s' recruits missing member '%s'" % [name, member])
+				continue
+			var action := str(shotData.get("action", ""))
+			var questId := str(shotData.get("quest_id", ""))
+			if action == "start":
+				if !questStates.has(questId):
+					errors.append("cutscene '%s' starts unknown quest '%s'" % [name, questId])
+				continue
+			if action != "complete_objective":
+				continue
+			var objectiveId := str(shotData.get("objective_id", ""))
+			var state = questStates.get(questId, null)
+			if !(state is Dictionary):
+				errors.append("cutscene '%s' completes an unknown quest '%s'" % [name, questId])
+				continue
+			var completed = (state as Dictionary).get("completed_objective_ids", [])
+			if !(completed is Array) or !(completed as Array).has(objectiveId):
+				errors.append("cutscene '%s' completes missing objective '%s:%s'" % [name, questId, objectiveId])
+	return errors
+
+
+func _questsNode():
+	return get_node_or_null("/root/Quests")
+
+
 func _cutsceneData(cutsceneName: String):
-	var path := "res://Data/Cutscenes/%s/%s.gd" % [cutsceneArc, cutsceneName.capitalize().replace(" ", "")]
+	return _cutsceneDataFor(cutsceneName, cutsceneArc)
+
+
+func _cutsceneDataFor(cutsceneName: String, arc: String):
+	var path := "res://Data/Cutscenes/%s/%s.gd" % [arc, cutsceneName.capitalize().replace(" ", "")]
 	if !ResourceLoader.exists(path):
 		push_warning("Cutscene: no data for '%s' at %s." % [cutsceneName, path])
 		return null
