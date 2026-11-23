@@ -425,6 +425,25 @@ func showCylinder(content: Node, cylinder: Array, chamberIndex: int, magazinePat
 		var line: TextureRect = slot.get_node_or_null("CylinderLine")
 		if line != null:
 			line.texture = MAGAZINE_LINE if i == chamberIndex else null
+			_setVisibleChamberLine(line, i == chamberIndex)
+
+
+## CylinderLine.png is a 60x24 sheet whose visible line sits at y=11-12; the
+## per-slot control is only 6px tall, so the texture's opaque pixels fall outside
+## the control and the line reads as missing. This overlay crops the indicator
+## into the visible slot area without changing the Magazine row's layout.
+func _setVisibleChamberLine(line: TextureRect, active: bool) -> void:
+	var overlay: ColorRect = line.get_node_or_null("VisibleLine")
+	if overlay == null:
+		overlay = ColorRect.new()
+		overlay.name = "VisibleLine"
+		overlay.color = Color(0.7725, 0.4431, 0.0, 1.0)
+		overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_child(overlay)
+		overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		overlay.offset_top = 2
+		overlay.offset_bottom = -2
+	overlay.visible = active
 
 
 ## Special Chamber marks are overlaid on the icon instead of entering the

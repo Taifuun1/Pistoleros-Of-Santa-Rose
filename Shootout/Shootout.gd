@@ -949,7 +949,7 @@ func _refreshTargetHighlights() -> void:
 				animations.modulate = TARGET_TINT
 			var targetMarker = actor.get_node_or_null("Highlight")
 			if targetMarker != null:
-				targetMarker.z_index = 1
+				targetMarker.z_index = -1
 				targetMarker.visible = true
 
 

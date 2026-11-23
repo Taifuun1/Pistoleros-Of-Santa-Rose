@@ -84,6 +84,7 @@ func _run() -> void:
 			tinted += 1
 		if actor != null and actor.get_node_or_null("Highlight") != null and actor.get_node("Highlight").visible:
 			marked += 1
+			_check(actor.get_node("Highlight").z_index < 0, "target markers draw behind the fighter body")
 	_check(tinted == 3, "the armed multi act previews every legal ally target, got %d" % tinted)
 	_check(marked == 3, "armed targets also get the distinct target highlight marker, got %d" % marked)
 	shootout.selectedAct = null
@@ -92,6 +93,7 @@ func _run() -> void:
 		var actor = shootout.getActor(str(previewName))
 		if actor != null:
 			_check(!actor.get_node("Highlight").visible, "clearing the armed act hides its target marker")
+			_check(actor.get_node("Highlight").z_index == 0, "clearing the armed act restores marker depth")
 	shootout.playerHasControl = false
 
 	# Taunt redirect per protected position: the enemy tank appears twice when a
