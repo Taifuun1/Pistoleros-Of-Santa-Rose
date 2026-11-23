@@ -1,0 +1,202 @@
+# Narrative and session coherence — commit 24 design
+
+**Status: planned, not implemented.** This is the code-level design for commit 24 of the [Next Steps Implementation Plan](Next%20Steps%20Implementation%20Plan.md). It addresses the failure class found by the first prologue playtest: domain state was correct in tests while production scene wiring could consume story progress out of order.
+
+## Scope and invariants
+
+- `Cutscene` owns committed played-cutscene state; a trigger only arms a cutscene.
+- `Quests` and `Party` remain the only owners of quest and membership mutations. Their commands are idempotent for replay/recovery.
+- `Locations` owns the serializable resume context. `SceneManager` captures it only at safe boundaries and consumes it on Continue.
+- `SaveGame` remains the only disk writer and validates cross-domain narrative state before committing any domain.
+- No active cutscene shot, fade, actor node, pending encounter, combat state or animation state is serialized.
+- This commit adds no quest rewards, Party-level projection, Zones, bosses or new story arcs.
+
+## 1. Transactional cutscene progress
+
+### Current defect
+
+`BaseLocation.playCutscene()` sets `Cutscene.playedCutscenes[name]` before the cutscene scene loads. Quest and party shots execute later. The flag therefore describes “triggered”, not “completed”, and can disagree with the actual quest/member state.
+
+### Required changes
+
+**`Globals/Cutscene.gd`**
+
+- Add `commitPlayed(cutsceneName: String) -> bool`. It validates a non-empty authored name, sets `playedCutscenes[name] = true` once and returns whether it committed. This is the only writer of played flags.
+- Keep `canPlayCutscene()` as the prerequisite query, but return `false` for an already-played cutscene as well as for an inapplicable completion. `_cutsceneData()` remains a read-only data loader.
+- Add `prerequisiteText(cutsceneName: String) -> String` for gate feedback. It returns the current objective text blocking the first applicable completion, or `"Watch the cutscene"` when the beat is live but unplayed. It returns empty for played/missing content.
+- Add `narrativeErrors(played: Dictionary, questStates: Dictionary, memberKeys: Dictionary) -> Array[String]`, a pure payload audit. For every played cutscene it checks, in shot order:
+  - `start`: the quest exists in `questStates`;
+  - `complete_objective`: the objective is in that quest's `completed_objective_ids`;
+  - `party/recruit`: the member key exists in `memberKeys`.
+  A missing cutscene data file or any missing effect returns a stable error. It must not read or mutate live Quests/Party state.
+
+**`Cutscenes/Cutscene.gd` (the AnimationPlayer scene)**
+
+- Add `narrativeFailed := false` and `narrativeCommitted := false`.
+- When `advanceScene()` pops the terminating `null`, call `_commitNarrative()` once before starting Fade Out. `_commitNarrative()` calls `Cutscene.commitPlayed(Cutscene.cutsceneName)` only when no required quest/party shot failed. A failed or interrupted cutscene leaves the played flag false, so its trigger can be retried.
+- `_playQuestShot()` and `_playPartyShot()` record real rejections in `narrativeFailed`. A command that is already in its target state is successful for transaction purposes, not a failure.
+
+**`Globals/Quests.gd`**
+
+Add read-only idempotence queries and use them from quest shots:
+
+```gdscript
+func isQuestKnown(questId: String) -> bool
+func isObjectiveCompleted(questId: String, objectiveId: String) -> bool
+func getCurrentObjectiveText(questId: String) -> String
+```
+
+A quest shot accepts either a successful mutation or the already-target state (`startQuest()` or `isQuestKnown()`, `completeCurrentObjective()` or `isObjectiveCompleted()`). Party shots likewise accept `already_recruited`. Unknown ids and genuinely out-of-order commands still fail.
+
+**`Location/Locations/BaseLocation.gd`**
+
+`playCutscene()` no longer writes `playedCutscenes`. It still checks `canPlayCutscene()`, sets the selected cutscene, fades, and loads the cutscene scene. `initLocation()` continues disabling triggers whose committed played flag is true.
+
+### Transaction sequence
+
+1. Trigger entered → prerequisite query passes → cutscene armed.
+2. Scene plays; quest/party shots apply once or recognize their existing target state.
+3. Terminating shot → commit the played flag exactly once.
+4. Return to the Location; committed triggers disable and dependent exits unlock.
+5. Any interruption before step 3 commits no flag and writes no checkpoint.
+
+## 2. Visible, recoverable gates
+
+Do not add a second quest-state flag or a parallel hint UI. Reuse `LocationInteractionDirector` and the current objective projection.
+
+**`Nodes/Interaction/LocationInteractionDirector.gd`**
+
+Add a timed `showHint(text: String, worldPosition: Vector2, duration := 2.0)` path using the existing `Prompt` label. A real interactable target takes precedence; otherwise the hint remains visible for its duration. Target selection and INTERACT behavior are unchanged.
+
+**`Nodes/Exit/Exit.gd`**
+
+Change the base to `LocationInteractable` (still an `Area2D`) and call `super._ready()`. Keep automatic transitions for unlocked exits:
+
+- `_on_exit_body_entered()` transitions only when `isUnlocked()` is true.
+- While locked and nearby, `canActivate()` is true and `interactionPrompt` is `Cutscene.prerequisiteText(requiresCutscene)`, so the director displays the prerequisite.
+- `activate()` never transitions while locked. When unlocked, `canActivate()` is false and the existing body-entered transition is the only route.
+
+Only the five tutorial scenes instantiate this raw Exit scene, so TownExit/VendorExit behavior is unaffected.
+
+**`BaseLocation.playCutscene()`** also calls the director's `showHint()` with `prerequisiteText()` when a cutscene is not live. The prerequisite trigger remains enabled; retrying the Littlehill Approach is the recovery path. No backtracking exits are needed: forward exits already prevent skipping earlier beats, and a failed/fled Shootout leaves its quest trigger available on the reloaded Location.
+
+## 3. Typed safe Location resume
+
+### Resume payload
+
+Bump `Locations.STATE_FORMAT_VERSION` to 2. Its snapshot keeps the existing Trail fields and adds `resume`:
+
+```json
+"resume": {
+  "sceneKey": "location",
+  "location": {
+    "location": "Pine Meadows",
+    "playerPosition": { "x": 600.0, "y": 125.0 }
+  },
+  "currentQuest": "Pistoleros Regroup"
+}
+```
+
+For `pregenerated_location`/`wfc_location`, `location` is the stable String id and `resume.playerPosition` is a separate `{x, y}` object. For the Overworld, `resume` is exactly `{ "sceneKey": "overworld" }`; the existing Overworld domain continues to own its exact position. All values remain plain JSON data. `captureResumeCheckpoint()` builds fresh String-keyed Dictionaries instead of serializing `exitTo`/scene Dictionaries directly (their keys may be StringName), and converts Vector2 positions to `{x, y}`; import converts them back to runtime Vector2 values.
+
+**`Globals/Locations.gd`**
+
+- Add `RESUMABLE_SCENE_KEYS := ["overworld", "location", "pregenerated_location", "wfc_location"]`.
+- Add `captureResumeCheckpoint(sceneKey: String, playerPosition := Vector2.INF) -> bool`. It snapshots the current premade Location/selector into a private `_resume` value, using the actual player position when supplied, and rejects unsupported scene keys without mutation.
+- Add `getResumeContext() -> Dictionary`, returning `{ "sceneKey": ..., "context": ... }` with defensive copies. Missing/old state returns the Overworld default.
+- `exportState()` includes `_resume`; `importState()` accepts v1 (defaulting to Overworld) and v2, validates the entire candidate before mutation, restores `currentLocation`/`currentQuest` from the resume value, and resets them consistently on New Game.
+
+**`Nodes/Scene Manager/SceneManager.gd`**
+
+- `_recordSaveCheckpoint()` first calls `Locations.captureResumeCheckpoint(currentSceneKey, _currentPlayerPosition())`, then saves through `SaveGame` as before.
+- Add `_currentPlayerPosition()` using the `location_player` group filtered to descendants of `get_current_scene()`; do not rely on the Overworld-only actor paths.
+- Keep the existing leaving-Overworld checkpoint. After `_fadeIn()`, also checkpoint successful entries to `location`, `pregenerated_location` and `wfc_location`, because the new scene and its player position are then valid. Never checkpoint `cutscene`, `shootout`, `main_menu` or `vendor_room`.
+- Preserve the reset-only leaving-Overworld suppression and add a one-shot suppression for the initial New Game Location entry. The first prologue checkpoint therefore occurs after a completed safe boundary (normally the opening cutscene's return), not while reset state is still being installed.
+- `continueGame()` uses `Locations.getResumeContext()` after `loadSave()` and calls `change_scene(resume.sceneKey, resume.context)`. An absent/invalid context falls back to the Overworld; payload validation should make that fallback exceptional.
+
+### Save version and migration
+
+Bump `SaveGame.SAVE_FORMAT_VERSION` to **4** and add migration step `3: "migrateLocationResume"`.
+
+- `migrateLocationResume()` sets `locations.formatVersion = 2`, installs `resume = { "sceneKey": "overworld" }`, and advances the payload to 4. It invents no quest, cutscene or Party progress.
+- **Required existing-code fix:** `migrateMoveLoadouts()` currently writes `SAVE_FORMAT_VERSION`; pin that v2→v3 step to `3`, or it would skip the new v4 migration.
+- `_auditLocations()` validates the Locations domain version and the complete resume shape, including allowed scene key, String/Dictionary location forms, selector type and finite position coordinates.
+- `SceneManager.continueGame()` retains its current behavior for migrated saves because their resume context is Overworld.
+
+## 4. Cross-domain narrative audit
+
+Add `SaveGame._auditNarrative(payload)` after the Party/Quest/Cutscene audits. It calls `Cutscene.narrativeErrors()` with the payload's played flags, quest states and Party member keys, returning `_fail("narrative_inconsistent")` on the first contradiction. Validation remains pure and runs before any domain import.
+
+A pre-gate save whose ending is marked played while `find_morrison` or `regroup_pistoleros_of_santa_rose` is incomplete is rejected explicitly rather than silently accepted or “repaired” by fabricating completion. `migrationNotice("narrative_inconsistent")` tells the player the story state is incompatible and a New Game is required. Valid current saves need no repair.
+
+## 5. Production narrative/scene lint
+
+Extend `Tests/TestContentLint.gd` with `_testNarrativeContent()` and pure per-file checkers. It loads `QuestCatalog.tres` and walks `Data/Cutscenes` recursively with the existing `_gdFiles()` helper.
+
+**All 93 cutscene files:**
+
+- `data` and `shots` have the expected Dictionary/Array shape; each shot has a non-empty `object` and the required `data` payload.
+- `quest` shots use only `start`/`complete_objective` and resolve quest/objective ids against the catalog. Completion objectives must belong to the named quest and may not repeat within one cutscene.
+- `party` shots use only `recruit` and resolve members through `Party.isAuthoredMember()` on a temporary Party instance, without mutating live Party state.
+- Unknown gameplay actions fail instead of becoming runtime warnings. Presentation-only shot types keep their existing schema and are not forced to name production assets yet.
+
+**Playable prologue scenes only:**
+
+- `setting`/`nextLocation` scenes exist, actors referenced by gameplay shots are present, and the Finch Pond trigger contains the New Game start position.
+- Every exit target and `requiresCutscene` name resolves to the authored chain; the final Overworld exit has a valid chunk/tile.
+- `QuestEncounterTrigger` quest/objective ids, encounter path and canonical Zone resolve; its objective is the one immediately preceding the final cutscene's completion.
+- Every quest `map_target_id` resolves through the generated map manifest.
+
+Do not require missing setting scenes, bespoke actors or music for the Bank Robbery/Stagecoach/other future arcs. Their schema and gameplay references are checked now; full asset/reachability validation becomes mandatory when an arc is wired into production. This avoids turning placeholder story data into false lint failures.
+
+Add broken fixtures proving the checker rejects an unknown quest objective, an unknown recruit, a malformed shot, a missing prologue scene and an impossible exit requirement.
+
+## 6. Real prologue scene-flow and restart tests
+
+### `Tests/TestPrologueFlow.tscn`
+
+Add one gated scene suite with its own SceneManager (`initialScene = ""`) and a test-specific save path. Use production scenes and signals, not direct `Quests.completeCurrentObjective()` shortcuts.
+
+Helpers:
+
+- `_awaitSceneKey()` with a frame ceiling, matching `TestEncounterFlow`.
+- `_locationRoot()` returns the premade Location inside the generic `Location.tscn` wrapper.
+- `_player()` finds the `location_player` descendant of the active scene.
+- `_enterArea(area)` emits its real `body_entered` with that player, exercising both proximity tracking and the authored signal binding.
+- `_finishCutscene()` disables the cutscene's automatic `_process`, then calls `advanceScene()` with a frame ceiling until the scene changes. It does not delete shots or call quest/party commands directly; presentation waits do not block the test.
+
+Flow:
+
+1. New Game → Finch Pond. Trigger and finish each cutscene, then use the actual exit to the next Location. Assert objective order, recruitment order and committed played flags.
+2. In Littlehill Grove, enter the final cutscene and Overworld exit before the fight. Assert no scene change, no played flag and no transition; the locked exit exposes the `find_morrison` prerequisite through the interaction director.
+3. Activate `LittlehillApproach`, acknowledge a real victory through `presentFightResults()`/continue, and return to Littlehill Grove. Assert `regroup_pistoleros_of_santa_rose` is current.
+4. Finish the final cutscene. Assert the tutorial is completed once, the follow-up starts once, Morrison is present, and the played flag was committed at the end rather than at trigger time.
+5. Use the Overworld exit and assert chunk #8#18/tile (27, 60).
+6. At a mid-prologue safe checkpoint, spawn `Tests/PrologueResumeVerify.tscn` in a second Godot process with the test save path and expected Location/objective/roster. The child uses production `continueGame()` and proves the same Location, player position, quest state, recruits and played flags in a fresh process. Delete the test save afterwards.
+
+The verify scene deliberately has no `Test` prefix, so `RunAll` cannot execute it without a save.
+
+### Existing suites to extend
+
+- `TestQuestTriggers`: played flag is absent immediately after `playCutscene()` and present only after the terminating shot; rejected quest/party shots never commit; idempotent replay does not duplicate progress; prerequisite text matches the current objective.
+- `TestCutsceneState`: played-flag snapshots and reset preserve committed flags; the in-flight cutscene transaction itself is never serialized.
+- `TestSaveGame`: v3→v4 migration defaults to Overworld, v2→v3 still runs before v4, malformed resume shapes fail, and contradictory played/quest/member payloads return `narrative_inconsistent` with rollback.
+- `TestNewGameReset`: the initial tutorial entry still writes no checkpoint; the first safe completed boundary does.
+- `TestSaveRestart`: existing Overworld restore remains unchanged and reports `migratedFrom == 4` for new files.
+- `RunAll`: auto-discovers `TestPrologueFlow`; add it to the progression bundle. Update Testing.md only after the suite actually passes.
+
+## 7. Implementation order and file map
+
+1. **Narrative transaction + idempotence:** `Globals/Cutscene.gd`, `Cutscenes/Cutscene.gd`, `Globals/Quests.gd`, `Location/Locations/BaseLocation.gd`, `Tests/TestQuestTriggers.gd`, `Tests/TestCutsceneState.gd`.
+2. **Gate feedback:** `Nodes/Exit/Exit.gd`, `Nodes/Interaction/LocationInteractionDirector.gd`, `BaseLocation.gd`, objective-text coverage in `TestQuestTriggers`.
+3. **Resume + migration + narrative audit:** `Globals/Locations.gd`, `Nodes/Scene Manager/SceneManager.gd`, `Globals/SaveGame.gd`, `Tests/TestSaveGame.gd`, `Tests/TestNewGameReset.gd`, `Tests/TestSaveRestart.gd`.
+4. **Production lint:** `Tests/TestContentLint.gd` with pure broken-fixture proof.
+5. **Real scene/restart proof:** `Tests/TestPrologueFlow.{gd,tscn}`, `Tests/PrologueResumeVerify.{gd,tscn}`, then the relevant suites and `RunAll`.
+
+No `.tscn` layout changes are required for the five prologue Locations. New scripts receive their normal Godot `.uid` files through the editor import pass.
+
+## Acceptance and non-goals
+
+Commit 24 is complete only when the real prologue flow passes with no out-of-order or duplicate narrative commits, malformed narrative content fails lint, contradictory saves are rejected before mutation, and a safe mid-prologue checkpoint resumes the same Location in a fresh process. New Game and existing Overworld saves retain their current behavior.
+
+Explicitly out of scope: quest rewards/level projection, `road_to_lazysprings` completion content, canonical recruitment/actor-roster unification, legacy `get_tree().current_scene` migration, new Zones/bosses, mid-cutscene or mid-combat saving, full asset lint for unwired future arcs, and additional backtracking scenes. These remain follow-ups after the state-machine contract is proven.
