@@ -258,6 +258,7 @@ func testContentAndSelection() -> void:
 	check(tab.hpText.get_parsed_text() == "HP 12 / 15", "identity shows current and effective HP")
 	check(!tab.downedText.visible, "a healthy member has no Downed state")
 	check(tab.memberIcon.texture != null and tab.memberButtons.get_child(0).icon != null, "identity and selector use portrait art")
+	check(tab.memberButtons.get_child(0).custom_minimum_size == Vector2(24, 24), "member selector buttons match the 24px portrait")
 
 	check(_containerTexts(tab._statGroupRows) == ["Vitality", "Core", "Lead", "Explosive", "Offense", "Defense", "Resistances", "Weapon", "Loadout"], "stat group headers follow provider order")
 	check(tab.statRows.get_child_count() == 27, "18 stat rows plus 9 group headers are rendered, got %d" % tab.statRows.get_child_count())

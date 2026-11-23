@@ -21,7 +21,7 @@ Related designs: [Journal overview](Journal.md), [Inventory & Equipment](Invento
 
 ### Member selection and identity
 
-Use one horizontal icon-button selector in authoritative party order. Each button has a stable `memberKey`, actor-name tooltip, toggle behavior through one `ButtonGroup`, and the same 28×28 portrait treatment as Inventory. Reuse the `Assets/Icons/{ActorName}Icon.png` naming convention and placeholder fallback; extract the existing pure portrait-path/loading logic into a small shared Journal helper rather than giving the two tabs different art rules.
+Use one horizontal icon-button selector in authoritative party order. Each button has a stable `memberKey`, actor-name tooltip, toggle behavior through one `ButtonGroup`, and the same 24×24 portrait treatment as Inventory. Reuse the `Assets/Icons/{ActorName}Icon.png` naming convention and placeholder fallback; extract the existing pure portrait-path/loading logic into a small shared Journal helper rather than giving the two tabs different art rules. The shared helper also compacts the themed Button content margins so the visible button matches the portrait.
 
 The identity header contains the selected member's static icon, full `actorName`, `characterClass`, party `level`, `hp / maxHp`, and a visible **Downed** condition when applicable. `hp` and `maxHp` come from the effective fight-start projection; HP is clamped by the existing calculator, not by UI code. Missing class data must not be displayed as a real class or as unlimited belt space.
 

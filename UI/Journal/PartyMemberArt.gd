@@ -22,3 +22,20 @@ static func textureForActorName(actorName: String) -> Texture2D:
 	if ResourceLoader.exists(iconPath):
 		return load(iconPath)
 	return FALLBACK
+
+
+## Party selector buttons are portrait-sized: the shared Button theme carries
+## generous text content margins (8px top / 12px bottom), which made a 24px
+## portrait sit in a visibly taller button. Keep the theme's state colours but
+## pin the content margins so the button matches the portrait it presents.
+static func applyPortraitButtonStyle(button: Button) -> void:
+	for styleName in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var style = button.get_theme_stylebox(styleName)
+		if style == null:
+			continue
+		var compact = style.duplicate()
+		compact.content_margin_left = 0
+		compact.content_margin_top = 0
+		compact.content_margin_right = 0
+		compact.content_margin_bottom = 0
+		button.add_theme_stylebox_override(styleName, compact)

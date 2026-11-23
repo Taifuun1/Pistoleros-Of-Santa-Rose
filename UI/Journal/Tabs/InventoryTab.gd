@@ -39,7 +39,7 @@ const SLOT_ICONS = {
 ## cell is 30x28 so a 28x24 weapon sprite still fits at its native scale (a 26px
 ## cell clipped the widest art).
 const EQUIPMENT_SLOT_SIZE = Vector2(30, 28)
-const MEMBER_BUTTON_SIZE = Vector2(28, 28)
+const MEMBER_BUTTON_SIZE = Vector2(24, 24)
 const REASON_TEXT = {
 	"data_unavailable": STATE_UNAVAILABLE,
 	"management_unavailable": "Inventory management is unavailable here.",
@@ -359,6 +359,7 @@ func _buildMemberButtons() -> void:
 		var actorName = str(member.get("actorName", memberKey))
 		var button := Button.new()
 		button.custom_minimum_size = MEMBER_BUTTON_SIZE
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		button.icon = _memberIcon(actorName)
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.toggle_mode = true
@@ -368,6 +369,7 @@ func _buildMemberButtons() -> void:
 		button.tooltip_text = actorName
 		button.pressed.connect(_onMemberPressed.bind(str(memberKey)))
 		memberButtons.add_child(button)
+		PartyMemberArtScript.applyPortraitButtonStyle(button)
 		_memberButtons[str(memberKey)] = button
 
 

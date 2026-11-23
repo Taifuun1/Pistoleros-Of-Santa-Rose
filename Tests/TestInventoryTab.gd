@@ -575,7 +575,8 @@ func testEquipmentAndMemberPresentation() -> void:
 	var memberButton = tab._memberButtons["walker"]
 	check(memberButton.icon != null and memberButton.text == "", "party member buttons use an icon instead of text")
 	check(memberButton.tooltip_text == "Walker Langley", "party member icon keeps the name as tooltip")
-	check(memberButton.custom_minimum_size.x <= 28.0, "party member button stays compact")
+	check(memberButton.custom_minimum_size == Vector2(24, 24), "party member button matches the 24px portrait")
+	check(memberButton.size.y <= 24.5, "party member button does not stretch taller than its portrait: %s tall" % memberButton.size.y)
 
 
 func providerPreviewCalls() -> Array:
