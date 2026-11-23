@@ -14,6 +14,7 @@ class FakeActor:
 	var hp = 30
 	var maxHp = 30
 	var stats = { "resistances": { "bleed": 0.0, "poison": 0.0 } }
+	var characterClass = null
 
 
 class FakeTurnManager:
@@ -22,11 +23,26 @@ class FakeTurnManager:
 		"player team": { "Tank": { "actorPosition": 1 }, "Weak": { "actorPosition": 2 } },
 		"enemy team": { "Rat": { "actorPosition": 1 } }
 	}
+	func getActorPosition(actorName: String) -> int:
+		for side in shootoutActors:
+			if shootoutActors[side].has(actorName):
+				return int(shootoutActors[side][actorName].actorPosition)
+		return -1
+	func setActorPosition(actorName: String, column: int) -> bool:
+		column = clampi(column, 1, 4)
+		for side in shootoutActors:
+			if shootoutActors[side].has(actorName):
+				if int(shootoutActors[side][actorName].actorPosition) == column:
+					return false
+				shootoutActors[side][actorName].actorPosition = column
+				return true
+		return false
 
 
 class FakeCylinderManager:
 	extends RefCounted
 	var applied = []
+	var classesData = {}
 	func _init():
 		applied = []
 	func applyCylinderModifier(actorName, modifier):
@@ -246,6 +262,33 @@ func _run() -> void:
 	_check(manager.getStatModifier("Weak", "highTailin", 6) == 6, "all stat modifiers expire")
 	manager.applyEffect("Weak", { "op": "apply_effect", "effect": "stat_modifier", "stat": "damageTakenReduction", "amount": 10 }, "Rat")
 	_check(manager.getStatModifier("Weak", "highTailin", 6) == 6, "a percent path is rejected before it becomes a flat modifier")
+
+	print("\n--- Positioning disruption (commit 22) ---")
+	ctx = makeManager()
+	fake = ctx.fake
+	manager = ctx.manager
+	fake.turnManager.shootoutActors["enemy team"]["Shovable"] = { "actorPosition": 2 }
+	var shovable = FakeActor.new()
+	shovable.name = "Shovable"
+	shovable.actorName = "Shovable"
+	fake.actors["Shovable"] = shovable
+	var shoveBack := { "op": "disrupt_position", "direction": "backward", "amount": 1 }
+	_check(manager.disruptDestination("Shovable", shoveBack) == 3, "the shove destination is one column back, got %d" % manager.disruptDestination("Shovable", shoveBack))
+	manager.applyEffect("Shovable", shoveBack, "Rat")
+	_check(fake.turnManager.getActorPosition("Shovable") == 3, "applying the effect moves the target, got %d" % fake.turnManager.getActorPosition("Shovable"))
+	fake.turnManager.shootoutActors["enemy team"]["Shovable"].actorPosition = 4
+	_check(manager.disruptDestination("Shovable", shoveBack) == -1, "the row's back edge has no destination")
+	_check(!manager.disruptPosition("Shovable", shoveBack), "an edge shove does nothing")
+	_check(fake.turnManager.getActorPosition("Shovable") == 4, "the edge shove leaves the column alone")
+	manager.applyEffect("Tank", { "op": "apply_effect", "effect": "taunt", "positions": [4], "rounds": 2 }, "Tank")
+	_check(manager.redirectTauntSet("enemy team", ["Shovable"]) == ["Tank"], "a shove aimed at a taunted position redirects to the taunter")
+	fake.cylinderManager.classesData = { "Bottle Courage Bulldozer": { "positionImmune": true } }
+	shovable.characterClass = "Bottle Courage Bulldozer"
+	_check(manager.hasPositionImmunity(shovable), "the Bulldozer class is immune to disruption")
+	_check(manager.disruptDestination("Shovable", shoveBack) == -1, "an immune target has no destination")
+	fake.turnManager.shootoutActors["enemy team"].erase("Shovable")
+	fake.actors.erase("Shovable")
+	shovable.free()
 
 	print("\n--- Taunt defensive buffs ---")
 	ctx = makeManager()

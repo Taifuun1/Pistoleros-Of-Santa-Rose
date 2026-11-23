@@ -93,6 +93,73 @@ func _run() -> void:
 	var measuredPines := await measureEncounter(pinesWaylay, int(baselinePines.get("seed", 20261119)), MAX_TURNS, "kipley_wilds", pinesPath)
 	_check(measuredPines == baselinePines, "the Kipley Wilds fixture replays exactly")
 
+	print("\n--- Commit 20: the measurement batch covers Cassidy Hills ---")
+	var cassidyStandoffScript = preload("res://Data/Shootout/Encounters/CassidyHillsStandoff.gd")
+	var cassidyStandoffHolder = cassidyStandoffScript.new()
+	var cassidyStandoff: Dictionary = cassidyStandoffHolder.data
+	cassidyStandoffHolder.free()
+	var cassidyStandoffPath := "res://Data/Shootout/Encounters/CassidyHillsStandoff.gd"
+	var firstCassidyStandoff := await measureEncounter(cassidyStandoff, 20261122, MAX_TURNS, "cassidy_hills", cassidyStandoffPath)
+	_check(not bool(firstCassidyStandoff.get("guardTripped", true)), "CassidyHillsStandoff terminates inside the turn budget (%s turns, %s rounds)" % [str(firstCassidyStandoff.get("turns")), str(firstCassidyStandoff.get("rounds"))])
+	_check(str(firstCassidyStandoff.get("outcome", "")) in ["victory", "vamoose"], "the hills standoff reports a real outcome, got '%s'" % str(firstCassidyStandoff.get("outcome")))
+	var cassidyStandoffReplay := await measureEncounter(cassidyStandoff, 20261122, MAX_TURNS, "cassidy_hills", cassidyStandoffPath)
+	_check(firstCassidyStandoff == cassidyStandoffReplay, "the same seed replays the hills standoff identically")
+	var baselineCassidyStandoff: Dictionary = baseline.get("cassidyHillsStandoff", {})
+	if baselineCassidyStandoff.is_empty():
+		# First run on a fresh checkout: record the fixture from the verified
+		# replay above rather than asserting a handpicked outcome.
+		baselineCassidyStandoff = firstCassidyStandoff.duplicate(true)
+		baseline["cassidyHillsStandoff"] = baselineCassidyStandoff
+		var file := FileAccess.open(BASELINE_PATH, FileAccess.WRITE)
+		if file != null:
+			file.store_string(JSON.stringify(baseline, "  "))
+			file.close()
+		print("NOTE: recorded a new Cassidy Hills standoff fixture from seed %s" % str(baselineCassidyStandoff.get("seed", "?")))
+	var measuredCassidyStandoff := await measureEncounter(cassidyStandoff, int(baselineCassidyStandoff.get("seed", 20261122)), MAX_TURNS, "cassidy_hills", cassidyStandoffPath)
+	_check(measuredCassidyStandoff == baselineCassidyStandoff, "the Cassidy Hills standoff fixture replays exactly")
+
+	var cassidyPatrolScript = preload("res://Data/Shootout/Encounters/CassidyHillsPatrol.gd")
+	var cassidyPatrolHolder = cassidyPatrolScript.new()
+	var cassidyPatrol: Dictionary = cassidyPatrolHolder.data
+	cassidyPatrolHolder.free()
+	var cassidyPatrolPath := "res://Data/Shootout/Encounters/CassidyHillsPatrol.gd"
+	var cassidyBatch := []
+	for seedValue in [41, 42, 43]:
+		cassidyBatch.append(await measureEncounter(cassidyPatrol, seedValue, MAX_TURNS, "cassidy_hills", cassidyPatrolPath))
+	_check(cassidyBatch.size() == 3 and not cassidyBatch.any(func(entry): return bool(entry.get("guardTripped", true))), "every batched hills fight terminates on its own")
+	for entry in cassidyBatch:
+		_check(str(entry.get("encounterPath", "")) == cassidyPatrolPath and str(entry.get("zoneId", "")) == "cassidy_hills", "each hills batch row records its request path and Zone")
+
+	print("\n--- Commit 21: the boss fixture ---")
+	var bossScript = preload("res://Data/Shootout/Encounters/WyattGarrettShowdown.gd")
+	var bossHolder = bossScript.new()
+	var bossEncounter: Dictionary = bossHolder.data
+	bossHolder.free()
+	var bossPath := "res://Data/Shootout/Encounters/WyattGarrettShowdown.gd"
+	var firstBoss := await measureEncounter(bossEncounter, 20261123, MAX_TURNS, "wild_west", bossPath)
+	_check(not bool(firstBoss.get("guardTripped", true)), "the boss fight terminates inside the turn budget (%s turns, %s rounds)" % [str(firstBoss.get("turns")), str(firstBoss.get("rounds"))])
+	_check(str(firstBoss.get("outcome", "")) == "victory", "the party wins the boss showdown, got '%s'" % str(firstBoss.get("outcome")))
+	var bossHealth: Dictionary = firstBoss.get("remainingHealth", {})
+	var bossActorHealth: Dictionary = bossHealth.get("Wyatt Garrett0", {})
+	_check(!bossActorHealth.is_empty() and int(bossActorHealth.get("hp", 0)) > 0, "the fight ends on the half-HP break-off with the boss still standing, got %s" % [bossActorHealth])
+	var deputyHealth: Dictionary = bossHealth.get("Deputy0", {})
+	_check(!deputyHealth.is_empty() and int(deputyHealth.get("hp", 0)) > 0, "the break-off leaves the second enemy standing (non-rout), got %s" % [deputyHealth])
+	var bossReplay := await measureEncounter(bossEncounter, 20261123, MAX_TURNS, "wild_west", bossPath)
+	_check(firstBoss == bossReplay, "the same seed replays the boss fight identically")
+	var baselineBoss: Dictionary = baseline.get("wyattGarrettShowdown", {})
+	if baselineBoss.is_empty():
+		# First run on a fresh checkout: record the fixture from the verified
+		# replay above rather than asserting a handpicked outcome.
+		baselineBoss = firstBoss.duplicate(true)
+		baseline["wyattGarrettShowdown"] = baselineBoss
+		var bossFile := FileAccess.open(BASELINE_PATH, FileAccess.WRITE)
+		if bossFile != null:
+			bossFile.store_string(JSON.stringify(baseline, "  "))
+			bossFile.close()
+		print("NOTE: recorded a new boss fixture from seed %s" % str(baselineBoss.get("seed", "?")))
+	var measuredBoss := await measureEncounter(bossEncounter, int(baselineBoss.get("seed", 20261123)), MAX_TURNS, "wild_west", bossPath)
+	_check(measuredBoss == baselineBoss, "the boss fixture replays exactly")
+
 	print("\n--- Commit 18: the measurement batch covers the new Zone ---")
 	var pinesStandoffScript = preload("res://Data/Shootout/Encounters/PinesStandoff.gd")
 	var pinesStandoffHolder = pinesStandoffScript.new()

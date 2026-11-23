@@ -67,6 +67,8 @@ A new act type on the UI alongside Attack/Moves/Items: **Reposition** (per `Docs
 
 Decided rule: a position holds **at most one** living actor per side — the character moving takes the spot. Squeeze repositioning (`Docs/Features and Issues.md`): the occupant of the target and everyone between the target and the mover's old spot shift **one column toward the vacated spot**, so a one-column move swaps the two fighters (1 → 2 leaves 2, 1, 3) and a multi-column move shuffles the line (4 → 2 leaves 1, 4, 2, 3). The displaced chain fills exactly the vacated span, so `move_position` effects, Leaders Duck and repositioning never fail because of a full row. The old push-past-the-end rule is what made forward moves impossible in an occupied row.
 
+Move-driven disruption (commit 22) uses the same movement through `ShootoutEffectManager.disruptPosition()`: the `disrupt_position` op shoves its target `direction`/`amount` columns, clamps to columns 1–4 (a shove past the front or back edge is a no-op rather than a failure), refuses dead actors and classes flagged `positionImmune` (the Bottle Courage Bulldozer), and calls the scene's `repositionActor()` so the displaced chain slides with it. Because disruption Moves target the opposing side, the taunt redirect below applies unchanged: the taunter takes the shove instead of the protected fighter.
+
 ### Taunt redirect
 
 With the effect system (see [Effects](Effects.md)):

@@ -60,8 +60,78 @@ func applyEffect(targetName: String, effect: Dictionary, sourceName := "") -> vo
 					"chambers": effect.get("chambers", "all"),
 					"amount": int(effect.get("amount", 0))
 				})
+		"disrupt_position":
+			disruptPosition(targetName, effect, sourceName)
 		_:
 			push_warning("ShootoutEffectManager: unknown effect op '{op}'".format({ "op": effect.get("op", "") }))
+
+
+## Positioning disruption (commit 22, Docs/Combat.md "Effects can disrupt
+## positioning"): a Move can force its target one or more columns along the
+## row. The shove reuses the occupancy-aware squeeze move, is clamped to the
+## row (a shove past the front or back edge is a no-op) and refuses actors
+## whose class cannot be displaced. Returns whether the target moved.
+func disruptPosition(targetName: String, effect: Dictionary, _sourceName := "") -> bool:
+	var destination := disruptDestination(targetName, effect)
+	if destination < 0 or shootout == null:
+		return false
+	var actor = shootout.getActor(targetName) if shootout.has_method("getActor") else null
+	# The scene owns the slide animation and the displaced chain; headless
+	# fakes fall back to the turn manager's occupancy-aware move.
+	if actor != null and shootout.has_method("repositionActor"):
+		if bool(shootout.repositionActor(actor, destination)):
+			return true
+	var turnManager = shootout.get("turnManager")
+	if turnManager != null and turnManager.has_method("setActorPosition"):
+		return bool(turnManager.setActorPosition(targetName, destination))
+	return false
+
+
+## The column a disruption would move the target to, or -1 when nothing would
+## happen (missing/dead actor, row edge, position immunity). The AI scores the
+## same destination the resolver applies, so it never spends a turn on a shove
+## that cannot land.
+func disruptDestination(targetName: String, effect: Dictionary) -> int:
+	if shootout == null:
+		return -1
+	var actor = shootout.getActor(targetName) if shootout.has_method("getActor") else null
+	if actor == null or int(actor.get("hp")) <= 0:
+		return -1
+	if hasPositionImmunity(actor):
+		return -1
+	var turnManager = shootout.get("turnManager")
+	if turnManager == null:
+		return -1
+	var column := -1
+	if turnManager.has_method("getActorPosition"):
+		column = int(turnManager.getActorPosition(targetName))
+	else:
+		column = getActorColumn(targetName)
+	if column < 1 or column > 4:
+		return -1
+	var delta := -1 if str(effect.get("direction", "backward")) == "forward" else 1
+	var amount := maxi(1, int(effect.get("amount", 1)))
+	var destination := clampi(column + delta * amount, 1, 4)
+	return -1 if destination == column else destination
+
+
+## Class-identity immunity (commit 22): the Bottle Courage Bulldozer's
+## "Position can't be disrupted" trait. Read from the class data the fight
+## already loaded, so no new per-actor field is needed.
+func hasPositionImmunity(actor) -> bool:
+	if actor == null or shootout == null:
+		return false
+	var cylinderManager = shootout.get("cylinderManager")
+	if cylinderManager == null:
+		return false
+	var classData = cylinderManager.get("classesData")
+	if !(classData is Dictionary):
+		return false
+	var className = actor.get("characterClass")
+	if className == null:
+		return false
+	var entry = (classData as Dictionary).get(str(className), null)
+	return entry is Dictionary and bool((entry as Dictionary).get("positionImmune", false))
 
 
 func applyAffliction(targetName: String, effect: Dictionary, sourceName: String) -> void:

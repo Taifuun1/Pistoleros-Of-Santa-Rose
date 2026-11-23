@@ -13,6 +13,10 @@ const PICK_FROM_TOP = 2
 const SHOWDOWN_PICK_FROM_TOP = 1
 # Score bonus for an act that kills its target.
 const KILL_BONUS = 50.0
+# Score for a positioning shove that actually moves its target (commit 22).
+# It outweighs a fresh affliction (4.0) because it can strip a column of its
+# firing position; a no-op shove scores nothing.
+const DISRUPTION_SCORE = 6.0
 # Validated profile values (commit 13, Docs/System Design/Shootout/Enemy AI.md).
 const ARCHETYPES = ["damage", "support", "tank"]
 const ACTION_FAMILIES = ["offense", "support", "defense", "reposition"]
@@ -299,6 +303,16 @@ func effectScore(effect: Dictionary, actingActor, target) -> float:
 					return float(target.maxHp - target.hp) * 0.8
 				"taunt":
 					return 3.0 + woundedAllies(ownSide(actingActor.name))
+		"disrupt_position":
+			# Positioning disruption (commit 22): only scores when the shove
+			# would really move an enemy — row edges and position immunity
+			# score zero, so the chooser does not waste the turn.
+			if isAllied(actingActor.name, str(target.name)):
+				return 0.0
+			var effectManager = getManager("effectManager")
+			if effectManager == null or !effectManager.has_method("disruptDestination"):
+				return 0.0
+			return DISRUPTION_SCORE if int(effectManager.disruptDestination(str(target.name), effect)) >= 0 else 0.0
 		_:
 			return 0.0
 	return 0.0

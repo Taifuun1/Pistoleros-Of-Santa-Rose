@@ -58,6 +58,11 @@ class FakeCylinder:
 		advances += 1
 
 
+class FakeClassRegistry:
+	extends RefCounted
+	var classesData = {}
+
+
 func _init() -> void:
 	call_deferred("_run")
 
@@ -254,6 +259,77 @@ func _run() -> void:
 	ctx.fake.cylinderManager = FakeCylinder.new(2)
 	ctx.resolver.resolveMoveTargets("Sweep", duplicatingSweeper, [fragile, fragile])
 	_check(fragile.hp == 1, "a target that appears twice takes both resolved hits (taunt-per-position rule)")
+
+	print("\n--- Positioning disruption (commit 22) ---")
+	var lassoHolder = load("res://Data/Shootout/Moves/LassoYank.gd").new()
+	var lassoData: Dictionary = lassoHolder.data
+	lassoHolder.free()
+	var chargeHolder = load("res://Data/Shootout/Moves/ShoulderCharge.gd").new()
+	var chargeData: Dictionary = chargeHolder.data
+	chargeHolder.free()
+	_check(lassoData.get("positions", {}).get("targets", {}).get("columns", []) == [1, 2], "Lasso Yank disrupts the first two enemy positions")
+	_check(lassoData.get("positions", {}).get("actorUser", []) == [2, 3], "Lasso Yank works from the Line Rider's columns")
+	_check(chargeData.get("positions", {}).get("targets", {}).get("columns", []) == [2, 3], "Shoulder Charge disrupts the second and third enemy positions")
+	_check(chargeData.get("positions", {}).get("actorUser", []) == [1], "Shoulder Charge works from the Bulldozer's front column")
+
+	ctx = makeFight()
+	ctx.fake.movesData = { "Lasso Yank": lassoData, "Shoulder Charge": chargeData }
+	var rider = addActor(ctx, "Rider", "player team", 2)
+	var frontline = addActor(ctx, "Frontline", "enemy team", 1)
+	var second = addActor(ctx, "Second", "enemy team", 2)
+	ctx.resolver.resolveMove("Lasso Yank", rider, frontline)
+	_check(ctx.turnManager.getActorPosition("Frontline") == 2, "the shoved target leaves its firing column, got %d" % ctx.turnManager.getActorPosition("Frontline"))
+	_check(ctx.turnManager.getActorPosition("Second") == 1, "the squeeze move pushes the displaced ally forward, got %d" % ctx.turnManager.getActorPosition("Second"))
+	_check(frontline.position == Vector2(20, 0) and second.position == Vector2(10, 0), "both displaced fighters moved on screen")
+	_check(frontline.hp == 30 and rider.hp == 30, "disruption deals no damage")
+
+	ctx = makeFight()
+	var pusher = addActor(ctx, "Pusher", "player team", 2)
+	var edgeBack = addActor(ctx, "EdgeBack", "enemy team", 4)
+	var edgeFront = addActor(ctx, "EdgeFront", "enemy team", 1)
+	var shoveBack := { "op": "disrupt_position", "direction": "backward", "amount": 1 }
+	var shoveForward := { "op": "disrupt_position", "direction": "forward", "amount": 1 }
+	_check(ctx.effectManager.disruptDestination("EdgeBack", shoveBack) == -1, "a shove past the back edge has no destination")
+	_check(ctx.effectManager.disruptDestination("EdgeFront", shoveForward) == -1, "a shove past the front edge has no destination")
+	_check(!ctx.effectManager.disruptPosition("EdgeBack", shoveBack), "a shove past the back edge does nothing")
+	_check(!ctx.effectManager.disruptPosition("EdgeFront", shoveForward), "a shove past the front edge does nothing")
+	_check(ctx.turnManager.getActorPosition("EdgeBack") == 4 and ctx.turnManager.getActorPosition("EdgeFront") == 1, "edge shoves leave the row untouched")
+	ctx.effectManager.applyEffect("EdgeBack", shoveForward, pusher.name)
+	_check(ctx.turnManager.getActorPosition("EdgeBack") == 3, "a forward shove moves the target toward the front, got %d" % ctx.turnManager.getActorPosition("EdgeBack"))
+
+	ctx = makeFight()
+	var strongPusher = addActor(ctx, "StrongPusher", "player team", 2)
+	var deepTarget = addActor(ctx, "DeepTarget", "enemy team", 1)
+	addActor(ctx, "MiddleA", "enemy team", 2)
+	addActor(ctx, "MiddleB", "enemy team", 3)
+	ctx.effectManager.applyEffect("DeepTarget", { "op": "disrupt_position", "direction": "backward", "amount": 2 }, strongPusher.name)
+	_check(ctx.turnManager.getActorPosition("DeepTarget") == 3, "a two-column shove moves the target two positions, got %d" % ctx.turnManager.getActorPosition("DeepTarget"))
+	_check(ctx.turnManager.getActorPosition("MiddleA") == 1 and ctx.turnManager.getActorPosition("MiddleB") == 2, "the displaced chain fills the vacated span (squeeze), got %d/%d" % [ctx.turnManager.getActorPosition("MiddleA"), ctx.turnManager.getActorPosition("MiddleB")])
+
+	ctx = makeFight()
+	ctx.fake.cylinderManager = FakeClassRegistry.new()
+	ctx.fake.cylinderManager.classesData = { "Bottle Courage Bulldozer": { "name": "Bottle Courage Bulldozer", "positionImmune": true } }
+	var linebacker = addActor(ctx, "Linebacker", "enemy team", 1)
+	linebacker.characterClass = "Bottle Courage Bulldozer"
+	var shover = addActor(ctx, "Shover", "player team", 2)
+	_check(ctx.effectManager.hasPositionImmunity(linebacker), "the Bulldozer class refuses disruption")
+	_check(ctx.effectManager.disruptDestination("Linebacker", shoveBack) == -1, "an immune target has no disruption destination")
+	ctx.effectManager.applyEffect("Linebacker", shoveBack, shover.name)
+	_check(ctx.turnManager.getActorPosition("Linebacker") == 1, "an immune target stays in its column")
+
+	ctx = makeFight()
+	ctx.fake.movesData = { "Lasso Yank": lassoData }
+	var yankingRider = addActor(ctx, "YankingRider", "player team", 2)
+	var guarded = addActor(ctx, "Guarded", "enemy team", 1)
+	var taunter = addActor(ctx, "Taunter", "enemy team", 3)
+	ctx.effectManager.applyEffect("Taunter", { "op": "apply_effect", "effect": "taunt", "positions": [1], "rounds": 2 }, "Taunter")
+	_check(ctx.effectManager.redirectTauntSet("player team", ["Guarded"]) == ["Taunter"], "a shove aimed at a taunted position redirects to the taunter")
+	ctx.resolver.resolveMove("Lasso Yank", yankingRider, taunter)
+	_check(ctx.turnManager.getActorPosition("Guarded") == 1, "the protected fighter keeps its column")
+	_check(ctx.turnManager.getActorPosition("Taunter") == 4, "the taunter takes the shove instead, got %d" % ctx.turnManager.getActorPosition("Taunter"))
+
+	guarded.hp = 0
+	_check(ctx.effectManager.disruptDestination("Guarded", shoveBack) == -1, "a dead target has no disruption destination")
 
 	if failures == 0:
 		print("\nALL CHECKS PASSED")

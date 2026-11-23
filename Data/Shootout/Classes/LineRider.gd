@@ -1,19 +1,17 @@
 extends Node
 
 
-# Line Rider (Docs/Combat.md classes): anti-Sand rider. Poison cleanse and the
-# self piercing buff are executable now (commit 17); the position-disruption
-# design has no move op yet and stays in futureAbilities.
+# Line Rider (Docs/Combat.md classes): anti-Sand rider. Poison cleanse, the
+# self piercing buff and the front-column disruption are all executable.
 var data = {
 	"name": "Line Rider",
 	"magazine": [1, 1, -1, 0],
 	"moves": [
 		"Poison Cleanse",
-		"Sharpened Spurs"
+		"Sharpened Spurs",
+		"Lasso Yank"
 	],
-	"futureAbilities": [
-		"Disrupt first and second position positioning"
-	],
+	"futureAbilities": [],
 	"beltSpace": 2,
 	"defense": { "sand": 1 },
 	"explosiveBase": 0,

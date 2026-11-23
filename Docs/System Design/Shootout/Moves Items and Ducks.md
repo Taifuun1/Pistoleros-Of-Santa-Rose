@@ -29,8 +29,9 @@ This is a design doc: it describes the intended design, and the implementation m
 - `positions.type: "multi"` acts (Doctor's Kit and future multi abilities) resolve as one ordered target set through `Shootout.resolveActTargetSet()`: one Move/item/Cylinder cost, per-target damage/healing/effects, dead/empty sets charge nothing.
 - Belt reductions cannot silently truncate the persistent loadout: an equipment swap that would leave more belt items than the projected `beltSpace` fails with **Belt loadout too large** (`belt_loadout_too_large`), shown next to the Equip action, and mutates nothing. The persistent belt arrays are neither copied into nor consumed from shared inventory by this iteration — they remain a separate, deliberately unexamined item source until belt editing is designed.
 - Effects can heal: `effect: "heal"` (instant) and `heal_over_time` (ticks at the actor's turn start for `turns`) in the effect manager; both are beneficial (never picked by random cleanses).
+- Effects can disrupt positioning (commit 22): the `disrupt_position` op (`direction`, `amount`) shoves a target along the row through the occupancy-aware squeeze movement. Ranges come from the Move's authored `positions` (Line Rider's `Lasso Yank` works from columns 2–3 and targets enemy columns 1–2; the Bulldozer's `Shoulder Charge` works from column 1 and targets columns 2–3), the shove is clamped to columns 1–4, and `positionImmune` classes (the Bulldozer) cannot be displaced.
 - Filtering: `ShootoutTargetingManager.usableMoves()` drops moves unusable from the acting character's current column and (when silenced) everything except Ducks.
-- Tests: `Tests/TestActs.gd` covers loadout caps, item consumption, duck semantics, heal-over-time and the usable-move filter.
+- Tests: `Tests/TestActs.gd` covers loadout caps, item consumption, duck semantics, heal-over-time, the usable-move filter and (since commit 22) positioning disruption through the resolver and turn manager.
 
 ## Design
 

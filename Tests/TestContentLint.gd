@@ -60,7 +60,7 @@ const GENERIC_EVENT_FILE := "res://Data/Events/GenericEvents.gd"
 const SUPPORTED_OUTCOME_KINDS := ["none", "encounter"]
 const REWARD_CALL_TOKENS := ["generateLoot(", ".applyLoot("]
 const TRAIL_GATE_TOKENS := ["canGrantLoot", "onTrail", "trailState", "applyAttrition"]
-const MOVE_EFFECT_OPS := ["apply_effect", "cleanse_effect", "modify_cylinder"]
+const MOVE_EFFECT_OPS := ["apply_effect", "cleanse_effect", "modify_cylinder", "disrupt_position"]
 const RODEO_EFFECT_OPS := ["modify_stat", "move_position", "modify_loot", "set_hit_quality_floor", "cleanse_effect"]
 
 var failures := 0
@@ -384,6 +384,18 @@ func _testMoveGrants() -> void:
 		var errors := _classGrantErrors(entry.data, moves.names)
 		_check(errors.is_empty(), "class '%s' has canonical unique Move grants: %s" % [entry.data.get("name", entry.file), errors])
 
+	print("\n--- Commit 22: every class ability line is executable ---")
+	var disruptionGrants := { "Line Rider": "Lasso Yank", "Bottle Courage Bulldozer": "Shoulder Charge" }
+	for className in disruptionGrants:
+		var classRecord := _recordNamed(classes.entries, className)
+		_check(!classRecord.is_empty(), "class '%s' is authored" % className)
+		if classRecord.is_empty():
+			continue
+		var backlog = classRecord.data.get("futureAbilities", [])
+		_check(backlog is Array and (backlog as Array).is_empty(), "class '%s' has no remaining futureAbilities prose: %s" % [className, backlog])
+		var classMoves = classRecord.data.get("moves", [])
+		_check(classMoves is Array and (classMoves as Array).has(disruptionGrants[className]), "class '%s' grants its disruption Move '%s', got %s" % [className, disruptionGrants[className], classMoves])
+
 	var weaponData = WeaponDataScript.new()
 	for family in weaponData.weaponFamilies:
 		for baseValue in weaponData.weaponFamilies[family]:
@@ -477,6 +489,10 @@ func _testLintHasTeeth() -> void:
 	_check(percentStat.size() == 1, "a percent path is not a flat stat modifier: %s" % [percentStat])
 	var validStat := _effectStatPathErrors({ "op": "apply_effect", "effect": "stat_modifier", "stat": "highTailin", "amount": 2 })
 	_check(validStat.is_empty(), "a supported flat stat path passes: %s" % [validStat])
+
+	var badDisrupt := _disruptPositionErrors({ "op": "disrupt_position", "direction": "sideways", "amount": 0 })
+	_check(badDisrupt.size() == 2, "an unknown disrupt direction and a non-positive amount are rejected: %s" % [badDisrupt])
+	_check(_disruptPositionErrors({ "op": "disrupt_position", "direction": "backward", "amount": 1 }).is_empty(), "a valid disrupt effect passes")
 
 	var knownMoves := { "Sharp Shot": "SharpShot.gd" }
 	var classFixture := { "name": "Broken Class", "moves": ["Sharp Shot", "Missing Move", "Sharp Shot"], "abilities": ["legacy prose"] }
@@ -712,10 +728,27 @@ func _validateEffectList(label: String, effects, allowedOps: Array, effectTypes:
 		_check(allowedOps.has(op), "%s: known effect op '%s'" % [label, op])
 		for statError in _effectStatPathErrors(effect):
 			_check(false, "%s: %s" % [label, statError])
+		for disruptError in _disruptPositionErrors(effect):
+			_check(false, "%s: %s" % [label, disruptError])
 		var effectType := str(effect.get("effect", ""))
 		if effectType == "" or (op == "cleanse_effect" and effectType == "random"):
 			continue
 		_check(effectTypes.has(effectType), "%s: known effect type '%s'" % [label, effectType])
+
+
+## Pure positioning-disruption checker (commit 22): direction and amount are the
+## only knobs, and an unknown direction would silently shove backward.
+func _disruptPositionErrors(effect: Dictionary) -> Array:
+	if str(effect.get("op", "")) != "disrupt_position":
+		return []
+	var errors := []
+	var direction := str(effect.get("direction", "backward"))
+	if !(direction in ["forward", "backward"]):
+		errors.append("disrupt_position direction '%s' must be forward or backward" % direction)
+	var amount = effect.get("amount", 1)
+	if typeof(amount) not in [TYPE_INT, TYPE_FLOAT] or int(amount) <= 0:
+		errors.append("disrupt_position amount must be a positive number")
+	return errors
 
 
 func _knownEffectTypes() -> Array:

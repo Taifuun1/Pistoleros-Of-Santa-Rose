@@ -35,29 +35,65 @@
     "turns": 6,
     "zoneId": "wild_west"
   },
-  "pinesStandoff": {
-    "encounter": "Whiskey Bend Standoff",
-    "encounterPath": "res://Data/Shootout/Encounters/PinesStandoff.gd",
+  "cassidyHillsStandoff": {
+    "encounter": "Cassidy Hills Standoff",
+    "encounterPath": "res://Data/Shootout/Encounters/CassidyHillsStandoff.gd",
     "guardTripped": false,
-    "hits": 15,
+    "hits": 11,
     "kind": "showdown",
     "knockdowns": 3,
     "outcome": "victory",
     "remainingHealth": {
       "Manuel Cárdenas0": {
-        "hp": 7,
+        "hp": 13,
         "maxHp": 13
       },
       "Morrison Branson0": {
-        "hp": 5,
+        "hp": 7,
         "maxHp": 11
       },
       "Walker Langley0": {
-        "hp": 7,
+        "hp": 8,
         "maxHp": 12
       }
     },
-    "rounds": 7,
+    "rounds": 6,
+    "seed": 20261122,
+    "source": "measurement_driver",
+    "teams": [
+      "Walker Langley",
+      "Morrison Branson",
+      "Manuel Cárdenas",
+      "Cassidy Bulldozer",
+      "Cassidy Rider",
+      "Cassidy Whisperer"
+    ],
+    "turns": 30,
+    "zoneId": "cassidy_hills"
+  },
+  "pinesStandoff": {
+    "encounter": "Whiskey Bend Standoff",
+    "encounterPath": "res://Data/Shootout/Encounters/PinesStandoff.gd",
+    "guardTripped": false,
+    "hits": 12,
+    "kind": "showdown",
+    "knockdowns": 3,
+    "outcome": "victory",
+    "remainingHealth": {
+      "Manuel Cárdenas0": {
+        "hp": 9,
+        "maxHp": 13
+      },
+      "Morrison Branson0": {
+        "hp": 11,
+        "maxHp": 11
+      },
+      "Walker Langley0": {
+        "hp": 9,
+        "maxHp": 12
+      }
+    },
+    "rounds": 6,
     "seed": 20261121,
     "source": "measurement_driver",
     "teams": [
@@ -68,7 +104,7 @@
       "Line Rider",
       "Dust Whisperer"
     ],
-    "turns": 35,
+    "turns": 27,
     "zoneId": "kipley_wilds"
   },
   "pinesWaylay": {
@@ -106,5 +142,48 @@
     ],
     "turns": 15,
     "zoneId": "kipley_wilds"
+  },
+  "wyattGarrettShowdown": {
+    "encounter": "The Sheriff's Reckoning",
+    "encounterPath": "res://Data/Shootout/Encounters/WyattGarrettShowdown.gd",
+    "guardTripped": false,
+    "hits": 5,
+    "kind": "showdown",
+    "knockdowns": 0,
+    "outcome": "victory",
+    "remainingHealth": {
+      "Deputy0": {
+        "hp": 9,
+        "maxHp": 9
+      },
+      "Manuel Cárdenas0": {
+        "hp": 13,
+        "maxHp": 13
+      },
+      "Morrison Branson0": {
+        "hp": 11,
+        "maxHp": 11
+      },
+      "Walker Langley0": {
+        "hp": 8,
+        "maxHp": 12
+      },
+      "Wyatt Garrett0": {
+        "hp": 12,
+        "maxHp": 26
+      }
+    },
+    "rounds": 2,
+    "seed": 20261123,
+    "source": "measurement_driver",
+    "teams": [
+      "Walker Langley",
+      "Morrison Branson",
+      "Manuel Cárdenas",
+      "Wyatt Garrett",
+      "Deputy"
+    ],
+    "turns": 9,
+    "zoneId": "wild_west"
   }
 }

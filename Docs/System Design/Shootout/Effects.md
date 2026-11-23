@@ -34,6 +34,7 @@ This is a design doc: it describes the intended design, and the implementation m
 - Damage pipeline hooks (`applyOutgoingModifiers`/`applyIncomingModifiers`) are live: piercing reclaims only the amount actually blocked by defense (decided cap), decrease subtracts flat, active marks add bonus damage and apply their follow-up effects, damage-type marks match the attack's weapon type.
 - Lifecycle wiring in `Shootout.gd`: `onTurnStart` before a turn (bleed kills are checked before the actor acts), `onTurnEnd` in `finishTurn()`, `onRoundEnd`/`onRoundStart` around the turn-order rebuild with a post-poison death sweep; taunt redirect for both sides in the shared target-set pipeline (`resolveActTargetSet()`), including one redirected hit per protected position for multi-target acts.
 - Rodeo ops `apply_effect`, `cleanse_effect` and `modify_cylinder` route into the effect manager (warn-and-skip when it's absent).
+- Positioning disruption (commit 22): the Move effect op `disrupt_position` (`direction`, `amount`) moves its target through the occupancy-aware squeeze movement, clamped to columns 1–4 (a shove past the front or back edge is a no-op), refusing dead targets and classes with `positionImmune` (the Bottle Courage Bulldozer's trait). Because disruption Moves target the opposing side, the shared target-set taunt redirect applies: a shove aimed at a taunted position lands on the taunter. `disruptDestination()` is the single destination calculation used by both the resolver and AI scoring.
 - Move/item `effects` lists are dispatched after instant damage/healing by the action resolver.
 - Tests: `Tests/TestEffects.gd` covers every behavior listed in the testing section below.
 
@@ -133,6 +134,7 @@ Move the reserved `cleanse_effect` op from warn-and-skip to `effectManager.clean
 - Taunt redirects single- and multi-target attacks for each protected position and expires after its Rounds.
 - Silence blocks Abilities but not attacks, items or Ducks.
 - Death of a taunt caster / mark source cleans up their effects.
+- Positioning disruption (commit 22): `disrupt_position` moves the target, refuses row edges/dead/`positionImmune` targets, and the taunt redirect applies to a shove.
 
 ## Implementation order
 
