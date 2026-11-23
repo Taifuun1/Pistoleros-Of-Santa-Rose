@@ -9,7 +9,20 @@
 - `Locations` owns the serializable resume context. `SceneManager` captures it only at safe boundaries and consumes it on Continue.
 - `SaveGame` remains the only disk writer and validates cross-domain narrative state before committing any domain.
 - No active cutscene shot, fade, actor node, pending encounter, combat state or animation state is serialized.
-- This commit adds no quest rewards, Party-level projection, Zones, bosses or new story arcs.
+- The prologue ends before the canonical Bank Robbery quest. No synthetic “next quest” is invented to keep the Journal non-empty.
+
+## 0. Remove the non-canonical follow-up
+
+`road_to_lazysprings` was added during the tutorial commit as a placeholder travel quest. It is not canonical and must be removed rather than extended:
+
+- Delete `Data/Quests/Definitions/RoadToLazysprings.tres`.
+- Remove its `ext_resource` and catalog entry from `Data/Quests/QuestCatalog.tres`.
+- Remove the final `start` quest shot from `Data/Cutscenes/Pistoleros Regroup/LittlehillGrove.gd`; the cutscene still recruits Morrison and completes the tutorial.
+- Update `Tests/TestQuests.gd` to the single-definition production catalog and remove the placeholder's map-marker/completion assertions.
+- Update `Tests/TestQuestTriggers.gd`: remove `NEXT_QUEST_ID`, the follow-up start/entry checks and the extra progression signal; the expected progression is tutorial start + five objective completions.
+- Update any test status/docs that treat the placeholder as a follow-up or bridge. The next canonical quest is Bank Robbery, whose definition does not exist yet, so the post-prologue Journal may legitimately show only the completed tutorial.
+
+Do not add a replacement travel quest. Bank Robbery's own opening scene begins in Lazysprings.
 
 ## 1. Transactional cutscene progress
 
@@ -170,7 +183,7 @@ Flow:
 1. New Game → Finch Pond. Trigger and finish each cutscene, then use the actual exit to the next Location. Assert objective order, recruitment order and committed played flags.
 2. In Littlehill Grove, enter the final cutscene and Overworld exit before the fight. Assert no scene change, no played flag and no transition; the locked exit exposes the `find_morrison` prerequisite through the interaction director.
 3. Activate `LittlehillApproach`, acknowledge a real victory through `presentFightResults()`/continue, and return to Littlehill Grove. Assert `regroup_pistoleros_of_santa_rose` is current.
-4. Finish the final cutscene. Assert the tutorial is completed once, the follow-up starts once, Morrison is present, and the played flag was committed at the end rather than at trigger time.
+4. Finish the final cutscene. Assert the tutorial is completed once, Morrison is present, the played flag was committed at the end rather than at trigger time, and **no** `road_to_lazysprings` or other fabricated follow-up quest starts.
 5. Use the Overworld exit and assert chunk #8#18/tile (27, 60).
 6. At a mid-prologue safe checkpoint, spawn `Tests/PrologueResumeVerify.tscn` in a second Godot process with the test save path and expected Location/objective/roster. The child uses production `continueGame()` and proves the same Location, player position, quest state, recruits and played flags in a fresh process. Delete the test save afterwards.
 
@@ -178,7 +191,8 @@ The verify scene deliberately has no `Test` prefix, so `RunAll` cannot execute i
 
 ### Existing suites to extend
 
-- `TestQuestTriggers`: played flag is absent immediately after `playCutscene()` and present only after the terminating shot; rejected quest/party shots never commit; idempotent replay does not duplicate progress; prerequisite text matches the current objective.
+- `TestQuestTriggers`: played flag is absent immediately after `playCutscene()` and present only after the terminating shot; rejected quest/party shots never commit; idempotent replay does not duplicate progress; prerequisite text matches the current objective; the final cutscene has no follow-up `start` shot and emits only the tutorial completion signal.
+- `TestQuests`: the production catalog contains exactly the canonical tutorial (no `road_to_lazysprings`), and completing the tutorial leaves no fabricated active quest or marker.
 - `TestCutsceneState`: played-flag snapshots and reset preserve committed flags; the in-flight cutscene transaction itself is never serialized.
 - `TestSaveGame`: v3→v4 migration defaults to Overworld, v2→v3 still runs before v4, malformed resume shapes fail, and contradictory played/quest/member payloads return `narrative_inconsistent` with rollback.
 - `TestNewGameReset`: the initial tutorial entry still writes no checkpoint; the first safe completed boundary does.
@@ -187,16 +201,17 @@ The verify scene deliberately has no `Test` prefix, so `RunAll` cannot execute i
 
 ## 7. Implementation order and file map
 
-1. **Narrative transaction + idempotence:** `Globals/Cutscene.gd`, `Cutscenes/Cutscene.gd`, `Globals/Quests.gd`, `Location/Locations/BaseLocation.gd`, `Tests/TestQuestTriggers.gd`, `Tests/TestCutsceneState.gd`.
-2. **Gate feedback:** `Nodes/Exit/Exit.gd`, `Nodes/Interaction/LocationInteractionDirector.gd`, `BaseLocation.gd`, objective-text coverage in `TestQuestTriggers`.
-3. **Resume + migration + narrative audit:** `Globals/Locations.gd`, `Nodes/Scene Manager/SceneManager.gd`, `Globals/SaveGame.gd`, `Tests/TestSaveGame.gd`, `Tests/TestNewGameReset.gd`, `Tests/TestSaveRestart.gd`.
-4. **Production lint:** `Tests/TestContentLint.gd` with pure broken-fixture proof.
-5. **Real scene/restart proof:** `Tests/TestPrologueFlow.{gd,tscn}`, `Tests/PrologueResumeVerify.{gd,tscn}`, then the relevant suites and `RunAll`.
+1. **Remove the non-canonical placeholder:** `Data/Quests/Definitions/RoadToLazysprings.tres`, `Data/Quests/QuestCatalog.tres`, `Data/Cutscenes/Pistoleros Regroup/LittlehillGrove.gd`, `Tests/TestQuests.gd`, `Tests/TestQuestTriggers.gd`.
+2. **Narrative transaction + idempotence:** `Globals/Cutscene.gd`, `Cutscenes/Cutscene.gd`, `Globals/Quests.gd`, `Location/Locations/BaseLocation.gd`, `Tests/TestQuestTriggers.gd`, `Tests/TestCutsceneState.gd`.
+3. **Gate feedback:** `Nodes/Exit/Exit.gd`, `Nodes/Interaction/LocationInteractionDirector.gd`, `BaseLocation.gd`, objective-text coverage in `TestQuestTriggers`.
+4. **Resume + migration + narrative audit:** `Globals/Locations.gd`, `Nodes/Scene Manager/SceneManager.gd`, `Globals/SaveGame.gd`, `Tests/TestSaveGame.gd`, `Tests/TestNewGameReset.gd`, `Tests/TestSaveRestart.gd`.
+5. **Production lint:** `Tests/TestContentLint.gd` with pure broken-fixture proof.
+6. **Real scene/restart proof:** `Tests/TestPrologueFlow.{gd,tscn}`, `Tests/PrologueResumeVerify.{gd,tscn}`, then the relevant suites and `RunAll`.
 
 No `.tscn` layout changes are required for the five prologue Locations. New scripts receive their normal Godot `.uid` files through the editor import pass.
 
 ## Acceptance and non-goals
 
-Commit 24 is complete only when the real prologue flow passes with no out-of-order or duplicate narrative commits, malformed narrative content fails lint, contradictory saves are rejected before mutation, and a safe mid-prologue checkpoint resumes the same Location in a fresh process. New Game and existing Overworld saves retain their current behavior.
+Commit 24 is complete only when the non-canonical follow-up is removed, the real prologue flow passes with no out-of-order or duplicate narrative commits and no fabricated next quest, malformed narrative content fails lint, contradictory saves are rejected before mutation, and a safe mid-prologue checkpoint resumes the same Location in a fresh process. New Game and existing Overworld saves retain their current behavior.
 
-Explicitly out of scope: quest rewards/level projection, `road_to_lazysprings` completion content, canonical recruitment/actor-roster unification, legacy `get_tree().current_scene` migration, new Zones/bosses, mid-cutscene or mid-combat saving, full asset lint for unwired future arcs, and additional backtracking scenes. These remain follow-ups after the state-machine contract is proven.
+Explicitly out of scope: quest rewards/level projection, the canonical main quests themselves (the next is Bank Robbery), canonical recruitment/actor-roster unification, legacy `get_tree().current_scene` migration, new Zones/bosses, mid-cutscene or mid-combat saving, full asset lint for unwired future arcs, and additional backtracking scenes. These remain follow-ups after the state-machine contract is proven.

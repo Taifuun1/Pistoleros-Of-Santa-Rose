@@ -2,19 +2,20 @@
 
 This is the canonical quest sequence and story-reference for Pistoleros of Santa Rose. It is derived from the scene dialogue in `Docs/Dialogue/`; [Story](Story.md) remains the theme/cast/outline reference and supplies the final-scene outline for Train Robbery.
 
-**Implementation status is deliberately separate from canon.** Only `pistoleros_regroup` and the bridge quest `road_to_lazysprings` currently have `Data/Quests/Definitions/*.tres` resources. The five main quests have dialogue and cutscene data under `Data/Cutscenes/`, but their quest definitions, objectives, progression and completion wiring are not implemented yet. The ids suggested below are stable implementation ids for future use, not a claim that those resources exist.
+**Implementation status is deliberately separate from canon.** `pistoleros_regroup` is the only canonical quest currently implemented. The five main quests have dialogue and cutscene data under `Data/Cutscenes/`, but their quest definitions, objectives, progression and completion wiring are not implemented yet. The ids suggested below are stable implementation ids for future use, not a claim that those resources exist.
 
 ## Sequence
 
 | Story position | Quest | Suggested id | Dialogue and cutscene source | Current implementation |
 |---|---|---|---|---|
 | Prologue | **Pistoleros Regroup** | `pistoleros_regroup` | `Docs/Dialogue/Pistoleros Regroup.md`; `Data/Cutscenes/Pistoleros Regroup/` | Playable tutorial |
-| Bridge | **Road to Lazysprings** | `road_to_lazysprings` | The prologue's decision to travel to Lazysprings | One authored travel objective; arrival/completion content pending |
 | Main quest 1 | **Bank Robbery** | `bank_robbery` | `Docs/Dialogue/Bank Robbery.md`; `Data/Cutscenes/Bank Robbery/` | Dialogue/cutscene data only |
 | Main quest 2 | **Jailbreak** | `jailbreak` | `Docs/Dialogue/Jailbreak.md`; `Data/Cutscenes/Jailbreak/` | Dialogue/cutscene data only |
 | Main quest 3 | **Stagecoach** | `stagecoach` | `Docs/Dialogue/Stagecoach.md`; `Data/Cutscenes/Stagecoach/` | Dialogue/cutscene data only |
 | Main quest 4 | **Ghost Town** | `ghost_town` | `Docs/Dialogue/Ghost Town.md`; `Data/Cutscenes/Ghost Town/` | Dialogue/cutscene data only |
 | Main quest 5, finale | **Train Robbery** | `train_robbery` | `Docs/Dialogue/Train Robbery.md`; `Data/Cutscenes/Train Robbery/`; final outline in `Docs/Story.md` | Dialogue/cutscene data only |
+
+The prologue is followed directly by **Bank Robbery**. Its opening saloon scene in Lazysprings establishes the train-robbery goal and the first preparation steps. There is no canonical travel quest between the two.
 
 The intended preparation for the Continental Train robbery is assembled across the whole sequence: money and basic equipment in Bank Robbery, special explosives in Jailbreak, oxen in Stagecoach, and Wells as explosives expert in Ghost Town. Morrison leaves the gang at the end of Ghost Town; Gwyneth returns during Jailbreak; Aiyana survives Jailbreak with a lasting limp.
 
@@ -28,11 +29,7 @@ The intended preparation for the Continental Train robbery is assembled across t
 - At **Blackberry Retreat**, the gang splints Manuel's leg. He explains that Morrison rode toward Littlehill Grove.
 - At **Littlehill Grove**, Morrison is found with his horse, supplies and **one bag of cash**. The gang accepts the limited remaining score and decides to regroup in **Lazysprings**.
 
-**Canonical outcome:** Walker, Gwyneth, Aiyana, Manuel and Morrison are reunited with a small amount of money and supplies. The road to Lazysprings begins.
-
-## Bridge — Road to Lazysprings
-
-This is the travel transition from the prologue into the first saloon scene of Bank Robbery, not a sixth main quest. Its authored objective is to reach **Lazysprings** with what remains of the score. The subsequent saloon discussion establishes the long-term goal of robbing the Continental Crossing Train.
+**Canonical outcome:** Walker, Gwyneth, Aiyana, Manuel and Morrison are reunited with a small amount of money and supplies. Bank Robbery begins with the gang's arrival in Lazysprings.
 
 ## Main quest 1 — Bank Robbery
 
@@ -107,7 +104,7 @@ This is the travel transition from the prologue into the first saloon scene of B
 
 - Treat the dialogue files and `Data/Cutscenes/<Arc>/` as scene content, not automatically executable quest objectives. Future quest definitions must explicitly choose which beats become objectives, Shootouts, travel gates, rewards and party changes.
 - Preserve the five-main-quest ordering and their preparation dependencies. Do not make later preparation items available without the corresponding story state unless an alternate route is deliberately designed.
-- `road_to_lazysprings` remains the bridge between the tutorial and Bank Robbery. Do not count it as a separate main quest or use it to bypass the Bank Robbery saloon setup.
+- The prologue is followed directly by Bank Robbery. Do not introduce a separate travel quest between them; Lazysprings is the opening Location of the first main quest.
 - Wyatt Garrett's appearances are recurring story encounters; the implemented `WyattGarrettShowdown` boss data does not by itself complete any of these quests.
 - `Docs/Dialogue/Other Scenes.md`, `Snippets.md` and `Steam Achievements.md` describe optional scenes, dialogue fragments and achievement ideas. They are not additional main quests and must not be inserted into the main-quest order.
 - When an arc is implemented, add its quest resource and objective tests, then update the implementation column above. Do not mark a quest playable merely because its cutscene scripts exist.
