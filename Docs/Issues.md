@@ -22,6 +22,8 @@ Markdown file for listing issues that pop up.
 - Actors in Shootouts show the base idle animation when they should show based on worn weapon
     - Base idle only when wielding a lasso
     - Rifle idle with both rifle and shotgun
+- Cutscenes load the Location before going to the opening cutscene at the start of the game
+- Cutscenes show the finished cutscene quickly after fading away
 
 ## Fixed
 
