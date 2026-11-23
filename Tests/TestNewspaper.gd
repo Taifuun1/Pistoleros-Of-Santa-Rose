@@ -12,8 +12,8 @@ const EncounterPoolDataScript = preload("res://Data/Shootout/EncounterPoolData.g
 const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
 const MAP_MANIFEST := "res://Data/Overworld/OverworldMapData.tres"
 
-const RAT_ENCOUNTER := "res://Data/Shootout/Encounters/CanyonRats.gd"
-const QUEST_ENCOUNTER := "res://Data/Shootout/Encounters/CanyonRatNest.gd"
+const RAT_ENCOUNTER := "res://Data/Shootout/Encounters/CanyonRaiders.gd"
+const QUEST_ENCOUNTER := "res://Data/Shootout/Encounters/CanyonRaiderCamp.gd"
 
 var failures = 0
 
@@ -118,8 +118,8 @@ func _run() -> void:
 	var fixture = builder.buildReport("wild_west", fixturePools, _resolver(), fixtureCopy)
 	_check(fixture.success and fixture.available, "a pool with public entries reports")
 	_check(fixture.parties.size() == 1, "quest/private entries are excluded from reports")
-	_check(str(fixture.parties[0].encounterId) == "CanyonRats", "the remaining party is the public encounter")
-	_check(fixture.parties[0].mechanics == fixtureCopy.getEncounterTips("wild_west", "CanyonRats"), "the party carries the authored mechanics")
+	_check(str(fixture.parties[0].encounterId) == "CanyonRaiders", "the remaining party is the public encounter")
+	_check(fixture.parties[0].mechanics == fixtureCopy.getEncounterTips("wild_west", "CanyonRaiders"), "the party carries the authored mechanics")
 
 	var duplicatePools = EncounterPoolDataScript.new()
 	duplicatePools.pools["wild_west"] = { "zoneId": "wild_west", "entries": [

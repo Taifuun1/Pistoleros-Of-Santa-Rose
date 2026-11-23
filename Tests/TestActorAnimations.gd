@@ -56,25 +56,18 @@ func _run() -> void:
 		_check(is_equal_approx(player.get_animation("Snap").length, 1.6), "Snap keeps the legacy total length")
 	_check(walker.get_node("AnimationSprite").offset == Vector2(0, -15), "the authored sprite offset is preserved")
 
-	print("\n--- Whole-sheet and small-cell states ---")
-	var rat = service.forActor("Animals", "Squeky rat")
-	_check(rat != null, "Squeky rat resolves through the registry")
-	if rat != null:
-		var ratFrames: SpriteFrames = rat.get_node("AnimationSprite").sprite_frames
-		_check(ratFrames.has_animation("Idle") and ratFrames.get_frame_count("Idle") == 1, "the whole-sheet Idle state is a single full frame")
-		_check(!(ratFrames.get_frame_texture("Idle", 0) is AtlasTexture), "the whole-sheet Idle uses the sheet texture directly")
-		_check(ratFrames.has_animation("Melee") and ratFrames.get_frame_count("Melee") == 5, "the Melee state keeps its frame count")
-		_check(is_equal_approx(ratFrames.get_animation_speed("Melee"), 5.0), "state speed is uniform for the AnimatedSprite2D read")
-
 	print("\n--- Cached frames are shared between instances ---")
 	var walker2 = service.forActor("Named People", "Walker Langley")
 	_check(walker2 != null and walker2.get_node("AnimationSprite").sprite_frames == walker.get_node("AnimationSprite").sprite_frames, "two instances share one SpriteFrames resource")
 
 	print("\n--- Weapon idle selection ---")
 	_check(service.idleForWeapon("WalkerLangley", "revolver") == "Idle Revolver", "the revolver idle comes from idleByWeapon")
+	_check(service.idleForWeapon("WalkerLangley0", "rifle") == "Idle Rifle", "indexed Shootout actor ids resolve weapon idles")
 	_check(service.idleForWeapon("WalkerLangley", "rifle") == "Idle Rifle", "the rifle idle comes from idleByWeapon")
+	_check(service.idleForWeapon("WalkerLangley", "shotgun") == "Idle Rifle", "shotguns use the rifle idle")
+	_check(service.idleForWeapon("WalkerLangley", "lasso") == "Idle", "lassos use the base idle")
 	_check(service.idleForWeapon("WalkerLangley", "melee") == "Idle", "weapons without an authored idle fall back to the default")
-	_check(service.idleForWeapon("SquekyRat", "melee") == "Idle", "unprofiled actors use their default idle")
+	_check(service.idleForWeapon("Pistolero", "melee") == "Idle Revolver", "weapons without an authored idle use the actor's default idle")
 	_check(service.idleForWeapon("UnknownActor", "revolver") == "Idle", "unregistered actors fall back to the default idle")
 
 	print("\n--- Commit 17 registry actors ---")
@@ -111,7 +104,7 @@ func _run() -> void:
 		cardenas.free()
 
 	print("\n--- Unknown actors and the runtime contract ---")
-	_check(service.forActor("Animals", "Squeky rat0") != null, "indexed spawn ids resolve to the un-indexed registry entry")
+	_check(service.forActor("Bandits", "Pistolero0") != null, "indexed spawn ids resolve to the un-indexed registry entry")
 	_check(service.forActor("Named People", "Nobody") == null, "an unregistered actor without a legacy scene resolves to null")
 	_check(walker.has_method("playAnimation") and walker.has_method("initAnimations"), "the built node runs the shared Animations.gd runtime")
 	root.add_child(walker)

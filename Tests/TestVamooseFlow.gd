@@ -15,7 +15,7 @@ const QuestCatalogScript = preload("res://Data/Quests/QuestCatalog.gd")
 const QuestDefinitionScript = preload("res://Data/Quests/QuestDefinition.gd")
 const QuestObjectiveDefinitionScript = preload("res://Data/Quests/QuestObjectiveDefinition.gd")
 
-const CANYON_RATS := "res://Data/Shootout/Encounters/CanyonRats.gd"
+const CANYON_RATS := "res://Data/Shootout/Encounters/CanyonRaiders.gd"
 const PRODUCTION_QUEST_CATALOG := "res://Data/Quests/QuestCatalog.tres"
 
 var failures := 0

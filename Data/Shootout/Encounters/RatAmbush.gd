@@ -7,7 +7,7 @@ var data = {
 	"kind": "dustup",
 	"flavor": "Test",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
-	"lootTable": "Rats",
+	"lootTable": "Bandits",
 	# Per-encounter music override (Docs/System Design/Music player.md):
 	# a MusicPlayer track id. Omit to fall back to the MusicData encounter
 	# registry / zone / default shootout list.

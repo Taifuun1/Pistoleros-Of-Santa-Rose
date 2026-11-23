@@ -17,12 +17,17 @@ Markdown file for listing issues that pop up.
 - Highlight on actors when selecting the target for a Move should be a highlight or an icon
 - Sometimes, the actor that is acting, when zoomed in, is behind the other actors
 - Which Chamber is currently active is not displayed, the line indicator is not shown
-- Remove Squeky Rat Shootout actors and related files
-- Actors in Shootouts show the base idle animation when they should show based on worn weapon
-    - Base idle only when wielding a lasso
-    - Rifle idle with both rifle and shotgun
 
 ## Fixed
+
+- Fixed — Squeky Rat Shootout actors and related files were removed
+    - Deleted the Squeky Rat actor data, assets and registry entry
+    - Replaced the Wild West rat encounters/pool/newspaper/event text with existing Pistolero raiders (`Canyon Raiders`, `Canyon Raider Camp`) and the shared `Bandits` loot table
+    - `TestContentLint`, `TestActorAnimations`, `TestEncounterFlow`, `TestEncounterMetrics`, `TestNewspaper`, `TestVendorUI`, `TestVamooseFlow` and the prologue flow cover the replacement content
+
+- Fixed — Shootout actors used base idle instead of their weapon idle
+    - `ActorAnimationService.idleForWeapon()` now strips indexed spawn suffixes, maps shotgun to the rifle idle, and keeps lasso on the base idle
+    - `TestEncounterFlow` asserts the real rifle bandit starts on `Idle Rifle`; `TestActorAnimations` covers indexed-id, shotgun and lasso resolution
 
 - Fixed — Opening cutscene loaded Finch Pond before starting
     - `SceneManager.startNewGame()` now selects Finch Pond and transitions directly to the `cutscene` scene; the Location is loaded only when the cutscene's `nextLocation` returns there

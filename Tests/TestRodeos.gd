@@ -106,13 +106,13 @@ func _run() -> void:
 	friendlyWalker.position = Vector2(0, 0)
 	var enemyWalker = addActor(manager, "Walker1", "leaders duck", 2, "enemy team")
 	enemyWalker.position = Vector2(100, 0)
-	var squeky = addActor(manager, "Squeky0", null, 1, "enemy team")
-	var rotation = [friendlyWalker, enemyWalker, squeky]
+	var thug = addActor(manager, "Thug0", null, 1, "enemy team")
+	var rotation = [friendlyWalker, enemyWalker, thug]
 	for turn in range(9):
 		var current = rotation[turn % 3]
 		manager.trigger("turn_end", { "actor": current })
 		var popupCount = manager.shootout.popups.size()
-		if current == squeky:
+		if current == thug:
 			_check(popupCount == 0, "a turn end without a Rodeo owner fired %d popup(s)" % popupCount)
 		else:
 			_check(popupCount <= 1, "turn end fired %d popup(s) for one Rodeo owner" % popupCount)

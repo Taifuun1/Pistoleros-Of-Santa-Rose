@@ -46,14 +46,12 @@ const CONTENT_FOLDERS := [
 	"res://Data/Shootout/LootTables",
 	"res://Data/Shootout/Rodeos",
 	"res://Data/Shootout/Classes",
-	"res://Data/Actors/Animals",
 	"res://Data/Actors/Bandits",
 	"res://Data/Actors/Named People",
 ]
 
 ## Enemy/party actor folders, merged wherever actor content is audited.
 const ACTOR_FOLDERS := [
-	"res://Data/Actors/Animals",
 	"res://Data/Actors/Bandits",
 	"res://Data/Actors/Named People",
 ]
@@ -335,7 +333,7 @@ func _testActorAnimationRegistry() -> void:
 	}
 	var broken := _animationRegistryErrors("Broken", brokenEntry, registry)
 	_check(broken.size() == 7, "a broken registry entry trips every rule: %s" % [broken])
-	_check(_animationRegistryErrors("SquekyRat", registry.getActor("SquekyRat"), registry).is_empty(), "a valid registry actor passes")
+	_check(_animationRegistryErrors("Pistolero", registry.getActor("Pistolero"), registry).is_empty(), "a valid registry actor passes")
 
 
 ## Pure per-actor checker so the lint can prove it rejects broken entries.

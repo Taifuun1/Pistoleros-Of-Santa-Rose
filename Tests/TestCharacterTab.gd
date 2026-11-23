@@ -138,8 +138,8 @@ func makeSnapshot() -> Dictionary:
 				},
 			},
 			{
-				"key": "squeky",
-				"actorName": "Squeky Rat",
+				"key": "bandit",
+				"actorName": "Pistolero",
 				"characterClass": "Dust Whisperer",
 				"downed": true,
 				"hp": 0,
@@ -275,16 +275,16 @@ func testContentAndSelection() -> void:
 	check(tab.getFocusTarget() == tab._memberButtons["walker"], "the selected member is the focus target")
 
 	var callsBefore = provider.snapshotCalls
-	tab._onMemberPressed("squeky")
-	check(tab._selectedMemberKey == "squeky" and provider.snapshotCalls == callsBefore, "selection rerenders without another snapshot read")
+	tab._onMemberPressed("bandit")
+	check(tab._selectedMemberKey == "bandit" and provider.snapshotCalls == callsBefore, "selection rerenders without another snapshot read")
 	check(tab.downedText.visible and tab.hpText.get_parsed_text() == "HP 0 / 8", "downed identity updates on selection")
-	check(tab.getFocusTarget() == tab._memberButtons["squeky"], "focus target follows selection")
+	check(tab.getFocusTarget() == tab._memberButtons["bandit"], "focus target follows selection")
 	check(_containsText(tab.conditionRows, "Journey injury") and _containsText(tab.conditionRows, "2 Shootouts left"), "second member conditions render")
 
 	provider.snapshot = makeSnapshot()
 	await refreshTab()
-	check(tab._selectedMemberKey == "squeky", "selection key survives a refresh")
-	check(tab._memberButtons["squeky"].button_pressed, "selection is reflected by the button group")
+	check(tab._selectedMemberKey == "bandit", "selection key survives a refresh")
+	check(tab._memberButtons["bandit"].button_pressed, "selection is reflected by the button group")
 	provider.snapshot = makeSnapshot()
 	provider.snapshot.members.pop_back()
 	await refreshTab()

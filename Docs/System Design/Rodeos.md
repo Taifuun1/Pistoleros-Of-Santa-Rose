@@ -20,7 +20,7 @@ This is a design doc: it describes the intended design, and the implementation m
 
 ## Current state
 
-- The data plumbing already exists: actor data files (`Data/Actors/Named People/WalkerLangley.gd`, `Data/Actors/Animals/SquekyRat.gd`, `Globals/Party.gd`) carry a `"rodeo"` key, and `ActorBase.init()` stores it in `actor.rodeo`. Nothing reads it after that.
+- The data plumbing already exists: actor data files (`Data/Actors/Named People/WalkerLangley.gd`, `Data/Actors/Bandits/Pistolero.gd`, `Globals/Party.gd`) carry a `"rodeo"` key, and `ActorBase.init()` stores it in `actor.rodeo`. Nothing reads it after that.
 - The Shootout (`Shootout/Shootout.gd`) is orchestrated by `RefCounted` helper managers: `ShootoutTurnManager`, `ShootoutTargetingManager`, `ShootoutActionResolver`, `ShootoutAnimationSequencer`, `ShootoutEnemyAI`.
 - Move and Item definitions are data-driven: `Data/Shootout/Moves/*.gd` and `Data/Shootout/Items/*.gd` each expose a `data` Dictionary, loaded at startup by `Globals/Shootout.gd:loadDataFolder()` into `Shootout.movesData` / `Shootout.itemsData`, keyed by `data.name`.
 - Not yet implemented (Rodeos must tolerate their absence): Cylinders/Chambers, Effects/afflictions, per-Round initiative re-roll (turn order is currently created once per pass through `createTurnOrder()`, re-rolled only when `turnOrder` empties), repositioning Moves, and loot.

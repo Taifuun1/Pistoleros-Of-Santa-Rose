@@ -66,8 +66,12 @@ func forActor(actorType: String, actorName: String, options := {}) -> Node:
 ## Weapon-specific idle: the authored `idleByWeapon` entry, else the actor's
 ## default idle. Unregistered actors fall back to `fallback`.
 func idleForWeapon(actorId: String, weaponId: String, fallback := DEFAULT_IDLE) -> String:
-	if registry.hasActor(actorId):
-		return registry.idleForWeapon(actorId, weaponId, fallback)
+	var id := _actorId(actorId)
+	if weaponId == "lasso":
+		return fallback
+	var resolvedWeapon := "rifle" if weaponId == "shotgun" else weaponId
+	if registry.hasActor(id):
+		return registry.idleForWeapon(id, resolvedWeapon, fallback)
 	return fallback
 
 
@@ -278,7 +282,7 @@ func _wireSignals(node: Node2D, sprite: AnimatedSprite2D, player: AnimationPlaye
 		player.animation_finished.connect(node._on_animation_player_animation_finished)
 
 
-## Shootout spawns append index suffixes ("Squeky rat0"); the registry keys on
+## Shootout spawns append index suffixes ("Pistolero0"); the registry keys on
 ## the un-indexed actor id, so trailing digits are stripped for the lookup.
 func _actorId(actorName: String) -> String:
 	var id := str(actorName).capitalize().replace(" ", "")

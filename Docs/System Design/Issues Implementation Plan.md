@@ -70,7 +70,9 @@ Validation: `TestPrologueFlow`, `TestSaveGame`, `TestSaveRestart`, `TestNewGameR
 
 ## Phase 3 — Content and actor cleanup
 
-### C1 — Remove Squeky Rat
+**Status: implemented.** Squeky Rat actor data/assets/registry entries and the rat-only loot table are removed; the Wild West encounters now use the existing Pistolero raider content (`Canyon Raiders`, `Canyon Raider Camp`) with matching pool/newspaper/event copy. Shootout indexed actor ids now resolve weapon-specific idles; shotguns use the rifle idle and lassos use the base idle. Focused suites pass: `TestContentLint`, `TestActorAnimations`, `TestEncounterFlow`, `TestEncounterMetrics`, `TestNewspaper`, `TestVendorUI`, `TestVamooseFlow` and `TestPrologueFlow`.
+
+### C1 — Remove Pistolero
 
 - Remove the actor data, assets, registry entry, encounter/event/pool references and stale fixtures.
 - Run `TestContentLint` plus encounter/pool tests; dangling references must fail lint.

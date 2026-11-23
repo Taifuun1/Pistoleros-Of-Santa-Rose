@@ -51,17 +51,6 @@ var actors = {
 			"Draw Revolver Super Cool": { "sheet": "res://Assets/Characters/Named People/Walker Langley/WalkerLangleyDrawRevolverSuperCool.png", "frames": 30, "step": 0.2 },
 		},
 	},
-	"SquekyRat": {
-		"defaultIdle": "Idle",
-		"states": {
-			"Idle": { "sheet": "res://Assets/Characters/Animals/Squeky Rat/SquekyRatIdle.png", "wholeSheet": true },
-			# Legacy SpriteFrames speed 5fps (commit 19^ history).
-			"Idle Look": { "sheet": "res://Assets/Characters/Animals/Squeky Rat/SquekyRatIdleLook.png", "frameSize": Vector2i(24, 24), "frames": 2, "step": 0.2 },
-			"Melee": { "sheet": "res://Assets/Characters/Animals/Squeky Rat/SquekyRatIdleAttack.png", "frameSize": Vector2i(24, 24), "frames": 5, "step": 0.2 },
-			"Run": { "sheet": "res://Assets/Characters/Animals/Squeky Rat/SquekyRatIdleSkidadle.png", "frameSize": Vector2i(24, 24), "frames": 2, "step": 0.2 },
-			"Walk": { "sheet": "res://Assets/Characters/Animals/Squeky Rat/SquekyRatIdleSkamper.png", "frameSize": Vector2i(24, 24), "frames": 2, "step": 0.2 },
-		},
-	},
 	# Main party (commit 17): the full authored template sets. "Shoot Revolver"/
 	# "Shoot Rifle" feed the sequencer's weapon-to-state mapping; "Throw" and
 	# "Walk" stay available for later consumers.

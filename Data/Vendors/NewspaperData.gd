@@ -12,21 +12,21 @@ const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
 var zones = {
 	"wild_west": {
 		"zoneId": "wild_west",
-		"headline": "Rats Run the Wild West Caches",
-		"editorial": "Travellers out of the Wild West tell the same story: small, fast, and never alone. The vermin have learned where the caches are kept, and they do not wait for dark any more. Keep your hands where you can see them and count the teeth before you count the coin.",
+		"headline": "Raiders Work the Wild West Caches",
+		"editorial": "Travellers out of the Wild West tell the same story: armed crews are stripping the cache lines and moving before the law can answer. They work in numbers, they know the trails, and they do not wait for dark any more. Keep your hands where you can see them and count the guns before you count the coin.",
 		"generalTips": [
-			"Everything in a pack dies easier than the pack does: thin them before you get surrounded.",
-			"Scratches add up. Break line of sight and let your wounds clot.",
-			"Watch the turn order strip; being last in the round is how a scratch becomes a funeral.",
+			"Everything in a gang dies easier than the gang does: thin them before you get surrounded.",
+			"Gunshot wounds add up. Break line of sight and let your wounds clot.",
+			"Watch the turn order strip; being last in the round is how a graze becomes a funeral.",
 		],
 		"encounterTips": {
-			"CanyonRats": [
+			"CanyonRaiders": [
 				"Three of them, and all three close the distance on their own turn.",
-				"Each rat has very little fight in it, so one good hit is usually enough.",
+				"Each raider carries a light revolver, so cover and focus fire end them quickly.",
 			],
-			"CanyonRatNest": [
-				"A full nest means four separate attackers, so expect to be outnumbered early.",
-				"Rats scratch: nothing fancy, no powder, just teeth and numbers.",
+			"CanyonRaiderCamp": [
+				"A full camp means four separate attackers, so expect to be outnumbered early.",
+				"Raiders shoot from every column: break their formation before they surround you.",
 			],
 		},
 	},

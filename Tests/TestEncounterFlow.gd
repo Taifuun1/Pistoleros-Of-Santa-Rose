@@ -19,8 +19,8 @@ const EquipmentDataScript = preload("res://Data/Items/EquipmentData.gd")
 const WeaponDataScript = preload("res://Data/Items/WeaponData.gd")
 const ItemGenerationScript = preload("res://Globals/ItemGeneration.gd")
 
-const CANYON_RATS := "res://Data/Shootout/Encounters/CanyonRats.gd"
-const CANYON_RAT_NEST := "res://Data/Shootout/Encounters/CanyonRatNest.gd"
+const CANYON_RATS := "res://Data/Shootout/Encounters/CanyonRaiders.gd"
+const CANYON_RAT_NEST := "res://Data/Shootout/Encounters/CanyonRaiderCamp.gd"
 const LITTLEHILL_APPROACH := "res://Data/Shootout/Encounters/LittlehillApproach.gd"
 const PINES_PATROL := "res://Data/Shootout/Encounters/PinesPatrol.gd"
 const PINES_WAYLAY := "res://Data/Shootout/Encounters/PinesWaylay.gd"
@@ -72,7 +72,7 @@ func _testRequestValidation() -> void:
 		"encounterPath": CANYON_RATS,
 		"zoneId": "wild_west",
 		"source": "overworld_event",
-		"sourceId": "fight_cache_rats",
+		"sourceId": "fight_cache_raiders",
 		"origin": { "sceneKey": "overworld" },
 		"progression": { "band": "early" },
 		"trailState": Locations.exportState(),
@@ -319,6 +319,10 @@ func _testKipleyWildsRoute() -> void:
 	var shootout = sceneManager.get_current_scene()
 	_check(shootout.encounterName == "Whispering Pines Waylay", "the authored pines encounter initializes instead of the debug fallback")
 	_check(shootout.encounterZoneId == PINES_ZONE and shootout.encounterSeed == 1357, "the Shootout keeps the pines Zone and seed")
+	var rifleGuard = shootout.getActor("Bobtail Guard0")
+	_check(rifleGuard != null and rifleGuard.getAnimations() != null, "the rifle bandit spawns with animations")
+	if rifleGuard != null and rifleGuard.getAnimations() != null:
+		_check(rifleGuard.getAnimations().get_node("AnimationSprite").animation == &"Idle Rifle", "the rifle bandit starts on its weapon-specific idle")
 	_check(shootout.combatRng.seed == 1357, "the request seed drives the combat RNG")
 
 	# Real fight loot through the production generator.
@@ -559,7 +563,7 @@ func _testSceneRouter() -> void:
 		"encounterPath": CANYON_RATS,
 		"zoneId": "wild_west",
 		"source": "overworld_event",
-		"sourceId": "fight_cache_rats",
+		"sourceId": "fight_cache_raiders",
 		"progression": { "band": "early" },
 		"trailState": Locations.exportState(),
 		"seed": 2468,
@@ -574,9 +578,9 @@ func _testSceneRouter() -> void:
 
 	_check(await _awaitSceneKey("shootout"), "the Shootout scene loads")
 	var shootout = sceneManager.get_current_scene()
-	_check(shootout.encounterName == "Canyon Rats", "the selected encounter initializes instead of the debug fallback")
+	_check(shootout.encounterName == "Canyon Raiders", "the selected encounter initializes instead of the debug fallback")
 	_check(shootout.encounterRequest != null and shootout.encounterRequest.encounterPath == CANYON_RATS, "the Shootout consumes the request once")
-	_check(shootout.encounterZoneId == "wild_west" and shootout.encounterSourceId == "fight_cache_rats", "the Shootout keeps request context")
+	_check(shootout.encounterZoneId == "wild_west" and shootout.encounterSourceId == "fight_cache_raiders", "the Shootout keeps request context")
 	_check(shootout.encounterSeed == 2468 and shootout.combatRng.seed == 2468, "the request seed drives the combat RNG")
 	_check(Shootout.pendingRequest == null, "the global pending request is cleared after consumption")
 

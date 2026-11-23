@@ -18,7 +18,7 @@ This is a design doc: it describes the intended design, and the implementation m
 **Implemented** (metadata, typed launcher/return router, deterministic pool selection, win conditions and the shared per-Zone pool data/loader; Location-ambush and quest callers are still pending with those systems):
 
 - Encounter metadata: `name`, `kind` (`dustup`/`showdown`), `flavor`, `background`, `lootTable`, `winCondition` and nested `teams`; the legacy flat format still resolves (`data.get("teams", data)`). `RatAmbush` is the default/debug encounter with full metadata.
-- Shared Zone pools: `Data/Shootout/EncounterPoolData.gd` merges every authored `Data/Shootout/EncounterPools/<zone>.gd` file through `loadProductionPools()`, so one pool serves both the gameplay launcher and the vendor newspaper; `selectEncounter(zoneId, rng)` performs seeded weighted selection. Authored pools: `wild_west` (`CanyonRats`, `CanyonRatNest`), `kipley_wilds` (`PinesPatrol`, `PinesWaylay`, `PinesStandoff` — commit 17, launched through a ForestEvents outcome) and `cassidy_hills` (`CassidyHillsPatrol`, `CassidyHillsWaylay`, `CassidyHillsStandoff` — commit 20, launched through a HillEvents outcome); other Zones still need their own pools and actors.
+- Shared Zone pools: `Data/Shootout/EncounterPoolData.gd` merges every authored `Data/Shootout/EncounterPools/<zone>.gd` file through `loadProductionPools()`, so one pool serves both the gameplay launcher and the vendor newspaper; `selectEncounter(zoneId, rng)` performs seeded weighted selection. Authored pools: `wild_west` (`CanyonRaiders`, `CanyonRaiderCamp`), `kipley_wilds` (`PinesPatrol`, `PinesWaylay`, `PinesStandoff` — commit 17, launched through a ForestEvents outcome) and `cassidy_hills` (`CassidyHillsPatrol`, `CassidyHillsWaylay`, `CassidyHillsStandoff` — commit 20, launched through a HillEvents outcome); other Zones still need their own pools and actors.
 - Launcher: `EncounterRequest` validates the encounter path, canonical Zone, source, origin, progression and Trail snapshot. `SceneManager.launchShootout()` installs one pending request, captures the origin, connects `shootoutEnded` before the scene enters the tree, restores the origin once and clears the context. `Shootout._ready()` consumes the request exactly once; a direct scene run uses the debug `RatAmbush`, while a malformed production request is rejected instead of silently falling back.
 - Win conditions in `ShootoutTurnManager`: `rout` (default), `defeat_actor { actorName }` (ends when the named character dies), `survive_rounds { rounds }` (checked at round rebuilds), and per-actor `hp_below { actorName, fraction | amount, stat?: "hp"|"maxHp", winner? }` (the named base actor crossing the threshold ends the fight; checked after damage resolves). Optional `winner` overrides the default winning side.
 - Flavor names: `Shootout.DUSTUP_FLAVORS`/`SHOWDOWN_FLAVORS`; a missing `flavor` picks one at random by `kind`, and `encounterName`/`flavorName` live on the shootout root ready for the start popup (see [Shootout UI](Shootout%20UI.md)).
@@ -34,15 +34,15 @@ Extend the encounter files with metadata while keeping the actor layout:
 ```gdscript
 # Data/Shootout/Encounters/RatAmbush.gd
 var data = {
-	"name": "Rat Ambush",
+	"name": "Testing Encounter",
 	"kind": "dustup",                  # dustup | showdown
 	"flavor": "Hold-up",               # one of the flavor variations, or picked randomly from kind
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
-	"lootTable": "res://Data/Shootout/LootTables/Rats.gd",   # see Rewards doc
+	"lootTable": "res://Data/Shootout/LootTables/Bandits.gd",   # see Rewards doc
 	"winCondition": { "type": "rout" },                        # rout | defeat_actor | survive_rounds
 	"teams": {
 		"player team": { "Named People": { "Walker Langley": { "positions": [1, 2, 3] } } },
-		"enemy team": { "Animals": { "Squeky rat": { "positions": [1, 2, 3] } } }
+		"enemy team": { "Bandits": { "Pistolero": { "positions": [1, 2, 3] } } }
 	}
 }
 ```
@@ -100,7 +100,7 @@ A boss encounter is a Showdown with: unique enemy actor files (higher stats, uni
 - Every encounter file loads, has valid teams/positions (1-4, max 4 per side, one actor per column per side) and known actor files.
 - Old-format encounters (no metadata) still init with defaults.
 - Win conditions: `defeat_actor` ends the battle on the right death; `survive_rounds` triggers at the right round; `hp_below` triggers when the named actor's HP/MxHP crosses the threshold, never on a side total.
-- `Data/Shootout/SqueekyRat.gd` is removed and nothing references it.
+- `Data/Actors/Animals/SquekyRat.gd` and its assets are removed and nothing references them.
 - Request flow: a validated `EncounterRequest` launches the requested encounter; null in a direct scene run falls back to the debug encounter; invalid requests and duplicate results launch/return nothing. `Tests/TestEncounterFlow.tscn` also covers deterministic pool selection and exact origin return.
 
 ## Implementation order
@@ -108,13 +108,13 @@ A boss encounter is a Showdown with: unique enemy actor files (higher stats, uni
 1. ✅ Encounter metadata + `teams` nesting (backwards compatible).
 2. ✅ Typed `EncounterRequest` launcher + SceneManager launch/return router.
 3. ✅ Win conditions.
-4. Region pools + ambush wiring: the shared Zone pool data and loader are implemented (`EncounterPoolData.loadProductionPools()`, `selectEncounter()`), and Overworld events launch through it — the `wild_west` pool (`CanyonRats`/`CanyonRatNest`), the `kipley_wilds` pool (`PinesPatrol`/`PinesWaylay`/`PinesStandoff`) via a ForestEvents outcome since commit 17, and the `cassidy_hills` pool (`CassidyHillsPatrol`/`CassidyHillsWaylay`/`CassidyHillsStandoff`) via a HillEvents outcome since commit 20. Location-ambush wiring and further Zone pools remain pending with those systems.
-5. ✅ Combat-rule migrations (commit 4): max-HP fight starts with Trail-gated attrition, combined-stack bleed, Moves-only enemy AI with the rat's `Scratch`, per-actor `hp_below`, class-authored Jammed payloads, no on-hit effects on Miss, and Zone-aware loot.
+4. Region pools + ambush wiring: the shared Zone pool data and loader are implemented (`EncounterPoolData.loadProductionPools()`, `selectEncounter()`), and Overworld events launch through it — the `wild_west` pool (`CanyonRaiders`/`CanyonRaiderCamp`), the `kipley_wilds` pool (`PinesPatrol`/`PinesWaylay`/`PinesStandoff`) via a ForestEvents outcome since commit 17, and the `cassidy_hills` pool (`CassidyHillsPatrol`/`CassidyHillsWaylay`/`CassidyHillsStandoff`) via a HillEvents outcome since commit 20. Location-ambush wiring and further Zone pools remain pending with those systems.
+5. ✅ Combat-rule migrations (commit 4): max-HP fight starts with Trail-gated attrition, combined-stack bleed, Moves-only enemy AI with authored attack abilities such as `Scratch`, per-actor `hp_below`, class-authored Jammed payloads, no on-hit effects on Miss, and Zone-aware loot.
 6. ✅ First boss encounter content (commit 21): `WyattGarrettShowdown` with the unique boss actor, `Iron Nerve` Rodeo, `WyattGarrett` priority script, `hp_below` half-HP break-off, own loot table, a committed metrics fixture and the real launch/return route proof.
 
 ## Open Questions
 
-1. ~~Is `Data/Shootout/SqueekyRat.gd`'s grid still used?~~ — **decided**: no; remove the file, keep the assets.
+1. ~~Is the old rat debug encounter still used?~~ — **decided**: keep the explicit debug encounter, but use the shared bandit loot table and Pistolero content; Squeky Rat data/assets are removed.
 2. Do Location ambushes pick one encounter file per fight, or compose enemies from a pool at spawn time?
 - Use predefined encounter files for party compositions
 3. Where do quest Shootout party compositions come from — the encounter file's `player team` block (current format supports it) or always the live `Party.party`?

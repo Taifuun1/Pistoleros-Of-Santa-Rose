@@ -9,7 +9,7 @@ extends Node
 ## disconnected before driving. Run as TestEncounterMetrics.tscn.
 
 const ShootoutScene = preload("res://Shootout/Shootout.tscn")
-const CanyonRatsScript = preload("res://Data/Shootout/Encounters/CanyonRats.gd")
+const CanyonRaidersScript = preload("res://Data/Shootout/Encounters/CanyonRaiders.gd")
 const BASELINE_PATH := "res://Tests/EncounterMetricsBaseline.json"
 const MAX_TURNS := 400
 
@@ -30,42 +30,42 @@ func _check(condition: bool, message: String) -> void:
 
 
 func _run() -> void:
-	var canyonRatsHolder = CanyonRatsScript.new()
-	var canyonRats: Dictionary = canyonRatsHolder.data
-	canyonRatsHolder.free()
+	var canyonRaidersHolder = CanyonRaidersScript.new()
+	var canyonRaiders: Dictionary = canyonRaidersHolder.data
+	canyonRaidersHolder.free()
 	var showdownDuel := {
 		"name": "Metrics Duel", "kind": "showdown", "flavor": "High Noon",
-		"background": str(canyonRats.get("background", "")),
+		"background": str(canyonRaiders.get("background", "")),
 		"winCondition": { "type": "rout" },
 		"teams": {
 			"player team": { "Named People": { "Walker Langley": { "positions": [2] } } },
-			"enemy team": { "Animals": { "Squeky rat": { "positions": [2] } } },
+			"enemy team": { "Bandits": { "Pistolero": { "positions": [2] } } },
 		},
 	}
 
 	print("\n--- Determinism: the same seed replays the same encounter ---")
-	var first := await measureEncounter(canyonRats, 20261117, MAX_TURNS, "wild_west")
-	var replay := await measureEncounter(canyonRats, 20261117, MAX_TURNS, "wild_west")
-	_check(not bool(first.get("guardTripped", true)), "CanyonRats terminates inside the turn budget (%s turns, %s rounds)" % [str(first.get("turns")), str(first.get("rounds"))])
+	var first := await measureEncounter(canyonRaiders, 20261117, MAX_TURNS, "wild_west")
+	var replay := await measureEncounter(canyonRaiders, 20261117, MAX_TURNS, "wild_west")
+	_check(not bool(first.get("guardTripped", true)), "CanyonRaiders terminates inside the turn budget (%s turns, %s rounds)" % [str(first.get("turns")), str(first.get("rounds"))])
 	_check(str(first.get("outcome", "")) in ["victory", "vamoose"], "the fight reports a real outcome, got '%s'" % str(first.get("outcome")))
 	_check(first == replay, "the same seed and request replay identical metrics")
 
 	print("\n--- Baseline fixture: stored metrics stay reproducible ---")
 	var baseline := _readBaseline()
-	var baselineRun: Dictionary = baseline.get("canyonRats", {})
+	var baselineRun: Dictionary = baseline.get("canyonRaiders", {})
 	if baselineRun.is_empty():
 		# First run on a fresh checkout: record the fixture from the verified
 		# replay above rather than asserting a handpicked outcome.
 		baselineRun = first.duplicate(true)
-		baseline["canyonRats"] = baselineRun
+		baseline["canyonRaiders"] = baselineRun
 		var file := FileAccess.open(BASELINE_PATH, FileAccess.WRITE)
 		if file != null:
 			file.store_string(JSON.stringify(baseline, "  "))
 			file.close()
 		print("NOTE: recorded a new metric baseline from seed %s" % str(baselineRun.get("seed", "?")))
 	_check(not baselineRun.is_empty(), "the machine-readable baseline exists")
-	_check(str(baselineRun.get("encounter", "")) == "Canyon Rats" and int(baselineRun.get("seed", -1)) >= 0, "the baseline records real source data")
-	var measured := await measureEncounter(canyonRats, int(baselineRun.get("seed", 20261117)), MAX_TURNS, "wild_west")
+	_check(str(baselineRun.get("encounter", "")) == "Canyon Raiders" and int(baselineRun.get("seed", -1)) >= 0, "the baseline records real source data")
+	var measured := await measureEncounter(canyonRaiders, int(baselineRun.get("seed", 20261117)), MAX_TURNS, "wild_west")
 	_check(measured == baselineRun, "the baseline replays exactly")
 
 	print("\n--- Commit 17 fixture: the new classes field real loadouts ---")
@@ -200,19 +200,19 @@ func _run() -> void:
 	print("\n--- Batch with a max-turn guard ---")
 	var batch := []
 	for seedValue in [11, 12, 13]:
-		batch.append(await measureEncounter(canyonRats, seedValue, MAX_TURNS, "wild_west"))
+		batch.append(await measureEncounter(canyonRaiders, seedValue, MAX_TURNS, "wild_west"))
 	_check(batch.size() == 3 and not batch.any(func(entry): return bool(entry.get("guardTripped", true))), "every batched fight terminates on its own")
-	var guarded := await measureEncounter(canyonRats, 11, 1, "wild_west")
+	var guarded := await measureEncounter(canyonRaiders, 11, 1, "wild_west")
 	_check(int(guarded.get("turns", 0)) == 1 and bool(guarded.get("guardTripped", false)), "the explicit max-turn guard terminates the driver")
 
 	print("\n--- Metrics carry real source data ---")
 	for entry in batch:
-		_check(str(entry.get("encounterPath", "")).ends_with("CanyonRats.gd") and str(entry.get("zoneId", "")) == "wild_west", "each metric row records its request path and Zone")
+		_check(str(entry.get("encounterPath", "")).ends_with("CanyonRaiders.gd") and str(entry.get("zoneId", "")) == "wild_west", "each metric row records its request path and Zone")
 		_check(int(entry.get("hits", -1)) >= 0 and int(entry.get("knockdowns", -1)) >= 0, "each metric row records combat counters")
 		_check(not (entry.get("remainingHealth", {}) as Dictionary).is_empty(), "each metric row records remaining health")
 
 	print("\n--- Profiles measurably differ (commit 13) ---")
-	var dustupChoices := await sampleChoices(canyonRats, 6)
+	var dustupChoices := await sampleChoices(canyonRaiders, 6)
 	var showdownChoices := await sampleChoices(showdownDuel, 6)
 	_check(int(showdownChoices.get("total", 0)) > 0 and showdownChoices.size() == 2, "the Showdown profile always takes one deterministic best act, got %s" % [showdownChoices])
 	_check(int(dustupChoices.get("total", 0)) > 0 and dustupChoices.size() > 2, "the wide Dust-up profile spreads its candidates, got %s" % [dustupChoices])
@@ -225,7 +225,7 @@ func _run() -> void:
 
 
 ## Drives one full fight with the production turn sequence, minus presentation.
-func measureEncounter(encounterData: Dictionary, seedValue: int, maxTurns: int, zoneId: String, encounterPath := "res://Data/Shootout/Encounters/CanyonRats.gd") -> Dictionary:
+func measureEncounter(encounterData: Dictionary, seedValue: int, maxTurns: int, zoneId: String, encounterPath := "res://Data/Shootout/Encounters/CanyonRaiders.gd") -> Dictionary:
 	var shootout = ShootoutScene.instantiate()
 	shootout.autoInit = false
 	add_child(shootout)

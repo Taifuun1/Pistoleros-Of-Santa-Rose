@@ -6,17 +6,17 @@ extends Node
 # through the shared Wild West encounter pool and SceneManager launcher.
 var events = {
 	"Canyon Cache Raiders": {
-		"text": "Three rats are dragging supplies out of a trail cache. They freeze when they see you, teeth bared over the stolen stores.",
-		"image_type": "animal",
+		"text": "Three armed raiders are dragging supplies out of a trail cache. They freeze when they see you, hands dropping toward their irons.",
+		"image_type": "encounter",
 		"choices": [
 			{
-				"label": "Draw on the pack",
-				"result": "fight_cache_rats",
+				"label": "Draw on the raiders",
+				"result": "fight_cache_raiders",
 				"outcome": { "kind": "encounter", "poolZone": "wild_west" }
 			},
 			{
 				"label": "Let them scatter",
-				"result": "leave_cache_rats",
+				"result": "leave_cache_raiders",
 				"outcome": { "kind": "none" }
 			}
 		]

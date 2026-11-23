@@ -1,19 +1,15 @@
 {
-  "canyonRats": {
-    "encounter": "Canyon Rats",
-    "encounterPath": "res://Data/Shootout/Encounters/CanyonRats.gd",
+  "canyonRaiders": {
+    "encounter": "Canyon Raiders",
+    "encounterPath": "res://Data/Shootout/Encounters/CanyonRaiders.gd",
     "guardTripped": false,
-    "hits": 6,
+    "hits": 8,
     "kind": "dustup",
-    "knockdowns": 3,
+    "knockdowns": 4,
     "outcome": "victory",
     "remainingHealth": {
-      "Walker Langley0": {
-        "hp": 8,
-        "maxHp": 12
-      },
       "Walker Langley1": {
-        "hp": 10,
+        "hp": 12,
         "maxHp": 12
       },
       "Walker Langley2": {
@@ -21,18 +17,18 @@
         "maxHp": 12
       }
     },
-    "rounds": 1,
+    "rounds": 3,
     "seed": 20261117,
     "source": "measurement_driver",
     "teams": [
       "Walker Langley",
       "Walker Langley",
       "Walker Langley",
-      "Squeky rat",
-      "Squeky rat",
-      "Squeky rat"
+      "Pistolero",
+      "Pistolero",
+      "Pistolero"
     ],
-    "turns": 6,
+    "turns": 10,
     "zoneId": "wild_west"
   },
   "cassidyHillsStandoff": {

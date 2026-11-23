@@ -19,8 +19,8 @@ var data = {
 			}
 		},
 		"enemy team": {
-			"Animals": {
-				"Squeky rat": {
+			"Bandits": {
+				"Pistolero": {
 					"positions": [1, 2]
 				}
 			}

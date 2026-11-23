@@ -34,7 +34,7 @@ This is a design doc: it describes the intended design, and the implementation m
 Magazines live on the data sources that already define a character:
 
 ```gdscript
-# Data/Actors/Animals/SquekyRat.gd — character Magazine
+# Data/Actors/Bandits/Pistolero.gd — character Magazine
 "magazine": [1, 0, 2],
 
 # Data/Actors/** class data (new, see below) — class Magazine

@@ -559,7 +559,7 @@ Implement as five reviewable patches in this order. Keep `InventoryTab` in its i
 1. Create `Data/Items/ItemCatalog.gd` with the approved Paregoric definition and `validate()` errors for every malformed field.
 2. Add stable `id` fields to all entries in `WeaponData.weaponFamilies`, `EquipmentData.genericBases`, and zone equipment. Use snake_case ids and test uniqueness within each generated base pool.
 3. Update `ItemGeneration.generateWeapon()`, `generateEquipment()`, and `generateLegendary()` to emit `definitionId` and `quantity = 1` without changing rarity, affix, sprite, or RNG order.
-4. Change loot-table consumable/resource entries to `definitionId`; normalize generated stackables with quantity and catalog display data. Update `Data/Shootout/LootTables/Rats.gd` to `definitionId: "paregoric"`.
+4. Change loot-table consumable/resource entries to `definitionId`; normalize generated stackables with quantity and catalog display data. Update `Data/Shootout/LootTables/Bandits.gd` to `definitionId: "paregoric"`.
 5. Extend `Tests/TestItemGeneration.gd` and `Tests/TestLoot.gd` for stable ids, quantities, unchanged affix preservation, unknown resource rejection, and valid production combat ids.
 
 **Gate:** run each suite separately: `RunAll.gd -- ItemGeneration`, then `RunAll.gd -- Loot`.

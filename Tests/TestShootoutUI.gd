@@ -33,12 +33,12 @@ func _run() -> void:
 	print("\n--- Turn order strip ---")
 	var strip = TurnOrderStripScript.new()
 	root.add_child(strip)
-	strip.setTurnOrder(["Walker Langley0", "Squeky rat0", "Squeky rat1"])
+	strip.setTurnOrder(["Walker Langley0", "Pistolero0", "Pistolero1"])
 	_check(strip.get_child_count() == 3, "one portrait per actor, got %d" % strip.get_child_count())
 	_check(strip.get_child(0).texture == WalkerLangleyIcon, "actor portraits use the character icon from Assets/Icons")
 	_check(strip.get_child(1).texture == PlaceholderIcon, "actors without portrait art use the placeholder icon")
 	_check(strip.get_child(0).modulate.a > strip.get_child(1).modulate.a, "the current actor is highlighted")
-	strip.setTurnOrder(["Squeky rat0"])
+	strip.setTurnOrder(["Pistolero0"])
 	_check(strip.get_child_count() == 1, "strip rebuilds per round order")
 
 	print("\n--- Usability reasons for greyed-out acts ---")
@@ -68,7 +68,7 @@ func _run() -> void:
 	var ui = load("res://Shootout/UI/ShootoutUI.tscn").instantiate()
 	root.add_child(ui)
 	var turnOrder = ui.get_node("MarginContainer/VBoxContainer/MarginContainer/PanelContainer/Turn Order")
-	ui.setTurnOrder(["Walker Langley0", "Squeky rat0", "Squeky rat1"])
+	ui.setTurnOrder(["Walker Langley0", "Pistolero0", "Pistolero1"])
 	_check(turnOrder.get_child_count() == 3, "turn order renders into the scene's Turn Order container, got %d" % turnOrder.get_child_count())
 	_check(turnOrder.get_child(0).texture == WalkerLangleyIcon, "the Turn Order container shows the actor icons")
 	_check(turnOrder.get_child(0).modulate.a > turnOrder.get_child(1).modulate.a, "the current actor is highlighted in the Turn Order container")
@@ -78,7 +78,7 @@ func _run() -> void:
 	_check(ui.get_node("Tooltip").visible, "hovering a portrait shows the shared Tooltip node")
 	turnOrder.get_child(0).mouse_exited.emit()
 	_check(!ui.get_node("Tooltip").visible, "leaving the portrait hides the shared Tooltip node")
-	ui.setTurnOrder(["Squeky rat0"])
+	ui.setTurnOrder(["Pistolero0"])
 	_check(turnOrder.get_child_count() == 1, "Turn Order container rebuilds per round order")
 	var playerContent = ui.get_node("MarginContainer/VBoxContainer/GridContainer/PanelContainer/MarginContainer/VBoxContainer/VBoxContainer")
 	var playerMagazine = playerContent.get_node("HBoxContainer2/MagazineContainer/Magazine")
@@ -249,13 +249,13 @@ func _run() -> void:
 	var hoveredPanel = ui.get_node(ui.STATS_PANEL_PATHS[1])
 	await process_frame
 	var idlePanelHeight = hoveredPanel.size.y
-	ui.setHoveredActorStats({ "Name": "Squeky rat0", "HP": 9, "Rodeo": "-", "Effects": [], "Cylinder": [3], "ChamberIndex": 0 }, hoverStats)
+	ui.setHoveredActorStats({ "Name": "Pistolero0", "HP": 9, "Rodeo": "-", "Effects": [], "Cylinder": [3], "ChamberIndex": 0 }, hoverStats)
 	await process_frame
 	await process_frame
 	_check(hoveredPanel.size.y == idlePanelHeight,
 		"the stats row keeps its height when the panel gets its first real content (%s -> %s)" % [idlePanelHeight, hoveredPanel.size.y])
 	var damagedHeight = hoverContent.get_combined_minimum_size().y
-	ui.setHoveredActorStats({ "Name": "Squeky rat1", "HP": 12, "Rodeo": "-", "Effects": [], "Cylinder": [3], "ChamberIndex": 0 }, hoverStats)
+	ui.setHoveredActorStats({ "Name": "Pistolero1", "HP": 12, "Rodeo": "-", "Effects": [], "Cylinder": [3], "ChamberIndex": 0 }, hoverStats)
 	await process_frame
 	await process_frame
 	_check(hoverContent.get_combined_minimum_size().y <= hoverContent.size.y,

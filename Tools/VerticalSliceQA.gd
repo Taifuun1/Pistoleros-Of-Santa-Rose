@@ -7,14 +7,14 @@ extends Node
 ##
 ## F8: print authoritative state
 ## Ctrl+Shift+E: force the authored Canyon event
-## Ctrl+Shift+G: debug-launch CanyonRats through the real SceneManager
+## Ctrl+Shift+G: debug-launch CanyonRaiders through the real SceneManager
 ## Ctrl+Shift+T: start a Trail from a Town
 ## Ctrl+Shift+I: fill carried inventory to capacity
 ## Ctrl+Shift+Backspace: drop all carried stacks and clear belt reservations
 ## Ctrl+Shift+M: return to the main menu without restarting the process
 
 const CANYON_EVENT := "Canyon Cache Raiders"
-const CANYON_RATS := "res://Data/Shootout/Encounters/CanyonRats.gd"
+const CANYON_RATS := "res://Data/Shootout/Encounters/CanyonRaiders.gd"
 
 
 func _ready() -> void:

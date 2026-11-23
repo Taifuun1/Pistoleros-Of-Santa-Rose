@@ -21,7 +21,7 @@ This is a design doc: it describes the intended design, and the implementation m
 - Victory-only generation in `Shootout.generateLootForFight()`: skipped for losses, flights and quest fights (`encounterData.loot: false` for shootouts that pay at quest end — decided); the result lands in the `shootoutEnded` results payload as `loot` and is applied through `Party.applyLoot()` (money to the pouch, capacity-aware items to `inventory`). `applyFightResults()` returns the loot application as `lootResult`; the end screen shows accepted and overflow items, and `shootoutEnded` waits for its Continue/Leave overflow acknowledgment.
 - Overflow is never silent: the scene-owned `Shootout/UI/ShootoutEndScreen.tscn` renders **Inventory full - left behind** rows from `lootResult.overflow` and its button reads **Leave overflow & continue** (plain **Continue** when nothing overflowed). Nothing applies, and no transition runs, until that acknowledgment. Deterministic acquisition order decides what fit; there is no loot-selection miniscreen yet (decided for the first iteration).
 - Average loot scales with quest progression via `band` on the table: band selection when picking encounters is the [Encounters](Encounters.md) pool's concern (pending); `generateLoot` itself is band-agnostic.
-- `RatAmbush` points at the `Rats` table; `Shootout.lootTablesData` loads the folder.
+- `RatAmbush` points at the `Bandits` table; `Shootout.lootTablesData` loads the folder.
 - Tests: `Tests/TestLoot.gd` validates every table file, catalog definition/id references, resource quantities, rejection of unknown stackables, modifier composition, money ranges, weight distribution, rarity pools and empty-table behavior.
 
 ## Design
@@ -31,9 +31,9 @@ This is a design doc: it describes the intended design, and the implementation m
 Data-driven, same convention as the rest of `Data/Shootout`:
 
 ```gdscript
-# Data/Shootout/LootTables/Rats.gd
+# Data/Shootout/LootTables/Bandits.gd
 var data = {
-	"name": "Rats",
+	"name": "Bandits",
 	"money": { "min": 2, "max": 6, "chance": 0.8 },
 	"rolls": 1,                        # item rolls per fight
 	"entries": [
