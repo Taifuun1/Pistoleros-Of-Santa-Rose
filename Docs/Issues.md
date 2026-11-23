@@ -11,7 +11,7 @@ Markdown file for listing issues that pop up.
 ## Fixed
 
 - Fixed — Shootout UI phase 4 feedback pass
-    - Move/Flee now sit at the right edge behind a spacer, and the Attack/Item act icons are cleared whenever an enemy turn starts or the battle ends (`75fc475`)
+    - Move/Flee now sit at the right edge behind a spacer, and the Attack/Item act icons including their static `Moves.png`/`BeltIcon.png` headers are cleared whenever an enemy turn starts or the battle ends (`75fc475`, header fix `8a08b7d`)
     - Journal/Character party selector buttons are 24×24 with compact themed margins, so the portrait no longer sits in a taller button (`28dea07`)
     - Turn-order portraits resolve the real actor name in the tooltip and forward hover to the field actor's outline/stat panel (`e3eeab5`)
     - Clicking a field actor while the Move picker is open repositions to that actor's column; target feedback uses a distinct `Highlight` marker drawn behind the fighter plus the warm tint, separate from hover and the armed-act icon tint (`c900c70`, depth fix `8a08b7d`)

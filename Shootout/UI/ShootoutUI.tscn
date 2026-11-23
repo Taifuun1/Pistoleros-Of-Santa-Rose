@@ -159,11 +159,12 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_3s1hn")
 layout_mode = 2
 texture = ExtResource("18_uoiiw")
 
-[node name="PanelContainer6" type="PanelContainer" parent="MarginContainer/VBoxContainer/GridContainer/PanelContainer/MarginContainer/VBoxContainer/Acts" unique_id=1675274788]
+[node name="MovesHeader" type="PanelContainer" parent="MarginContainer/VBoxContainer/GridContainer/PanelContainer/MarginContainer/VBoxContainer/Acts" unique_id=1675274788]
+visible = false
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_yf5fn")
 
-[node name="TextureRect2" type="TextureRect" parent="MarginContainer/VBoxContainer/GridContainer/PanelContainer/MarginContainer/VBoxContainer/Acts/PanelContainer6" unique_id=779842888]
+[node name="TextureRect2" type="TextureRect" parent="MarginContainer/VBoxContainer/GridContainer/PanelContainer/MarginContainer/VBoxContainer/Acts/MovesHeader" unique_id=779842888]
 layout_mode = 2
 texture = ExtResource("5_d8xx0")
 
@@ -171,11 +172,12 @@ texture = ExtResource("5_d8xx0")
 layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="PanelContainer7" type="PanelContainer" parent="MarginContainer/VBoxContainer/GridContainer/PanelContainer/MarginContainer/VBoxContainer/Acts" unique_id=396288265]
+[node name="ItemsHeader" type="PanelContainer" parent="MarginContainer/VBoxContainer/GridContainer/PanelContainer/MarginContainer/VBoxContainer/Acts" unique_id=396288265]
+visible = false
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_60wve")
 
-[node name="TextureRect2" type="TextureRect" parent="MarginContainer/VBoxContainer/GridContainer/PanelContainer/MarginContainer/VBoxContainer/Acts/PanelContainer7" unique_id=444982822]
+[node name="TextureRect2" type="TextureRect" parent="MarginContainer/VBoxContainer/GridContainer/PanelContainer/MarginContainer/VBoxContainer/Acts/ItemsHeader" unique_id=444982822]
 layout_mode = 2
 texture = ExtResource("9_p0scf")
 

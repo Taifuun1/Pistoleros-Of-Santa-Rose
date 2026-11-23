@@ -20,6 +20,8 @@ const TURN_ORDER_PATH = "MarginContainer/VBoxContainer/MarginContainer/PanelCont
 ## The Acts row of the player panel holds the acting character's act icons:
 ## moves/reposition choices after the Moves icon, belt items after the Belt icon.
 const ACTS_PATH = "MarginContainer/VBoxContainer/GridContainer/PanelContainer/MarginContainer/VBoxContainer/Acts"
+const ACTS_MOVES_HEADER = "MovesHeader"
+const ACTS_ITEMS_HEADER = "ItemsHeader"
 
 ## The two stats panels of the HUD (player + hovered actor). Their content must
 ## never be taller than the panel: a panel that is even a pixel short makes the
@@ -251,7 +253,12 @@ func actTooltip(actName: String, actType: String, info: Dictionary) -> String:
 func setPlayerCharacterActs(acts: Array, actType: String, usability := {}) -> void:
 	var actNode = load("res://Shootout/UI/ShootoutAct.tscn")
 	var containerName = "Items" if actType == Shootout.ACT_TYPE_ITEMS else "Moves"
-	var row = get_node(ACTS_PATH).get_node(containerName)
+	var headerName = ACTS_ITEMS_HEADER if actType == Shootout.ACT_TYPE_ITEMS else ACTS_MOVES_HEADER
+	var actsRow = get_node(ACTS_PATH)
+	var header = actsRow.get_node_or_null(headerName)
+	if header != null:
+		header.visible = !acts.is_empty()
+	var row = actsRow.get_node(containerName)
 	for actButton in row.get_children():
 		# Detach immediately so the group rebuilds within the same frame.
 		actButton.queue_free()
@@ -297,6 +304,10 @@ func hideActsPanel() -> void:
 	actOpen = null
 	selectedActName = ""
 	var actsRow = get_node(ACTS_PATH)
+	for headerName in [ACTS_MOVES_HEADER, ACTS_ITEMS_HEADER]:
+		var header = actsRow.get_node_or_null(headerName)
+		if header != null:
+			header.visible = false
 	for containerName in ["Moves", "Items"]:
 		var row = actsRow.get_node_or_null(containerName)
 		if row == null:
