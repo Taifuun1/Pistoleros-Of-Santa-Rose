@@ -24,6 +24,9 @@ Markdown file for listing issues that pop up.
     - Rifle idle with both rifle and shotgun
 - Cutscenes load the Location before going to the opening cutscene at the start of the game
 - Cutscenes show the finished cutscene quickly after fading away
+- Tutorial exits and cutscenes can stay inert without explaining their prerequisite; the linear Location chain also has no backtracking route
+- Quitting during the prologue resumes the last Overworld checkpoint because Location-interior progress is not saved
+- Saves from before the tutorial story gates can retain a consumed ending with the tutorial still active; start a New Game for those saves
 
 ## Fixed
 
