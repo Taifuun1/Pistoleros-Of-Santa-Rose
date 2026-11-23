@@ -1,105 +1,44 @@
 
 # Features
 
-Markdown file for listing first-iteration features.
+Forward-looking first-iteration backlog. Implemented systems and features with a dedicated design doc are indexed at the bottom instead of being duplicated here.
 
-## Features
+## Open features
 
-- Rework Overworld spawns to be dynamic
-    - Spawns are not static, but instead based on Zone
-    - Different parties can spawn, animals, people etc.
-    - Groups of multiple actors can spawn
-    - Different spawns have different spawn rates
-    - Spawns are only visual flavour, they don't interact with the player
-- Locations and Towns in the Overworld don't have an icon to indicate where they are
-    - When approaching a Location, an icon should fade in above the Overworld Location tile as the player gets closer
-- Journal
-    - Houses all information, quests, map, character stats, inventory and equipment, settings
-    - Tabs for each category
-    - Each category is a separate feature
-        - Overworld map
-            - Shows the Overworld map with the current player location
-            - Shows points of interest, which are Locations
-            - Shows current quest targets, which are always key points on the map
-            - Explore viability of generating map from chunk data, instead of separately drawing a sprite
-            - Sprites
-                - Map sprite?
-                - Location icons
-                - Player icon
-                - Current quest icon
-        - Quests
-            - Show current and completed quests
-            - Show progress of current quest, with info on what has happened and what to do next
-            - Sprites
-                - Quest icon
-                - Current quest icon
-                - Active and completed quests icon
-        - Character stats
-            - Show all relevant character stats
-            - Sprites
-                - Character icon
-                - Character model if there is space
-                - Icons for stats
-        - Inventory and equipment
-            - Show inventory and look at and manage characters equipments
-            - Drop items
-            - Inventory space
-                - Similar to Darkest Dungeon, a maximum amount of items can be carried
-                - Some items stack, some are unstackable
-                - Loot, supplies, and equipment all share the same inventory
-                - Goal is to make the player make decisions on what items to carry and what to leave
-            - Equipment management
-                - Each character must be able to be selected and their equipment managed
-                - Character and equipment stats need to displayed
-                - Each equipment can only go to a single slot, so likely one-click equipment switch is best
-        - Settings
-            - Sound and video settings
-            - Game settings
-            - Save management
-            - What other settings are needed?
-- Location vendors
-    - Vendors are separate rooms/areas that can be entered from a location
-    - The vendor is a character that can be interacted with, which opens the vendor menu
-    - Vendors and buildings that can be entered need a floating icon
-    - General store
-        - Buy supplies for the next trip
-            - Consumables like explosives and potions
-            - One time boosts like magazines or cigar packs
-            - Maps that show secret items and Locations on the Overworld map
-        - Buy with money earned from the trail
-    - Gun store
-        - A selection of randomly rolled weapons
-        - Buy with money earned from the trail
-        - Sell weapons found on the trail
-        - Resets when leaving for the trail
-    - Equipment store
-        - A selection of randomly rolled equipment
-        - Buy with money earned from the trail
-        - Sell equipment found on the trail
-        - Resets when leaving for the trail
-    - Bank
-        - Store equipment from inventory for later use
-        - No resource cost to use
-    - Newspaper office
-        - Find info on enemy parties in the current Zone, and tips for Shootouts
-        - No resource cost to use
-- Generated Location map rework and iteration
-    - Larger chunk areas
-    - Fix apple pie pathfinding test not supposed to be there
-    - Placement bug where chunk is changed and the player is instantly thrown to the next chunk?
-    - Fix camera not clamping to chunk borders
-    - Change leaving the Location to an interactable
-    - Add minigames for herb picking
-    - Add flavour and variety to chunks
-        - Use bushes or empty tiles instead of just trees
-        - Add more flowers
-        - Add dynamic animal spawning
-        - Record the chunk vegetation to memory
-    - Make the tight paths more visible, wider, and generally more passable
-    - Map and map discovery as new chunks are explored
-        - Map can be abstract dots that connect to each other
-- On the Trail
-    - A run, called Trail, begins when the player begins it in a Town
-    - Being On the Trail means all mechanics, like MxHP attrition, are enabled
-    - Being Off the Trail means no attrition mechanics, Location access for non-town location, or loot from any source
-    - Player can still move on the Overworld between Towns and advance Quests
+### Overworld
+- Locations and Towns have no proximity icon in the Overworld
+    - As the player approaches a Location or Town, fade in an icon above its Overworld tile
+
+### Supplies
+- The party uses supplies while On the Trail
+- Supplies must be bought before leaving for the Trail
+- Supplies have two categories: party supplies and Shootout supplies
+    - Party supplies are the long-term attrition of the party
+        - Indicated by three bars, one per supply type
+        - Used semi-randomly and automatically when triggered
+        - Events, Shootouts and travel can trigger usage, including inside Locations
+        - The player can camp manually
+        - Camping can consume multiple supplies at once for extra benefits, such as cooking meals
+
+### Tutorial
+- Extend the playable Pistoleros Regroup prologue with a scripted teaching Shootout covering Moves, targeting, status effects and turn order
+- Add first-time Town onboarding for shops, Trail departure, supplies and inventory management
+- Add a camping tutorial once supplies and camping are implemented
+
+### Generated Location polish
+- Larger chunk areas
+- Clamp the camera to chunk borders
+- Add herb-picking minigames
+- Add flavour and variety to chunks
+    - Use bushes or empty tiles instead of only trees
+    - Add more flowers
+    - Record chunk vegetation in memory
+- Make tight paths more visible, wider and generally more passable
+
+## Implemented or documented in detail
+
+- Dynamic Overworld spawn parties: [Overworld Spawns](System%20Design/Overworld%20Spawns.md)
+- Journal and its tabs: [Journal](System%20Design/Journal/Journal.md), [Overworld Map](System%20Design/Journal/Overworld%20Map.md), [Quests](System%20Design/Journal/Quests.md), [Character](System%20Design/Journal/Character.md), [Inventory and Equipment](System%20Design/Journal/Inventory%20and%20Equipment.md)
+- Location vendors: [Location Vendors](System%20Design/Location%20Vendors.md), [Location Vendors Implementation](System%20Design/Location%20Vendors%20Implementation.md)
+- On the Trail and attrition gates: [First Steps Implementation Plan](System%20Design/First%20Steps%20Implementation%20Plan.md), [System Coherence](System%20Design/System%20Coherence.md)
+- WFC generation architecture: [WFC Improvement Plan](System%20Design/WFC%20Improvement%20Plan.md), [WFC Review](System%20Design/WFC%20Review.md)
