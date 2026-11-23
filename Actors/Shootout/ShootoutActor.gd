@@ -108,16 +108,23 @@ func getHoverSprite():
 func _on_area_2d_mouse_entered() -> void:
 	# Null-safe: a misnamed animations child must not crash the hover (the
 	# outline is cosmetic; the hover payload still updates the stat panel).
-	if !characterUIHidden:
-		var sprite = getHoverSprite()
-		if sprite != null:
-			sprite.material = getOutlineMaterial()
+	setHovered(true)
 	actorHovered.emit()
 
 func _on_area_2d_mouse_exited() -> void:
-	# Only clear the outline this actor put there, so a late exit cannot wipe
-	# the outline another actor (or a focus change) is currently showing.
-	var sprite = getHoverSprite()
-	if sprite != null and actorOutlineMaterial != null and sprite.material == actorOutlineMaterial:
-		sprite.material = null
+	setHovered(false)
 	actorUnhovered.emit()
+
+## Shared outline seam for field hover and turn-order portrait hover. The
+## outline is a material, deliberately separate from target tint (modulate) and
+## the turn-order highlight sprites.
+func setHovered(hovered: bool) -> void:
+	if hovered and characterUIHidden:
+		return
+	var sprite = getHoverSprite()
+	if sprite == null:
+		return
+	if hovered:
+		sprite.material = getOutlineMaterial()
+	elif actorOutlineMaterial != null and sprite.material == actorOutlineMaterial:
+		sprite.material = null

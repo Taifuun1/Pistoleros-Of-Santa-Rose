@@ -3,6 +3,9 @@ extends HBoxContainer
 ## Full Round order strip (Docs/System Design/Shootout/Shootout UI.md): one
 ## portrait icon per living actor, the current actor highlighted.
 
+signal actorHovered(actorName)
+signal actorUnhovered(actorName)
+
 const CURRENT_MODULATE = Color(1.0, 1.0, 1.0)
 const OTHER_MODULATE = Color(1.0, 1.0, 1.0, 0.5)
 const PLACEHOLDER_ICON = preload("res://Assets/Icons/PlaceholderIcon.png")
@@ -38,18 +41,27 @@ func setTurnOrder(actorNames: Array) -> void:
 		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		portrait.modulate = CURRENT_MODULATE if i == 0 else OTHER_MODULATE
-		_attachTooltip(portrait, str(actorNames[i]))
+		_attachPortrait(portrait, str(actorNames[i]))
 		add_child(portrait)
 
 
-## Portrait icons show the actor name through the shared Tooltip node.
-func _attachTooltip(portrait: Control, actorName: String) -> void:
-	if tooltip == null:
-		return
-	portrait.mouse_entered.connect(func():
-		tooltip.updateTooltip(actorName)
-		tooltip.showTooltip())
-	portrait.mouse_exited.connect(tooltip.hideTooltip)
+## Portraits show the actor name through the shared Tooltip node and forward
+## hover to the Shootout so the field actor gets the outline too. Spawn-index
+## suffixes are removed from the tooltip: "Walker Langley0" reads as the real
+## actor name, not an unknown indexed character.
+func _attachPortrait(portrait: Control, actorName: String) -> void:
+	var displayName = displayNameFor(actorName)
+	if tooltip != null:
+		portrait.mouse_entered.connect(func():
+			tooltip.updateTooltip(displayName)
+			tooltip.showTooltip())
+		portrait.mouse_exited.connect(tooltip.hideTooltip)
+	portrait.mouse_entered.connect(func(): actorHovered.emit(actorName))
+	portrait.mouse_exited.connect(func(): actorUnhovered.emit(actorName))
+
+
+static func displayNameFor(actorName: String) -> String:
+	return str(actorName).rstrip("0123456789")
 
 
 ## Portrait icons follow the animation naming: the actor name without the turn

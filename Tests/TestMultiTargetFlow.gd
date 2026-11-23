@@ -50,6 +50,12 @@ func _run() -> void:
 	var healer = shootout.getActor(str(players[0]))
 	var allyA = shootout.getActor(str(players[1]))
 	var allyB = shootout.getActor(str(players[2]))
+	var hoveredActor = shootout.getActor(str(players[0]))
+	var hoveredSprite = hoveredActor.getHoverSprite()
+	shootout._on_turn_order_actor_hovered(hoveredActor.name)
+	_check(shootout.hoveredActorName == hoveredActor.name and hoveredSprite.material != null, "turn-order hover outlines the matching field actor")
+	shootout._on_turn_order_actor_unhovered(hoveredActor.name)
+	_check(shootout.hoveredActorName == "" and hoveredSprite.material == null, "turn-order exit clears the matching field actor outline")
 	allyA.hp = maxi(1, allyA.hp - 10)
 	allyB.hp = maxi(1, allyB.hp - 10)
 	var allyAHpBefore = allyA.hp

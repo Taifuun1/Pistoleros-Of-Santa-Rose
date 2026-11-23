@@ -134,6 +134,8 @@ func _ready() -> void:
 	ui.reposition.connect(_on_shootout_ui_reposition)
 	ui.flee.connect(_on_shootout_ui_flee)
 	ui.repositionPicker.connect(_on_shootout_ui_reposition_picker)
+	ui.turnOrderActorHovered.connect(_on_turn_order_actor_hovered)
+	ui.turnOrderActorUnhovered.connect(_on_turn_order_actor_unhovered)
 	ui.endScreenContinuePressed.connect(_on_end_screen_continue_pressed)
 	# Reposition column markers draw under every fighter: first child of the
 	# scene root (tree order puts it before Actors) instead of a z_index,
@@ -833,6 +835,27 @@ func clearHoveredActorStats(actorName: String = "") -> void:
 		return
 	hoveredActorName = ""
 	ui.clearHoveredActorStats()
+
+## Turn-order portrait hover mirrors a field hover: outline the matching actor
+## and show its stats, so the strip is a readable actor picker even before the
+## player moves the mouse over the body.
+func _on_turn_order_actor_hovered(actorName: String) -> void:
+	var actor = getActor(actorName)
+	if actor == null:
+		return
+	if hoveredActorName != "" and hoveredActorName != actorName:
+		var previous = getActor(hoveredActorName)
+		if previous != null and previous.has_method("setHovered"):
+			previous.setHovered(false)
+	if actor.has_method("setHovered"):
+		actor.setHovered(true)
+	showHoveredActorStats(actorName)
+
+func _on_turn_order_actor_unhovered(actorName: String) -> void:
+	var actor = getActor(actorName)
+	if actor != null and actor.has_method("setHovered"):
+		actor.setHovered(false)
+	clearHoveredActorStats(actorName)
 
 func setActorCharacterStats(actorName: String) -> void:
 	var actor = getActor(actorName)

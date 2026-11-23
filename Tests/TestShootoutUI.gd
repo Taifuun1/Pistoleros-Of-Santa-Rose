@@ -72,9 +72,12 @@ func _run() -> void:
 	_check(turnOrder.get_child_count() == 3, "turn order renders into the scene's Turn Order container, got %d" % turnOrder.get_child_count())
 	_check(turnOrder.get_child(0).texture == WalkerLangleyIcon, "the Turn Order container shows the actor icons")
 	_check(turnOrder.get_child(0).modulate.a > turnOrder.get_child(1).modulate.a, "the current actor is highlighted in the Turn Order container")
+	var turnHoverEvents = []
+	ui.turnOrderActorHovered.connect(func(actorName): turnHoverEvents.append(actorName))
 	turnOrder.get_child(0).mouse_entered.emit()
 	var tooltipPanel = ui.get_node("Tooltip/Tooltip")
-	_check(tooltipPanel.get_node("MarginContainer/VBoxContainer/Title").get_parsed_text() == "Walker Langley0", "portraits show the actor name in the shared Tooltip node")
+	_check(tooltipPanel.get_node("MarginContainer/VBoxContainer/Title").get_parsed_text() == "Walker Langley", "portraits show the real actor name without the spawn index")
+	_check(turnHoverEvents == ["Walker Langley0"], "portrait hover forwards the indexed actor id to the field")
 	_check(ui.get_node("Tooltip").visible, "hovering a portrait shows the shared Tooltip node")
 	turnOrder.get_child(0).mouse_exited.emit()
 	_check(!ui.get_node("Tooltip").visible, "leaving the portrait hides the shared Tooltip node")

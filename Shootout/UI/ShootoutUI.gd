@@ -7,6 +7,10 @@ signal flee
 ## The Move icon toggled the reposition picker open/closed; Shootout marks the
 ## reachable destination columns in the field while it is open.
 signal repositionPicker(open)
+## Turn-order portrait hover is forwarded to Shootout so the matching field
+## actor gets the same outline/stat panel as a direct field hover.
+signal turnOrderActorHovered(actorName)
+signal turnOrderActorUnhovered(actorName)
 ## The result screen was acknowledged. Shootout must not advance/emit its end
 ## signal until this fires (Docs/System Design/Journal/Inventory and Equipment.md).
 signal endScreenContinuePressed
@@ -106,6 +110,10 @@ var backgroundBlur = null
 
 func _ready() -> void:
 	_pinStatsPanelIcons()
+	var turnOrder = get_node_or_null(TURN_ORDER_PATH)
+	if turnOrder != null:
+		turnOrder.actorHovered.connect(func(actorName): turnOrderActorHovered.emit(actorName))
+		turnOrder.actorUnhovered.connect(func(actorName): turnOrderActorUnhovered.emit(actorName))
 	var background = get_node_or_null(BACKGROUND_PATH)
 	if background == null:
 		return
