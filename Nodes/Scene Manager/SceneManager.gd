@@ -70,6 +70,9 @@ var _shootoutContext := {}
 ## that reset state is not a resumable session (the save payload has no Location
 ## state), so the transition writes no checkpoint.
 var _suppressNextCheckpoint := false
+## One-shot: New Game's first Location entry is not a resumed session yet; the
+## first safe checkpoint is written after a completed boundary.
+var _skipNextLocationCheckpoint := false
 
 
 func _ready() -> void:
@@ -165,6 +168,7 @@ func startNewGame(seedValue := 0) -> void:
 	# Leaving the Overworld for the tutorial would normally checkpoint; the reset
 	# state is the start of the tutorial, not a resumable Overworld session.
 	_suppressNextCheckpoint = currentSceneKey == "overworld"
+	_skipNextLocationCheckpoint = true
 	# The generic Location wrapper reads Locations.currentLocation in _ready, so
 	# the starting Location is installed before the scene transition.
 	Locations.currentLocation = {
@@ -178,8 +182,9 @@ func startNewGame(seedValue := 0) -> void:
 
 
 ## Main Menu Continue entry point: restores the stored save through the one save
-## service and resumes on the Overworld at the recorded exact position. A
-## rejected or missing save leaves the current session and scene untouched.
+## service and resumes the recorded scene (Overworld or a safe Location at the
+## recorded position). A rejected or missing save leaves the current session and
+## scene untouched.
 func continueGame() -> bool:
 	if transitioning or !hasValidSave():
 		return false
@@ -196,7 +201,14 @@ func continueGame() -> bool:
 	var restored: Dictionary = loadSave()
 	if !bool(restored.get("success", false)):
 		return false
-	change_scene("overworld")
+	var resume: Dictionary = Locations.getResumeContext()
+	var resumeSceneKey := str(resume.get("sceneKey", "overworld"))
+	var resumeContext = resume.get("context", {})
+	if !SCENES.has(resumeSceneKey):
+		resumeSceneKey = "overworld"
+		resumeContext = {}
+	_skipNextLocationCheckpoint = false
+	change_scene(resumeSceneKey, resumeContext)
 	return true
 
 
@@ -221,6 +233,11 @@ func loadSave() -> Dictionary:
 ## Records one save checkpoint from the live session. Failures stay warnings: a
 ## checkpoint must never interrupt gameplay or a transition.
 func _recordSaveCheckpoint() -> void:
+	if !Locations.captureResumeCheckpoint(currentSceneKey, _currentPlayerPosition()):
+		# A scene without a safe resume context must not overwrite the last
+		# valid checkpoint with stale state.
+		_suppressNextCheckpoint = false
+		return
 	if _suppressNextCheckpoint:
 		_suppressNextCheckpoint = false
 		return
@@ -269,6 +286,22 @@ func _findScenePlayer() -> Node:
 		if player != null:
 			return player
 	return null
+
+
+## Exact live player position for a safe-boundary checkpoint. Location players
+## join the shared location_player group; the Overworld actor falls back to the
+## scene's authored player path.
+func _currentPlayerPosition() -> Vector2:
+	var scene := get_current_scene()
+	if scene == null:
+		return Vector2.ZERO
+	for actor in get_tree().get_nodes_in_group("location_player"):
+		if actor is Node2D and scene.is_ancestor_of(actor):
+			return (actor as Node2D).global_position
+	var player := _findScenePlayer()
+	if player is Node2D:
+		return (player as Node2D).global_position
+	return Vector2.ZERO
 
 
 func _connectShootoutResult(scene: Node) -> void:
@@ -579,6 +612,11 @@ func _swapScene(scenePath: String, context: Dictionary, sceneKey: String) -> voi
 	await _fadeIn()
 	transitioning = false
 	_syncInventoryPolicy()
+	if sceneKey in ["location", "pregenerated_location", "wfc_location"]:
+		if _skipNextLocationCheckpoint:
+			_skipNextLocationCheckpoint = false
+		else:
+			_recordSaveCheckpoint()
 	# Entering the Overworld records the checkpoint Continue resumes from: the
 	# position is the entrance anchor or the restored origin at this point.
 	if sceneKey == "overworld":
@@ -604,6 +642,7 @@ func _fadeIn() -> void:
 
 func _abortTransition(failedSceneKey := "") -> void:
 	loadingScreen.hide()
+	_skipNextLocationCheckpoint = false
 	# A failed vendor-room entry must not leave a stale return context behind;
 	# a failed return keeps the vendor room and its context intact.
 	if failedSceneKey == "vendor_room":

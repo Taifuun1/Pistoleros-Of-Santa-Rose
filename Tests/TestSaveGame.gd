@@ -39,6 +39,7 @@ func _run() -> void:
 	testRoundTrip()
 	testMalformedRollback()
 	testMigration()
+	testResumeAndNarrative()
 	testAtomicReplacementAndDelete()
 	testSaveSlots()
 
@@ -85,6 +86,18 @@ func testPayloadAssembly() -> void:
 	var missingDomain := payload.duplicate(true)
 	missingDomain.erase("quests")
 	_check(context.saveGame.validatePayload(missingDomain).reason == "invalid_state", "a missing required domain is rejected")
+
+	var withUnknownResume := payload.duplicate(true)
+	withUnknownResume.locations.resume.sceneKey = "cutscene"
+	_check(context.saveGame.validatePayload(withUnknownResume).reason == "invalid_state", "an unresumable scene key is rejected")
+
+	var withBadResumePosition := payload.duplicate(true)
+	withBadResumePosition.locations.resume = { "sceneKey": "location", "location": { "location": "Pine Meadows", "playerPosition": { "x": "east", "y": 1 } }, "currentQuest": "Pistoleros Regroup" }
+	_check(context.saveGame.validatePayload(withBadResumePosition).reason == "invalid_state", "a malformed resume position is rejected")
+
+	var contradictory := payload.duplicate(true)
+	contradictory.cutscene.playedCutscenes["Finch Pond"] = true
+	_check(context.saveGame.validatePayload(contradictory).reason == "narrative_inconsistent", "a played cutscene without its quest effects is rejected")
 
 	var duplicateIds := payload.duplicate(true)
 	duplicateIds.party.inventory.append(duplicateIds.party.inventory[0].duplicate(true))
@@ -260,6 +273,44 @@ func testMigration() -> void:
 	_check(context.party.party["Walker Langley"].moves == ["Sharp Shot", "Hold Steady"], "the migrated loadout defaults to the canonical selection")
 	_check(context.party.getMoveLoadoutSnapshot("Walker Langley").active == ["Sharp Shot", "Hold Steady"], "the migrated selection resolves through the loadout projection")
 	_check(int(context.saveGame.readPayload().payload.party.formatVersion) == context.party.STATE_FORMAT_VERSION, "the migrated Party payload carries the current domain version")
+	_release(context)
+
+
+func testResumeAndNarrative() -> void:
+	print("")
+	print("--- Location resume and narrative audit ---")
+	var context := _makeContext()
+	context.locations.currentLocation = { "location": "Pine Meadows", "playerPosition": Vector2i(600, 125) }
+	context.locations.currentQuest = "Pistoleros Regroup"
+	_check(context.locations.captureResumeCheckpoint("location", Vector2(610.5, 130.25)), "a Location checkpoint captures the typed resume")
+	_check(context.saveGame.save().success, "a Location resume session saves")
+	context.locations.captureResumeCheckpoint("overworld")
+	_check(context.saveGame.loadSave().success, "the Location resume session restores")
+	var resume: Dictionary = context.locations.getResumeContext()
+	_check(str(resume.get("sceneKey", "")) == "location", "Continue resolves to the recorded Location")
+	_check(str((resume.get("context", {}).get("location", {}) as Dictionary).get("location", "")) == "Pine Meadows", "the resume context keeps the Location id")
+	var resumedContext: Dictionary = resume.get("context", {})
+	var resumedPosition: Vector2 = resumedContext.get("playerPosition", Vector2.ZERO)
+	_check(resumedPosition.is_equal_approx(Vector2(610.5, 130.25)), "the resume context keeps the exact player position")
+	_check(context.locations.currentQuest == "Pistoleros Regroup", "the resume context restores the Location selector")
+
+	var oldVersion: Dictionary = context.saveGame.exportPayload()
+	oldVersion.formatVersion = 3
+	oldVersion.locations.formatVersion = 1
+	oldVersion.locations.erase("resume")
+	_writeRaw(JSON.stringify(oldVersion))
+	_resetToNewGame(context)
+	var migrated: Dictionary = context.saveGame.loadSave()
+	_check(migrated.success, "a v3 save migrates to v4: %s" % str(migrated))
+	_check(int(migrated.get("migratedFrom", -1)) == 3, "the load reports the v3 source")
+	_check(str(context.locations.getResumeContext().get("sceneKey", "")) == "overworld", "a v3 save defaults to the Overworld resume")
+	_check(int(context.locations.exportState().formatVersion) == LocationsScript.STATE_FORMAT_VERSION, "the migrated Locations payload carries the current domain version")
+
+	var payload: Dictionary = context.saveGame.exportPayload()
+	payload.cutscene.playedCutscenes["Finch Pond"] = true
+	var rejected: Dictionary = context.saveGame.commitPayload(payload)
+	_check(rejected.reason == "narrative_inconsistent", "a contradictory narrative payload fails before domain imports")
+	_check(str(context.saveGame.migrationNotice("narrative_inconsistent")).contains("new game"), "the narrative failure explains the required recovery")
 	_release(context)
 
 

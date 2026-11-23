@@ -11,7 +11,12 @@ signal trailStateChanged(onTrail: bool)
 ## here instead of polling scene loads (vendor-room returns do not fire it).
 signal townEntered(locationId: String)
 
-const STATE_FORMAT_VERSION := 1
+const STATE_FORMAT_VERSION := 2
+## Scene keys whose exact context can be restored by Continue. A checkpoint is
+## only captured after the scene is fully initialized; transient cutscene,
+## Shootout, menu and vendor-room state is never resumable.
+const RESUMABLE_SCENE_KEYS := ["overworld", "location", "pregenerated_location", "wfc_location"]
+const DEFAULT_RESUME := { "sceneKey": "overworld" }
 
 var currentLocation = "Clearwater Grove"
 var currentQuest = "Pistoleros Regroup"
@@ -26,6 +31,7 @@ var actorId = 0
 var playerPosition
 
 var trailDepartureId = 0
+var _resume = DEFAULT_RESUME.duplicate(true)
 
 
 func isOnTrail() -> bool:
@@ -125,6 +131,144 @@ func canGrantLoot() -> bool:
 	return onTrail
 
 
+## Captures the exact safe-boundary resume context for the current scene. Only a
+## fully initialized resumable scene calls this, and a failed capture changes
+## nothing. Positions are normalized to plain String-keyed JSON data.
+func captureResumeCheckpoint(sceneKey: String, playerPosition := Vector2.INF) -> bool:
+	var key := str(sceneKey)
+	if !RESUMABLE_SCENE_KEYS.has(key):
+		return false
+	if key == "overworld":
+		_resume = DEFAULT_RESUME.duplicate(true)
+		return true
+	if key == "location":
+		if !(currentLocation is Dictionary):
+			return false
+		var locationId := str(currentLocation.get("location", currentLocation.get(&"location", ""))).strip_edges()
+		if locationId.is_empty():
+			return false
+		var locationPosition = currentLocation.get("playerPosition", currentLocation.get(&"playerPosition", null))
+		var position := _resolvedPosition(playerPosition, locationPosition)
+		_resume = {
+			"sceneKey": "location",
+			"location": {
+				"location": locationId,
+				"playerPosition": _positionData(position),
+			},
+			"currentQuest": str(currentQuest),
+		}
+		return true
+	var locationId := str(currentLocation).strip_edges() if typeof(currentLocation) == TYPE_STRING else ""
+	if locationId.is_empty():
+		return false
+	var position := _resolvedPosition(playerPosition, null)
+	_resume = {
+		"sceneKey": key,
+		"location": locationId,
+		"playerPosition": _positionData(position),
+		"currentQuest": str(currentQuest),
+	}
+	return true
+
+
+## Defensive copy of the last safe-boundary resume context. Invalid or old state
+## falls back to the Overworld, so Continue always has a valid destination.
+func getResumeContext() -> Dictionary:
+	var fallback := { "sceneKey": "overworld", "context": {} }
+	if !(_resume is Dictionary):
+		return fallback
+	var key := str(_resume.get("sceneKey", "overworld"))
+	if !RESUMABLE_SCENE_KEYS.has(key) or key == "overworld":
+		return fallback
+	var context := {}
+	if key == "location":
+		var locationValue = _resume.get("location", null)
+		if !(locationValue is Dictionary):
+			return fallback
+		var locationId := str(locationValue.get("location", "")).strip_edges()
+		var position = _vectorFrom(locationValue.get("playerPosition", null))
+		if locationId.is_empty() or position == null:
+			return fallback
+		var runtimeLocation := { "location": locationId, "playerPosition": position }
+		context["location"] = runtimeLocation
+		context["playerPosition"] = position
+	else:
+		var locationId := str(_resume.get("location", "")).strip_edges()
+		var position = _vectorFrom(_resume.get("playerPosition", null))
+		if locationId.is_empty() or position == null:
+			return fallback
+		context["location"] = locationId
+		context["playerPosition"] = position
+	return { "sceneKey": key, "context": context }
+
+
+func _resolvedPosition(value, fallback) -> Vector2:
+	var vector = _vectorFrom(value)
+	if vector != null:
+		return vector
+	var fallbackVector = _vectorFrom(fallback)
+	return fallbackVector if fallbackVector != null else Vector2.ZERO
+
+
+func _vectorFrom(value):
+	if value is Vector2:
+		return value
+	if value is Vector2i:
+		return Vector2(value)
+	if value is Dictionary:
+		var xValue = value.get("x", null)
+		var yValue = value.get("y", null)
+		if typeof(xValue) in [TYPE_INT, TYPE_FLOAT] and typeof(yValue) in [TYPE_INT, TYPE_FLOAT]:
+			if is_finite(float(xValue)) and is_finite(float(yValue)):
+				return Vector2(float(xValue), float(yValue))
+	return null
+
+
+func _positionData(position: Vector2) -> Dictionary:
+	return { "x": position.x, "y": position.y }
+
+
+## Validates a resume value before any live mutation. Returns the normalized
+## plain-data form, or null for malformed/unsupported contexts.
+func _validatedResume(value):
+	if !(value is Dictionary):
+		return null
+	var key := str(value.get("sceneKey", ""))
+	if !RESUMABLE_SCENE_KEYS.has(key):
+		return null
+	if key == "overworld":
+		return DEFAULT_RESUME.duplicate(true)
+	var currentQuestValue = value.get("currentQuest", "")
+	if typeof(currentQuestValue) != TYPE_STRING:
+		return null
+	if key == "location":
+		var locationValue = value.get("location", null)
+		if !(locationValue is Dictionary):
+			return null
+		var locationId := str((locationValue as Dictionary).get("location", "")).strip_edges()
+		var position = _vectorFrom((locationValue as Dictionary).get("playerPosition", null))
+		if locationId.is_empty() or position == null:
+			return null
+		return {
+			"sceneKey": "location",
+			"location": {
+				"location": locationId,
+				"playerPosition": _positionData(position),
+			},
+			"currentQuest": str(currentQuestValue),
+		}
+	var locationId := str(value.get("location", "")).strip_edges()
+	var position = _vectorFrom(value.get("playerPosition", null))
+	if locationId.is_empty() or position == null:
+		return null
+	return {
+		"sceneKey": key,
+		"location": locationId,
+		"playerPosition": _positionData(position),
+		"currentQuest": str(currentQuestValue),
+	}
+
+
 ## Backward-compatible departure entry point. New production callers use
 ## startTrail() so failures are visible; this keeps the legacy int contract.
 func departForTrail() -> int:
@@ -145,23 +289,29 @@ func resetTrailDepartures() -> void:
 
 
 ## Versioned snapshot for the later save service. Scene-local location type is
-## transient; only the Trail state, departure id and last Town persist.
+## transient; the Trail state, departure id, last Town and safe resume context
+## persist.
 func exportState() -> Dictionary:
 	return {
 		"formatVersion": STATE_FORMAT_VERSION,
 		"onTrail": onTrail,
 		"trailDepartureId": trailDepartureId,
 		"lastTownId": lastTownId,
+		"resume": _resume.duplicate(true),
 	}
 
 
 ## Validates the whole payload before committing; malformed imports leave the
-## current state untouched.
+## current state untouched. Version 1 has no resume data and defaults to the
+## Overworld; version 2 validates the typed resume context.
 func importState(state) -> Dictionary:
 	if !(state is Dictionary):
 		return _failure("invalid_state")
 	var versionValue = state.get("formatVersion", null)
-	if typeof(versionValue) != TYPE_INT or int(versionValue) != STATE_FORMAT_VERSION:
+	if typeof(versionValue) != TYPE_INT:
+		return _failure("invalid_state")
+	var version := int(versionValue)
+	if version != 1 and version != STATE_FORMAT_VERSION:
 		return _failure("invalid_state")
 	var onTrailValue = state.get("onTrail", null)
 	if typeof(onTrailValue) != TYPE_BOOL:
@@ -172,11 +322,40 @@ func importState(state) -> Dictionary:
 	var lastTownValue = state.get("lastTownId", null)
 	if typeof(lastTownValue) != TYPE_STRING:
 		return _failure("invalid_state")
+	var resumeCandidate = DEFAULT_RESUME.duplicate(true)
+	if version == STATE_FORMAT_VERSION:
+		resumeCandidate = _validatedResume(state.get("resume", null))
+		if resumeCandidate == null:
+			return _failure("invalid_state")
+	var nextLocation = currentLocation
+	var nextQuest = currentQuest
+	var resume: Dictionary = resumeCandidate
+	var resumeScene := str(resume.get("sceneKey", "overworld"))
+	if resumeScene == "location":
+		var locationValue: Dictionary = resume.get("location", {})
+		var position = _vectorFrom(locationValue.get("playerPosition", null))
+		if position == null:
+			return _failure("invalid_state")
+		nextLocation = {
+			"location": str(locationValue.get("location", "")),
+			"playerPosition": position,
+		}
+		nextQuest = str(resume.get("currentQuest", ""))
+	elif resumeScene == "pregenerated_location" or resumeScene == "wfc_location":
+		nextLocation = str(resume.get("location", ""))
+		nextQuest = str(resume.get("currentQuest", ""))
+	else:
+		# Continue is Overworld-bound for this snapshot; do not keep a stale
+		# tutorial Location selector.
+		nextQuest = ""
 
 	var changed := onTrail != bool(onTrailValue)
 	onTrail = bool(onTrailValue)
 	trailDepartureId = int(departureValue)
 	lastTownId = str(lastTownValue)
+	_resume = resume
+	currentLocation = nextLocation
+	currentQuest = nextQuest
 	if changed:
 		trailStateChanged.emit(onTrail)
 	return { "success": true, "reason": "" }
@@ -190,6 +369,7 @@ func resetForNewGame() -> void:
 	trailDepartureId = 0
 	lastTownId = ""
 	currentLocationIsTown = false
+	_resume = DEFAULT_RESUME.duplicate(true)
 	minigamePoints = MINIGAME_POINTS_DEFAULT.duplicate(true)
 	collectedPanningMaterials = PANNING_MATERIALS_DEFAULT.duplicate(true)
 	if changed:

@@ -1,6 +1,6 @@
 # Narrative and session coherence — commit 24 design
 
-**Status: steps 0–2 implemented; steps 3–6 planned.** This is the code-level design for commit 24 of the [Next Steps Implementation Plan](Next%20Steps%20Implementation%20Plan.md). It addresses the failure class found by the first prologue playtest: domain state was correct in tests while production scene wiring could consume story progress out of order. Implemented: placeholder removal, transactional cutscene progress/idempotence, and visible locked-gate feedback. Remaining: cross-domain save audit, production narrative lint, real scene/restart suites and typed Location resume.
+**Status: steps 0–4 implemented; steps 5–6 planned.** This is the code-level design for commit 24 of the [Next Steps Implementation Plan](Next%20Steps%20Implementation%20Plan.md). It addresses the failure class found by the first prologue playtest: domain state was correct in tests while production scene wiring could consume story progress out of order. Implemented: placeholder removal, transactional cutscene progress/idempotence, visible locked-gate feedback, typed Location resume and the narrative save audit. Remaining: production narrative lint and the real prologue scene/restart proof.
 
 ## Scope and invariants
 
@@ -93,7 +93,7 @@ Only the five tutorial scenes instantiate this raw Exit scene, so TownExit/Vendo
 
 **`BaseLocation.playCutscene()`** also calls the director's `showHint()` with `prerequisiteText()` when a cutscene is not live. The prerequisite trigger remains enabled; retrying the Littlehill Approach is the recovery path. No backtracking exits are needed: forward exits already prevent skipping earlier beats, and a failed/fled Shootout leaves its quest trigger available on the reloaded Location.
 
-## 3. Typed safe Location resume (planned)
+## 3. ✅ Typed safe Location resume
 
 ### Resume payload
 
@@ -136,7 +136,7 @@ Bump `SaveGame.SAVE_FORMAT_VERSION` to **4** and add migration step `3: "migrate
 - `_auditLocations()` validates the Locations domain version and the complete resume shape, including allowed scene key, String/Dictionary location forms, selector type and finite position coordinates.
 - `SceneManager.continueGame()` retains its current behavior for migrated saves because their resume context is Overworld.
 
-## 4. Cross-domain narrative audit (helper implemented; SaveGame wiring planned)
+## 4. ✅ Cross-domain narrative audit
 
 Add `SaveGame._auditNarrative(payload)` after the Party/Quest/Cutscene audits. It calls `Cutscene.narrativeErrors()` with the payload's played flags, quest states and Party member keys, returning `_fail("narrative_inconsistent")` on the first contradiction. Validation remains pure and runs before any domain import.
 
@@ -197,6 +197,7 @@ The verify scene deliberately has no `Test` prefix, so `RunAll` cannot execute i
 - `TestSaveGame`: v3→v4 migration defaults to Overworld, v2→v3 still runs before v4, malformed resume shapes fail, and contradictory played/quest/member payloads return `narrative_inconsistent` with rollback.
 - `TestNewGameReset`: the initial tutorial entry still writes no checkpoint; the first safe completed boundary does.
 - `TestSaveRestart`: existing Overworld restore remains unchanged and reports `migratedFrom == 4` for new files.
+- `TestLocationResume`: a safe Location checkpoint returns through Main Menu → Continue to the same Location and position.
 - `RunAll`: auto-discovers `TestPrologueFlow`; add it to the progression bundle. Update Testing.md only after the suite actually passes.
 
 ## 7. Implementation order and file map
@@ -204,7 +205,7 @@ The verify scene deliberately has no `Test` prefix, so `RunAll` cannot execute i
 1. ✅ **Remove the non-canonical placeholder:** `Data/Quests/Definitions/RoadToLazysprings.tres`, `Data/Quests/QuestCatalog.tres`, `Data/Cutscenes/Pistoleros Regroup/LittlehillGrove.gd`, `Tests/TestQuests.gd`, `Tests/TestQuestTriggers.gd`.
 2. ✅ **Narrative transaction + idempotence:** `Globals/Cutscene.gd`, `Cutscenes/Cutscene.gd`, `Globals/Quests.gd`, `Location/Locations/BaseLocation.gd`, `Tests/TestQuestTriggers.gd`, `Tests/TestCutsceneState.gd`.
 3. ✅ **Gate feedback:** `Nodes/Exit/Exit.gd`, `Nodes/Interaction/LocationInteractionDirector.gd`, `BaseLocation.gd`, objective-text coverage in `TestQuestTriggers`.
-4. **Resume + migration + narrative audit (planned):** `Globals/Locations.gd`, `Nodes/Scene Manager/SceneManager.gd`, `Globals/SaveGame.gd`, `Tests/TestSaveGame.gd`, `Tests/TestNewGameReset.gd`, `Tests/TestSaveRestart.gd`.
+4. ✅ **Resume + migration + narrative audit:** `Globals/Locations.gd`, `Nodes/Scene Manager/SceneManager.gd`, `Globals/SaveGame.gd`, `Tests/TestSaveGame.gd`, `Tests/TestTrailState.gd`, `Tests/TestNewGameReset.gd`, `Tests/TestLocationResume.gd`, `Tests/TestSaveRestart.gd`.
 5. **Production lint (planned):** `Tests/TestContentLint.gd` with pure broken-fixture proof.
 6. **Real scene/restart proof (planned):** `Tests/TestPrologueFlow.{gd,tscn}`, `Tests/PrologueResumeVerify.{gd,tscn}`, then the relevant suites and `RunAll`.
 
@@ -212,6 +213,6 @@ No `.tscn` layout changes are required for the five prologue Locations. New scri
 
 ## Acceptance and non-goals
 
-Commit 24 is complete only when the non-canonical follow-up is removed (✅), the real prologue flow passes with no out-of-order or duplicate narrative commits and no fabricated next quest (planned), malformed narrative content fails lint (planned), contradictory saves are rejected before mutation (planned), and a safe mid-prologue checkpoint resumes the same Location in a fresh process (planned). Transactional progress and visible gate feedback are implemented; New Game and existing Overworld saves retain their current behavior.
+Commit 24 is complete only when the non-canonical follow-up is removed (✅), transactional progress and visible gates are implemented (✅), contradictory narrative saves are rejected before mutation (✅), and safe Location checkpoint/Continue works (✅ in-process; fresh-process proof planned). The real prologue flow must still pass with no out-of-order or duplicate narrative commits and no fabricated next quest, malformed narrative content must fail lint, and a safe mid-prologue checkpoint must resume in a fresh process.
 
 Explicitly out of scope: quest rewards/level projection, the canonical main quests themselves (the next is Bank Robbery), canonical recruitment/actor-roster unification, legacy `get_tree().current_scene` migration, new Zones/bosses, mid-cutscene or mid-combat saving, full asset lint for unwired future arcs, and additional backtracking scenes. These remain follow-ups after the state-machine contract is proven.

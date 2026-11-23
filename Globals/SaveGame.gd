@@ -13,13 +13,13 @@ extends Node
 ## stacks, loaders) is deliberately absent from the schema: the strict key audit
 ## rejects a payload that carries it.
 ##
-## Saving is only requested at Overworld boundaries (SceneManager checkpoints),
-## which is what makes the recorded position exact and Continue's single
-## Overworld resume route truthful.
+## Saving is only requested at safe Overworld/Location boundaries
+## (SceneManager checkpoints), which is what makes the recorded context exact.
 
 const PartyScript = preload("res://Globals/Party.gd")
 const QuestsScript = preload("res://Globals/Quests.gd")
 const CutsceneScript = preload("res://Globals/Cutscene.gd")
+const LocationsScript = preload("res://Globals/Locations.gd")
 const InventoryRulesScript = preload("res://Globals/InventoryRules.gd")
 const ItemGenerationScript = preload("res://Globals/ItemGeneration.gd")
 const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProjector.gd")
@@ -27,14 +27,16 @@ const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProject
 ## Current file/domain format. Version 1 is the pre-service payload the vendor
 ## persistence audit pinned (Party money/inventory, vendor and discovery states
 ## and one scalar departure id); version 2 is the coordinated save; version 3
-## adds the per-member active Move loadout.
-const SAVE_FORMAT_VERSION := 3
+## adds the per-member active Move loadout; version 4 adds the typed Location
+## resume context.
+const SAVE_FORMAT_VERSION := 4
 const LEGACY_FORMAT_VERSION := 1
 ## Migration steps by source version. Every step returns the next full payload
 ## (or an empty Dictionary when the payload cannot be migrated).
 const MIGRATION_STEPS := {
 	LEGACY_FORMAT_VERSION: "migrateLegacyVendorAudit",
 	2: "migrateMoveLoadouts",
+	3: "migrateLocationResume",
 }
 const DEFAULT_SAVE_PATH := "user://savegame.json"
 const TEMP_SUFFIX := ".tmp"
@@ -291,6 +293,8 @@ func migrationNotice(reason: String) -> String:
 	match reason:
 		"unsupported_version":
 			return "This save was written by a newer version of the game."
+		"narrative_inconsistent":
+			return "This save's story progress is incompatible and cannot be loaded. Start a new game."
 		"no_save":
 			return ""
 		_:
@@ -398,6 +402,9 @@ func validatePayload(payload) -> Dictionary:
 	var cutsceneAudit := _auditCutscene(payload.cutscene)
 	if !bool(cutsceneAudit.get("success", false)):
 		return cutsceneAudit
+	var narrativeAudit := _auditNarrative(payload)
+	if !bool(narrativeAudit.get("success", false)):
+		return narrativeAudit
 	var discoveryAudit := _auditDiscovery(payload.discovery)
 	if !bool(discoveryAudit.get("success", false)):
 		return discoveryAudit
@@ -599,6 +606,8 @@ func _auditVendors(vendorsState: Dictionary, partyAudit: Dictionary) -> Dictiona
 ## Trail state and the departure cycle must agree with the vendor domain, or a
 ## restored shop would roll against a cycle the world is not in.
 func _auditLocations(locationsState: Dictionary, vendorsState: Dictionary) -> Dictionary:
+	if int(locationsState.get("formatVersion", -1)) != int(LocationsScript.STATE_FORMAT_VERSION):
+		return _fail("invalid_state")
 	if typeof(locationsState.get("onTrail", null)) != TYPE_BOOL:
 		return _fail("invalid_state")
 	var departureValue = locationsState.get("trailDepartureId", null)
@@ -608,7 +617,57 @@ func _auditLocations(locationsState: Dictionary, vendorsState: Dictionary) -> Di
 		return _fail("invalid_state")
 	if int(departureValue) != int(vendorsState.get("activeDepartureId", -1)):
 		return _fail("invalid_state")
+	var resume = locationsState.get("resume", null)
+	if !(resume is Dictionary):
+		return _fail("invalid_state")
+	var sceneKey := str((resume as Dictionary).get("sceneKey", ""))
+	if !LocationsScript.RESUMABLE_SCENE_KEYS.has(sceneKey):
+		return _fail("invalid_state")
+	if sceneKey == "location":
+		var locationValue = (resume as Dictionary).get("location", null)
+		if !(locationValue is Dictionary):
+			return _fail("invalid_state")
+		if str((locationValue as Dictionary).get("location", "")).strip_edges().is_empty():
+			return _fail("invalid_state")
+		if !_isPosition((locationValue as Dictionary).get("playerPosition", null)):
+			return _fail("invalid_state")
+		if typeof((resume as Dictionary).get("currentQuest", null)) != TYPE_STRING:
+			return _fail("invalid_state")
+	elif sceneKey != "overworld":
+		if str((resume as Dictionary).get("location", "")).strip_edges().is_empty():
+			return _fail("invalid_state")
+		if !_isPosition((resume as Dictionary).get("playerPosition", null)):
+			return _fail("invalid_state")
+		if typeof((resume as Dictionary).get("currentQuest", null)) != TYPE_STRING:
+			return _fail("invalid_state")
 	return { "success": true, "reason": "" }
+
+
+func _isPosition(value) -> bool:
+	if !(value is Dictionary):
+		return false
+	var xValue = (value as Dictionary).get("x", null)
+	var yValue = (value as Dictionary).get("y", null)
+	return typeof(xValue) in [TYPE_INT, TYPE_FLOAT] and typeof(yValue) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(xValue)) and is_finite(float(yValue))
+
+
+## Cross-domain story audit: every effect of a played cutscene must be present in
+## the saved quest/party state. This runs before any domain import, so a
+## contradictory save is rejected instead of being partially restored.
+func _auditNarrative(payload: Dictionary) -> Dictionary:
+	var cutsceneDomain = _domain("cutscene")
+	if cutsceneDomain == null or !cutsceneDomain.has_method("narrativeErrors"):
+		return _fail("domain_unavailable")
+	var errors: Array = cutsceneDomain.narrativeErrors(
+		payload.cutscene.get("playedCutscenes", {}),
+		payload.quests.get("states", {}),
+		payload.party.get("members", {}),
+		str(payload.cutscene.get("cutsceneArc", ""))
+	)
+	if errors.is_empty():
+		return { "success": true, "reason": "" }
+	push_warning("SaveGame: narrative audit rejected: %s" % str(errors[0]))
+	return _fail("narrative_inconsistent")
 
 
 ## Progression inputs must stay inside the authored rarity vocabulary. The
@@ -785,16 +844,31 @@ func migrateMoveLoadouts(payload: Dictionary) -> Dictionary:
 	partyState["formatVersion"] = int(PartyScript.STATE_FORMAT_VERSION)
 	var migrated: Dictionary = payload.duplicate(true)
 	migrated["party"] = partyState
-	migrated["formatVersion"] = SAVE_FORMAT_VERSION
+	migrated["formatVersion"] = 3
 	return migrated
 
 
-## Version 1 (the pre-service vendor-audit payload) -> current. It carried Party
-## money/inventory, vendor and discovery states and one scalar departure id, and
-## no quest, cutscene, Trail or position data. Missing domains come from the
-## canonical New Game snapshot; belt reservations that no longer reference a
+## Version 3 -> 4. Version 3 had no resumable scene context; old saves remain
+## Overworld-bound. No quest, Party or cutscene progress is invented.
+func migrateLocationResume(payload: Dictionary) -> Dictionary:
+	var locationsValue = payload.get("locations", null)
+	if !(locationsValue is Dictionary):
+		return {}
+	var locations: Dictionary = (locationsValue as Dictionary).duplicate(true)
+	locations["formatVersion"] = int(LocationsScript.STATE_FORMAT_VERSION)
+	locations["resume"] = { "sceneKey": "overworld" }
+	var migrated: Dictionary = payload.duplicate(true)
+	migrated["locations"] = locations
+	migrated["formatVersion"] = 4
+	return migrated
+
+
+## Version 1 (the pre-service vendor-audit payload) -> version 3. It carried
+## Party money/inventory, vendor and discovery states and one scalar departure
+## id, and no quest, cutscene, Trail or position data. Missing domains come from
+## the canonical New Game snapshot; belt reservations that no longer reference a
 ## carried stack are dropped and the instance-id counter is raised past every
-## carried id.
+## carried id. The v3 -> v4 step adds the Overworld resume default.
 func migrateLegacyVendorAudit(legacy: Dictionary) -> Dictionary:
 	var partyPayload = legacy.get("party", null)
 	if !(partyPayload is Dictionary):
@@ -848,7 +922,7 @@ func migrateLegacyVendorAudit(legacy: Dictionary) -> Dictionary:
 		discoveryState = { "formatVersion": 1, "revealedIds": [] }
 
 	return {
-		"formatVersion": SAVE_FORMAT_VERSION,
+		"formatVersion": 3,
 		"party": partyState,
 		"quests": _canonicalQuestsSnapshot(),
 		"locations": { "formatVersion": 1, "onTrail": false, "trailDepartureId": departureId, "lastTownId": "" },

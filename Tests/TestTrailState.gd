@@ -18,6 +18,7 @@ func _run() -> void:
 	_testTrailGatesAndReentrancy()
 	_testTownClassificationAndContext()
 	_testSnapshotsAndNewGameReset()
+	_testResumeContext()
 	_testCompatibilityEntryPoints()
 	_testProductionTownContent()
 
@@ -159,6 +160,57 @@ func _testSnapshotsAndNewGameReset() -> void:
 	source.free()
 	restored.free()
 	target.free()
+
+
+func _testResumeContext() -> void:
+	print("\n--- Typed Location resume snapshot ---")
+	var locations = LocationsScript.new()
+	locations.currentLocation = { "location": "Pine Meadows", "playerPosition": Vector2i(600, 125) }
+	locations.currentQuest = "Pistoleros Regroup"
+	_check(locations.captureResumeCheckpoint("location", Vector2(610.5, 130.25)), "a generic Location capture succeeds")
+	var context: Dictionary = locations.getResumeContext()
+	_check(str(context.get("sceneKey", "")) == "location", "the generic Location resume keeps its scene key")
+	var locationContext: Dictionary = context.get("context", {}).get("location", {})
+	_check(str(locationContext.get("location", "")) == "Pine Meadows", "the generic Location id is captured")
+	var capturedPosition: Vector2 = locationContext.get("playerPosition", Vector2.ZERO)
+	_check(capturedPosition.is_equal_approx(Vector2(610.5, 130.25)), "the live player position is captured")
+
+	locations.currentLocation = "Lazysprings"
+	_check(locations.captureResumeCheckpoint("pregenerated_location", Vector2(12, 34)), "a pregenerated Location capture succeeds")
+	context = locations.getResumeContext()
+	_check(str(context.get("sceneKey", "")) == "pregenerated_location" and str(context.get("context", {}).get("location", "")) == "Lazysprings", "the pregenerated Location context is captured")
+	_check(Vector2(context.get("context", {}).get("playerPosition", Vector2.ZERO)) == Vector2(12, 34), "the pregenerated position is captured")
+
+	_check(locations.captureResumeCheckpoint("overworld"), "an Overworld capture succeeds")
+	_check(str(locations.getResumeContext().get("sceneKey", "")) == "overworld", "the Overworld resume is the default fallback")
+
+	locations.currentLocation = { "location": "Great Fall Ridge", "playerPosition": Vector2i(500, 200) }
+	locations.currentQuest = "Pistoleros Regroup"
+	locations.captureResumeCheckpoint("location", Vector2(505, 205))
+	var state: Dictionary = locations.exportState()
+	var restored = LocationsScript.new()
+	_check(restored.importState(state).success, "a v2 resume snapshot imports")
+	var restoredContext: Dictionary = restored.getResumeContext()
+	_check(str(restoredContext.get("context", {}).get("location", {}).get("location", "")) == "Great Fall Ridge", "import restores the generic Location resume")
+	_check(restored.currentQuest == "Pistoleros Regroup", "import restores the Location selector")
+
+	var legacy := LocationsScript.new()
+	_check(legacy.importState({ "formatVersion": 1, "onTrail": false, "trailDepartureId": 0, "lastTownId": "" }).success, "a v1 snapshot still imports")
+	_check(str(legacy.getResumeContext().get("sceneKey", "")) == "overworld", "a v1 snapshot falls back to the Overworld")
+
+	var malformed = LocationsScript.new()
+	var before: Dictionary = malformed.exportState()
+	var badResume := state.duplicate(true)
+	badResume.resume.sceneKey = "cutscene"
+	_check(malformed.importState(badResume).reason == "invalid_state", "an unresumable scene key is rejected")
+	var badPosition := state.duplicate(true)
+	badPosition.resume.location.playerPosition = { "x": "north", "y": 2 }
+	_check(malformed.importState(badPosition).reason == "invalid_state", "a malformed resume position is rejected")
+	_check(malformed.exportState() == before, "rejected resume snapshots leave state untouched")
+	locations.free()
+	restored.free()
+	legacy.free()
+	malformed.free()
 
 
 func _testCompatibilityEntryPoints() -> void:
