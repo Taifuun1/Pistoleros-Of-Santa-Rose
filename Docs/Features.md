@@ -27,7 +27,10 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
 
 ### Generated Location polish
 - Larger chunk areas
+- Fix apple pie pathfinding test not supposed to be there
+- Placement bug where chunk is changed and the player is instantly thrown to the next chunk
 - Clamp the camera to chunk borders
+- Change leaving the Location to an interactable
 - Add herb-picking minigames
 - Add flavour and variety to chunks
     - Use bushes or empty tiles instead of only trees
