@@ -18,6 +18,9 @@ Markdown file for listing issues that pop up.
     - Focus zooms raise the acting/target fighters above bystanders and restore their z-order; the Cylinder line refreshes after each shot and Reload/Jammed use explicit overlaid marks (`1ea4cc9`); the line now uses a cropped visible overlay because `CylinderLine.png`'s opaque row sits outside the 6px control (`8a08b7d`)
     - Focused suites: `TestShootoutUI`, `TestShootoutFocus`, `TestMultiTargetFlow`, `TestShootoutTurnTiming`, `TestEncounterFlow`, `TestInventoryTab` and `TestCharacterTab`
 
+- Fixed — Damage numbers rendered behind characters
+    - `DamageNumber` now has an explicit `z_index = 10`, above the focused actor roots (z=1/2); `TestMultiTargetFlow` asserts the popup depth
+
 - Fixed — Squeky Rat Shootout actors and related files were removed
     - Deleted the Squeky Rat actor data, assets and registry entry
     - Replaced the Wild West rat encounters/pool/newspaper/event text with existing Pistolero raiders (`Canyon Raiders`, `Canyon Raider Camp`) and the shared `Bandits` loot table

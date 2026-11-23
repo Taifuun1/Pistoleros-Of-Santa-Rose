@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://ce2thwvlne3vr" path="res://UI/RichTextLabel Extended/RichTextLabelExtended.tscn" id="2_rtlx"]
 
 [node name="DamageNumber" type="Node2D"]
+z_index = 10
 script = ExtResource("1_t4f4c")
 
 [node name="Label" parent="." instance=ExtResource("2_rtlx")]

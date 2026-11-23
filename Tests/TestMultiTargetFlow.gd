@@ -5,6 +5,7 @@ extends Node
 ## real actors/managers. Run as TestMultiTargetFlow.tscn.
 
 const ShootoutScene = preload("res://Shootout/Shootout.tscn")
+const DamageNumberScene = preload("res://Nodes/Damage Number/DamageNumber.tscn")
 
 var failures := 0
 
@@ -32,6 +33,13 @@ func _run() -> void:
 	if players.size() < 3 or enemies.size() < 3:
 		shootout.queue_free()
 		return
+
+	# Damage numbers are world-space popups but must sit above the focused actor
+	# roots (which rise to z=1/2 during an act), never behind the fighters.
+	var damageNumber = DamageNumberScene.instantiate()
+	shootout.add_child(damageNumber)
+	_check(damageNumber.z_index > 2, "damage numbers render above focused actors")
+	damageNumber.queue_free()
 
 	var globals = get_node("/root/Shootout")
 	var originalItems = globals.itemsData
