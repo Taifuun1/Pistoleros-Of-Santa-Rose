@@ -63,7 +63,7 @@ func canCloseTab() -> bool      # Optional guard for a modal sub-flow; normally 
 
 Instantiate a tab on first selection and cache it thereafter. Only the active tab subscribes to live update signals or performs periodic work. Tabs must not find each other through node paths; cross-feature actions go through typed/data-level APIs or Journal-level navigation requests.
 
-Pause ownership needs a small shared modal/pause coordinator rather than every popup independently toggling `get_tree().paused`. If `SceneManager` handles Journal input while paused, its processing mode must remain active while `CurrentScene` is explicitly pausable; do not accidentally make all gameplay children process always through inheritance.
+Pause ownership needs a small shared modal/pause coordinator rather than every popup independently toggling `get_tree().paused`. If `SceneManager` handles Journal input while paused, its processing mode must remain active while `CurrentScene` is explicitly pausable; do not accidentally make all gameplay children process always through inheritance. The Journal also holds the shared `MusicPlayer` while open: active audio streams pause and the tail-before-end timer is frozen, so music cannot start or switch during the Journal; closing resumes the same playback position.
 
 ## Tabs
 

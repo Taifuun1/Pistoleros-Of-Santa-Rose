@@ -5,10 +5,13 @@ Markdown file for listing issues that pop up.
 
 ## Open
 
-- When having the journal open for a minute or two, music starts playing
 - Music transition and menu/controller integration fixes are in place, but their manual 640×360 audio and gamepad reconfirmation is pending
 
 ## Fixed
+
+- Fixed — Music played while the Journal was open
+    - `MusicPlayer` now has a Journal hold: opening the Journal pauses active playback and stops the tail-before-end timer, so a delayed playlist advance cannot start a song while the Journal is open; closing resumes the same playback position
+    - `Journal` calls the hold on open/close; `TestJournal` covers the wiring and `TestMusicPlayer` holds a paused tree for longer than the tail timer without a track change (`7961c38`)
 
 - Fixed — Shootout UI phase 4 feedback pass
     - Move/Flee now sit at the right edge behind a spacer, and the Attack/Item act icons including their static `Moves.png`/`BeltIcon.png` headers are cleared whenever an enemy turn starts or the battle ends (`75fc475`, header fix `8a08b7d`)

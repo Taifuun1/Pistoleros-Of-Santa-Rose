@@ -99,9 +99,7 @@ Validation passes: `TestShootoutUI`, `TestShootoutFocus`, `TestMultiTargetFlow`,
 
 ### A1 — Music starts while Journal is open
 
-- Reproduce with `MusicPlayer.track_changed` logging and a time-controlled Journal-open test.
-- Ensure opening/closing the Journal does not trigger scene music selection; pause/resume music deliberately if that is the intended behavior.
-- Add a regression test that holds the Journal open without a track change.
+**Status: implemented.** `MusicPlayer.pause_for_journal()` pauses active playback and freezes the tail timer; `Journal.open()`/`close()` wire the hold and resume. `TestMusicPlayer` holds a paused tree past the tail deadline without a track change and verifies audio pause/resume, and `TestJournal` verifies the open/close music-provider calls.
 
 ## Phase 6 — Manual acceptance
 
