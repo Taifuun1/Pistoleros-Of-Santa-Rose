@@ -115,12 +115,23 @@ func _run() -> void:
 		"cylinder": [2, 2, 2], "chamberIndex": 0, "characterMagazine": [],
 		"classMagazine": [], "weaponMagazine": [], "modifier": null,
 	}
+	# Make the healer the current actor so the resolver's own refresh path is
+	# what updates the UI.
+	var originalTurnOrder = shootout.turnManager.turnOrder.duplicate()
+	shootout.turnManager.turnOrder = [healer.name]
 	var protectedAHpBefore = protectedA.hp
 	var protectedBHpBefore = protectedB.hp
 	var struck = shootout.resolveActTargetSet("Moves", "multiStrike", healer, [protectedA, protectedB])
 	_check(struck.size() == 2, "the real pipeline resolves both multi-attack targets")
 	_check(protectedA.hp == protectedAHpBefore - 3 and protectedB.hp == protectedBHpBefore - 3, "both targets take the attack-ability damage")
 	_check(shootout.cylinderManager.getChamberIndex(healer.name) == 1, "the whole multi attack advances the Cylinder once")
+
+	# U9: the UI refresh follows the Cylinder advance, so the current-Chamber
+	# underline moves without waiting for another turn-start snapshot.
+	var playerMagazine = shootout.ui.get_node("MarginContainer/VBoxContainer/GridContainer/PanelContainer/MarginContainer/VBoxContainer/VBoxContainer/HBoxContainer2/MagazineContainer/Magazine")
+	_check(playerMagazine.get_child(1).get_node("CylinderLine").texture != null, "the current-Chamber line updates after a shot")
+	_check(playerMagazine.get_child(0).get_node("CylinderLine").texture == null, "the previous Chamber loses its line")
+	shootout.turnManager.turnOrder = originalTurnOrder
 
 	# A dead-only set charges nothing: no belt use and no Cylinder advance.
 	allyA.hp = 0

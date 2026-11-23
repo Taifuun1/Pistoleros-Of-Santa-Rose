@@ -48,6 +48,9 @@ var motionActors = []
 var actorFocusTweens = {}
 var actorRestPositions = {}
 var actorFocusPositions = {}
+## Actor-root z order while an act is focused: the participants are lifted above
+## bystanders (the acting actor above the target) and restored exactly on end.
+var actorRestZIndices = {}
 # World-space character UI nodes (HPIndicator, Highlight, Highlight2) hidden
 # while the act animation plays, mapped to their pre-act visibility.
 var hiddenCharacterUINodes = {}
@@ -119,6 +122,7 @@ func endAct() -> void:
 		settle(actor)
 		playMotion(actor, "settleFocusZoom", Vector2.ZERO)
 	restoreActorPositions()
+	restoreActorZIndices()
 	restoreCharacterUI()
 	motionActors.clear()
 
@@ -173,6 +177,13 @@ func restoreActorPositions() -> void:
 		actor.position = actorRestPositions[actor]
 	actorRestPositions.clear()
 	actorFocusPositions.clear()
+
+
+func restoreActorZIndices() -> void:
+	for actor in actorRestZIndices.keys():
+		if is_instance_valid(actor):
+			actor.z_index = actorRestZIndices[actor]
+	actorRestZIndices.clear()
 
 func killActorFocusTween(actor) -> void:
 	var tween = actorFocusTweens.get(actor)
@@ -252,6 +263,14 @@ func focusedActors(actingActor, targetActor) -> void:
 	for actor in [actingActor, targetActor]:
 		if actor != null and is_instance_valid(actor) and !motionActors.has(actor):
 			motionActors.append(actor)
+	# Lift the participants above every bystander for the focused act. The
+	# acting actor sits above the target, so lunge/recoil silhouettes stay
+	# readable even when several fighters overlap after a reposition.
+	for i in motionActors.size():
+		var actor = motionActors[i]
+		if !actorRestZIndices.has(actor):
+			actorRestZIndices[actor] = actor.z_index
+		actor.z_index = motionActors.size() - i
 
 ## The acting fighter steps and leans toward their target; with no target (a
 ## self-buff, or an act whose target is only known at resolution) they lean

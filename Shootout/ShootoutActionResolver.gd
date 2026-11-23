@@ -296,6 +296,8 @@ func advanceCylinder(actingActor) -> void:
 	var cylinderManager = shootout.get("cylinderManager")
 	if cylinderManager != null and cylinderManager.has_method("advance"):
 		cylinderManager.advance(actingActor.name)
+		if shootout.has_method("refreshActorStats"):
+			shootout.refreshActorStats(actingActor.name)
 
 # Reload spends the Move without attacking; Jammed fails the attack and applies
 # the authored class payload (target: self by default). Both consume the Chamber.

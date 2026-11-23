@@ -396,7 +396,8 @@ func setDirectionsUsable(usability: Dictionary) -> void:
 ## Cylinder display in the pre-existing MagazineContainer/Magazine row of a
 ## stats panel: one Chamber icon per slot (Docs/System Design/Shootout/Shootout
 ## UI.md), the current Chamber marked with the CylinderLine underline, unused
-## slots hidden. Special Chambers (reload/jammed) have no icons yet.
+## slots hidden. Special Chambers (reload/jammed) use an explicit overlaid mark
+## plus their tooltip instead of looking like an empty slot.
 func showCylinder(content: Node, cylinder: Array, chamberIndex: int, magazinePath: String) -> void:
 	if content == null:
 		return
@@ -414,14 +415,39 @@ func showCylinder(content: Node, cylinder: Array, chamberIndex: int, magazinePat
 		var chamber = cylinder[i]
 		if chamber is String:
 			icon.texture = null
+			_setSpecialChamberMark(icon, str(chamber))
 			attachTooltip(icon, str(chamber).capitalize(), str(chamber))
 		else:
+			icon.texture = MAGAZINE_ICONS[clampi(int(chamber), 0, 3)]
+			_setSpecialChamberMark(icon, "")
 			var quality = clampi(int(chamber), 0, 3)
-			icon.texture = MAGAZINE_ICONS[quality]
 			attachTooltip(icon, MAGAZINE_NAMES[quality], MAGAZINE_NAMES[quality])
 		var line: TextureRect = slot.get_node_or_null("CylinderLine")
 		if line != null:
 			line.texture = MAGAZINE_LINE if i == chamberIndex else null
+
+
+## Special Chamber marks are overlaid on the icon instead of entering the
+## Magazine VBox layout, so "R" (Reload) and "!" (Jammed) cannot grow the stats
+## panel or shift the Cylinder line.
+func _setSpecialChamberMark(icon: TextureRect, chamber: String) -> void:
+	var mark = icon.get_node_or_null("SpecialChamber")
+	if mark == null:
+		mark = TextScene.instantiate()
+		mark.name = "SpecialChamber"
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mark.fit_content = false
+		mark.scroll_active = false
+		mark.autowrap_mode = TextServer.AUTOWRAP_OFF
+		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		icon.add_child(mark)
+	if chamber == "":
+		mark.visible = false
+		return
+	mark.visible = true
+	mark.setRichTextLabel("R" if chamber == "reload" else "!")
 
 ## Effect icons in the pre-existing Effects box of a stats panel: one icon per
 ## effect type from effectManager.displayEffects() (stack counts next to the

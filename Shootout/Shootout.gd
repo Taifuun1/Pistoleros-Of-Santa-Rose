@@ -869,6 +869,15 @@ func setActorCharacterStats(actorName: String) -> void:
 	var payload = actorStatsPayload(actor)
 	ui.setPlayerCharacterStats(payload[0], payload[1])
 
+## Re-reads the panels that display the actor's changing combat state. The
+## Cylinder advances during resolution, after the turn-start snapshot, so the
+## current-Chamber line and special Chamber mark must update immediately.
+func refreshActorStats(actorName: String) -> void:
+	if turnManager != null and actorName == turnManager.currentActorName() and turnManager.isPlayerActing(actorName):
+		setActorCharacterStats(actorName)
+	if hoveredActorName == actorName:
+		showHoveredActorStats(actorName)
+
 func _on_shootout_ui_move(moveName: String) -> void:
 	if !playerHasControl:
 		return
