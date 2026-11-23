@@ -100,6 +100,8 @@ func _run() -> void:
 	var music = makeMusicPlayer(makeData())
 	var trackChanges = Counter.new()
 	music.track_changed.connect(trackChanges.bump)
+	await _test_tail_timer_holds_while_paused(music)
+	trackChanges.count = 0
 	await _test_play_and_tail_loop(music, trackChanges)
 	await _test_playlist_transitions(music)
 	await _test_crossfade_switch(music)
@@ -121,6 +123,27 @@ func _run() -> void:
 	else:
 		print("\n%d CHECK(S) FAILED" % failures)
 	quit(failures)
+
+
+## A paused scene (the Journal open) must not advance the playlist when a song's
+## tail expires. Audio may keep playing, but the next track starts only after the
+## player resumes.
+func _test_tail_timer_holds_while_paused(music) -> void:
+	var changes = Counter.new()
+	music.track_changed.connect(changes.bump)
+	music.play_music("loop", 0.0)
+	var generationAtPlay = music.generation
+	music.pause_for_journal()
+	_check(music.is_journal_paused(), "the Journal hold marks the music player paused")
+	_check(music.players[music.activePlayerIndex].stream_paused, "the Journal hold pauses active audio playback")
+	paused = true
+	await create_timer(1.15).timeout
+	_check(music.generation == generationAtPlay and changes.count == 1, "the tail timer does not switch songs while the Journal pause is active")
+	paused = false
+	music.resume_after_journal()
+	_check(!music.is_journal_paused() and !music.players[music.activePlayerIndex].stream_paused, "closing the Journal resumes the same audio playback")
+	music.stop_music(0.0)
+	changes = null
 
 
 ## Play a single looping track: the fade before its end blends back into the

@@ -49,6 +49,19 @@ class FakeOwner:
 	extends RefCounted
 
 
+class FakeMusicProvider:
+	extends Node
+
+	var pauseCount := 0
+	var resumeCount := 0
+
+	func pause_for_journal() -> void:
+		pauseCount += 1
+
+	func resume_after_journal() -> void:
+		resumeCount += 1
+
+
 class FakeQuestProvider:
 	extends Node
 
@@ -153,9 +166,12 @@ func pressAction(action: String) -> void:
 
 func testLifecycle() -> void:
 	installFakeTabs()
+	var music = FakeMusicProvider.new()
+	journal.musicProvider = music
 	check(journal.pauseCoordinator != null, "journal uses the shared pause coordinator")
 	check(!journal.isOpen, "journal starts closed")
 	journal.open()
+	check(music.pauseCount == 1, "opening the journal holds the music")
 	check(journal.isOpen and journal.visible, "open shows the journal")
 	check(get_tree().paused, "opening pauses the game")
 	check(tabOne.activateCount == 1 and tabOne.refreshCount == 1, "first open activates and refreshes the selected tab")
@@ -165,6 +181,7 @@ func testLifecycle() -> void:
 	check(openedCount == 1 and tabOne.refreshCount == 1, "opening while open is idempotent")
 	journal.close()
 	check(!journal.isOpen and !journal.visible, "close hides the journal")
+	check(music.resumeCount == 1, "closing the journal resumes the music")
 	check(!get_tree().paused, "closing restores the unpaused state")
 	check(tabOne.deactivateCount == 1, "closing deactivates the active tab")
 	check(closedCount == 1, "closed is emitted once")
@@ -174,6 +191,8 @@ func testLifecycle() -> void:
 	check(journal.isOpen, "toggle opens a closed journal")
 	journal.toggle()
 	check(!journal.isOpen, "toggle closes an open journal")
+	journal.musicProvider = null
+	music.free()
 
 
 func testTabNavigation() -> void:

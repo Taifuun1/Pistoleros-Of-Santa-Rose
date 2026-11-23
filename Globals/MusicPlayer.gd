@@ -53,6 +53,11 @@ var volumeTweens = {}
 ## instead of leaving a pending SceneTreeTimer/lambda at process exit.
 var _tailTimer: Timer = null
 var _tailGeneration = 0
+var _tailResumeSeconds := 0.0
+## Journal/menu hold: while a full-screen modal owns the pause, audio playback is
+## paused explicitly and the tail timer is pausable; closing the Journal resumes
+## the same playback position instead of starting or switching a song.
+var _journalPaused := false
 
 
 func _ready() -> void:
@@ -65,6 +70,9 @@ func _ready() -> void:
 	_tailTimer = Timer.new()
 	_tailTimer.name = "TailTimer"
 	_tailTimer.one_shot = true
+	# The Journal pauses the SceneTree; the tail timer must not advance the
+	# playlist while that pause is active, even if a parent changes process mode.
+	_tailTimer.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_tailTimer.timeout.connect(_onTailFadeTimeout)
 	add_child(_tailTimer)
 	if musicData.is_empty() and ResourceLoader.exists(MUSIC_DATA_SCRIPT):
@@ -81,6 +89,8 @@ func _ready() -> void:
 ## not report leaked audio resources. Safe to call more than once.
 func shutdown() -> void:
 	generation += 1
+	_journalPaused = false
+	_tailResumeSeconds = 0.0
 	if _tailTimer != null and is_instance_valid(_tailTimer):
 		_tailTimer.stop()
 	for tween in volumeTweens.values():
@@ -103,6 +113,37 @@ func shutdown() -> void:
 
 func _exit_tree() -> void:
 	shutdown()
+
+
+## Full-screen modal (Journal) hold. Pausing the audio players preserves the
+## current track and playback position; resuming does not select a new song.
+## The pausable tail timer also prevents a delayed playlist advance while held.
+func pause_for_journal() -> void:
+	if _journalPaused:
+		return
+	_journalPaused = true
+	if _tailTimer != null and !_tailTimer.is_stopped():
+		_tailResumeSeconds = _tailTimer.time_left
+		_tailTimer.stop()
+	for player in players:
+		if is_instance_valid(player):
+			player.stream_paused = true
+
+
+func resume_after_journal() -> void:
+	if !_journalPaused:
+		return
+	_journalPaused = false
+	for player in players:
+		if is_instance_valid(player):
+			player.stream_paused = false
+	if _tailResumeSeconds > 0.0 and _tailTimer != null and !playlist.is_empty():
+		_tailTimer.start(_tailResumeSeconds)
+	_tailResumeSeconds = 0.0
+
+
+func is_journal_paused() -> bool:
+	return _journalPaused
 
 
 ## Test/override seam: inject the mapping data, the track registry and the
@@ -157,6 +198,7 @@ func play_music(trackSelection, fadeSeconds := -1.0) -> void:
 
 func stop_music(fadeSeconds := -1.0) -> void:
 	generation += 1
+	_tailResumeSeconds = 0.0
 	currentTrackId = ""
 	playlist = []
 	playlistIndex = 0
@@ -227,6 +269,7 @@ func _crossfadeTo(stream: AudioStream, fadeSeconds: float) -> void:
 	var nextPlayer = players[nextIndex]
 	var previousPlayer = players[activePlayerIndex]
 	nextPlayer.stream = stream
+	nextPlayer.stream_paused = _journalPaused
 	# Anything at (or below) the silent volume fades together with nothing;
 	# treat it as silence so the new song begins at full strength.
 	var previousIsAudible = previousPlayer.playing and previousPlayer.volume_db > SILENT_VOLUME_DB
@@ -271,6 +314,8 @@ func _scheduleTailFade(stream: AudioStream) -> void:
 
 
 func _onTailFadeTimeout() -> void:
+	if _journalPaused or get_tree().paused:
+		return
 	if _tailGeneration != generation:
 		return
 	if playlist.is_empty():

@@ -51,6 +51,8 @@ var isOpen := false
 var selectedTabId := "map"
 ## Shared modal/pause coordinator, owned by SceneManager.
 var pauseCoordinator: ModalPauseCoordinator = null
+## Injectable MusicPlayer for tests; production resolves /root/MusicPlayer.
+var musicProvider: Node = null
 
 var _tabInstances := {}
 var _activeTabId := ""
@@ -102,6 +104,9 @@ func open() -> void:
 	visible = true
 	if pauseCoordinator != null:
 		pauseCoordinator.acquirePause(self)
+	var music = _resolveMusicProvider()
+	if music != null and music.has_method("pause_for_journal"):
+		music.pause_for_journal()
 	var index := _tabIndexOf(selectedTabId)
 	if index >= 0 and tabBar.current_tab != index:
 		tabBar.current_tab = index
@@ -129,7 +134,16 @@ func close() -> void:
 		focusOwner.release_focus()
 	if pauseCoordinator != null:
 		pauseCoordinator.releasePause(self)
+	var music = _resolveMusicProvider()
+	if music != null and music.has_method("resume_after_journal"):
+		music.resume_after_journal()
 	closed.emit()
+
+
+func _resolveMusicProvider() -> Node:
+	if musicProvider != null:
+		return musicProvider
+	return get_tree().root.get_node_or_null("MusicPlayer")
 
 
 func toggle() -> void:
