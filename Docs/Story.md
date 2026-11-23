@@ -1,6 +1,8 @@
 
 # Story
 
+For the canonical quest sequence and per-quest beats derived from the dialogue, see [Quests](Quests.md). This document retains the theme, cast, story outline and final-scene details.
+
 ## Theme
 	*What does it mean to live?
 	*Subthemes
