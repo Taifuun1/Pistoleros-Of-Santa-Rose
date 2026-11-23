@@ -17,6 +17,26 @@ const WeaponDataScript = preload("res://Data/Items/WeaponData.gd")
 const EquipmentDataScript = preload("res://Data/Items/EquipmentData.gd")
 const ShootoutEnemyAIScript = preload("res://Shootout/ShootoutEnemyAI.gd")
 const ActorAnimationRegistryScript = preload("res://Data/Actors/ActorAnimationRegistry.gd")
+const PartyScript = preload("res://Globals/Party.gd")
+
+const CUTSCENE_ROOT := "res://Data/Cutscenes"
+const QUEST_CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
+const MAP_MANIFEST_PATH := "res://Data/Overworld/OverworldMapData.tres"
+const PROLOGUE_ROOT := "res://Location/Locations/Pistoleros Regroup"
+const PROLOGUE_QUEST_ID := "pistoleros_regroup"
+const FINAL_OVERWORLD_CHUNK := Vector2i(8, 18)
+const FINAL_OVERWORLD_TILE := Vector2i(27, 60)
+const CUTSCENE_OBJECT_TYPES := ["action", "dialog", "wait", "camera", "animation", "particles", "move", "music", "quest", "party"]
+
+## The five playable prologue Locations and their authored onward exit. The
+## `next` value is a Location id, or "" for the final Overworld exit.
+const PROLOGUE_LOCATIONS := {
+	"Finch Pond": { "next": "Pine Meadows", "cutscene": "Finch Pond" },
+	"Pine Meadows": { "next": "Great Fall Ridge", "cutscene": "Pine Meadows" },
+	"Great Fall Ridge": { "next": "Blackberry Retreat", "cutscene": "Great Fall Ridge" },
+	"Blackberry Retreat": { "next": "Littlehill Grove", "cutscene": "Blackberry Retreat" },
+	"Littlehill Grove": { "next": "", "cutscene": "Littlehill Grove" },
+}
 
 ## Every folder whose files expose a `data` Dictionary identified by `data.name`.
 const CONTENT_FOLDERS := [
@@ -82,6 +102,7 @@ func _run() -> void:
 	_testAffixSupport()
 	_testAiProfiles()
 	_testActorAnimationRegistry()
+	_testNarrativeContent()
 	_testLintHasTeeth()
 
 	if failures == 0:
@@ -464,6 +485,471 @@ func _recordNamed(records: Array, dataName: String) -> Dictionary:
 		if str(record.data.get("name", "")) == dataName:
 			return record
 	return {}
+
+
+## Commit 24 step 5: all authored cutscene schemas and gameplay references, then
+## scene wiring only for the playable prologue. Future arcs keep schema checks but
+## are not forced to ship their placeholder setting scenes or assets yet.
+func _testNarrativeContent() -> void:
+	print("\n--- Narrative content lint ---")
+	var catalog = load(QUEST_CATALOG_PATH)
+	_check(catalog is QuestCatalog, "the production quest catalog loads for narrative lint")
+	var quests := {}
+	if catalog is QuestCatalog:
+		for definition in catalog.definitions:
+			if definition != null:
+				quests[str(definition.quest_id)] = definition
+	var party = PartyScript.new()
+	var cutsceneFiles := _gdFiles(CUTSCENE_ROOT)
+	_check(cutsceneFiles.size() == 93, "all 93 authored cutscene files are present, got %d" % cutsceneFiles.size())
+	var brokenCutscenes := []
+	for path in cutsceneFiles:
+		var data = _loadCutsceneData(path)
+		var errors := _narrativeCutsceneErrors(data, quests, party)
+		if !errors.is_empty():
+			brokenCutscenes.append("%s: %s" % [path.get_file(), ", ".join(errors)])
+		if path.begins_with(PROLOGUE_ROOT + "/"):
+			var prologueErrors := _prologueCutsceneErrors(data, path)
+			if !prologueErrors.is_empty():
+				brokenCutscenes.append("%s prologue: %s" % [path.get_file(), ", ".join(prologueErrors)])
+	_check(brokenCutscenes.is_empty(), "cutscene schemas and gameplay references resolve: %s" % [brokenCutscenes])
+
+	var mapData = load(MAP_MANIFEST_PATH)
+	_check(mapData != null and mapData is OverworldMapData, "the generated map manifest loads for narrative lint")
+	var mapErrors := _questMapTargetErrors(catalog, mapData)
+	_check(mapErrors.is_empty(), "quest map targets resolve through the generated manifest: %s" % [mapErrors])
+
+	var zoneCatalog = ZoneCatalogScript.new()
+	var sceneErrors := []
+	for locationName in PROLOGUE_LOCATIONS:
+		var expected: Dictionary = PROLOGUE_LOCATIONS[locationName]
+		sceneErrors.append_array(_prologueSceneErrors(
+			str(locationName),
+			str(expected.get("next", "")),
+			str(expected.get("cutscene", "")),
+			catalog,
+			zoneCatalog))
+	_check(sceneErrors.is_empty(), "the playable prologue scene chain is complete: %s" % [sceneErrors])
+
+	var finalData = _loadCutsceneData("res://Data/Cutscenes/Pistoleros Regroup/LittlehillGrove.gd")
+	var encounterErrors := _questEncounterErrors(catalog, zoneCatalog, finalData)
+	_check(encounterErrors.is_empty(), "the prologue quest encounter resolves: %s" % [encounterErrors])
+
+	var brokenObjective := _narrativeCutsceneErrors({
+		"type": "cutscene",
+		"shots": [{ "object": "quest", "data": { "action": "complete_objective", "quest_id": PROLOGUE_QUEST_ID, "objective_id": "missing_objective" } }],
+	}, quests, party)
+	_check(!brokenObjective.is_empty(), "a cutscene completing an unknown objective is rejected")
+	var brokenRecruit := _narrativeCutsceneErrors({
+		"type": "cutscene",
+		"shots": [{ "object": "party", "data": { "action": "recruit", "member": "Missing Member" } }],
+	}, quests, party)
+	_check(!brokenRecruit.is_empty(), "a cutscene recruiting an unknown member is rejected")
+	var brokenShot := _narrativeCutsceneErrors({
+		"type": "cutscene",
+		"shots": [{ "object": "", "data": {} }],
+	}, quests, party)
+	_check(!brokenShot.is_empty(), "a malformed cutscene shot is rejected")
+	var brokenExit := _exitTargetErrors(
+		{ "location": "Pine Meadows", "playerPosition": Vector2i.ZERO },
+		"Unknown Cutscene",
+		"Finch Pond",
+		"Pine Meadows")
+	_check(!brokenExit.is_empty(), "an impossible exit requirement is rejected")
+	var brokenScene := _prologueSceneErrors("Missing Location", "Pine Meadows", "Finch Pond", catalog, zoneCatalog)
+	_check(!brokenScene.is_empty(), "a missing prologue scene is rejected")
+	party.free()
+
+
+func _loadCutsceneData(path: String):
+	var script = load(path)
+	if script == null:
+		return null
+	var holder = script.new()
+	var data = holder.get("data") if ("data" in holder) else null
+	if holder is Node:
+		holder.free()
+	return data
+
+
+func _narrativeCutsceneErrors(data, quests: Dictionary, party: Node) -> Array:
+	var errors := []
+	if !(data is Dictionary):
+		return ["data is not a Dictionary"]
+	if str((data as Dictionary).get("type", "")) != "cutscene":
+		errors.append("data.type must be 'cutscene'")
+	var shotsValue = (data as Dictionary).get("shots", null)
+	if !(shotsValue is Array):
+		return errors + ["shots must be an Array"]
+	var completedObjectives := {}
+	var actorNames := _cutsceneActorNames(data)
+	for index in (shotsValue as Array).size():
+		var shotValue = (shotsValue as Array)[index]
+		if !(shotValue is Dictionary):
+			errors.append("shot %d is not a Dictionary" % index)
+			continue
+		var shot := shotValue as Dictionary
+		var objectType := str(shot.get("object", ""))
+		if objectType.is_empty():
+			errors.append("shot %d has no object type" % index)
+			continue
+		var payload = shot.get("data", null)
+		if !(payload is Dictionary):
+			errors.append("shot %d (%s) has no data Dictionary" % [index, objectType])
+			continue
+		var payloadDictionary := payload as Dictionary
+		if objectType == "quest":
+			errors.append_array(_questShotErrors(payloadDictionary, quests, completedObjectives, index))
+		elif objectType == "party":
+			errors.append_array(_partyShotErrors(payloadDictionary, party, index))
+		elif objectType == "music":
+			if typeof(payloadDictionary.get("name", null)) != TYPE_STRING:
+				errors.append("shot %d (music) name must be a String" % index)
+		elif objectType == "action":
+			if str(payloadDictionary.get("description", "")).strip_edges().is_empty():
+				errors.append("shot %d (action) needs a description" % index)
+		elif objectType == "dialog":
+			if str(payloadDictionary.get("text", "")).strip_edges().is_empty():
+				errors.append("shot %d (dialog) needs text" % index)
+		elif objectType == "wait":
+			if !_isNumber(payloadDictionary.get("time", null)) or float(payloadDictionary.get("time", -1.0)) < 0.0:
+				errors.append("shot %d (wait) needs a non-negative time" % index)
+		elif objectType == "camera":
+			if !_isVector(payloadDictionary.get("position", null)):
+				errors.append("shot %d (camera) needs a Vector2 position" % index)
+		elif objectType == "animation":
+			errors.append_array(_animationShotErrors(payloadDictionary, actorNames, index))
+		elif objectType == "particles":
+			errors.append_array(_particlesShotErrors(payloadDictionary, actorNames, index))
+		elif objectType == "move":
+			errors.append_array(_moveShotErrors(payloadDictionary, actorNames, index))
+		else:
+			errors.append("shot %d has unknown object type '%s'" % [index, objectType])
+	return errors
+
+
+func _questShotErrors(data: Dictionary, quests: Dictionary, completed: Dictionary, index: int) -> Array:
+	var errors := []
+	var action := str(data.get("action", ""))
+	var questId := str(data.get("quest_id", ""))
+	if action != "start" and action != "complete_objective":
+		errors.append("shot %d (quest) has unknown action '%s'" % [index, action])
+		return errors
+	if questId.is_empty():
+		errors.append("shot %d (quest) has no quest_id" % index)
+		return errors
+	var definition: QuestDefinition = quests.get(questId, null)
+	if definition == null:
+		errors.append("shot %d (quest) references unknown quest '%s'" % [index, questId])
+		return errors
+	if action == "complete_objective":
+		var objectiveId := str(data.get("objective_id", ""))
+		if objectiveId.is_empty():
+			errors.append("shot %d (quest) has no objective_id" % index)
+		elif definition.objectiveIndex(objectiveId) < 0:
+			errors.append("shot %d (quest) references unknown objective '%s:%s'" % [index, questId, objectiveId])
+		elif completed.has(questId + ":" + objectiveId):
+			errors.append("shot %d (quest) repeats objective '%s:%s'" % [index, questId, objectiveId])
+		else:
+			completed[questId + ":" + objectiveId] = true
+	return errors
+
+
+func _partyShotErrors(data: Dictionary, party: Node, index: int) -> Array:
+	var errors := []
+	var action := str(data.get("action", ""))
+	var member := str(data.get("member", ""))
+	if action != "recruit":
+		errors.append("shot %d (party) has unknown action '%s'" % [index, action])
+	if member.is_empty():
+		errors.append("shot %d (party) has no member" % index)
+	elif party == null or !party.call("isAuthoredMember", member):
+		errors.append("shot %d (party) recruits unknown member '%s'" % [index, member])
+	return errors
+
+
+func _animationShotErrors(data: Dictionary, actorNames: Dictionary, index: int) -> Array:
+	var errors := []
+	if typeof(data.get("blocking", null)) != TYPE_BOOL:
+		errors.append("shot %d (animation) blocking must be a Boolean" % index)
+	var animations = data.get("animations", null)
+	if !(animations is Array) or (animations as Array).is_empty():
+		errors.append("shot %d (animation) needs a non-empty animations Array" % index)
+		return errors
+	for entryValue in animations:
+		if !(entryValue is Dictionary):
+			errors.append("shot %d (animation) entry is not a Dictionary" % index)
+			continue
+		var entry := entryValue as Dictionary
+		var actor := str(entry.get("actor", ""))
+		if actor.is_empty() or !actorNames.is_empty() and !actorNames.has(actor):
+			errors.append("shot %d (animation) references unknown actor '%s'" % [index, actor])
+		if str(entry.get("animation", "")).is_empty():
+			errors.append("shot %d (animation) needs an animation name" % index)
+	return errors
+
+
+func _particlesShotErrors(data: Dictionary, actorNames: Dictionary, index: int) -> Array:
+	var errors := []
+	var source := str(data.get("source", ""))
+	if source != "setting" and source != "actor":
+		errors.append("shot %d (particles) source must be setting or actor" % index)
+	if str(data.get("node", "")).is_empty():
+		errors.append("shot %d (particles) needs a node" % index)
+	if source == "actor":
+		var actor := str(data.get("actor", ""))
+		if actor.is_empty() or !actorNames.is_empty() and !actorNames.has(actor):
+			errors.append("shot %d (particles) references unknown actor '%s'" % [index, actor])
+	if data.has("blocking") and typeof(data.get("blocking", null)) != TYPE_BOOL:
+		errors.append("shot %d (particles) blocking must be a Boolean" % index)
+	return errors
+
+
+func _moveShotErrors(data: Dictionary, actorNames: Dictionary, index: int) -> Array:
+	var errors := []
+	if data.has("blocking") and typeof(data.get("blocking", null)) != TYPE_BOOL:
+		errors.append("shot %d (move) blocking must be a Boolean" % index)
+	if !_isNumber(data.get("duration", null)) or float(data.get("duration", -1.0)) < 0.0:
+		errors.append("shot %d (move) needs a non-negative duration" % index)
+	var moves = data.get("moves", null)
+	if !(moves is Array) or (moves as Array).is_empty():
+		errors.append("shot %d (move) needs a non-empty moves Array" % index)
+		return errors
+	for entryValue in moves:
+		if !(entryValue is Dictionary):
+			errors.append("shot %d (move) entry is not a Dictionary" % index)
+			continue
+		var entry := entryValue as Dictionary
+		var actor := str(entry.get("actor", ""))
+		if actor.is_empty() or !actorNames.is_empty() and !actorNames.has(actor):
+			errors.append("shot %d (move) references unknown actor '%s'" % [index, actor])
+		if !_isVector(entry.get("position", null)):
+			errors.append("shot %d (move) entry needs a Vector2 position" % index)
+	return errors
+
+
+func _cutsceneActorNames(data: Dictionary) -> Dictionary:
+	var names := {}
+	var actors = data.get("actors", [])
+	if actors is Array:
+		for actorValue in actors:
+			if actorValue is Dictionary:
+				var actorName := str((actorValue as Dictionary).get("name", ""))
+				if !actorName.is_empty():
+					names[actorName] = true
+	return names
+
+
+func _isNumber(value) -> bool:
+	return typeof(value) in [TYPE_INT, TYPE_FLOAT]
+
+
+func _isVector(value) -> bool:
+	return value is Vector2 or value is Vector2i
+
+
+func _prologueCutsceneErrors(data, path: String) -> Array:
+	var errors := []
+	if !(data is Dictionary):
+		return ["data is not a Dictionary"]
+	var settingValue = (data as Dictionary).get("setting", null)
+	if !(settingValue is Dictionary):
+		return ["prologue cutscene needs a setting Dictionary"]
+	var setting := settingValue as Dictionary
+	if str(setting.get("quest", "")) != "Pistoleros Regroup":
+		errors.append("setting.quest must be Pistoleros Regroup")
+	var locationName := str(setting.get("location", ""))
+	if locationName.is_empty():
+		errors.append("setting.location is empty")
+	elif !ResourceLoader.exists(_prologueScenePath(locationName)):
+		errors.append("setting scene '%s' is missing" % locationName)
+	var nextValue = (data as Dictionary).get("nextLocation", null)
+	if !(nextValue is Dictionary):
+		errors.append("nextLocation must be a Dictionary")
+	else:
+		var next := nextValue as Dictionary
+		var nextName := str(next.get("location", ""))
+		if nextName.is_empty() or !ResourceLoader.exists(_prologueScenePath(nextName)):
+			errors.append("nextLocation scene '%s' is missing" % nextName)
+		if !_isVector(next.get("playerPosition", null)):
+			errors.append("nextLocation needs a playerPosition")
+	var actors = (data as Dictionary).get("actors", [])
+	if !(actors is Array):
+		errors.append("actors must be an Array")
+	else:
+		for actorValue in actors:
+			if !(actorValue is Dictionary):
+				errors.append("actor entry is not a Dictionary")
+				continue
+			var actor := actorValue as Dictionary
+			if str(actor.get("name", "")).is_empty() or str(actor.get("type", "")).is_empty():
+				errors.append("actor needs a name and type")
+			if !_isVector(actor.get("position", null)):
+				errors.append("actor '%s' needs a position" % str(actor.get("name", "")))
+	if path.get_file() != "FinchPond.gd":
+		return errors
+	var scenePath := _prologueScenePath("Finch Pond")
+	if !ResourceLoader.exists(scenePath):
+		return errors + ["Finch Pond scene is missing"]
+	var packed = load(scenePath)
+	if packed is PackedScene:
+		var instance = (packed as PackedScene).instantiate()
+		var trigger = instance.get_node_or_null("Cutscenes/Finch Pond/Cutscene")
+		if trigger == null or trigger.position != Vector2(275, 475):
+			errors.append("Finch Pond trigger must sit at the New Game start position")
+		instance.free()
+	return errors
+
+
+func _prologueScenePath(locationName: String) -> String:
+	return "%s/%s/%s.tscn" % [PROLOGUE_ROOT, locationName, locationName.capitalize().replace(" ", "")]
+
+
+func _prologueSceneErrors(locationName: String, nextName: String, cutsceneName: String, catalog, zoneCatalog) -> Array:
+	var errors := []
+	var path := _prologueScenePath(locationName)
+	if !ResourceLoader.exists(path):
+		return ["missing prologue scene '%s'" % locationName]
+	var packed = load(path)
+	if !(packed is PackedScene):
+		return ["prologue scene '%s' is not a PackedScene" % locationName]
+	var instance = (packed as PackedScene).instantiate()
+	var exits := 0
+	for node in instance.find_children("*", "Area2D", true, false):
+		if !node.has_method("isUnlocked") or !(node.get("exitTo") is Dictionary):
+			continue
+		exits += 1
+		errors.append_array(_exitTargetErrors(node.get("exitTo"), str(node.get("requiresCutscene")), cutsceneName, nextName))
+	if exits == 0:
+		errors.append("'%s' has no authored exit" % locationName)
+	var trigger = instance.get_node_or_null("Cutscenes/%s/Cutscene" % cutsceneName)
+	if trigger == null:
+		errors.append("'%s' has no '%s' cutscene trigger" % [locationName, cutsceneName])
+	elif str(trigger.get("cutsceneName")) != cutsceneName:
+		errors.append("'%s' cutscene trigger names '%s'" % [locationName, str(trigger.get("cutsceneName"))])
+	if !nextName.is_empty() and !ResourceLoader.exists(_prologueScenePath(nextName)):
+		errors.append("'%s' exits to missing scene '%s'" % [locationName, nextName])
+	if locationName == "Littlehill Grove":
+		var encounter = instance.get_node_or_null("Interaction/LittlehillApproach")
+		if encounter == null:
+			errors.append("Littlehill Grove has no LittlehillApproach trigger")
+		else:
+			errors.append_array(_questEncounterTriggerErrors(encounter, catalog, zoneCatalog))
+	instance.free()
+	return errors
+
+
+func _exitTargetErrors(exitTo, requiresCutscene: String, currentCutscene: String, nextName: String) -> Array:
+	var errors := []
+	if requiresCutscene != currentCutscene:
+		errors.append("exit requires '%s' instead of '%s'" % [requiresCutscene, currentCutscene])
+	if !(exitTo is Dictionary):
+		return errors + ["exitTo is not a Dictionary"]
+	var target := exitTo as Dictionary
+	if nextName.is_empty():
+		if !bool(target.get("overworld", false)):
+			errors.append("final exit is not an Overworld exit")
+		if typeof(target.get("chunk", null)) != TYPE_VECTOR2I:
+			errors.append("Overworld exit needs a Vector2i chunk")
+		elif Vector2i(target.get("chunk")) != FINAL_OVERWORLD_CHUNK:
+			errors.append("Overworld exit chunk is not #8#18")
+		if typeof(target.get("tile", null)) != TYPE_VECTOR2I:
+			errors.append("Overworld exit needs a Vector2i tile")
+		elif Vector2i(target.get("tile")) != FINAL_OVERWORLD_TILE:
+			errors.append("Overworld exit tile is not (27, 60)")
+		return errors
+	if bool(target.get("overworld", false)):
+		errors.append("non-final exit is an Overworld exit")
+	if str(target.get("location", "")) != nextName:
+		errors.append("exit target is '%s' instead of '%s'" % [str(target.get("location", "")), nextName])
+	if !_isVector(target.get("playerPosition", null)):
+		errors.append("Location exit needs a playerPosition")
+	return errors
+
+
+func _questEncounterTriggerErrors(trigger: Node, catalog, zoneCatalog) -> Array:
+	var errors := []
+	var questId := str(trigger.get("questId"))
+	var objectiveId := str(trigger.get("objectiveId"))
+	var encounterPath := str(trigger.get("encounterPath"))
+	var zoneId := str(trigger.get("zoneId"))
+	if questId != PROLOGUE_QUEST_ID:
+		errors.append("quest encounter uses unknown quest '%s'" % questId)
+	if catalog == null or !(catalog is QuestCatalog):
+		return errors + ["quest catalog is unavailable"]
+	var definition: QuestDefinition = null
+	for candidate in catalog.definitions:
+		if candidate != null and candidate.quest_id == questId:
+			definition = candidate
+			break
+	if definition == null:
+		errors.append("quest encounter references unknown quest '%s'" % questId)
+		return errors
+	if definition.objectiveIndex(objectiveId) < 0:
+		errors.append("quest encounter references unknown objective '%s'" % objectiveId)
+	var finalData = _loadCutsceneData("res://Data/Cutscenes/Pistoleros Regroup/LittlehillGrove.gd")
+	var finalObjective := _finalCompletionObjective(finalData)
+	if finalObjective.is_empty():
+		errors.append("the final cutscene has no completion objective")
+	elif definition.objectiveIndex(objectiveId) != definition.objectiveIndex(finalObjective) - 1:
+		errors.append("quest encounter objective '%s' is not immediately before '%s'" % [objectiveId, finalObjective])
+	if encounterPath.is_empty() or !ResourceLoader.exists(encounterPath):
+		errors.append("quest encounter path '%s' is missing" % encounterPath)
+	elif !(_loadCutsceneData(encounterPath) is Dictionary):
+		errors.append("quest encounter path '%s' has no data Dictionary" % encounterPath)
+	if zoneId.is_empty() or zoneCatalog == null or !zoneCatalog.hasZone(zoneId):
+		errors.append("quest encounter Zone '%s' is not canonical" % zoneId)
+	return errors
+
+
+func _questEncounterErrors(catalog, zoneCatalog, finalData) -> Array:
+	var path := _prologueScenePath("Littlehill Grove")
+	if !ResourceLoader.exists(path):
+		return ["Littlehill Grove scene is missing"]
+	var packed = load(path)
+	if !(packed is PackedScene):
+		return ["Littlehill Grove is not a PackedScene"]
+	var instance = (packed as PackedScene).instantiate()
+	var trigger = instance.get_node_or_null("Interaction/LittlehillApproach")
+	var errors := ["Littlehill Grove has no LittlehillApproach trigger"] if trigger == null else _questEncounterTriggerErrors(trigger, catalog, zoneCatalog)
+	instance.free()
+	if finalData == null:
+		errors.append("the final cutscene data is missing")
+	return errors
+
+
+func _finalCompletionObjective(data) -> String:
+	if !(data is Dictionary):
+		return ""
+	var shots = (data as Dictionary).get("shots", [])
+	if !(shots is Array):
+		return ""
+	var result := ""
+	for shotValue in shots:
+		if !(shotValue is Dictionary):
+			continue
+		var shot := shotValue as Dictionary
+		var payload = shot.get("data", {})
+		if str(shot.get("object", "")) == "quest" and payload is Dictionary and str((payload as Dictionary).get("action", "")) == "complete_objective":
+			result = str((payload as Dictionary).get("objective_id", ""))
+	return result
+
+
+func _questMapTargetErrors(catalog, mapData) -> Array:
+	var errors := []
+	if !(catalog is QuestCatalog):
+		return ["quest catalog is unavailable"]
+	if mapData == null or !(mapData is OverworldMapData):
+		return ["map manifest is unavailable"]
+	for definition in catalog.definitions:
+		if definition == null:
+			continue
+		for objective in definition.objectives:
+			if objective == null or objective.map_target_id.is_empty():
+				continue
+			if mapData.resolveLocation(objective.map_target_id).is_empty():
+				errors.append("objective '%s' map target '%s' is not in the manifest" % [objective.objective_id, objective.map_target_id])
+	return errors
 
 
 func _testLintHasTeeth() -> void:

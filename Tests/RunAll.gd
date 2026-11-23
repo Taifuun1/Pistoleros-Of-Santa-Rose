@@ -53,7 +53,7 @@ const GROUPS = {
 	"combat": ["Encounters", "EncounterFlow", "EncounterMetrics", "EnemyAI", "Shootout", "Acts", "AnimationSequencer", "Targeting", "Cylinders", "Damage", "Effects", "TurnOrder", "MoveGrant", "MultiTarget", "Injury", "HPIndicator", "Vamoose"],
 	"overworld": ["ZoneCatalog", "Overworld", "Quest", "Discovery", "SecretClaims", "TrailState", "TownExit"],
 	"vendors": ["Vendor", "Newspaper", "Loot", "ItemGeneration", "SecretClaims"],
-	"progression": ["Save", "NewGameReset", "BeltOwnership", "Rodeos", "Journal", "CharacterSheet", "CharacterTab", "LocationResume"],
+	"progression": ["Save", "NewGameReset", "BeltOwnership", "Rodeos", "Journal", "CharacterSheet", "CharacterTab", "LocationResume", "PrologueFlow"],
 	"ui": ["Tab", "HPIndicator", "DamageNumber", "ShootoutUI", "InputMap", "UserSettings", "Inventory", "EquipmentStats"],
 }
 

@@ -1,6 +1,6 @@
 # Narrative and session coherence — commit 24 design
 
-**Status: steps 0–4 implemented; steps 5–6 planned.** This is the code-level design for commit 24 of the [Next Steps Implementation Plan](Next%20Steps%20Implementation%20Plan.md). It addresses the failure class found by the first prologue playtest: domain state was correct in tests while production scene wiring could consume story progress out of order. Implemented: placeholder removal, transactional cutscene progress/idempotence, visible locked-gate feedback, typed Location resume and the narrative save audit. Remaining: production narrative lint and the real prologue scene/restart proof.
+**Status: steps 0–6 implemented.** This is the code-level design for commit 24 of the [Next Steps Implementation Plan](Next%20Steps%20Implementation%20Plan.md). It addresses the failure class found by the first prologue playtest: domain state was correct in tests while production scene wiring could consume story progress out of order. Implemented: placeholder removal, transactional cutscene progress/idempotence, visible locked-gate feedback, typed Location resume, the narrative save audit, production narrative/scene lint, and the real prologue scene/restart proof.
 
 ## Scope and invariants
 
@@ -142,7 +142,7 @@ Add `SaveGame._auditNarrative(payload)` after the Party/Quest/Cutscene audits. I
 
 A pre-gate save whose ending is marked played while `find_morrison` or `regroup_pistoleros_of_santa_rose` is incomplete is rejected explicitly rather than silently accepted or “repaired” by fabricating completion. `migrationNotice("narrative_inconsistent")` tells the player the story state is incompatible and a New Game is required. Valid current saves need no repair.
 
-## 5. Production narrative/scene lint (planned)
+## 5. ✅ Production narrative/scene lint
 
 Extend `Tests/TestContentLint.gd` with `_testNarrativeContent()` and pure per-file checkers. It loads `QuestCatalog.tres` and walks `Data/Cutscenes` recursively with the existing `_gdFiles()` helper.
 
@@ -164,7 +164,7 @@ Do not require missing setting scenes, bespoke actors or music for the Bank Robb
 
 Add broken fixtures proving the checker rejects an unknown quest objective, an unknown recruit, a malformed shot, a missing prologue scene and an impossible exit requirement.
 
-## 6. Real prologue scene-flow and restart tests (planned)
+## 6. ✅ Real prologue scene-flow and restart tests
 
 ### `Tests/TestPrologueFlow.tscn`
 
@@ -206,13 +206,13 @@ The verify scene deliberately has no `Test` prefix, so `RunAll` cannot execute i
 2. ✅ **Narrative transaction + idempotence:** `Globals/Cutscene.gd`, `Cutscenes/Cutscene.gd`, `Globals/Quests.gd`, `Location/Locations/BaseLocation.gd`, `Tests/TestQuestTriggers.gd`, `Tests/TestCutsceneState.gd`.
 3. ✅ **Gate feedback:** `Nodes/Exit/Exit.gd`, `Nodes/Interaction/LocationInteractionDirector.gd`, `BaseLocation.gd`, objective-text coverage in `TestQuestTriggers`.
 4. ✅ **Resume + migration + narrative audit:** `Globals/Locations.gd`, `Nodes/Scene Manager/SceneManager.gd`, `Globals/SaveGame.gd`, `Tests/TestSaveGame.gd`, `Tests/TestTrailState.gd`, `Tests/TestNewGameReset.gd`, `Tests/TestLocationResume.gd`, `Tests/TestSaveRestart.gd`.
-5. **Production lint (planned):** `Tests/TestContentLint.gd` with pure broken-fixture proof.
-6. **Real scene/restart proof (planned):** `Tests/TestPrologueFlow.{gd,tscn}`, `Tests/PrologueResumeVerify.{gd,tscn}`, then the relevant suites and `RunAll`.
+5. ✅ **Production lint:** `Tests/TestContentLint.gd` with pure broken-fixture proof.
+6. ✅ **Real scene/restart proof:** `Tests/TestPrologueFlow.{gd,tscn}`, `Tests/PrologueResumeVerify.{gd,tscn}`, then the relevant suites and `RunAll`.
 
 No `.tscn` layout changes are required for the five prologue Locations. New scripts receive their normal Godot `.uid` files through the editor import pass.
 
 ## Acceptance and non-goals
 
-Commit 24 is complete only when the non-canonical follow-up is removed (✅), transactional progress and visible gates are implemented (✅), contradictory narrative saves are rejected before mutation (✅), and safe Location checkpoint/Continue works (✅ in-process; fresh-process proof planned). The real prologue flow must still pass with no out-of-order or duplicate narrative commits and no fabricated next quest, malformed narrative content must fail lint, and a safe mid-prologue checkpoint must resume in a fresh process.
+Commit 24 is complete: the non-canonical follow-up is removed (✅), transactional progress and visible gates are implemented (✅), contradictory narrative saves are rejected before mutation (✅), safe Location checkpoint/Continue works in-process and in a fresh process (✅), production narrative/scene lint rejects the authored broken fixtures (✅), and `TestPrologueFlow` drives the full prologue through real triggers, exits and the acknowledged Shootout with no out-of-order/duplicate commits or fabricated follow-up quest (✅).
 
 Explicitly out of scope: quest rewards/level projection, the canonical main quests themselves (the next is Bank Robbery), canonical recruitment/actor-roster unification, legacy `get_tree().current_scene` migration, new Zones/bosses, mid-cutscene or mid-combat saving, full asset lint for unwired future arcs, and additional backtracking scenes. These remain follow-ups after the state-machine contract is proven.
