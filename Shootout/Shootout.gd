@@ -386,6 +386,9 @@ func startCurrentTurn() -> void:
 		return
 	ui.setTurnOrder(turnManager.turnOrder)
 	ui.setFleeEnabled(turnManager.canFlee())
+	# Clear any icons left from the previous actor before this turn's panel is
+	# populated; enemy turns therefore never show the player's Attack/Item acts.
+	ui.hideActsPanel()
 	rodeoManager.trigger(Shootout.RODEO_TRIGGER_TURN_START, { "actor": actor })
 	# Only the current actor carries the turn highlight: the old toggle left
 	# previous actors highlighted and hid it on an actor's second turn (the
@@ -946,6 +949,7 @@ func _refreshTargetHighlights() -> void:
 				animations.modulate = TARGET_TINT
 			var targetMarker = actor.get_node_or_null("Highlight")
 			if targetMarker != null:
+				targetMarker.z_index = 1
 				targetMarker.visible = true
 
 
@@ -959,6 +963,7 @@ func _clearTargetHighlights() -> void:
 		var targetMarker = actor.get_node_or_null("Highlight")
 		if targetMarker != null:
 			targetMarker.visible = false
+			targetMarker.z_index = 0
 
 
 ## A marker on each column the current fighter can slide to; blocked
