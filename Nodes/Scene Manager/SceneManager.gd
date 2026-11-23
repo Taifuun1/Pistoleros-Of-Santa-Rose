@@ -66,6 +66,10 @@ var _pauseCoordinator: ModalPauseCoordinator
 var _vendorReturnContext := {}
 ## Launch request, captured origin and one-shot result state for a Shootout.
 var _shootoutContext := {}
+## One-shot: New Game leaves the Overworld for the tutorial's first Location, and
+## that reset state is not a resumable session (the save payload has no Location
+## state), so the transition writes no checkpoint.
+var _suppressNextCheckpoint := false
 
 
 func _ready() -> void:
@@ -135,6 +139,13 @@ func hasPendingShootout() -> bool:
 ## Main Menu New Game entry point: resets every domain to its canonical initial
 ## state, closes modals and clears transient contexts, then loads the Overworld.
 ## Continue stays disabled until a full save service exists.
+## Main Menu New Game entry point. The first quest is a tutorial confined to the
+## premade Pistoleros Regroup Locations (commit 23), so a new game opens inside
+## Finch Pond instead of the Overworld; the tutorial's final exit hands the party
+## back to the Overworld.
+const TUTORIAL_START_LOCATION := "Finch Pond"
+const TUTORIAL_START_POSITION := Vector2i(275, 475)
+
 func startNewGame(seedValue := 0) -> void:
 	if transitioning:
 		return
@@ -144,13 +155,26 @@ func startNewGame(seedValue := 0) -> void:
 		journal.close()
 	_vendorReturnContext = {}
 	_shootoutContext = {}
-	# New Game always starts from a running, unpaused Overworld.
+	# New Game always starts from a running, unpaused scene.
 	get_tree().paused = false
 	var shootoutGlobals = get_node_or_null("/root/Shootout")
 	if shootoutGlobals != null and shootoutGlobals.has_method("clearPendingRequest"):
 		shootoutGlobals.clearPendingRequest()
 	NewGameCoordinatorScript.resetDomains(get_tree().root, seedValue)
-	change_scene("overworld")
+	Locations.currentQuest = "Pistoleros Regroup"
+	# Leaving the Overworld for the tutorial would normally checkpoint; the reset
+	# state is the start of the tutorial, not a resumable Overworld session.
+	_suppressNextCheckpoint = currentSceneKey == "overworld"
+	# The generic Location wrapper reads Locations.currentLocation in _ready, so
+	# the starting Location is installed before the scene transition.
+	Locations.currentLocation = {
+		"location": TUTORIAL_START_LOCATION,
+		"playerPosition": TUTORIAL_START_POSITION,
+	}
+	change_scene("location", {
+		"location": Locations.currentLocation,
+		"playerPosition": TUTORIAL_START_POSITION,
+	})
 
 
 ## Main Menu Continue entry point: restores the stored save through the one save
@@ -197,6 +221,9 @@ func loadSave() -> Dictionary:
 ## Records one save checkpoint from the live session. Failures stay warnings: a
 ## checkpoint must never interrupt gameplay or a transition.
 func _recordSaveCheckpoint() -> void:
+	if _suppressNextCheckpoint:
+		_suppressNextCheckpoint = false
+		return
 	if !autosaveEnabled:
 		return
 	var saveGame = get_node_or_null("/root/SaveGame")

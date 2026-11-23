@@ -35,6 +35,17 @@ polygon = PackedVector2Array(0, 0, 14, 0, 14, 100, 0, 100)
 
 [node name="Exits" type="Node2D" parent="."]
 
+[node name="Overworld" type="Node2D" parent="Exits"]
+
+[node name="Exit" parent="Exits/Overworld" instance=ExtResource("5_yrrrn")]
+position = Vector2(540, -12)
+exitTo = {
+&"overworld": true,
+&"chunk": Vector2i(8, 18),
+&"tile": Vector2i(27, 60)
+}
+requiresCutscene = "Littlehill Grove"
+
 [node name="Interaction" type="Node2D" parent="."]
 
 [node name="LocationInteractionDirector" parent="Interaction" instance=ExtResource("7_director")]

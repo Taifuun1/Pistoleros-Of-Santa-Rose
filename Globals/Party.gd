@@ -131,6 +131,163 @@ var party = {
 }
 
 
+## Authored main-party roster (commit 23). A member joins `party` when the
+## prologue cutscene recruits them; the same data materializes members a restored
+## save already had. This roster is the single membership source besides Walker.
+var _recruitRoster := {}
+
+
+func _recruitData(memberKey: String) -> Dictionary:
+	_ensureRecruitRoster()
+	return _duplicateDictionary(_recruitRoster.get(memberKey, {}))
+
+
+func _ensureRecruitRoster() -> void:
+	if !_recruitRoster.is_empty():
+		return
+	_recruitRoster = {
+		"Gwyneth Remington": {
+			"actorName": "Gwyneth Remington",
+			"hp": 11,
+			"walkingSpeed": 75,
+			"runningSpeed": 25,
+			"stats": {
+				"sixShootin": 3,
+				"highTailin": 4,
+				"taffyin": 2,
+				"damage": {
+					"lead": { "revolver": 1, "rifle": 1, "shotgun": 1 },
+					"explosive": { "gunpowder": 1, "liquid": 1, "shrapnel": 1 }
+				},
+				"defense": { "style": 1, "sand": 2 },
+				"resistances": { "bleed": 0.0, "poison": 0.0 }
+			},
+			"rodeo": "backpocket check",
+			"baseMaxHp": 11,
+			"injuryDamage": 0,
+			"injuryRate": 4,
+			"characterClass": "Gunslinger",
+			"moves": ["Sharp Shot", "Hold Steady"],
+			"beltReservations": [],
+			"magazine": [0, 1, 2],
+			"equipment": _starterEquipment("starter_gwyneth_weapon", "rifle", 4),
+		},
+		"Aiyana": {
+			"actorName": "Aiyana",
+			"hp": 10,
+			"walkingSpeed": 75,
+			"runningSpeed": 25,
+			"stats": {
+				"sixShootin": 3,
+				"highTailin": 5,
+				"taffyin": 2,
+				"damage": {
+					"lead": { "revolver": 1, "rifle": 1, "shotgun": 1 },
+					"explosive": { "gunpowder": 1, "liquid": 1, "shrapnel": 1 }
+				},
+				"defense": { "style": 2, "sand": 1 },
+				"resistances": { "bleed": 0.0, "poison": 0.0 }
+			},
+			"rodeo": "happy shot",
+			"baseMaxHp": 10,
+			"injuryDamage": 0,
+			"injuryRate": 4,
+			"characterClass": "Gunslinger",
+			"moves": ["Sharp Shot", "Hold Steady"],
+			"beltReservations": [],
+			"magazine": [1, 0, 2],
+			"equipment": _starterEquipment("starter_aiyana_weapon", "revolver", 4),
+		},
+		"Manuel Cárdenas": {
+			"actorName": "Manuel Cárdenas",
+			"hp": 13,
+			"walkingSpeed": 75,
+			"runningSpeed": 25,
+			"stats": {
+				"sixShootin": 1,
+				"highTailin": 3,
+				"taffyin": 3,
+				"damage": {
+					"lead": { "revolver": 1, "rifle": 1, "shotgun": 1 },
+					"explosive": { "gunpowder": 1, "liquid": 1, "shrapnel": 1 }
+				},
+				"defense": { "style": 0, "sand": 3 },
+				"resistances": { "bleed": 0.0, "poison": 0.0 }
+			},
+			"rodeo": "camaradería",
+			"baseMaxHp": 13,
+			"injuryDamage": 0,
+			"injuryRate": 4,
+			"characterClass": "Bottle Courage Bulldozer",
+			# The Bulldozer's class grants are utility-only; the authored Sharp
+			# Shot keeps the member able to finish fights.
+			"innateMoves": ["Sharp Shot"],
+			"moves": ["Sharp Shot", "Bottle Up", "Duck Down"],
+			"beltReservations": [],
+			"magazine": [0, 2, 0, -1],
+			"equipment": _starterEquipment("starter_manuel_weapon", "revolver", 3),
+		},
+		"Morrison Branson": {
+			"actorName": "Morrison Branson",
+			"hp": 11,
+			"walkingSpeed": 75,
+			"runningSpeed": 25,
+			"stats": {
+				"sixShootin": 2,
+				"highTailin": 4,
+				"taffyin": 2,
+				"damage": {
+					"lead": { "revolver": 1, "rifle": 1, "shotgun": 1 },
+					"explosive": { "gunpowder": 1, "liquid": 1, "shrapnel": 1 }
+				},
+				"defense": { "style": 1, "sand": 2 },
+				"resistances": { "bleed": 0.0, "poison": 0.0 }
+			},
+			"rodeo": "camp caretaker",
+			"baseMaxHp": 11,
+			"injuryDamage": 0,
+			"injuryRate": 4,
+			"characterClass": "Bobtail Guard",
+			"moves": ["Venom Shot", "Mark Target", "Cylinder Drop"],
+			"beltReservations": [],
+			"magazine": [0, 1, 0, 1],
+			"equipment": _starterEquipment("starter_morrison_weapon", "rifle", 3),
+		},
+	}
+
+
+## Starter weapon equipment for a recruited member: authored base identity only,
+## no rolled affixes (the member equips better gear through the Journal later).
+func _starterEquipment(instanceId: String, family: String, baseDamage: int) -> Dictionary:
+	var displayName := family.capitalize()
+	return {
+		"weapon": {
+			"instanceId": instanceId,
+			"definitionId": "starter_" + family,
+			"itemType": "weapon",
+			"quantity": 1,
+			"name": displayName,
+			"baseName": displayName,
+			"family": family,
+			"familyNoun": displayName,
+			"baseDamage": baseDamage,
+			"stats": {},
+			"sprite": "",
+			"zone": "anywhere",
+			"rarity": "common",
+			"rarityName": "Trail-Worn",
+			"prefix": {},
+			"suffix": {},
+		},
+		"headwear": null,
+		"bandana": null,
+		"duster": null,
+		"belt": null,
+		"trousers": null,
+		"justins": null,
+	}
+
+
 ## New Game baseline: capture the canonical starter state before any gameplay
 ## mutation so resetForNewGame() can restore it exactly.
 func _init() -> void:
@@ -188,6 +345,34 @@ func isCharacterDataAvailable() -> bool:
 ## catalog; a missing catalog fails closed instead of accepting unknown ids.
 func isMoveLoadoutDataAvailable() -> bool:
 	return isCharacterDataAvailable() and !movesData.is_empty()
+
+
+## Adds an authored main-party member (commit 23). Idempotent; unknown ids fail
+## closed. Membership is part of the Party snapshot, the Journal roster and the
+## fight-data projection.
+func recruitMember(memberKey: String) -> Dictionary:
+	var recruit := _recruitData(memberKey)
+	if recruit.is_empty():
+		return { "success": false, "reason": "unknown_member", "memberKey": memberKey }
+	if party.has(memberKey):
+		return { "success": true, "reason": "already_recruited", "memberKey": memberKey }
+	party[memberKey] = recruit
+	partyChanged.emit(memberKey)
+	return { "success": true, "reason": "", "memberKey": memberKey }
+
+
+## True when the member currently belongs to the party (Walker is always present).
+func isRecruited(memberKey: String) -> bool:
+	return party.has(memberKey)
+
+
+## True for the canonical starter and every authored recruit: the only member
+## keys a save payload may carry (SaveGame's payload audit).
+func isAuthoredMember(memberKey: String) -> bool:
+	if (_newGameBaseline.get("party", {}) as Dictionary).has(memberKey):
+		return true
+	_ensureRecruitRoster()
+	return _recruitRoster.has(memberKey)
 
 
 ## Read-only character-sheet projection (Docs/System Design/Journal/
@@ -1384,7 +1569,11 @@ func importState(state) -> Dictionary:
 	var candidateMembers := {}
 	for memberKeyValue in membersValue:
 		var memberKey := str(memberKeyValue)
-		if !party.has(memberKey):
+		# A restored save may carry a recruited member this live session has not
+		# met yet (commit 23): the authored roster materializes it. Unknown keys
+		# still fail closed.
+		var baseMember: Dictionary = party.get(memberKey, _recruitData(memberKey))
+		if baseMember.is_empty():
 			return _stateFailure("invalid_state")
 		var memberValue = membersValue[memberKeyValue]
 		if !(memberValue is Dictionary):
@@ -1455,7 +1644,7 @@ func importState(state) -> Dictionary:
 					return _stateFailure("invalid_move")
 				seenMoves[moveName] = true
 				moves.append(moveName)
-		var candidateMember: Dictionary = party[memberKey].duplicate(true)
+		var candidateMember: Dictionary = baseMember.duplicate(true)
 		candidateMember["equipment"] = equipment
 		candidateMember["moves"] = moves
 		if !_loadoutResolvable(candidateMember):
@@ -1474,6 +1663,9 @@ func importState(state) -> Dictionary:
 	_nextInstanceNumber = int(nextInstanceValue)
 	inventory = candidateInventory
 	for memberKey in candidateMembers:
+		if !party.has(memberKey):
+			# Membership comes from the authored roster, never from the payload.
+			party[memberKey] = _recruitData(memberKey)
 		var member = party[memberKey]
 		var memberState: Dictionary = candidateMembers[memberKey]
 		member["hp"] = memberState.hp
@@ -1495,10 +1687,11 @@ func resetForNewGame() -> void:
 	level = int(baseline.get("level", 1))
 	_nextInstanceNumber = int(baseline.get("nextInstanceNumber", 1))
 	inventory = _duplicateArray(baseline.get("inventory", []))
+	# Recruited members are removed: the canonical party holds Walker only.
 	var baselineParty: Dictionary = baseline.get("party", {})
-	for memberKey in party:
-		if baselineParty.has(memberKey):
-			party[memberKey] = _duplicateDictionary(baselineParty[memberKey])
+	party.clear()
+	for memberKey in baselineParty:
+		party[memberKey] = _duplicateDictionary(baselineParty[memberKey])
 	inventoryManagementAllowed = false
 	inventoryChanged.emit()
 	moneyChanged.emit()
@@ -1539,7 +1732,8 @@ func _canonicalMovesFor(memberKey: String) -> Array:
 	var baselineMember = baselineParty.get(memberKey, null)
 	if baselineMember is Dictionary:
 		return _stringArray((baselineMember as Dictionary).get("moves", []))
-	return _stringArray(party[memberKey].get("moves", []))
+	var currentMember = party.get(memberKey, _recruitData(memberKey))
+	return _stringArray((currentMember as Dictionary).get("moves", []))
 
 
 func _stringArray(value) -> Array:

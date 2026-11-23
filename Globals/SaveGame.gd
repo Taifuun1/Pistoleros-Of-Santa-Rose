@@ -475,14 +475,19 @@ func _auditParty(partyState: Dictionary) -> Dictionary:
 		return _fail("invalid_state")
 	var liveParty := _domain("party")
 	if liveParty != null and "party" in liveParty:
-		var liveKeys := {}
-		for keyValue in liveParty.party:
-			liveKeys[str(keyValue)] = true
 		var payloadKeys := {}
 		for keyValue in membersValue:
 			payloadKeys[str(keyValue)] = true
-		if liveKeys != payloadKeys:
-			return _fail("invalid_state")
+		# Every live member must be in the payload, so an import never leaves a
+		# stale member behind; every payload member must be authored (the starter
+		# or an authored recruit), so a payload cannot invent membership. A fresh
+		# process validates a save that carries recruits it has not met yet.
+		for keyValue in liveParty.party:
+			if !payloadKeys.has(str(keyValue)):
+				return _fail("invalid_state")
+		for keyValue in payloadKeys:
+			if !liveParty.has_method("isAuthoredMember") or !bool(liveParty.call("isAuthoredMember", keyValue)):
+				return _fail("invalid_state")
 
 	var usedIds := carried.keys()
 	var used := {}

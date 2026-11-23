@@ -9,6 +9,7 @@ extends Node
 ## Run as: godot --headless --path . res://Tests/SaveRestartVerify.tscn -- money=640 ...
 
 const QUEST_ID := "pistoleros_regroup"
+const EXPECTED_RECRUITS := ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
 
 var failures := 0
 var lines := []
@@ -45,6 +46,11 @@ func _ready() -> void:
 	var expectedMoves: Array = _expectString("moves", "").split("|", false)
 	_check(Party.party["Walker Langley"]["moves"] == expectedMoves, "the selected Move loadout is restored (%s)" % str(Party.party["Walker Langley"]["moves"]))
 	_check(Party.getFightData("Walker Langley").moves == expectedMoves, "the restored loadout resolves against the real class grants")
+	var expectedMemberKeys: Array = EXPECTED_RECRUITS
+	_check(Party.party.size() == _expectInt("members", -1), "the recruited roster is restored (%d members)" % Party.party.size())
+	for memberKey in expectedMemberKeys:
+		_check(Party.isRecruited(str(memberKey)), "recruited member '%s' is restored" % memberKey)
+		_check(!Party.getFightData(str(memberKey)).is_empty(), "restored member '%s' fields a fight loadout" % memberKey)
 	var weapon = Party.party["Walker Langley"]["equipment"].get("weapon", {})
 	_check(str(weapon.get("definitionId", "")) == _expectString("weapon", ""), "the equipped granting weapon is restored")
 	_check(weapon.get("grantedMoves", []) == ["Sharp Shot"], "the equipment grant data survives the restart")

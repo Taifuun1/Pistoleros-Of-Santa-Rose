@@ -8,16 +8,22 @@ const CutsceneScript = preload("res://Cutscenes/Cutscene.gd")
 const QuestObjectiveDefinitionScript = preload("res://Data/Quests/QuestObjectiveDefinition.gd")
 const QuestDefinitionScript = preload("res://Data/Quests/QuestDefinition.gd")
 const QuestCatalogScript = preload("res://Data/Quests/QuestCatalog.gd")
+const SceneManagerScript = preload("res://Nodes/Scene Manager/SceneManager.gd")
 
 const PRODUCTION_CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
 const CUTSCENE_DIR := "res://Data/Cutscenes/Pistoleros Regroup/"
 const QUEST_ID := "pistoleros_regroup"
+const NEXT_QUEST_ID := "road_to_lazysprings"
+const RECRUIT_ORDER := ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
+const TUTORIAL_EXIT_CHUNK := Vector2i(8, 18)
 
 ## Location scene, expected cutscene trigger name (empty = none) and next exit.
+## Littlehill Grove's onward exit is an Overworld exit (chunk/tile), not a
+## Location swap.
 const PROLOGUE_LOCATIONS := {
 	"Finch Pond": {
 		"path": "res://Location/Locations/Pistoleros Regroup/Finch Pond/FinchPond.tscn",
-		"cutscene": "",
+		"cutscene": "Finch Pond",
 		"exit": "Pine Meadows",
 	},
 	"Pine Meadows": {
@@ -39,25 +45,31 @@ const PROLOGUE_LOCATIONS := {
 		"path": "res://Location/Locations/Pistoleros Regroup/Littlehill Grove/LittlehillGrove.tscn",
 		"cutscene": "Littlehill Grove",
 		"exit": "",
+		"overworld_exit": true,
 	},
 }
 
-## End shots authored into each Pistoleros Regroup cutscene data file, in order.
+## Authored gameplay shots (quest/party), in order, at the end of each cutscene.
 const EXPECTED_SHOTS := {
 	"FinchPond.gd": [
-		{ "action": "start", "objective_id": "" },
+		{ "object": "quest", "action": "start", "quest_id": QUEST_ID, "objective_id": "" },
 	],
 	"PineMeadows.gd": [
-		{ "action": "complete_objective", "objective_id": "find_gwyneth" },
+		{ "object": "party", "action": "recruit", "member": "Gwyneth Remington" },
+		{ "object": "quest", "action": "complete_objective", "quest_id": QUEST_ID, "objective_id": "find_gwyneth" },
 	],
 	"GreatFallRidge.gd": [
-		{ "action": "complete_objective", "objective_id": "find_aiyana" },
+		{ "object": "party", "action": "recruit", "member": "Aiyana" },
+		{ "object": "quest", "action": "complete_objective", "quest_id": QUEST_ID, "objective_id": "find_aiyana" },
 	],
 	"BlackberryRetreat.gd": [
-		{ "action": "complete_objective", "objective_id": "find_manuel" },
+		{ "object": "party", "action": "recruit", "member": "Manuel Cárdenas" },
+		{ "object": "quest", "action": "complete_objective", "quest_id": QUEST_ID, "objective_id": "find_manuel" },
 	],
 	"LittlehillGrove.gd": [
-		{ "action": "complete_objective", "objective_id": "regroup_pistoleros_of_santa_rose" },
+		{ "object": "party", "action": "recruit", "member": "Morrison Branson" },
+		{ "object": "quest", "action": "complete_objective", "quest_id": QUEST_ID, "objective_id": "regroup_pistoleros_of_santa_rose" },
+		{ "object": "quest", "action": "start", "quest_id": NEXT_QUEST_ID, "objective_id": "" },
 	],
 }
 
@@ -91,8 +103,10 @@ func _ready() -> void:
 
 	await testProductionCutsceneShots(productionCatalog)
 	await testLocationScenes()
+	await testCutsceneAndExitGating(productionCatalog)
 	await testFullProgression(productionCatalog)
 	await testQuestShotDispatch()
+	await testPartyShotDispatch()
 	await testPlayedCutsceneKeys()
 
 	# Leave the autoload on the production catalog for any later test/run.
@@ -134,6 +148,20 @@ func _makeCatalog() -> QuestCatalog:
 	return catalog
 
 
+func _entryById(entries: Array[Dictionary], questId: String) -> Dictionary:
+	for entry in entries:
+		if str(entry.get("quest_id", "")) == questId:
+			return entry
+	return {}
+
+
+func _definitionById(catalog: QuestCatalog, questId: String) -> QuestDefinition:
+	for definition in catalog.definitions:
+		if definition != null and definition.quest_id == questId:
+			return definition
+	return null
+
+
 func _currentObjectiveId() -> String:
 	var entries: Array[Dictionary] = Quests.getQuestJournalEntries()
 	for entry in entries:
@@ -143,8 +171,8 @@ func _currentObjectiveId() -> String:
 
 
 func testProductionCutsceneShots(productionCatalog: QuestCatalog) -> void:
-	print("--- Production cutscene quest shots ---")
-	var definition: QuestDefinition = productionCatalog.definitions[0]
+	print("--- Production cutscene quest and party shots ---")
+	var definition: QuestDefinition = _definitionById(productionCatalog, QUEST_ID)
 	var completedObjectiveIds: Array[String] = []
 	for fileName in EXPECTED_SHOT_FILES:
 		var expectedShots: Array = EXPECTED_SHOTS[fileName]
@@ -159,32 +187,39 @@ func testProductionCutsceneShots(productionCatalog: QuestCatalog) -> void:
 		var shots: Array = cutsceneData.get("shots", [])
 		check(!shots.is_empty(), "cutscene '%s' has shots" % fileName)
 
-		var questShots: Array = []
-		var firstQuestShot := -1
+		var gameplayShots: Array = []
+		var firstGameplayShot := -1
 		for index in shots.size():
 			var shot = shots[index]
 			if !(shot is Dictionary):
 				continue
 			var shotDictionary := shot as Dictionary
-			if str(shotDictionary.get("object", "")) != "quest":
+			var objectType := str(shotDictionary.get("object", ""))
+			if objectType != "quest" and objectType != "party":
 				continue
-			if firstQuestShot < 0:
-				firstQuestShot = index
-			questShots.append(shotDictionary.get("data", {}))
-		check(questShots.size() == expectedShots.size(), "cutscene '%s' has %d quest shot(s), got %d" % [fileName, expectedShots.size(), questShots.size()])
-		check(firstQuestShot >= 0 and firstQuestShot + questShots.size() == shots.size(), "cutscene '%s' quest shots are its final shots" % fileName)
+			if firstGameplayShot < 0:
+				firstGameplayShot = index
+			gameplayShots.append(shotDictionary)
+		check(gameplayShots.size() == expectedShots.size(), "cutscene '%s' has %d gameplay shot(s), got %d" % [fileName, expectedShots.size(), gameplayShots.size()])
+		check(firstGameplayShot >= 0 and firstGameplayShot + gameplayShots.size() == shots.size(), "cutscene '%s' gameplay shots are its final shots" % fileName)
 
-		for index in mini(expectedShots.size(), questShots.size()):
+		for index in mini(expectedShots.size(), gameplayShots.size()):
 			var expected: Dictionary = expectedShots[index]
-			var actual: Dictionary = questShots[index]
-			check(str(actual.get("action", "")) == str(expected["action"]), "cutscene '%s' shot %d action is '%s'" % [fileName, index, expected["action"]])
-			check(str(actual.get("quest_id", "")) == QUEST_ID, "cutscene '%s' shot %d targets %s" % [fileName, index, QUEST_ID])
-			var expectedObjectiveId := str(expected["objective_id"])
-			if expectedObjectiveId.is_empty():
+			var actual: Dictionary = gameplayShots[index]
+			var data: Dictionary = actual.get("data", {})
+			check(str(actual.get("object", "")) == str(expected["object"]), "cutscene '%s' shot %d is a %s shot" % [fileName, index, expected["object"]])
+			check(str(data.get("action", "")) == str(expected["action"]), "cutscene '%s' shot %d action is '%s'" % [fileName, index, expected["action"]])
+			if str(expected["object"]) == "party":
+				check(str(data.get("member", "")) == str(expected["member"]), "cutscene '%s' shot %d recruits '%s'" % [fileName, index, expected["member"]])
 				continue
-			check(str(actual.get("objective_id", "")) == expectedObjectiveId, "cutscene '%s' shot %d objective is '%s'" % [fileName, index, expectedObjectiveId])
-			check(definition.objectiveIndex(expectedObjectiveId) >= 0, "cutscene objective '%s' exists in the production quest" % expectedObjectiveId)
-			completedObjectiveIds.append(expectedObjectiveId)
+			check(str(data.get("quest_id", "")) == str(expected["quest_id"]), "cutscene '%s' shot %d targets %s" % [fileName, index, expected["quest_id"]])
+			var expectedObjectiveId := str(expected["objective_id"])
+			if str(expected["action"]) == "complete_objective":
+				check(str(data.get("objective_id", "")) == expectedObjectiveId, "cutscene '%s' shot %d objective is '%s'" % [fileName, index, expectedObjectiveId])
+				check(definition.objectiveIndex(expectedObjectiveId) >= 0, "cutscene objective '%s' exists in the production quest" % expectedObjectiveId)
+				completedObjectiveIds.append(expectedObjectiveId)
+			elif str(expected["quest_id"]) == NEXT_QUEST_ID:
+				check(_definitionById(productionCatalog, NEXT_QUEST_ID) != null, "the final cutscene starts an authored follow-up quest")
 
 	var expectedObjectiveOrder := []
 	for objective in definition.objectives:
@@ -206,6 +241,8 @@ func testProductionCutsceneShots(productionCatalog: QuestCatalog) -> void:
 
 func testLocationScenes() -> void:
 	print("\n--- Prologue location scenes ---")
+	check(str(SceneManagerScript.TUTORIAL_START_LOCATION) == "Finch Pond", "New Game opens inside Finch Pond")
+	check(SceneManagerScript.TUTORIAL_START_POSITION == Vector2i(275, 475), "the New Game start position is authored inside Finch Pond")
 	for locationName in PROLOGUE_LOCATIONS:
 		var expected: Dictionary = PROLOGUE_LOCATIONS[locationName]
 		var path := str(expected["path"])
@@ -225,6 +262,8 @@ func testLocationScenes() -> void:
 			check(trigger != null, "location '%s' has its cutscene trigger" % locationName)
 			if trigger != null:
 				check(str(trigger.cutsceneName) == cutsceneName, "location '%s' trigger names '%s'" % [locationName, cutsceneName])
+				if locationName == "Finch Pond":
+					check(trigger.position == Vector2(SceneManagerScript.TUTORIAL_START_POSITION), "the Finch Pond cutscene triggers where New Game starts")
 
 		var exitName := str(expected["exit"])
 		if !exitName.is_empty():
@@ -238,6 +277,14 @@ func testLocationScenes() -> void:
 					check(str(exitTo.get("location", "")) == exitName, "location '%s' exit target is '%s'" % [locationName, exitName])
 					check(exitTo.has("playerPosition"), "location '%s' exit provides a player position" % locationName)
 
+		var gatedExits := 0
+		for node in instance.find_children("*", "Area2D", true, false):
+			if !node.has_method("isUnlocked") or !(node.get("exitTo") is Dictionary):
+				continue
+			gatedExits += 1
+			check(str(node.get("requiresCutscene")) == cutsceneName, "location '%s' exit '%s' waits for the '%s' cutscene" % [locationName, node.name, cutsceneName])
+		check(gatedExits >= 1, "location '%s' has at least one cutscene-gated exit" % locationName)
+
 		if locationName == "Littlehill Grove":
 			var director = instance.get_node_or_null("Interaction/LocationInteractionDirector")
 			check(director != null, "Littlehill Grove owns its interaction director")
@@ -248,7 +295,58 @@ func testLocationScenes() -> void:
 				check(str(trigger.objectiveId) == str(QUEST_ENCOUNTER["objective_id"]), "the encounter trigger owns find_morrison")
 				check(str(trigger.encounterPath) == str(QUEST_ENCOUNTER["encounter_path"]), "the encounter trigger launches its authored encounter")
 				check(str(trigger.zoneId) == str(QUEST_ENCOUNTER["zone_id"]), "the encounter trigger carries its authored Zone")
+			check(bool(expected.get("overworld_exit", false)), "the last tutorial Location exits to the Overworld")
+			var overworldExit = instance.get_node_or_null("Exits/Overworld/Exit")
+			check(overworldExit != null, "Littlehill Grove owns its Overworld exit")
+			if overworldExit != null:
+				var exitTo: Dictionary = overworldExit.exitTo
+				check(instance.isOverworldExit(exitTo), "the last exit data is an Overworld exit")
+				check(str(overworldExit.get("requiresCutscene")) == "Littlehill Grove", "the Overworld exit waits for the final cutscene")
+				check(Vector2i(exitTo.get("chunk", Vector2i(-1, -1))) == TUTORIAL_EXIT_CHUNK, "the last exit lands in chunk #8#18")
+				check(typeof(exitTo.get("tile", null)) == TYPE_VECTOR2I, "the last exit authors a spawn tile")
+				check(instance.applyOverworldExit(exitTo), "the last exit applies its Overworld spawn")
+				check(Overworld.spawnChunk == TUTORIAL_EXIT_CHUNK, "the Overworld spawn chunk is #8#18, got %s" % [Overworld.spawnChunk])
+				check(Overworld.spawnTile == Vector2i(exitTo.get("tile", Vector2i.ZERO)), "the Overworld spawn tile matches the authored exit")
+				check(!instance.applyOverworldExit({ "overworld": true, "chunk": "nowhere" }), "a malformed Overworld exit changes nothing")
+				Overworld.resetForNewGame()
 		instance.free()
+
+
+## Regression: a tutorial cutscene may only consume its beat while that beat's
+## objective is current, and an exit only opens once its beat has played. Without
+## both gates the final cutscene could run before the Shootout, its completion
+## shot would be rejected, and the tutorial would stay active beside the follow-up.
+func testCutsceneAndExitGating(productionCatalog: QuestCatalog) -> void:
+	print("\n--- Cutscene and exit gating ---")
+	check(Quests.loadCatalog(productionCatalog), "the production catalog loads for the gating test")
+	Quests.resetForNewGame()
+	check(Cutscene.canPlayCutscene("Finch Pond"), "the opening cutscene is live before the quest starts")
+	check(Quests.startQuest(QUEST_ID), "the gating test starts the tutorial")
+	for objectiveId in ["find_gwyneth", "find_aiyana", "find_manuel"]:
+		check(Quests.completeCurrentObjective(QUEST_ID, objectiveId), "the gating test completes %s" % objectiveId)
+	check(Quests.isCurrentObjective(QUEST_ID, str(QUEST_ENCOUNTER["objective_id"])), "find_morrison is current before the Shootout")
+	check(!Cutscene.canPlayCutscene("Littlehill Grove"), "the final cutscene waits for find_morrison")
+	check(!Cutscene.canPlayCutscene("Pine Meadows"), "a completed beat's cutscene is not live again")
+
+	var packed = load(str(PROLOGUE_LOCATIONS["Littlehill Grove"]["path"]))
+	var gatedLocation = packed.instantiate()
+	var wasPlayed = bool(Cutscene.playedCutscenes.get("Littlehill Grove", false))
+	Cutscene.playedCutscenes["Littlehill Grove"] = false
+	gatedLocation.playCutscene(null, "Littlehill Grove")
+	check(!gatedLocation.playCutsceneNext, "a cutscene whose completion cannot apply stays inert")
+	check(!bool(Cutscene.playedCutscenes["Littlehill Grove"]), "an inert trigger does not consume the cutscene")
+	var gatedExit = gatedLocation.get_node_or_null("Exits/Overworld/Exit")
+	check(gatedExit != null and !gatedExit.isUnlocked(), "the Overworld exit stays locked before the final cutscene")
+	gatedLocation.free()
+
+	check(Quests.completeCurrentObjective(QUEST_ID, str(QUEST_ENCOUNTER["objective_id"])), "the Shootout result advances to regroup")
+	check(Cutscene.canPlayCutscene("Littlehill Grove"), "the final cutscene is live once regroup is current")
+	Cutscene.playedCutscenes["Littlehill Grove"] = true
+	var unlockedLocation = packed.instantiate()
+	var unlockedExit = unlockedLocation.get_node_or_null("Exits/Overworld/Exit")
+	check(unlockedExit != null and unlockedExit.isUnlocked(), "the Overworld exit opens after the final cutscene plays")
+	unlockedLocation.free()
+	Cutscene.playedCutscenes["Littlehill Grove"] = wasPlayed
 
 
 func _onProgressionSignal(questId: String) -> void:
@@ -258,9 +356,11 @@ func _onProgressionSignal(questId: String) -> void:
 func testFullProgression(productionCatalog: QuestCatalog) -> void:
 	print("\n--- Full production progression ---")
 	check(Quests.loadCatalog(productionCatalog), "the production catalog loads for the full run")
+	Party.resetForNewGame()
 	progressionSignals.clear()
 	Quests.questStateChanged.connect(_onProgressionSignal)
 	var handler = CutsceneScript.new()
+	var recruited: Array[String] = []
 
 	for fileName in EXPECTED_SHOT_FILES:
 		if fileName == "LittlehillGrove.gd":
@@ -275,44 +375,67 @@ func testFullProgression(productionCatalog: QuestCatalog) -> void:
 			if !(shotValue is Dictionary):
 				continue
 			var shot := shotValue as Dictionary
-			if str(shot.get("object", "")) != "quest":
+			var objectType := str(shot.get("object", ""))
+			if objectType != "quest" and objectType != "party":
 				continue
 			handler.cutscene = { "shots": [shot] }
 			handler.wait = false
 			handler.advanceScene()
+			var shotData: Dictionary = shot.get("data", {})
+			if objectType == "party" and str(shotData.get("action", "")) == "recruit":
+				recruited.append(str(shotData.get("member", "")))
+		for marker in Quests.getCurrentMapMarkers():
+			check(str(marker.get("quest_id", "")) != QUEST_ID, "the tutorial never publishes a map marker (after '%s')" % fileName)
 
 	var entries: Array[Dictionary] = Quests.getQuestJournalEntries()
-	check(entries.size() == 1, "the full run leaves exactly one known quest")
-	if entries.size() == 1:
-		var entry: Dictionary = entries[0]
-		check(entry["status"] == "completed", "the full run completes Pistoleros Regroup")
-		check(entry["current_objective"].is_empty(), "the completed quest has no current objective")
-		var history: Array = entry["history"]
-		var historyIds := []
-		for historyEntry in history:
-			historyIds.append(historyEntry["objective_id"])
-		var expectedIds := [
-			"find_gwyneth",
-			"find_aiyana",
-			"find_manuel",
-			"find_morrison",
-			"regroup_pistoleros_of_santa_rose",
-		]
-		check(history.size() == 5, "the full run records five completed objectives, got %d" % history.size())
-		check(historyIds == expectedIds, "the full run history is in objective order, got %s" % [historyIds])
-	check(Quests.getCurrentMapMarkers().is_empty(), "the completed quest leaves no current map markers")
-	check(progressionSignals.size() == 6, "the full run emits start plus five completions, got %d" % progressionSignals.size())
+	check(entries.size() == 2, "the full run leaves the completed tutorial plus the started follow-up, got %d" % entries.size())
+	var tutorialEntry := _entryById(entries, QUEST_ID)
+	check(str(tutorialEntry.get("status", "")) == "completed", "the full run completes Pistoleros Regroup")
+	check((tutorialEntry.get("current_objective", {}) as Dictionary).is_empty(), "the completed tutorial has no current objective")
+	var history: Array = tutorialEntry.get("history", [])
+	var historyIds := []
+	for historyEntry in history:
+		historyIds.append(historyEntry["objective_id"])
+	var expectedIds := [
+		"find_gwyneth",
+		"find_aiyana",
+		"find_manuel",
+		"find_morrison",
+		"regroup_pistoleros_of_santa_rose",
+	]
+	check(history.size() == 5, "the full run records five completed objectives, got %d" % history.size())
+	check(historyIds == expectedIds, "the full run history is in objective order, got %s" % [historyIds])
+
+	var followEntry := _entryById(entries, NEXT_QUEST_ID)
+	check(str(followEntry.get("status", "")) == "active", "the final cutscene starts the follow-up quest")
+	check(str((followEntry.get("current_objective", {}) as Dictionary).get("objective_id", "")) == "travel_to_lazysprings", "the follow-up quest starts at travel_to_lazysprings")
+	check(Quests.isCurrentObjective(NEXT_QUEST_ID, "travel_to_lazysprings"), "the follow-up objective is current")
+	var markers: Array[Dictionary] = Quests.getCurrentMapMarkers()
+	check(markers.size() == 1 and str(markers[0]["quest_id"]) == NEXT_QUEST_ID and str(markers[0]["target_id"]) == "Lazysprings", "only the follow-up quest publishes a marker, got %s" % [markers])
+
+	check(recruited == RECRUIT_ORDER, "the chain recruits the four main-party members in order, got %s" % [recruited])
+	for memberKey in RECRUIT_ORDER:
+		check(Party.isRecruited(memberKey), "%s joined the party" % memberKey)
+		var fightData: Dictionary = Party.getFightData(memberKey)
+		check(!fightData.is_empty() and !(fightData.get("moves", []) as Array).is_empty(), "%s fields a fight loadout" % memberKey)
+	check(Party.party.size() == 5, "the regrouped party holds Walker plus four recruits, got %d" % Party.party.size())
+	check(progressionSignals.size() == 7, "the full run emits tutorial start, five completions and the follow-up start, got %d" % progressionSignals.size())
 
 	handler.cutscene = {
-		"shots": [{ "object": "quest", "data": { "action": "complete_objective", "quest_id": QUEST_ID, "objective_id": "regroup_pistoleros_of_santa_rose" } }],
+		"shots": [
+			{ "object": "party", "data": { "action": "recruit", "member": "Morrison Branson" } },
+			{ "object": "quest", "data": { "action": "complete_objective", "quest_id": QUEST_ID, "objective_id": "regroup_pistoleros_of_santa_rose" } },
+			{ "object": "quest", "data": { "action": "start", "quest_id": NEXT_QUEST_ID } },
+		],
 	}
 	handler.advanceScene()
 	entries = Quests.getQuestJournalEntries()
-	check(entries.size() == 1 and entries[0]["history"].size() == 5, "replaying the final shot does not duplicate history")
-	check(progressionSignals.size() == 6, "replaying the final shot emits no extra signal")
+	check(entries.size() == 2 and (tutorialEntry.get("history", []) as Array).size() == 5, "replaying the final shots does not duplicate history")
+	check(progressionSignals.size() == 7, "replaying the final shots emits no extra signal")
 
 	Quests.questStateChanged.disconnect(_onProgressionSignal)
 	handler.free()
+	Party.resetForNewGame()
 
 
 func testQuestShotDispatch() -> void:
@@ -354,6 +477,32 @@ func testQuestShotDispatch() -> void:
 	}
 	handler.advanceScene()
 	check(Quests.getQuestJournalEntries().is_empty(), "an unknown quest is rejected without creating state")
+	handler.free()
+
+
+func testPartyShotDispatch() -> void:
+	print("\n--- Party shot dispatch ---")
+	Party.resetForNewGame()
+	var handler = CutsceneScript.new()
+	handler.wait = false
+	handler.cutscene = {
+		"shots": [{ "object": "party", "data": { "action": "recruit", "member": "Aiyana" } }],
+	}
+	handler.advanceScene()
+	check(handler.wait == false, "a party shot does not block the cutscene")
+	check(Party.isRecruited("Aiyana"), "a recruit shot adds the authored member")
+	check(!Party.isRecruited("Gwyneth Remington"), "other members stay unrecruited")
+	var again: Dictionary = Party.recruitMember("Aiyana")
+	check(bool(again.get("success", false)) and str(again.get("reason", "")) == "already_recruited", "recruitment is idempotent")
+	var unknown: Dictionary = Party.recruitMember("Nobody")
+	check(!bool(unknown.get("success", true)) and str(unknown.get("reason", "")) == "unknown_member", "an unknown member fails closed")
+	handler.cutscene = {
+		"shots": [{ "object": "party", "data": { "action": "teleport", "member": "Aiyana" } }],
+	}
+	handler.advanceScene()
+	check(handler.wait == false, "an unknown party action does not block the cutscene")
+	Party.resetForNewGame()
+	check(!Party.isRecruited("Aiyana"), "New Game removes recruited members")
 	handler.free()
 
 

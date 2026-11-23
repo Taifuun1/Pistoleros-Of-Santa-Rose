@@ -141,7 +141,7 @@ Use one progression projection derived from authoritative main-quest completion.
 
 Reward application first checks Trail eligibility, then inventory capacity. Off Trail produces no reward payload. On Trail, use the existing accepted/overflow result and acknowledgment, a quest reward cache, or another designed recovery path for a full inventory. Never silently delete a unique/legendary reward. Replaying a cutscene or restoring a scene must not grant a completed objective's reward twice.
 
-The prologue needs one authored continuation contract: Littlehill Grove exit, Lazysprings/next-arc destination, final objective completion, Party recruitment, level/reward changes, and the new value used for quest scene selection.
+The prologue continuation contract is implemented (commit 23): the tutorial quest runs only inside the five premade Pistoleros Regroup Locations and keeps no quest map markers; the four main-party members are recruited into `Globals/Party.gd` as the chain finds them (their membership is part of the Party snapshot); the missing Finch Pond cutscene and the Littlehill Grove Overworld exit are authored; the final cutscene completes the quest and starts the next authored quest (`road_to_lazysprings`); and the last Location exits onto the Overworld in chunk #8#18 through the shared entry anchor. Cutscene triggers are story-gated (live only while their quest completion applies) and tutorial exits carry `requiresCutscene`, so no beat can be consumed out of order or skipped. `Locations.currentQuest` stays a cutscene/setting selector, never quest state, and quest rewards remain deferred.
 
 ## 7. Stats, effects, and combat-content coherence
 

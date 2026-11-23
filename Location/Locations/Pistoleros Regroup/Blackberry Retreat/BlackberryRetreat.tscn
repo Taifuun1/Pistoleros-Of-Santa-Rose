@@ -41,6 +41,7 @@ exitTo = {
 &"location": &"Littlehill Grove",
 &"playerPosition": Vector2i(450, 560)
 }
+requiresCutscene = "Blackberry Retreat"
 
 [node name="Exit2" parent="Exits/Littlehill Grove" instance=ExtResource("5_yrrrn")]
 position = Vector2(516, -12)
@@ -48,6 +49,7 @@ exitTo = {
 &"location": &"Littlehill Grove",
 &"playerPosition": Vector2i(450, 560)
 }
+requiresCutscene = "Blackberry Retreat"
 
 [node name="Fade" parent="." instance=ExtResource("6_sug1q")]
 

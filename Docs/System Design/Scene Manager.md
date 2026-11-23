@@ -136,7 +136,7 @@ Replace every direct `change_scene_to_*` call:
 ### 9. Main menu
 
 - Create `UI/Main Menu/MainMenu.tscn` (a `Control` following the existing `UI/` structure, using `UI/UITheme.tres`) with buttons:
-  - **New Game** → `SceneManager.startNewGame()`; resets every domain through `Globals/NewGameCoordinator.gd`, closes modals, clears transient contexts and loads the `overworld` scene, leaving any stored save untouched.
+  - **New Game** → `SceneManager.startNewGame()`; resets every domain through `Globals/NewGameCoordinator.gd`, closes modals, clears transient contexts and opens the tutorial's first Location (Finch Pond, commit 23) instead of the Overworld, leaving any stored save untouched. The leaving-Overworld checkpoint is suppressed for this reset-only state; the tutorial's own Overworld exit writes the first checkpoint.
   - **Continue** → `SceneManager.continueGame()`; enabled only while `SaveGame.hasValidSave()` is true. It restores the one saved payload through `Globals/SaveGame.gd`, clears transient contexts and resumes on the `overworld` scene at the restored exact position. A missing or rejected save leaves the current scene and session untouched.
   - **Quit** → `get_tree().quit()`.
 - The main menu becomes the default `initial_scene`, making it the game's entry point.

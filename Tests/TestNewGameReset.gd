@@ -4,7 +4,8 @@ extends Node
 ## First Steps Implementation Plan.md, commit 5): after a dirty run (purchases,
 ## reveals, quest progress, a started Trail, minigame/poker session state and an
 ## open modal) startNewGame() returns every domain to its canonical initial
-## state and loads the Overworld. Run as TestNewGameReset.tscn.
+## state and opens the tutorial's first Location (commit 23). Run as
+## TestNewGameReset.tscn.
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 
@@ -77,9 +78,16 @@ func _run() -> void:
 	# The event lifecycle is an ambient system that resumes with the Overworld,
 	# so it is verified at the reset boundary before the scene runs frames.
 	_check(OverworldEvents.distance_since_last_event == 0.0 and !OverworldEvents.event_active, "New Game clears the event lifecycle")
-	_check(await _awaitSceneKey("overworld"), "New Game loads the Overworld")
+	# Finch Pond's trigger fires as soon as the tutorial player spawns, so the
+	# cleared flag is verified at the reset boundary too.
+	_check(!Cutscene.playedCutscenes["Finch Pond"] and Cutscene.cutsceneName == "Finch Pond", "New Game clears cutscene flags and restores the selector")
+	_check(await _awaitSceneKey("location"), "New Game opens the tutorial's first Location")
 	_check(!sceneManager.journal.isOpen, "New Game closes modals")
 	_check(!sceneManager.hasPendingShootout() and Shootout.pendingRequest == null, "New Game clears encounter context")
+	_check(Locations.currentQuest == "Pistoleros Regroup", "New Game selects the tutorial quest for Location loading")
+	_check(typeof(Locations.currentLocation) == TYPE_DICTIONARY and str(Locations.currentLocation.get("location", "")) == "Finch Pond", "New Game starts inside Finch Pond")
+	_check(typeof(Locations.currentLocation) == TYPE_DICTIONARY and Vector2i(Locations.currentLocation.get("playerPosition", Vector2i.ZERO)) == Vector2i(275, 475), "New Game spawns the tutorial player at the authored position")
+	_check(sceneManager.get_current_scene().get_node_or_null("FinchPond") != null, "the generic Location wrapper loaded Finch Pond")
 
 	_check(Party.money == canonicalMoney, "New Game resets money to the canonical starter amount")
 	_check(Party.inventory.size() == 1 and Party.inventory[0].instanceId == "starter_paregoric", "New Game restores the starter carried stack")
@@ -93,7 +101,7 @@ func _run() -> void:
 
 	_check(Overworld.spawnChunk == Vector2i(8, 12) and Overworld.spawnTile == Vector2i(40, 38), "New Game resets the Overworld entry anchor")
 	_check(Overworld.overworldSpawnpointIdCount == 0, "New Game resets Overworld id counters")
-	_check(!Cutscene.playedCutscenes["Finch Pond"] and Cutscene.cutsceneName == "Finch Pond", "New Game clears cutscene flags")
+	_check(!Cutscene.playedCutscenes.has("Missing Cutscene"), "New Game restores only authored cutscene keys")
 	_check(Discovery.exportState().revealedIds.is_empty(), "New Game clears discovery reveals")
 	_check(PokerMoney.money == PokerMoney.DEFAULT_MONEY, "New Game resets the poker bankroll")
 	_check(Poker.players["player2"].money == 100, "New Game restores the poker roster")
@@ -107,7 +115,8 @@ func _run() -> void:
 	add_child(mainMenu)
 	_check(mainMenu.get_node("CenterContainer/VBoxContainer/Continue").disabled, "Continue stays disabled without a save")
 	mainMenu._on_new_game_pressed()
-	_check(await _awaitSceneKey("overworld"), "MainMenu New Game loads the Overworld")
+	_check(await _awaitSceneKey("location"), "MainMenu New Game opens the tutorial's first Location")
+	_check(Locations.currentQuest == "Pistoleros Regroup" and str(Locations.currentLocation.get("location", "")) == "Finch Pond", "MainMenu New Game enters Finch Pond")
 	_check(Party.money == canonicalMoney, "MainMenu New Game restores Party state to the canonical starter amount")
 	mainMenu.queue_free()
 

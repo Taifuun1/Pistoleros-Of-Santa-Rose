@@ -94,6 +94,13 @@ var data = {
 			}
 		},
 		{
+			"object": "party",
+			"data": {
+				"action": "recruit",
+				"member": "Gwyneth Remington"
+			}
+		},
+		{
 			"object": "quest",
 			"data": {
 				"action": "complete_objective",

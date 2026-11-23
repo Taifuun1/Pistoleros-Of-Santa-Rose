@@ -18,6 +18,7 @@ const GENERAL_STORE := "lazysprings_general"
 const TEST_VENDOR_SEED := 5123
 const EXPECTED_MONEY := 640
 const EXPECTED_REVEAL := "Gold Run"
+const EXPECTED_RECRUITS := ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
 const VERIFY_TIMEOUT_SECONDS := 240.0
 
 var failures := 0
@@ -96,6 +97,7 @@ func _run() -> void:
 	menu._on_continue_pressed()
 	_check(await _awaitSceneKey("overworld"), "Continue resumes on the Overworld")
 	_check(Party.money == EXPECTED_MONEY, "Continue restores the played money")
+	_check(Party.party.size() == 5 and Party.isRecruited("Aiyana"), "Continue restores the recruited roster")
 	_check(Quests.getCurrentObjectiveId(QUEST_ID) == expectedObjective, "Continue restores the quest objective")
 	_check(Locations.isOnTrail() and Locations.trailDepartureId == 1, "Continue restores the active Trail")
 	_check(Locations.getLastTownId() == "Lazysprings", "Continue restores the last resupply Town")
@@ -133,13 +135,19 @@ func _run() -> void:
 	SaveGame.deleteSlot("slot1")
 
 	print("\n--- New Game stays independent of the stored save ---")
+	# Drop the stale active save too: New Game's tutorial start writes no
+	# checkpoint, so the assertion below is about this test's own file state.
+	SaveGame.deleteSave()
 	sceneManager.startNewGame(TEST_VENDOR_SEED)
-	_check(await _awaitSceneKey("overworld"), "New Game loads the Overworld")
+	_check(await _awaitSceneKey("location"), "New Game opens the tutorial's first Location")
 	_check(Party.money != EXPECTED_MONEY, "New Game starts from the canonical Party state")
+	_check(!Party.isRecruited("Aiyana"), "New Game drops the recruited roster")
 	_check(!Quests.hasActiveQuest(), "New Game starts with no quest progress")
 	_check(!Locations.isOnTrail(), "New Game starts Off Trail")
 	_check(Overworld.spawnChunk == Overworld.DEFAULT_SPAWN_CHUNK and Overworld.spawnTile == Overworld.DEFAULT_SPAWN_TILE, "New Game restores the default Overworld anchor")
-	_check(SaveGame.readPayload().success, "New Game leaves a valid save behind for the new session")
+	# The tutorial begins inside a premade Location, where the checkpoint policy
+	# writes nothing; the first save lands on the tutorial's Overworld hand-off.
+	_check(!SaveGame.hasValidSave(), "the tutorial start leaves no save before the Overworld hand-off")
 	SaveGame.deleteSlot("slot1")
 
 
@@ -180,6 +188,9 @@ func _playSession() -> void:
 	_check(bool(claim.get("success", false)), "the revealed secret cache is claimed: %s" % str(claim))
 	_check(Discovery.isClaimed(EXPECTED_REVEAL), "the claimed target id is recorded")
 	Cutscene.playedCutscenes["Finch Pond"] = true
+	# Commit 23: the four recruited main-party members are saved with the session.
+	for memberKey in ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]:
+		_check(bool(Party.recruitMember(memberKey).get("success", false)), "%s joins the party for the saved session" % memberKey)
 
 
 func _continueButton(menu: Node) -> Button:
@@ -215,6 +226,7 @@ func _runVerifyProcess() -> int:
 		"belt=%d" % int(Party.getBeltSnapshot("Walker Langley").get("used", 0)),
 		"moves=%s" % "|".join(Party.party["Walker Langley"]["moves"]),
 		"weapon=%s" % str(Party.party["Walker Langley"]["equipment"]["weapon"].get("definitionId", "")),
+		"members=%d" % Party.party.size(),
 		"pos_x=%s" % String.num(expectedPosition.x, 6),
 		"pos_y=%s" % String.num(expectedPosition.y, 6),
 	]

@@ -63,5 +63,62 @@ func resetForNewGame() -> void:
 	playedCutscenes = PLAYED_CUTSCENES_DEFAULT.duplicate(true)
 
 
+## True when the named cutscene's quest completion shots can apply right now.
+## A cutscene that completes an objective stays inert until that objective is
+## the quest's exact current objective, so a trigger cannot consume a story beat
+## before its gameplay prerequisite. Only the first completion per quest is
+## checked; later shots follow it in authored order, and a quest this cutscene
+## starts itself has no prior current objective.
+func canPlayCutscene(cutsceneName: String) -> bool:
+	var data = _cutsceneData(cutsceneName)
+	if data == null:
+		return false
+	var startedQuests := {}
+	var checkedQuests := {}
+	var quests = null
+	for shotValue in data.get("shots", []):
+		if typeof(shotValue) != TYPE_DICTIONARY:
+			continue
+		var shot := shotValue as Dictionary
+		if str(shot.get("object", "")) != "quest":
+			continue
+		var shotData = shot.get("data", {})
+		if !(shotData is Dictionary):
+			continue
+		var action := str(shotData.get("action", ""))
+		var questId := str(shotData.get("quest_id", ""))
+		if action == "start":
+			startedQuests[questId] = true
+			continue
+		if action != "complete_objective":
+			continue
+		var objectiveId := str(shotData.get("objective_id", ""))
+		if questId.is_empty() or objectiveId.is_empty():
+			return false
+		# A quest this cutscene starts itself has no current objective yet.
+		if startedQuests.has(questId) or checkedQuests.has(questId):
+			continue
+		checkedQuests[questId] = true
+		if quests == null:
+			quests = get_node_or_null("/root/Quests")
+		if quests == null or !quests.has_method("isCurrentObjective"):
+			return false
+		if !bool(quests.call("isCurrentObjective", questId, objectiveId)):
+			return false
+	return true
+
+
+func _cutsceneData(cutsceneName: String):
+	var path := "res://Data/Cutscenes/%s/%s.gd" % [cutsceneArc, cutsceneName.capitalize().replace(" ", "")]
+	if !ResourceLoader.exists(path):
+		push_warning("Cutscene: no data for '%s' at %s." % [cutsceneName, path])
+		return null
+	var script = load(path)
+	if script == null:
+		return null
+	var data = script.new().get("data")
+	return data if data is Dictionary else null
+
+
 func _failure(reason: String) -> Dictionary:
 	return { "success": false, "reason": reason }

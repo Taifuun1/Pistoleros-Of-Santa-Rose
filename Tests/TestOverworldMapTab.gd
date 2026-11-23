@@ -78,6 +78,7 @@ func _ready() -> void:
 	await testMouseDragAndFocus()
 	await testPlayerPositionProvider()
 	await testSecretDiscovery()
+	await testProductionTutorialMarkers()
 
 	print("TestOverworldMapTab: %d passed, %d failed" % [testsPassed, testsFailed])
 	coordinates.dispose()
@@ -91,6 +92,30 @@ func check(condition: bool, testName: String) -> void:
 	else:
 		testsFailed += 1
 		print("FAIL: ", testName)
+
+
+## Commit 23: the production tutorial is confined to premade Locations, so its
+## objectives must never render a quest badge even though the marker pipeline
+## itself stays functional.
+func testProductionTutorialMarkers() -> void:
+	print("\n--- Production tutorial markers ---")
+	var quests = get_tree().root.get_node_or_null("Quests")
+	check(quests != null, "the Quests autoload is available")
+	if quests == null:
+		return
+	var catalog = load("res://Data/Quests/QuestCatalog.tres")
+	check(quests.loadCatalog(catalog), "the production catalog loads for the marker check")
+	check(quests.startQuest("pistoleros_regroup"), "the production tutorial starts")
+	tab.questMarkerProvider = Callable()
+	tab._refreshQuestMarkers()
+	check(tab._questMarkers.is_empty(), "the tutorial renders no quest markers on the Journal map")
+	for objectiveId in ["find_gwyneth", "find_aiyana", "find_manuel", "find_morrison", "regroup_pistoleros_of_santa_rose"]:
+		check(quests.completeCurrentObjective("pistoleros_regroup", objectiveId), "the tutorial advances through '%s'" % objectiveId)
+		check(quests.getCurrentMapMarkers().is_empty(), "no marker while '%s' is current" % objectiveId)
+	quests.resetForNewGame()
+	tab._refreshQuestMarkers()
+	check(tab._questMarkers.is_empty(), "a reset leaves no quest markers")
+	tab.questMarkerProvider = Callable(self, "_fakeQuestMarkerProvider")
 
 
 ## Synthetic manifest: a tiny 2x2-chunk world with two Location anchors.

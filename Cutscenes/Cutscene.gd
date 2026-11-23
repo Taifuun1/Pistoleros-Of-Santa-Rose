@@ -87,6 +87,9 @@ func advanceScene() -> void:
 			"quest":
 				_playQuestShot(scene.data)
 
+			"party":
+				_playPartyShot(scene.data)
+
 			"music":
 				# Non-blocking song switch (Docs/System Design/Music player.md):
 				# { "object": "music", "data": { "name": "<MusicPlayer track id>" } };
@@ -201,6 +204,22 @@ func _playQuestShot(data: Dictionary) -> void:
 			return
 	if !accepted:
 		push_warning("Cutscene: quest shot rejected (%s, %s, %s)." % [action, questId, objectiveId])
+
+
+# ── Party shot ────────────────────────────────────────────────────────────────
+
+## Non-blocking party membership boundary (commit 23):
+## { "object": "party", "data": { "action": "recruit", "member": "<key>" } }.
+## The shot changes only membership; it never blocks the cutscene.
+func _playPartyShot(data: Dictionary) -> void:
+	var action := str(data.get("action", ""))
+	var member := str(data.get("member", ""))
+	if action != "recruit":
+		push_warning("Cutscene: unknown party action '%s'." % action)
+		return
+	var result: Dictionary = Party.recruitMember(member)
+	if !bool(result.get("success", false)):
+		push_warning("Cutscene: party shot rejected (%s, %s, %s)." % [action, member, result.get("reason", "")])
 
 
 # ── Existing signal handlers ──────────────────────────────────────────────────

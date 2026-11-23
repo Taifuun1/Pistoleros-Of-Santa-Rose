@@ -93,14 +93,15 @@ func testProductionCatalog() -> void:
 	_check(catalog is QuestCatalog, "the production catalog resource loads as QuestCatalog")
 	if !(catalog is QuestCatalog):
 		return
-	_check(catalog.definitions.size() == 1, "the production catalog contains Pistoleros Regroup")
+	_check(catalog.definitions.size() == 2, "the production catalog contains the tutorial and its follow-up")
 	_check(catalog.validate().is_empty(), "the production catalog is valid")
 	_check(service.loadCatalog(catalog), "the production catalog loads through the service")
 	_check(service.isQuestDataAvailable(), "the production catalog is available")
 	_check(service.getQuestJournalEntries().is_empty(), "the production catalog has no known quests before start")
 	_check(service.getCurrentMapMarkers().is_empty(), "the production catalog has no markers before start")
 
-	var definition: QuestDefinition = catalog.definitions[0]
+	var definition: QuestDefinition = _definitionById(catalog, "pistoleros_regroup")
+	_check(definition != null, "the tutorial quest definition exists")
 	_check(definition.quest_id == "pistoleros_regroup" and definition.title == "Pistoleros Regroup", "the production quest identity is correct")
 	var expectedObjectiveIds := [
 		"find_gwyneth",
@@ -128,7 +129,20 @@ func testProductionCatalog() -> void:
 	_check(!service.isCurrentObjective("missing_quest", "find_gwyneth"), "the service rejects an unknown quest")
 	_check(service.completeCurrentObjective("pistoleros_regroup", "find_gwyneth"), "the production first objective completes")
 	_check(service.getCurrentObjectiveId("pistoleros_regroup") == "find_aiyana", "the current-objective query advances")
-	_check(service.getCurrentMapMarkers().is_empty(), "the production quest has no map markers while all targets are empty")
+	_check(service.getCurrentMapMarkers().is_empty(), "the tutorial has no map markers while all its targets are empty")
+
+	var followUp: QuestDefinition = _definitionById(catalog, "road_to_lazysprings")
+	_check(followUp != null and followUp.title == "Road to Lazysprings", "the production catalog contains the follow-up quest")
+	_check(followUp != null and followUp.objectives.size() == 1 and followUp.objectives[0].objective_id == "travel_to_lazysprings", "the follow-up quest starts at travel_to_lazysprings")
+	if followUp != null:
+		var followTarget := followUp.objectives[0].map_target_id
+		_check(followTarget == "Lazysprings", "the follow-up objective carries its authored map target")
+		_check(mapData != null and !mapData.resolveLocation(followTarget).is_empty(), "the follow-up map target resolves through the manifest")
+	_check(service.startQuest("road_to_lazysprings"), "the follow-up quest starts alongside the tutorial")
+	var followMarkers: Array[Dictionary] = service.getCurrentMapMarkers()
+	_check(followMarkers.size() == 1 and followMarkers[0]["quest_id"] == "road_to_lazysprings" and followMarkers[0]["target_id"] == "Lazysprings", "the follow-up quest publishes its map marker while the tutorial stays targetless, got %s" % [followMarkers])
+	_check(service.completeCurrentObjective("road_to_lazysprings", "travel_to_lazysprings"), "reaching Lazysprings completes the follow-up quest")
+	_check(_entryById(service.getQuestJournalEntries(), "road_to_lazysprings")["status"] == "completed", "the completed follow-up quest is recorded")
 
 
 func testInvalidCatalogClearsState() -> void:
@@ -379,6 +393,13 @@ func _entryById(entries: Array[Dictionary], questId: String) -> Dictionary:
 		if entry["quest_id"] == questId:
 			return entry
 	return {}
+
+
+func _definitionById(catalog: QuestCatalog, questId: String) -> QuestDefinition:
+	for definition in catalog.definitions:
+		if definition != null and definition.quest_id == questId:
+			return definition
+	return null
 
 
 func _questIds(items: Array[Dictionary]) -> Array:

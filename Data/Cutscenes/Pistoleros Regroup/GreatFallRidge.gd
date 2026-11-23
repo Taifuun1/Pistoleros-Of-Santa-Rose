@@ -233,6 +233,13 @@ var data = {
 			}
 		},
 		{
+			"object": "party",
+			"data": {
+				"action": "recruit",
+				"member": "Aiyana"
+			}
+		},
+		{
 			"object": "quest",
 			"data": {
 				"action": "complete_objective",
