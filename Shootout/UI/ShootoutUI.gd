@@ -310,6 +310,8 @@ const UTILITY_ACTS = [
 ]
 
 
+## Move/Flee are utility actions and live at the right edge of the Acts row,
+## after a flexible spacer, regardless of how many move/item icons the turn has.
 func _renderUtilityActs() -> void:
 	var actsRow = get_node(ACTS_PATH)
 	for utilityAct in UTILITY_ACTS:

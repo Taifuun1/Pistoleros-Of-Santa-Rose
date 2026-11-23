@@ -183,6 +183,11 @@ texture = ExtResource("9_p0scf")
 layout_mode = 2
 theme_override_constants/separation = 2
 
+[node name="UtilitySpacer" type="Control" parent="MarginContainer/VBoxContainer/GridContainer/PanelContainer/MarginContainer/VBoxContainer/Acts" unique_id=144172003]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
 [node name="Panel" type="Panel" parent="MarginContainer/VBoxContainer/GridContainer/PanelContainer/MarginContainer/VBoxContainer" unique_id=1369607485]
 custom_minimum_size = Vector2(0, 1)
 layout_mode = 2

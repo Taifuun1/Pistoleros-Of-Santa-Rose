@@ -408,6 +408,7 @@ func startCurrentTurn() -> void:
 		playerAction = false
 		playerHasControl = false
 		ui.playerHasControl = false
+		ui.hideActsPanel()
 		executeEnemyTurn(actor)
 
 func executeEnemyTurn(actor) -> void:
@@ -639,6 +640,7 @@ func _on_battle_ended(winningSide: String) -> void:
 	battleOver = true
 	playerHasControl = false
 	ui.playerHasControl = false
+	ui.hideActsPanel()
 	_clearTargetHighlights()
 	_hideRepositionMarkers()
 	# An act may still be mid-animation when the last fighter drops: release the

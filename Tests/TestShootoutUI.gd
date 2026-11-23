@@ -146,6 +146,9 @@ func _run() -> void:
 		"leaving the armed icon restores the selected tint")
 	movesRow.get_child(0).mouse_entered.emit()
 	_check(tooltipPanel.get_node("MarginContainer/VBoxContainer/Title").get_parsed_text() == "Sharp", "act icons show their tooltip in the shared Tooltip node")
+	var utilitySpacer = actsRow.get_node_or_null("UtilitySpacer")
+	_check(utilitySpacer != null and utilitySpacer.get_index() < actsRow.get_node("Move").get_index(), "the utility spacer keeps Move/Flee at the right edge")
+	_check(utilitySpacer.size_flags_horizontal == Control.SIZE_EXPAND_FILL, "the utility spacer takes the remaining Acts-row width")
 	_check(actsRow.get_child(actsRow.get_child_count() - 1).name == "Flee" and actsRow.get_child(actsRow.get_child_count() - 2).name == "Move", "the Move and Flee icons render last in the Acts row")
 	var repositionRequests = []
 	ui.reposition.connect(func(direction): repositionRequests.append(direction))
