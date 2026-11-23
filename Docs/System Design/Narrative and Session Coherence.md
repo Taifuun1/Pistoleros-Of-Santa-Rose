@@ -91,7 +91,7 @@ Change the base to `LocationInteractable` (still an `Area2D`) and call `super._r
 
 Only the five tutorial scenes instantiate this raw Exit scene, so TownExit/VendorExit behavior is unaffected.
 
-**`BaseLocation.playCutscene()`** also calls the director's `showHint()` with `prerequisiteText()` when a cutscene is not live. The prerequisite trigger remains enabled; retrying the Littlehill Approach is the recovery path. No backtracking exits are needed: forward exits already prevent skipping earlier beats, and a failed/fled Shootout leaves its quest trigger available on the reloaded Location.
+**`BaseLocation.playCutscene()`** also calls the director's `showHint()` with `prerequisiteText()` when a cutscene is not live. The prerequisite trigger remains enabled; retrying the Littlehill Approach is the recovery path. The prologue now also has reverse Location exits that unlock only after the current Location's cutscene has played, so backtracking cannot skip a beat or replay a completed cutscene.
 
 ## 3. ✅ Typed safe Location resume
 
@@ -124,7 +124,7 @@ For `pregenerated_location`/`wfc_location`, `location` is the stable String id a
 - `_recordSaveCheckpoint()` first calls `Locations.captureResumeCheckpoint(currentSceneKey, _currentPlayerPosition())`, then saves through `SaveGame` as before.
 - Add `_currentPlayerPosition()` using the `location_player` group filtered to descendants of `get_current_scene()`; do not rely on the Overworld-only actor paths.
 - Keep the existing leaving-Overworld checkpoint. After `_fadeIn()`, also checkpoint successful entries to `location`, `pregenerated_location` and `wfc_location`, because the new scene and its player position are then valid. Never checkpoint `cutscene`, `shootout`, `main_menu` or `vendor_room`.
-- Preserve the reset-only leaving-Overworld suppression and add a one-shot suppression for the initial New Game Location entry. The first prologue checkpoint therefore occurs after a completed safe boundary (normally the opening cutscene's return), not while reset state is still being installed.
+- Preserve the reset-only leaving-Overworld suppression. New Game writes an initial Finch Pond checkpoint when no valid save exists; after the opening cutscene returns to the Location, the normal safe-boundary checkpoint takes over.
 - `continueGame()` uses `Locations.getResumeContext()` after `loadSave()` and calls `change_scene(resume.sceneKey, resume.context)`. An absent/invalid context falls back to the Overworld; payload validation should make that fallback exceptional.
 
 ### Save version and migration
@@ -195,7 +195,7 @@ The verify scene deliberately has no `Test` prefix, so `RunAll` cannot execute i
 - `TestQuests`: the production catalog contains exactly the canonical tutorial (no `road_to_lazysprings`), and completing the tutorial leaves no fabricated active quest or marker.
 - `TestCutsceneState`: played-flag snapshots and reset preserve committed flags; the in-flight cutscene transaction itself is never serialized.
 - `TestSaveGame`: v3→v4 migration defaults to Overworld, v2→v3 still runs before v4, malformed resume shapes fail, and contradictory played/quest/member payloads return `narrative_inconsistent` with rollback.
-- `TestNewGameReset`: the initial tutorial entry still writes no checkpoint; the first safe completed boundary does.
+- `TestNewGameReset`: the initial New Game checkpoint is written before the opening cutscene when no valid save exists, and the first safe Location boundary updates it.
 - `TestSaveRestart`: existing Overworld restore remains unchanged and reports `migratedFrom == 4` for new files.
 - `TestLocationResume`: a safe Location checkpoint returns through Main Menu → Continue to the same Location and position.
 - `RunAll`: auto-discovers `TestPrologueFlow`; add it to the progression bundle. Update Testing.md only after the suite actually passes.

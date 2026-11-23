@@ -139,15 +139,19 @@ func _run() -> void:
 	# checkpoint, so the assertion below is about this test's own file state.
 	SaveGame.deleteSave()
 	sceneManager.startNewGame(TEST_VENDOR_SEED)
-	_check(await _awaitSceneKey("location"), "New Game opens the tutorial's first Location")
+	_check(await _awaitSceneKey("cutscene"), "New Game opens the opening cutscene")
 	_check(Party.money != EXPECTED_MONEY, "New Game starts from the canonical Party state")
 	_check(!Party.isRecruited("Aiyana"), "New Game drops the recruited roster")
 	_check(!Quests.hasActiveQuest(), "New Game starts with no quest progress")
 	_check(!Locations.isOnTrail(), "New Game starts Off Trail")
 	_check(Overworld.spawnChunk == Overworld.DEFAULT_SPAWN_CHUNK and Overworld.spawnTile == Overworld.DEFAULT_SPAWN_TILE, "New Game restores the default Overworld anchor")
-	# The tutorial begins inside a premade Location, where the checkpoint policy
-	# writes nothing; the first save lands on the tutorial's Overworld hand-off.
-	_check(!SaveGame.hasValidSave(), "the tutorial start leaves no save before the Overworld hand-off")
+	# The initial tutorial checkpoint is written before the opening cutscene when
+	# no stored session exists, so quitting before the first completed beat still
+	# leaves a resumable Finch Pond start.
+	_check(SaveGame.hasValidSave(), "the tutorial start writes an initial checkpoint")
+	var newGameResume: Dictionary = Locations.getResumeContext()
+	_check(str(newGameResume.get("sceneKey", "")) == "location", "the initial checkpoint is a Location resume")
+	_check(str(newGameResume.get("context", {}).get("location", {}).get("location", "")) == "Finch Pond", "the initial checkpoint records Finch Pond")
 	SaveGame.deleteSlot("slot1")
 
 

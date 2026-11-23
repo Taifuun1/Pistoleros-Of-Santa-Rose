@@ -13,6 +13,9 @@ var pendingMoves: int = 0
 ## when every required quest/party shot succeeded.
 var narrativeFailed := false
 var narrativeCommitted := false
+## Brief black-screen hold after the cutscene commits so the final frame does not
+## flash into the Location while the scene transition starts.
+const END_HOLD_SECONDS := 0.35
 
 
 func _ready():
@@ -254,8 +257,11 @@ func _on_waiter_timeout() -> void:
 func _on_fade_animation_finished(animationName: StringName) -> void:
 	if animationName == "Fade Out":
 		Locations.currentLocation = cutscene.nextLocation
-		#Locations.currentQuest = cutscene.nextLocation
+		# Keep the completed cutscene covered long enough that the next Location
+		# does not flash in while the SceneManager begins its own transition.
+		await get_tree().create_timer(END_HOLD_SECONDS).timeout
 		HelperFunctions.changeScene("location")
+		return
 
 	wait = false
 	advanceScene()

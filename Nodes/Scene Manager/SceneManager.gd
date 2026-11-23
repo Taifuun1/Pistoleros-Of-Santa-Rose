@@ -70,9 +70,6 @@ var _shootoutContext := {}
 ## that reset state is not a resumable session (the save payload has no Location
 ## state), so the transition writes no checkpoint.
 var _suppressNextCheckpoint := false
-## One-shot: New Game's first Location entry is not a resumed session yet; the
-## first safe checkpoint is written after a completed boundary.
-var _skipNextLocationCheckpoint := false
 
 
 func _ready() -> void:
@@ -165,20 +162,17 @@ func startNewGame(seedValue := 0) -> void:
 		shootoutGlobals.clearPendingRequest()
 	NewGameCoordinatorScript.resetDomains(get_tree().root, seedValue)
 	Locations.currentQuest = "Pistoleros Regroup"
-	# Leaving the Overworld for the tutorial would normally checkpoint; the reset
-	# state is the start of the tutorial, not a resumable Overworld session.
+	# The opening cutscene owns the first visual beat. It loads its own Finch
+	# Pond setting, so New Game does not instantiate a Location first.
+	Cutscene.cutsceneArc = "Pistoleros Regroup"
+	Cutscene.cutsceneName = "Finch Pond"
 	_suppressNextCheckpoint = currentSceneKey == "overworld"
-	_skipNextLocationCheckpoint = true
-	# The generic Location wrapper reads Locations.currentLocation in _ready, so
-	# the starting Location is installed before the scene transition.
 	Locations.currentLocation = {
 		"location": TUTORIAL_START_LOCATION,
 		"playerPosition": TUTORIAL_START_POSITION,
 	}
-	change_scene("location", {
-		"location": Locations.currentLocation,
-		"playerPosition": TUTORIAL_START_POSITION,
-	})
+	_writeInitialTutorialCheckpoint()
+	change_scene("cutscene")
 
 
 ## Main Menu Continue entry point: restores the stored save through the one save
@@ -207,7 +201,6 @@ func continueGame() -> bool:
 	if !SCENES.has(resumeSceneKey):
 		resumeSceneKey = "overworld"
 		resumeContext = {}
-	_skipNextLocationCheckpoint = false
 	change_scene(resumeSceneKey, resumeContext)
 	return true
 
@@ -230,16 +223,33 @@ func loadSave() -> Dictionary:
 	return result
 
 
+## Writes a safe pre-cutscene tutorial checkpoint when New Game starts without an
+## existing valid save. A stored session is left untouched until the first real
+## boundary so New Game remains independent of it.
+func _writeInitialTutorialCheckpoint() -> void:
+	if !autosaveEnabled:
+		return
+	var saveGame = get_node_or_null("/root/SaveGame")
+	if saveGame == null or !saveGame.has_method("save") or !saveGame.has_method("hasValidSave"):
+		return
+	if saveGame.hasValidSave():
+		return
+	if !Locations.captureResumeCheckpoint("location", TUTORIAL_START_POSITION):
+		return
+	var result: Dictionary = saveGame.save()
+	if !bool(result.get("success", false)):
+		push_warning("SceneManager: initial tutorial checkpoint skipped (%s)." % str(result.get("reason", "")))
+
+
 ## Records one save checkpoint from the live session. Failures stay warnings: a
 ## checkpoint must never interrupt gameplay or a transition.
 func _recordSaveCheckpoint() -> void:
+	if _suppressNextCheckpoint:
+		_suppressNextCheckpoint = false
+		return
 	if !Locations.captureResumeCheckpoint(currentSceneKey, _currentPlayerPosition()):
 		# A scene without a safe resume context must not overwrite the last
 		# valid checkpoint with stale state.
-		_suppressNextCheckpoint = false
-		return
-	if _suppressNextCheckpoint:
-		_suppressNextCheckpoint = false
 		return
 	if !autosaveEnabled:
 		return
@@ -613,10 +623,7 @@ func _swapScene(scenePath: String, context: Dictionary, sceneKey: String) -> voi
 	transitioning = false
 	_syncInventoryPolicy()
 	if sceneKey in ["location", "pregenerated_location", "wfc_location"]:
-		if _skipNextLocationCheckpoint:
-			_skipNextLocationCheckpoint = false
-		else:
-			_recordSaveCheckpoint()
+		_recordSaveCheckpoint()
 	# Entering the Overworld records the checkpoint Continue resumes from: the
 	# position is the entrance anchor or the restored origin at this point.
 	if sceneKey == "overworld":
@@ -642,7 +649,6 @@ func _fadeIn() -> void:
 
 func _abortTransition(failedSceneKey := "") -> void:
 	loadingScreen.hide()
-	_skipNextLocationCheckpoint = false
 	# A failed vendor-room entry must not leave a stale return context behind;
 	# a failed return keeps the vendor room and its context intact.
 	if failedSceneKey == "vendor_room":

@@ -51,6 +51,16 @@ exitTo = {
 }
 requiresCutscene = "Great Fall Ridge"
 
+[node name="Pine Meadows" type="Node2D" parent="Exits"]
+
+[node name="Exit" parent="Exits/Pine Meadows" instance=ExtResource("5_yrrrn")]
+position = Vector2(420, -12)
+exitTo = {
+&"location": &"Pine Meadows",
+&"playerPosition": Vector2i(855, 700)
+}
+requiresCutscene = "Great Fall Ridge"
+
 [node name="Fade" parent="." instance=ExtResource("6_sug1q")]
 
 [connection signal="animation_finished" from="Fade" to="." method="_on_fade_animation_finished"]

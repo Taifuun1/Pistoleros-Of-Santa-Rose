@@ -8,7 +8,15 @@ var _deleteArmed := {}
 func _ready() -> void:
 	# Continue is only available for a readable, schema-valid save; nothing is
 	# restored by merely opening the menu.
-	$CenterContainer/VBoxContainer/Continue.disabled = !hasValidSave()
+	var saveGame = get_node_or_null("/root/SaveGame")
+	var valid := hasValidSave()
+	$CenterContainer/VBoxContainer/Continue.disabled = !valid
+	$CenterContainer/VBoxContainer/Notice.text = ""
+	if !valid and saveGame != null and saveGame.has_method("readPayload"):
+		var read: Dictionary = saveGame.readPayload()
+		var reason := str(read.get("reason", ""))
+		if reason != "" and reason != "no_save" and saveGame.has_method("migrationNotice"):
+			$CenterContainer/VBoxContainer/Notice.text = str(saveGame.migrationNotice(reason))
 	$SavesPanel.visible = false
 
 

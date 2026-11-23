@@ -9,7 +9,6 @@ const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const VERIFY_SCENE := "res://Tests/PrologueResumeVerify.tscn"
 const SAVE_PATH := "user://prologue_flow_test.json"
 const QUEST_ID := "pistoleros_regroup"
-const START_LOCATION := "Finch Pond"
 const RECRUIT_ORDER := ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
 const FINAL_CHUNK := Vector2i(8, 18)
 const FINAL_TILE := Vector2i(27, 60)
@@ -44,18 +43,17 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	print("--- New Game opens Finch Pond ---")
+	print("--- New Game opens the opening cutscene ---")
 	Quests.resetForNewGame()
 	Party.resetForNewGame()
 	Locations.resetForNewGame()
 	Cutscene.resetForNewGame()
 	sceneManager.startNewGame(2024)
-	_check(await _awaitLocation(START_LOCATION), "New Game enters Finch Pond")
+	_check(await _awaitSceneKey("cutscene"), "New Game opens the opening cutscene directly")
 	_check(Quests.getCurrentObjectiveId(QUEST_ID) == "", "the tutorial has not started before its opening cutscene")
 	_check(!bool(Cutscene.playedCutscenes.get("Finch Pond", false)), "the opening cutscene starts unplayed")
-	_check(await _ensureCutscene("Finch Pond"), "the Finch Pond trigger opens its cutscene")
-	_check(!bool(Cutscene.playedCutscenes.get("Finch Pond", false)), "the opening played flag is not committed at trigger time")
 	_check(await _finishCutscene("Finch Pond"), "the Finch Pond cutscene finishes")
+	_check(sceneManager.currentSceneKey == "cutscene", "the finished cutscene holds before the Location transition")
 	_check(await _awaitLocation("Finch Pond"), "the opening cutscene returns to Finch Pond")
 	_check(bool(Cutscene.playedCutscenes.get("Finch Pond", false)), "the opening played flag commits at the end")
 	_check(Quests.getCurrentObjectiveId(QUEST_ID) == "find_gwyneth", "the opening cutscene starts the tutorial at find_gwyneth")
@@ -69,6 +67,10 @@ func _run() -> void:
 	_check(bool(Cutscene.playedCutscenes.get("Pine Meadows", false)), "Pine Meadows commits its played flag")
 
 	_check(await _verifyMidPrologueResume(), "a fresh process resumes the mid-prologue Location, quest, roster and flags")
+
+	_check(await _takeExit("Finch Pond"), "Pine Meadows can backtrack to Finch Pond")
+	_check(await _awaitLocation("Finch Pond"), "backtracking loads Finch Pond without replaying its cutscene")
+	_check(await _takeExit("Pine Meadows"), "Finch Pond can return forward to Pine Meadows")
 
 	_check(await _takeExit("Great Fall Ridge"), "Pine Meadows' exit enters Great Fall Ridge")
 	_check(await _ensureCutscene("Great Fall Ridge"), "Great Fall Ridge opens its cutscene")
@@ -150,6 +152,7 @@ func _finalCutscene() -> bool:
 	_check(await _awaitSceneKey("cutscene"), "the final cutscene opens")
 	_check(!bool(Cutscene.playedCutscenes.get("Littlehill Grove", false)), "the final played flag is still uncommitted while the cutscene runs")
 	_check(await _finishCutscene("Littlehill Grove"), "the final cutscene finishes")
+	_check(sceneManager.currentSceneKey == "cutscene", "the final cutscene holds before the Location transition")
 	_check(await _awaitLocation("Littlehill Grove"), "the final cutscene returns to Littlehill Grove")
 	_check(bool(Cutscene.playedCutscenes.get("Littlehill Grove", false)), "the final played flag commits at the end")
 	_check(!Quests.hasActiveQuest() and Quests.getCurrentObjectiveId(QUEST_ID) == "", "the tutorial is completed once")

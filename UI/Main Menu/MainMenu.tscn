@@ -39,6 +39,11 @@ layout_mode = 2
 disabled = true
 text = "Continue"
 
+[node name="Notice" type="Label" parent="CenterContainer/VBoxContainer"]
+layout_mode = 2
+autowrap_mode = 2
+horizontal_alignment = 1
+
 [node name="Settings" type="Button" parent="CenterContainer/VBoxContainer" unique_id=464295263]
 layout_mode = 2
 text = "Settings"

@@ -81,7 +81,10 @@ func _run() -> void:
 	# Finch Pond's trigger fires as soon as the tutorial player spawns, so the
 	# cleared flag is verified at the reset boundary too.
 	_check(!Cutscene.playedCutscenes["Finch Pond"] and Cutscene.cutsceneName == "Finch Pond", "New Game clears cutscene flags and restores the selector")
-	_check(await _awaitSceneKey("location"), "New Game opens the tutorial's first Location")
+	_check(await _awaitSceneKey("cutscene"), "New Game opens the opening cutscene directly")
+	_check(!Quests.hasActiveQuest(), "New Game clears quest progress before the opening cutscene")
+	_check(await _finishCurrentCutscene(), "the opening cutscene finishes")
+	_check(await _awaitSceneKey("location"), "the opening cutscene returns to the tutorial's first Location")
 	_check(!sceneManager.journal.isOpen, "New Game closes modals")
 	_check(!sceneManager.hasPendingShootout() and Shootout.pendingRequest == null, "New Game clears encounter context")
 	_check(Locations.currentQuest == "Pistoleros Regroup", "New Game selects the tutorial quest for Location loading")
@@ -95,9 +98,8 @@ func _run() -> void:
 	var belt: Dictionary = Party.getBeltSnapshot("Walker Langley")
 	_check(belt.used == 1 and belt.entries[0].instanceId == "starter_paregoric", "New Game restores the starter belt reservation")
 
-	_check(!Quests.hasActiveQuest(), "New Game clears quest progress")
-	_check(!Locations.isOnTrail() and Locations.trailDepartureId == 0 and Locations.getLastTownId() == "", "New Game resets the Trail state")
 	_check(Locations.minigamePoints["Mining"] == 0 and Locations.collectedPanningMaterials["rock"] == 20, "New Game resets minigame session state")
+	_check(!Locations.isOnTrail() and Locations.trailDepartureId == 0 and Locations.getLastTownId() == "", "New Game resets the Trail state")
 
 	_check(Overworld.spawnChunk == Vector2i(8, 12) and Overworld.spawnTile == Vector2i(40, 38), "New Game resets the Overworld entry anchor")
 	_check(Overworld.overworldSpawnpointIdCount == 0, "New Game resets Overworld id counters")
@@ -115,10 +117,27 @@ func _run() -> void:
 	add_child(mainMenu)
 	_check(mainMenu.get_node("CenterContainer/VBoxContainer/Continue").disabled, "Continue stays disabled without a save")
 	mainMenu._on_new_game_pressed()
+	_check(await _awaitSceneKey("cutscene"), "MainMenu New Game opens the opening cutscene")
+	_check(await _finishCurrentCutscene(), "MainMenu New Game finishes the opening cutscene")
 	_check(await _awaitSceneKey("location"), "MainMenu New Game opens the tutorial's first Location")
 	_check(Locations.currentQuest == "Pistoleros Regroup" and str(Locations.currentLocation.get("location", "")) == "Finch Pond", "MainMenu New Game enters Finch Pond")
 	_check(Party.money == canonicalMoney, "MainMenu New Game restores Party state to the canonical starter amount")
 	mainMenu.queue_free()
+
+
+func _finishCurrentCutscene() -> bool:
+	var root = sceneManager.get_current_scene()
+	if root == null or sceneManager.currentSceneKey != "cutscene":
+		return false
+	root.set_process(false)
+	for _index in 900:
+		if !is_instance_valid(root) or sceneManager.currentSceneKey != "cutscene":
+			return true
+		if bool(root.narrativeCommitted):
+			return true
+		root.advanceScene()
+		await get_tree().process_frame
+	return false
 
 
 func _awaitSceneKey(sceneKey: String, maxFrames := 900) -> bool:

@@ -51,6 +51,16 @@ exitTo = {
 }
 requiresCutscene = "Blackberry Retreat"
 
+[node name="Great Fall Ridge" type="Node2D" parent="Exits"]
+
+[node name="Exit" parent="Exits/Great Fall Ridge" instance=ExtResource("5_yrrrn")]
+position = Vector2(420, -12)
+exitTo = {
+&"location": &"Great Fall Ridge",
+&"playerPosition": Vector2i(600, 125)
+}
+requiresCutscene = "Blackberry Retreat"
+
 [node name="Fade" parent="." instance=ExtResource("6_sug1q")]
 
 [connection signal="animation_finished" from="Fade" to="." method="_on_fade_animation_finished"]

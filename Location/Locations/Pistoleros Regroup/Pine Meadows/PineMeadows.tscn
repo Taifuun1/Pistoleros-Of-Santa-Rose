@@ -51,6 +51,16 @@ exitTo = {
 }
 requiresCutscene = "Pine Meadows"
 
+[node name="Finch Pond" type="Node2D" parent="Exits"]
+
+[node name="Exit" parent="Exits/Finch Pond" instance=ExtResource("4_rliqv")]
+position = Vector2(420, -12)
+exitTo = {
+&"location": &"Finch Pond",
+&"playerPosition": Vector2i(275, 475)
+}
+requiresCutscene = "Pine Meadows"
+
 [node name="Fade" parent="." instance=ExtResource("4_hgx2x")]
 
 [connection signal="animation_finished" from="Fade" to="." method="_on_fade_animation_finished"]

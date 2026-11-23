@@ -31,11 +31,11 @@ const CUTSCENE_OBJECT_TYPES := ["action", "dialog", "wait", "camera", "animation
 ## The five playable prologue Locations and their authored onward exit. The
 ## `next` value is a Location id, or "" for the final Overworld exit.
 const PROLOGUE_LOCATIONS := {
-	"Finch Pond": { "next": "Pine Meadows", "cutscene": "Finch Pond" },
-	"Pine Meadows": { "next": "Great Fall Ridge", "cutscene": "Pine Meadows" },
-	"Great Fall Ridge": { "next": "Blackberry Retreat", "cutscene": "Great Fall Ridge" },
-	"Blackberry Retreat": { "next": "Littlehill Grove", "cutscene": "Blackberry Retreat" },
-	"Littlehill Grove": { "next": "", "cutscene": "Littlehill Grove" },
+	"Finch Pond": { "previous": "", "next": "Pine Meadows", "cutscene": "Finch Pond" },
+	"Pine Meadows": { "previous": "Finch Pond", "next": "Great Fall Ridge", "cutscene": "Pine Meadows" },
+	"Great Fall Ridge": { "previous": "Pine Meadows", "next": "Blackberry Retreat", "cutscene": "Great Fall Ridge" },
+	"Blackberry Retreat": { "previous": "Great Fall Ridge", "next": "Littlehill Grove", "cutscene": "Blackberry Retreat" },
+	"Littlehill Grove": { "previous": "Blackberry Retreat", "next": "", "cutscene": "Littlehill Grove" },
 }
 
 ## Every folder whose files expose a `data` Dictionary identified by `data.name`.
@@ -815,11 +815,17 @@ func _prologueSceneErrors(locationName: String, nextName: String, cutsceneName: 
 		return ["prologue scene '%s' is not a PackedScene" % locationName]
 	var instance = (packed as PackedScene).instantiate()
 	var exits := 0
+	var previousName := str(PROLOGUE_LOCATIONS.get(locationName, {}).get("previous", ""))
 	for node in instance.find_children("*", "Area2D", true, false):
 		if !node.has_method("isUnlocked") or !(node.get("exitTo") is Dictionary):
 			continue
 		exits += 1
-		errors.append_array(_exitTargetErrors(node.get("exitTo"), str(node.get("requiresCutscene")), cutsceneName, nextName))
+		var exitErrors := _exitTargetErrors(node.get("exitTo"), str(node.get("requiresCutscene")), cutsceneName, nextName)
+		if !exitErrors.is_empty() and !previousName.is_empty():
+			var reverseErrors := _exitTargetErrors(node.get("exitTo"), str(node.get("requiresCutscene")), cutsceneName, previousName)
+			if reverseErrors.is_empty():
+				continue
+		errors.append_array(exitErrors)
 	if exits == 0:
 		errors.append("'%s' has no authored exit" % locationName)
 	var trigger = instance.get_node_or_null("Cutscenes/%s/Cutscene" % cutsceneName)

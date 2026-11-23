@@ -1,0 +1,115 @@
+# Issues Implementation Plan
+
+This plan covers every open item in [Issues](../Issues.md). It is ordered by dependency and risk: narrative/session correctness first, then deterministic content/economy fixes, then Shootout UI feedback, then audio/manual acceptance.
+
+Working rules:
+
+- Fix one subsystem per commit.
+- Add a regression test for every deterministic fix; use focused suites during development and reserve full `RunAll` for the end.
+- Keep 640×360 and physical-gamepad acceptance as the final manual phase.
+- Move an issue to **Fixed** only with a test or explicit manual evidence; do not silently close policy decisions.
+
+## Phase 0 — Triage and reproduction
+
+- Reproduce or verify A1, U1–U9, C1–C2, N1–N5 and I1 against the current build.
+- Capture the baseline 640×360 Shootout UI and a zoomed actor/Chamber scenario.
+- Run the real map purchase → Inventory **Use** → `Discovery` path before changing map code.
+- Confirm whether U7 and I1 are already covered by existing implementation; close those entries instead of rewriting working systems.
+- Record the current controller/audio baseline for A2.
+
+## Phase 1 — Narrative and session correctness
+
+**Status: implemented.** Direct opening cutscene, end hold, reverse prologue exits, initial Finch checkpoint and the Main Menu pre-gate-save notice are in place. Focused suites pass: `TestPrologueFlow`, `TestNewGameReset`, `TestSaveRestart`, `TestContentLint`, `TestQuestTriggers`, `TestCutsceneState` and `TestSaveSlots`.
+
+### N1 — Open New Game directly in the opening cutscene
+
+- `SceneManager.startNewGame()` selects `Finch Pond` and transitions to the `cutscene` scene directly, not through a first Location load.
+- The cutscene's `nextLocation` returns to Finch Pond after its fade.
+- No intermediate Location scene is instantiated before the opening cutscene.
+- Extend `TestPrologueFlow` and update `TestNewGameReset`/`TestSaveRestart` expectations.
+
+### N2 — Hold the finished cutscene before returning
+
+- End sequence: final shot → narrative commit → fade-out → explicit short hold/cleanup → Location change.
+- Ensure the finished setting is not shown for a flash after fade completion.
+- Add a timing assertion to `TestPrologueFlow`.
+
+### N3 — Safe backtracking and gate recovery
+
+- Gate prerequisite hints are already implemented; retain them.
+- Add previous-Location exits to the five prologue scenes, requiring the current Location's cutscene to have played.
+- Returning must not replay a cutscene, duplicate quest progress or skip a forward beat.
+- Extend `TestPrologueFlow` with a forward → backward → forward route.
+- Extend narrative lint to accept and validate reverse prologue exits while rejecting arbitrary targets.
+
+### N4 — Initial tutorial checkpoint
+
+- Write a safe initial Finch Pond checkpoint when New Game starts without an existing valid save.
+- The checkpoint records Finch Pond, the start position, the tutorial selector and no played flags.
+- Preserve New Game independence: do not overwrite an existing valid save before the first real boundary.
+- Update save/new-game/restart tests that currently expect no save before the Overworld hand-off.
+
+### N5 — Pre-gate saves
+
+- Keep the fail-closed `narrative_inconsistent` audit; do not partially import a contradictory save.
+- Surface the reason to the player through the Main Menu/Continue path.
+- Document that these saves require New Game unless a separate salvage migration is explicitly requested.
+- If salvage is later requested, preserve Party/vendor/discovery state while resetting quest/cutscene state, with dedicated migration tests.
+
+Validation: `TestPrologueFlow`, `TestSaveGame`, `TestSaveRestart`, `TestNewGameReset`, `TestCutsceneState`, `TestQuestTriggers`, `TestContentLint`.
+
+## Phase 2 — Inventory map behavior
+
+### I1 — Map purchase and reveal
+
+- Verify: buying adds the map, selecting it exposes **Use**, confirming consumes one copy, `Discovery` reveals `Gold Run`, and rejected/already-revealed uses consume nothing.
+- If this is already correct, update the issue text and close it as expected behavior.
+- Otherwise fix the Inventory action or `Discovery` bridge and extend `TestInventoryTab`/`TestDiscovery`.
+
+## Phase 3 — Content and actor cleanup
+
+### C1 — Remove Squeky Rat
+
+- Remove the actor data, assets, registry entry, encounter/event/pool references and stale fixtures.
+- Run `TestContentLint` plus encounter/pool tests; dangling references must fail lint.
+
+### C2 — Weapon-specific Shootout idle
+
+- Resolve shootout idles through `ActorAnimationService.idleForWeapon()`.
+- Base `Idle` only for lasso; rifle idle for rifle/shotgun; fallback to base when mapping is missing.
+- Extend `TestActorAnimations` and Shootout actor setup coverage.
+
+## Phase 4 — Shootout UI and feedback
+
+Split into commits:
+
+1. **U1/U6 — Layout and turn visibility:** Move/Flee anchored right; hide Attack/Item panels outside the player's turn.
+2. **U3 — Inventory icon sizing:** preserve party icon aspect at 640×360.
+3. **U4/U5 — Turn order feedback:** hover highlights the actor; tooltip resolves the real actor name.
+4. **U2/U7 — Reposition and targeting:** clicking a field actor selects its column; targeting highlight stays distinct from hover and armed-act tint.
+5. **U8/U9 — Presentation and Chamber:** acting actor remains visible at zoom; current Chamber line is visible and updates; special Chambers are explicit.
+
+Validation: `TestShootoutUI`, `TestShootoutFocus`, `TestInventoryTab`, plus targeted scene tests and 640×360 captures.
+
+## Phase 5 — Journal music
+
+### A1 — Music starts while Journal is open
+
+- Reproduce with `MusicPlayer.track_changed` logging and a time-controlled Journal-open test.
+- Ensure opening/closing the Journal does not trigger scene music selection; pause/resume music deliberately if that is the intended behavior.
+- Add a regression test that holds the Journal open without a track change.
+
+## Phase 6 — Manual acceptance
+
+A2 is the final gate at 640×360 with a physical gamepad:
+
+- Journal audio for at least two minutes.
+- Shootout layout, hover, tooltips, target feedback, depth and Chamber indicator.
+- Cutscene opening/fade/backtracking.
+- Map purchase → Use → reveal.
+- Mid-prologue save/Continue.
+- Controller navigation and audio transitions.
+
+## Issue closeout
+
+Every open item must end as **Fixed**, **Closed by decision**, or **Deferred** with owner approval. Update `Docs/Issues.md` with the commit and test/manual evidence for each.

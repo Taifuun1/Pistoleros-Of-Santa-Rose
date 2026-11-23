@@ -22,14 +22,28 @@ Markdown file for listing issues that pop up.
 - Actors in Shootouts show the base idle animation when they should show based on worn weapon
     - Base idle only when wielding a lasso
     - Rifle idle with both rifle and shotgun
-- Cutscenes load the Location before going to the opening cutscene at the start of the game
-- Cutscenes show the finished cutscene quickly after fading away
-- Tutorial exits and cutscenes can stay inert without explaining their prerequisite; the linear Location chain also has no backtracking route
-    - Partially fixed in commit 24: locked exits and inert cutscenes now show their blocking objective; backtracking remains absent
-- Quitting during the prologue resumes the last safe Location checkpoint after the first completed beat; a New Game quit before the first checkpoint still has no tutorial save
-- Saves from before the tutorial story gates are rejected as incompatible narrative state; start a New Game for those saves
 
 ## Fixed
+
+- Fixed — Opening cutscene loaded Finch Pond before starting
+    - `SceneManager.startNewGame()` now selects Finch Pond and transitions directly to the `cutscene` scene; the Location is loaded only when the cutscene's `nextLocation` returns there
+    - `TestPrologueFlow` asserts the direct cutscene start and `TestNewGameReset` covers both test and MainMenu New Game entry
+
+- Fixed — Finished cutscene flashed too quickly into the Location
+    - `Cutscenes/Cutscene.gd` now holds the black frame for `END_HOLD_SECONDS` after committing the narrative and before changing scene
+    - `TestPrologueFlow` asserts the cutscene scene remains active during that hold
+
+- Fixed — Prologue had no backtracking route
+    - Added reverse exits from Pine Meadows, Great Fall Ridge, Blackberry Retreat and Littlehill Grove; each requires its current Location's cutscene to have played
+    - `TestPrologueFlow` walks Pine → Finch → Pine and `TestContentLint` validates reverse chain targets
+
+- Fixed — New Game had no tutorial save before the first completed beat
+    - New Game writes a safe Finch Pond location checkpoint when no valid save exists; an existing stored session is left untouched
+    - `TestPrologueFlow`, `TestNewGameReset` and `TestSaveRestart` cover the initial checkpoint and Continue behavior
+
+- Closed by decision — Pre-gate saves are incompatible narrative state
+    - The fail-closed `narrative_inconsistent` audit remains; the Main Menu now shows the rejection reason instead of silently disabling Continue
+    - These saves require a New Game; any salvage migration is a separate, explicitly requested change
 
 - Fixed — Returning to the same Overworld Zone could continue Location or Shootout outcome music
     - `MusicPlayer.on_scene_changed()` now invalidates `currentZone` for every scene transition, so an Overworld entry must re-resolve its chunk before selecting music
