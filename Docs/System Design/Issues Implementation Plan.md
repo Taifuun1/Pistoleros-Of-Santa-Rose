@@ -60,6 +60,8 @@ Validation: `TestPrologueFlow`, `TestSaveGame`, `TestSaveRestart`, `TestNewGameR
 
 ## Phase 2 — Inventory map behavior
 
+**Status: verified and closed.** Existing implementation already does purchase → Inventory **Use** → `Discovery.useMap()`, consumes one copy and reveals `Gold Run`; the only work was proving it and tightening regression assertions in `TestVendorPersistence`. No production code change was needed.
+
 ### I1 — Map purchase and reveal
 
 - Verify: buying adds the map, selecting it exposes **Use**, confirming consumes one copy, `Discovery` reveals `Gold Run`, and rejected/already-revealed uses consume nothing.

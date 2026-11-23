@@ -10,7 +10,6 @@ Markdown file for listing issues that pop up.
 - Move to a different column by clicking on the actor position instead of icons in the UI
 - Inventory party icons seems taller than the icon dimensions
 - Music transition and menu/controller integration fixes are in place, but their manual 640×360 audio and gamepad reconfirmation is pending
-- Buying a map doesn't seem to reveal Gold Run (purchase alone only adds the item; Inventory **Use** should consume one copy and reveal the target)
 - Hovering over character icons in the charcter turn list should highlight the actor
     - Minor visual feed back on the icon when hovering, remove transparency
 - Hovering the actor order icons, the tooltip has an unknown character
@@ -40,6 +39,10 @@ Markdown file for listing issues that pop up.
 - Fixed — New Game had no tutorial save before the first completed beat
     - New Game writes a safe Finch Pond location checkpoint when no valid save exists; an existing stored session is left untouched
     - `TestPrologueFlow`, `TestNewGameReset` and `TestSaveRestart` cover the initial checkpoint and Continue behavior
+
+- Fixed — Buying a map did not reveal Gold Run
+    - The purchase correctly adds the map item; Inventory **Use** now has regression coverage for the intended consume-one → `Discovery` reveal path
+    - `TestVendorPersistence` buys the real `canyon_cache_map`, verifies the projected `reveal_map` effect, then asserts `Gold Run` is revealed and the map is fully consumed; `TestInventoryTab` covers the confirmation UI and `TestDiscovery` covers the domain behavior
 
 - Closed by decision — Pre-gate saves are incompatible narrative state
     - The fail-closed `narrative_inconsistent` audit remains; the Main Menu now shows the rejection reason instead of silently disabling Continue
