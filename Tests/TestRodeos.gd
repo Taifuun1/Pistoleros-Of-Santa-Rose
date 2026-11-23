@@ -79,7 +79,7 @@ func addActor(manager, actorName: String, rodeo, column: int, side := "player te
 func _run() -> void:
 	print("--- Rodeo data files ---")
 	var rodeosData = loadRodeosData()
-	_check(rodeosData.size() == 6, "expected 6 rodeo data files, got %d" % rodeosData.size())
+	_check(rodeosData.size() == 7, "expected 7 rodeo data files, got %d" % rodeosData.size())
 	for rodeoName in rodeosData:
 		var data = rodeosData[rodeoName]
 		_check(data.has("trigger") and data.trigger in KNOWN_TRIGGERS, "bad trigger: %s" % rodeoName)
@@ -178,6 +178,23 @@ func _run() -> void:
 	var loot = manager.consumeLootModifiers()
 	_check(loot.amounts.money == 10, "consumeLootModifiers should return accumulated loot")
 	_check(manager.lootModifiers.money == 0, "consumeLootModifiers should reset the accumulator")
+
+	print("\n--- Iron Nerve hardens the boss once when wounded (commit 21) ---")
+	manager = makeManager()
+	var wyatt = addActor(manager, "Wyatt0", "iron nerve", 1, "enemy team")
+	wyatt.maxHp = 26
+	wyatt.hp = 26
+	_check(manager.getRodeoDisplayName(wyatt) == "Iron Nerve", "Iron Nerve resolves, got %s" % manager.getRodeoDisplayName(wyatt))
+	manager.trigger("turn_end", { "actor": wyatt })
+	_check(manager.getStatModifier(wyatt, "sand", 3) == 3, "Iron Nerve must not fire while healthy")
+	wyatt.hp = 15
+	manager.trigger("turn_end", { "actor": wyatt })
+	_check(manager.getStatModifier(wyatt, "sand", 3) == 5, "Iron Nerve adds 2 Sand when wounded, got %s" % manager.getStatModifier(wyatt, "sand", 3))
+	_check(manager.getStatModifier(wyatt, "style", 3) == 3, "Iron Nerve only modifies Sand")
+	manager.trigger("turn_end", { "actor": wyatt })
+	_check(manager.getStatModifier(wyatt, "sand", 3) == 5, "Iron Nerve is once per fight, got %s" % manager.getStatModifier(wyatt, "sand", 3))
+	manager.trigger("fight_end", { "winningSide": "player team" })
+	_check(manager.getStatModifier(wyatt, "sand", 3) == 3, "Iron Nerve modifiers clear at fight end")
 
 	print("\n--- Unknown rodeos and ops warn and skip ---")
 	manager = makeManager()

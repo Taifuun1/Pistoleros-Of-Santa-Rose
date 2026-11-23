@@ -150,6 +150,52 @@ func _run() -> void:
 		_check(unregisteredOverworld == null, "an unregistered Overworld actor with no legacy scene resolves to null")
 		overworldRabbit.free()
 
+	print("\n--- Commit 20 registry actors ---")
+	var cassidy = service.forActor("Bandits", "Cassidy Pistolero0")
+	_check(cassidy != null, "the indexed Cassidy Pistolero spawn id resolves through the registry")
+	if cassidy != null:
+		var cassidyFrames: SpriteFrames = cassidy.get_node("AnimationSprite").sprite_frames
+		_check(cassidyFrames.has_animation("Idle Revolver") and cassidyFrames.get_frame_count("Idle Revolver") == 8, "the Cassidy Pistolero builds its revolver idle")
+		_check(cassidyFrames.has_animation("Shoot Revolver") and cassidyFrames.get_frame_count("Shoot Revolver") == 11, "the Cassidy Hills Draw Revolver sheet slices 11 frames")
+		_check(is_equal_approx(cassidy.get_node("AnimationPlayer").get_animation("Shoot Revolver").length, 1.65), "the Cassidy draw carries the shared legacy timing")
+		cassidy.free()
+	var cassidyGuard = service.forActor("Bandits", "Cassidy Guard")
+	_check(cassidyGuard != null, "the Cassidy Guard resolves through the registry")
+	if cassidyGuard != null:
+		var cassidyGuardFrames: SpriteFrames = cassidyGuard.get_node("AnimationSprite").sprite_frames
+		_check(cassidyGuardFrames.has_animation("Idle Rifle") and cassidyGuardFrames.get_frame_count("Idle Rifle") == 8, "the Cassidy Guard builds its rifle idle")
+		var cassidyRifle: Animation = cassidyGuard.get_node("AnimationPlayer").get_animation("Shoot Rifle")
+		_check(cassidyRifle.track_get_key_count(0) == 10 and is_equal_approx(cassidyRifle.length, 1.0), "the hills rifle fighter plays the shared ten-entry sequence")
+		cassidyGuard.free()
+	for rifleName in ["Cassidy Whisperer", "Cassidy Rider", "Cassidy Bulldozer"]:
+		var rifleActor = service.forActor("Bandits", rifleName)
+		_check(rifleActor != null, "the %s resolves through the registry" % rifleName)
+		if rifleActor != null:
+			var rifleFrames: SpriteFrames = rifleActor.get_node("AnimationSprite").sprite_frames
+			_check(rifleFrames.has_animation("Idle Rifle") and rifleFrames.has_animation("Shoot Rifle"), "the %s builds both authored rifle states" % rifleName)
+			rifleActor.free()
+	_check(service.idleForWeapon("CassidyGuard", "rifle") == "Idle Rifle", "the Cassidy Guard's idle comes from idleByWeapon")
+	_check(service.idleForWeapon("CassidyPistolero", "revolver") == "Idle Revolver", "the Cassidy Pistolero's idle comes from idleByWeapon")
+
+	print("\n--- Commit 21 boss and deputy registry actors ---")
+	var wyatt = service.forActor("Named People", "Wyatt Garrett0")
+	_check(wyatt != null, "the indexed Wyatt Garrett spawn id resolves through the registry")
+	if wyatt != null:
+		var wyattFrames: SpriteFrames = wyatt.get_node("AnimationSprite").sprite_frames
+		for state in ["Idle", "Idle Revolver", "Idle Rifle", "Run", "Walk", "Shoot Revolver", "Shoot Rifle", "Throw", "Tip"]:
+			_check(wyattFrames.has_animation(state), "Wyatt Garrett builds '%s'" % state)
+		_check(wyattFrames.get_frame_count("Tip") == 14 and wyattFrames.get_frame_count("Shoot Revolver") == 11, "the boss sheets slice their authored frame counts")
+		_check(is_equal_approx(wyatt.get_node("AnimationPlayer").get_animation("Shoot Revolver").length, 1.65), "the boss draw keeps the shared legacy timing")
+		wyatt.free()
+	var deputy = service.forActor("Named People", "Deputy")
+	_check(deputy != null, "the Deputy resolves through the registry")
+	if deputy != null:
+		var deputyFrames: SpriteFrames = deputy.get_node("AnimationSprite").sprite_frames
+		_check(deputyFrames.has_animation("Idle Rifle") and deputyFrames.has_animation("Shoot Rifle"), "the Deputy reuses the authored rifle guard states")
+		deputy.free()
+	_check(service.idleForWeapon("WyattGarrett", "revolver") == "Idle Revolver", "the boss revolver idle comes from idleByWeapon")
+	_check(service.idleForWeapon("Deputy", "rifle") == "Idle Rifle", "the Deputy rifle idle comes from idleByWeapon")
+
 	print("\n--- Commit 19: the player actors are registry data ---")
 	var locationPlayer = service.forActor("Player", "Player Location")
 	_check(locationPlayer != null, "the location player resolves through the registry")

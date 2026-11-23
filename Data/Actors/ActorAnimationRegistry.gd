@@ -173,6 +173,84 @@ var actors = {
 			"Shoot Revolver": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/PistoleroAnimationKipleyWildsDrawRevolver.png", "frames": 11, "frameTimes": [0.5, 0.05, 0.15, 0.05, 0.05, 0.05, 0.05, 0.45, 0.05, 0.15, 0.1] },
 		},
 	},
+	# Cassidy Hills bandits (commit 20): the same five bandit templates drawn
+	# for the hill Zone, authored as data only. The rifle fighters carry the
+	# rifle pair, the revolver-carrying Pistolero the revolver pair; draw
+	# timings match every actor whose sheets slice the same frame counts.
+	"CassidyPistolero": {
+		"defaultIdle": "Idle Revolver",
+		"idleByWeapon": { "revolver": "Idle Revolver" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Revolver": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/PistoleroAnimationCassidyHillsIdleRevolver.png", "frames": 8 },
+			"Shoot Revolver": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/PistoleroAnimationCassidyHillsDrawRevolver.png", "frames": 11, "frameTimes": [0.5, 0.05, 0.15, 0.05, 0.05, 0.05, 0.05, 0.45, 0.05, 0.15, 0.1] },
+		},
+	},
+	"CassidyGuard": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/BobtailGuardAnimationCassidyHillsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/BobtailGuardAnimationCassidyHillsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
+	"CassidyWhisperer": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/DustWhispererAnimationCassidyHillsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/DustWhispererAnimationCassidyHillsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
+	"CassidyRider": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/LineRiderAnimationCassidyHillsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/LineRiderAnimationCassidyHillsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
+	"CassidyBulldozer": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/WhiskeyBulldozerAnimationCassidyHillsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/WhiskeyBulldozerAnimationCassidyHillsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
+	# Boss and supporting cast (commit 21). Wyatt Garrett's authored set is
+	# converted from his sheets with the same recovered draw timings; the
+	# Deputy reuses the Kipley Wilds rifle guard sheets, so the first boss
+	# fight needed no new art.
+	"WyattGarrett": {
+		"defaultIdle": "Idle",
+		"idleByWeapon": { "revolver": "Idle Revolver", "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle": { "sheet": "res://Assets/Characters/Named People/Wyatt Garrett/WyattGarrettAnimationIdle.png", "frames": 8 },
+			"Idle Revolver": { "sheet": "res://Assets/Characters/Named People/Wyatt Garrett/WyattGarrettAnimationIdleRevolver.png", "frames": 8 },
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Named People/Wyatt Garrett/WyattGarrettAnimationIdleRifle.png", "frames": 8 },
+			"Run": { "sheet": "res://Assets/Characters/Named People/Wyatt Garrett/WyattGarrettAnimationRun.png", "frames": 8, "step": 0.2 },
+			"Walk": { "sheet": "res://Assets/Characters/Named People/Wyatt Garrett/WyattGarrettAnimationWalk.png", "frames": 8, "step": 0.2 },
+			"Shoot Revolver": { "sheet": "res://Assets/Characters/Named People/Wyatt Garrett/WyattGarrettAnimationDrawRevolver.png", "frames": 11, "frameTimes": [0.5, 0.05, 0.15, 0.05, 0.05, 0.05, 0.05, 0.45, 0.05, 0.15, 0.1] },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Named People/Wyatt Garrett/WyattGarrettAnimationDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+			"Throw": { "sheet": "res://Assets/Characters/Named People/Wyatt Garrett/WyattGarrettAnimationThrow.png", "frames": 7 },
+			"Tip": { "sheet": "res://Assets/Characters/Named People/Wyatt Garrett/WyattGarrettAnimationTip.png", "frames": 14, "step": 0.2 },
+		},
+	},
+	"Deputy": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/BobtailGuardAnimationKipleyWildsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/BobtailGuardAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
 	# Location player (commit 19): the embedded Idle/Idle2/Run/Run2 set of
 	# PlayerLocationActor.tscn converted to data. Only Idle/Run are played
 	# today; Idle2/Run2 stay available for the art swap.

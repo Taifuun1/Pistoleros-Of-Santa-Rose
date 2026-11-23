@@ -173,6 +173,7 @@ From `Docs/Actors.md`, showing the format covers the design:
 | Backpocket Check (Gwyneth) | `fight_end` | `winningSide: player team` | `modify_loot` money | First pass (loot hand-off stubbed) |
 | Camp Caretaker (Morrison) | `turn_end` | `adjacent_allies` | `cleanse_effect` random 1 | Blocked on Effects; data ships, op warns+skips |
 | Natural Gunslinger (Walker, quest) | `always` | `self` | `set_hit_quality_floor` 2 | Blocked on Cylinders; query API ready |
+| Iron Nerve (Wyatt Garrett, boss) | `turn_end` | `self`, `hpBelow: 0.75`, `oncePerFight` | `modify_stat` sand +2, duration `fight` | Authored and tested (commit 21) |
 
 Class Rodeos from `Docs/Actors.md` follow the same mapping (stat ups, cylinder changes, taunt-piercing, item refresh); they are authored as data once their ops exist.
 

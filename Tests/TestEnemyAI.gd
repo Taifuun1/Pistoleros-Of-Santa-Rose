@@ -41,6 +41,11 @@ class FakeRodeoManager:
 		pass
 
 
+class FakeClassRegistry:
+	extends RefCounted
+	var classesData = {}
+
+
 class FakeShootout:
 	extends Node2D
 	var actors = {}
@@ -183,6 +188,47 @@ func _run() -> void:
 	boss.hp = 50
 	_check(ctx.enemyAI.chooseScriptedAct("Boss").is_empty(), "no rule applies above the HP threshold")
 
+	print("\n--- The production boss script beats scoring (commit 21) ---")
+	var productionScript = load("res://Data/Shootout/AI/WyattGarrett.gd").new()
+	var productionRuleData: Dictionary = productionScript.data
+	productionScript.free()
+	ctx = makeFight()
+	ctx.fake.aiData = { str(productionRuleData.get("name", "")): productionRuleData }
+	ctx.fake.movesData = {
+		"Sharp Shot": { "name": "Sharp Shot", "category": "attack_ability", "side": "enemy", "baseAmount": 5,
+			"positions": { "actorUser": [1, 2, 3, 4], "targets": { "columns": [1, 2, 3, 4] } } },
+		"Duck Down": { "name": "Duck Down", "category": "duck", "side": "player",
+			"positions": { "targets": { "columns": [1, 2, 3, 4] } }, "effects": [] },
+	}
+	var sheriff = addActor(ctx, "Wyatt Garrett0", "enemy team", 1)
+	sheriff.maxHp = 26
+	sheriff.hp = 26
+	sheriff.moves = ["Sharp Shot", "Duck Down"]
+	sheriff.ai = { "archetype": "damage", "pickFromTop": 1,
+		"weights": { "offense": 3.0, "support": 0.2, "defense": 0.2, "reposition": 0.2 },
+		"script": str(productionRuleData.get("name", "")) }
+	addActor(ctx, "ShotTarget", "player team", 1).hp = 50
+	_check(ctx.enemyAI.chooseScriptedAct("Wyatt Garrett0").is_empty(), "the production script falls through while the boss is healthy")
+	var healthyChoice = ctx.enemyAI.chooseAct("Wyatt Garrett0")
+	_check(str(healthyChoice.get("name", "")) == "Sharp Shot", "the healthy boss falls through to scoring and shoots, got %s" % [healthyChoice])
+	sheriff.hp = 15
+	var scoredSheriff = ctx.enemyAI.scoreActs("Wyatt Garrett0", ctx.enemyAI.gatherLegalActs("Wyatt Garrett0"))
+	_check(str(scoredSheriff[0].get("name", "")) == "Sharp Shot", "scoring would still shoot at 15/26 HP, got %s" % [scoredSheriff[0]])
+	var scriptedSheriff = ctx.enemyAI.chooseAct("Wyatt Garrett0")
+	_check(str(scriptedSheriff.get("type", "")) == "Moves" and str(scriptedSheriff.get("name", "")) == "Duck Down", "the wounded boss priority rule beats scoring, got %s" % [scriptedSheriff])
+	_check(str(scriptedSheriff.get("targetName", "")) == "Wyatt Garrett0", "the script target resolves to the boss himself, got '%s'" % str(scriptedSheriff.get("targetName", "")))
+	ctx.fake.aiData = { "Two Rule Boss": { "name": "Two Rule Boss", "rules": [
+		{ "when": { "hpBelow": 0.75 }, "act": { "type": "Moves", "name": "Duck Down", "targetName": "self" } },
+		{ "when": { "hpBelow": 0.9 }, "act": { "type": "Moves", "name": "Sharp Shot", "targetName": "lowestHpEnemy" } },
+	] } }
+	sheriff.ai = { "script": "Two Rule Boss" }
+	sheriff.hp = 23
+	var fallthrough = ctx.enemyAI.chooseAct("Wyatt Garrett0")
+	_check(str(fallthrough.get("name", "")) == "Sharp Shot" and str(fallthrough.get("targetName", "")) == "ShotTarget", "a rule that does not pass falls through to the next rule, got %s" % [fallthrough])
+	sheriff.hp = 14
+	var firstMatch = ctx.enemyAI.chooseAct("Wyatt Garrett0")
+	_check(str(firstMatch.get("name", "")) == "Duck Down", "the first passing rule wins when several match, got %s" % [firstMatch])
+
 	print("\n--- Multi-target acts gather and score as one resolved set ---")
 	ctx = makeFight()
 	ctx.fake.movesData = {
@@ -240,6 +286,33 @@ func _run() -> void:
 	_check(offenseWeighted[0].name == "Blast", "an offense-heavy profile puts the attack first")
 	_check(is_equal_approx(ctx.enemyAI.actionWeight(brawler, "offense"), 5.0), "actionWeight reads the authored family weight")
 
+	print("\n--- Positioning disruption scoring (commit 22) ---")
+	var chargeHolder = load("res://Data/Shootout/Moves/ShoulderCharge.gd").new()
+	var chargeData: Dictionary = chargeHolder.data
+	chargeHolder.free()
+	ctx = makeFight()
+	ctx.fake.movesData = {
+		"Shoulder Charge": chargeData,
+		"Blast": { "name": "Blast", "category": "attack_ability", "side": "enemy", "baseAmount": 1,
+			"positions": { "actorUser": [1, 2, 3, 4], "targets": { "columns": [1, 2, 3, 4] } } },
+	}
+	var bruiser = addActor(ctx, "Bruiser", "enemy team", 1)
+	bruiser.moves = ["Shoulder Charge", "Blast"]
+	bruiser.ai = { "archetype": "damage", "pickFromTop": 1,
+		"weights": { "offense": 1.0, "support": 0.2, "defense": 0.5, "reposition": 0.5 } }
+	var middle = addActor(ctx, "Middle", "player team", 2)
+	var backline = addActor(ctx, "Backline", "player team", 4)
+	var chargeScored = ctx.enemyAI.scoreActs("Bruiser", ctx.enemyAI.gatherLegalActs("Bruiser"))
+	_check(str(chargeScored[0].get("name", "")) == "Shoulder Charge" and str(chargeScored[0].get("targetName", "")) == "Middle", "a landing shove outscores a weak attack, got %s" % [chargeScored[0]])
+	_check(is_equal_approx(ctx.enemyAI.effectScore(chargeData.effects[0], bruiser, middle), EnemyAIScript.DISRUPTION_SCORE), "the disruption effect carries its authored score")
+	_check(is_equal_approx(ctx.enemyAI.effectScore(chargeData.effects[0], bruiser, backline), 0.0), "a shove with no destination scores nothing")
+	var buddy = addActor(ctx, "Buddy", "enemy team", 3)
+	_check(is_equal_approx(ctx.enemyAI.effectScore(chargeData.effects[0], bruiser, buddy), 0.0), "shoving an ally scores nothing")
+	ctx.fake.cylinderManager = FakeClassRegistry.new()
+	ctx.fake.cylinderManager.classesData = { "Bottle Courage Bulldozer": { "positionImmune": true } }
+	middle.characterClass = "Bottle Courage Bulldozer"
+	_check(is_equal_approx(ctx.enemyAI.effectScore(chargeData.effects[0], bruiser, middle), 0.0), "an immune target scores nothing")
+
 	print("\n--- Dust-up versus Showdown candidate width (commit 13) ---")
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 1
@@ -254,7 +327,14 @@ func _run() -> void:
 			break
 	_check(picksSecond, "the probe found a draw that exercises the wider Dust-up pool")
 	var duel = makeFight()
-	duel.fake.movesData = ctx.fake.movesData
+	# Self-contained fixture: the width section must not depend on whichever
+	# fight the earlier sections left in `ctx`.
+	duel.fake.movesData = {
+		"Blast": { "name": "Blast", "category": "attack_ability", "side": "enemy", "baseAmount": 8,
+			"positions": { "actorUser": [1, 2, 3, 4], "targets": { "columns": [1, 2, 3, 4] } } },
+		"Duck Down": { "name": "Duck Down", "category": "duck", "side": "enemy",
+			"positions": { "targets": { "columns": [1, 2, 3, 4] } }, "effects": [] },
+	}
 	duel.fake.combatRng = RandomNumberGenerator.new()
 	duel.fake.combatRng.seed = probe
 	var duelist = addActor(duel, "Duelist", "enemy team", 1)

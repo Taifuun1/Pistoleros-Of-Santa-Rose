@@ -26,6 +26,12 @@ const PINES_PATROL := "res://Data/Shootout/Encounters/PinesPatrol.gd"
 const PINES_WAYLAY := "res://Data/Shootout/Encounters/PinesWaylay.gd"
 const PINES_STANDOFF := "res://Data/Shootout/Encounters/PinesStandoff.gd"
 const PINES_ZONE := "kipley_wilds"
+const HILLS_PATROL := "res://Data/Shootout/Encounters/CassidyHillsPatrol.gd"
+const HILLS_WAYLAY := "res://Data/Shootout/Encounters/CassidyHillsWaylay.gd"
+const HILLS_STANDOFF := "res://Data/Shootout/Encounters/CassidyHillsStandoff.gd"
+const HILLS_ZONE := "cassidy_hills"
+const HILL_EVENTS := "res://Data/Events/HillEvents.gd"
+const BOSS_ENCOUNTER := "res://Data/Shootout/Encounters/WyattGarrettShowdown.gd"
 const PRODUCTION_QUEST_CATALOG := "res://Data/Quests/QuestCatalog.tres"
 const QUEST_ID := "pistoleros_regroup"
 
@@ -54,6 +60,8 @@ func _run() -> void:
 	_testPoolSelection()
 	_testEventOutcomeDispatch()
 	await _testKipleyWildsRoute()
+	await _testCassidyHillsRoute()
+	await _testBossRoute()
 	await _testSceneRouter()
 	await _testQuestEncounterProgression()
 
@@ -152,6 +160,21 @@ func _testPoolSelection() -> void:
 		pinesSeen[pinesSelected.encounterPath] = true
 	_check(pinesSeen.size() == 3, "all three weighted pines encounters can be selected, got %s" % [pinesSeen])
 
+	print("\n--- Deterministic Cassidy Hills pool selection ---")
+	_check(pools.hasZone(HILLS_ZONE), "the Cassidy Hills pool is authored")
+	var hillsFirst: Dictionary = pools.selectEncounter(HILLS_ZONE, _seededRng(12345), catalog)
+	var hillsSecond: Dictionary = pools.selectEncounter(HILLS_ZONE, _seededRng(12345), catalog)
+	_check(hillsFirst.success and hillsSecond.success, "valid hills pools select an encounter")
+	_check(hillsFirst.encounterPath == hillsSecond.encounterPath, "the same seed selects the same hills encounter")
+	_check(hillsFirst.encounterPath in [HILLS_PATROL, HILLS_WAYLAY, HILLS_STANDOFF], "selection returns an authored hills encounter")
+	var hillsSeen := {}
+	var hillsRng := _seededRng(999)
+	for index in 90:
+		var hillsSelected: Dictionary = pools.selectEncounter(HILLS_ZONE, hillsRng, catalog)
+		_check(hillsSelected.success, "hills random selection %d succeeds" % index)
+		hillsSeen[hillsSelected.encounterPath] = true
+	_check(hillsSeen.size() == 3, "all three weighted hills encounters can be selected, got %s" % [hillsSeen])
+
 func _testEventOutcomeDispatch() -> void:
 	print("\n--- Canonical Zone pools and event outcomes ---")
 	var catalog = ZoneCatalogScript.new()
@@ -238,6 +261,35 @@ func _testEventOutcomeDispatch() -> void:
 	_check(pinesLaunches[0].zoneId == PINES_ZONE and pinesLaunches[0].source == "overworld_event", "the request keeps Zone and source")
 	_check(pinesLaunches[0].sourceId == "Hidden Trapper", "the request keeps the event identity")
 	forestData.free()
+
+	print("\n--- The Cassidy Hills event outcome launches its pool ---")
+	var hillsPool = PoolScript.new()
+	hillsPool.loadProductionPools()
+	var hillEvents = load(HILL_EVENTS).new()
+	var claimData: Dictionary = hillEvents.events["Claim Jumpers"]
+	var claimChoice: Dictionary = claimData.choices[0]
+	var leaveClaimChoice: Dictionary = claimData.choices[1]
+	_check(resolver.canResolve(claimChoice, catalog).success, "the hills encounter choice validates")
+	var hillsLaunches := []
+	var hillsContext := {
+		"zoneId": HILLS_ZONE,
+		"zoneCatalog": catalog,
+		"origin": { "sceneKey": "overworld" },
+		"trailState": Locations.exportState(),
+		"progression": {},
+		"rng": _seededRng(5317),
+		"encounterPools": hillsPool,
+		"launchEncounter": func(request): hillsLaunches.append(request); return true,
+	}
+	var hillsResult: Dictionary = resolver.resolve("Claim Jumpers", claimData, claimChoice, hillsContext)
+	_check(hillsResult.success and hillsResult.launched, "the hills claim-jumper choice launches")
+	_check(hillsLaunches.size() == 1 and hillsLaunches[0].isValid(), "the launched hills request is valid")
+	_check(hillsLaunches[0].encounterPath in [HILLS_PATROL, HILLS_WAYLAY, HILLS_STANDOFF], "the request resolves through the Cassidy Hills pool")
+	_check(hillsLaunches[0].zoneId == HILLS_ZONE and hillsLaunches[0].source == "overworld_event", "the hills request keeps Zone and source")
+	_check(hillsLaunches[0].sourceId == "Claim Jumpers", "the hills request keeps the event identity")
+	var leaveClaim: Dictionary = resolver.resolve("Claim Jumpers", claimData, leaveClaimChoice, hillsContext)
+	_check(leaveClaim.success and !leaveClaim.launched and hillsLaunches.size() == 1, "the hills flavor choice closes without launching")
+	hillEvents.free()
 
 
 ## Commit 18 exit gate: a seeded encounter from the new Zone runs the real
@@ -327,6 +379,160 @@ func _testKipleyWildsRoute() -> void:
 	shootout._on_end_screen_continue_pressed()
 	_check(await _awaitSceneKey("overworld"), "the pines result returns to the launch origin")
 	_check(!sceneManager.hasPendingShootout(), "the pines return context is consumed once")
+
+
+## Commit 20 exit gate: the same proven route for the third authored Zone on
+## the canonical boundaries.
+func _testCassidyHillsRoute() -> void:
+	print("\n--- Cassidy Hills launch, loot and return ---")
+	var catalog = ZoneCatalogScript.new()
+	sceneManager.change_scene("overworld")
+	_check(await _awaitSceneKey("overworld"), "the Overworld loads for the hills launch")
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	var request = RequestScript.make({
+		"encounterPath": HILLS_WAYLAY,
+		"zoneId": HILLS_ZONE,
+		"source": "overworld_event",
+		"sourceId": "fight_claim_jumpers",
+		"origin": { "sceneKey": "overworld" },
+		"progression": { "band": "early" },
+		"trailState": Locations.exportState(),
+		"seed": 9753,
+	}, catalog, Locations)
+	_check(request.isValid(), "the seeded hills request validates")
+	_check(sceneManager.launchShootout(request), "the router accepts the hills request")
+	_check(await _awaitSceneKey("shootout"), "the hills Shootout scene loads")
+	var shootout = sceneManager.get_current_scene()
+	_check(shootout.encounterName == "Cassidy Hills Waylay", "the authored hills encounter initializes instead of the debug fallback")
+	_check(shootout.encounterZoneId == HILLS_ZONE and shootout.encounterSeed == 9753, "the Shootout keeps the hills Zone and seed")
+	_check(shootout.combatRng.seed == 9753, "the hills request seed drives the combat RNG")
+
+	# Real fight loot through the production generator.
+	var itemCatalog = ItemCatalogScript.new()
+	var weaponData = WeaponDataScript.new()
+	var weaponIds := {}
+	for family in weaponData.weaponFamilies:
+		for baseValue in weaponData.weaponFamilies[family]:
+			if baseValue is Dictionary:
+				weaponIds[str(baseValue.get("id", ""))] = true
+	var loot: Dictionary = shootout.generateLootForFight({}, Shootout.TEAM_PLAYER)
+	_check(int(loot.get("money", -1)) >= 0, "the hills fight rolls valid money")
+	for item in loot.get("items", []):
+		var lootId := str(item.get("definitionId", ""))
+		var lootType := str(item.get("itemType", ""))
+		if lootType == "equipment":
+			_check(str(item.get("zone", "")) in [HILLS_ZONE, "anywhere"], "hills fight equipment '%s' drops in-Zone or anywhere" % str(item.get("baseName", "")))
+		else:
+			_check(itemCatalog.hasDefinition(lootId) or weaponIds.has(lootId), "hills fight loot '%s' resolves in the item catalogs" % lootId)
+
+	# Seeded sweep: Zone propagation restricts equipment rolls to the authored
+	# Cassidy Hills items and the generic bases.
+	var generator = ItemGenerationScript.new()
+	var hillsLootHolder = load("res://Data/Shootout/LootTables/CassidyHillsBandits.gd").new()
+	var hillsTable: Dictionary = hillsLootHolder.data
+	hillsLootHolder.free()
+	var equipmentData = EquipmentDataScript.new()
+	var hillsEquipmentIds := {}
+	for entry in equipmentData.zones[HILLS_ZONE]["items"]:
+		hillsEquipmentIds[str(entry["id"])] = true
+	for slot in equipmentData.slots:
+		hillsEquipmentIds[str(equipmentData.genericBases[slot]["id"])] = true
+	var sweepRng := _seededRng(13579)
+	var sawEquipment := false
+	var sawGold := false
+	for roll in 30:
+		var rolled: Dictionary = generator.generateLoot(hillsTable, {}, sweepRng, HILLS_ZONE)
+		for item in rolled.get("items", []):
+			var rolledId := str(item.get("definitionId", ""))
+			var rolledType := str(item.get("itemType", ""))
+			if rolledType == "equipment":
+				sawEquipment = true
+				_check(hillsEquipmentIds.has(rolledId), "seeded hills equipment '%s' stays Zone-locked" % str(item.get("baseName", "")))
+			else:
+				_check(itemCatalog.hasDefinition(rolledId) or weaponIds.has(rolledId), "seeded hills loot '%s' resolves in the item catalogs" % rolledId)
+			if rolledId == "gold_nugget":
+				sawGold = true
+	_check(sawEquipment, "the seeded sweep rolls at least one equipment item")
+	_check(sawGold, "the hills loot table rolls its mining resource")
+
+	shootout.battleOver = true
+	shootout.presentFightResults({
+		"winningSide": Shootout.TEAM_PLAYER,
+		"fled": false,
+		"outcome": "victory",
+		"party": {},
+		"rodeoLoot": {},
+		"loot": { "money": 0, "items": [] },
+	})
+	shootout._on_end_screen_continue_pressed()
+	_check(await _awaitSceneKey("overworld"), "the hills result returns to the launch origin")
+	_check(!sceneManager.hasPendingShootout(), "the hills return context is consumed once")
+
+
+## Commit 21 exit gate: the first boss fight runs through the same real
+## launch/return route, keeps its non-rout condition and rolls its own loot.
+func _testBossRoute() -> void:
+	print("\n--- Boss showdown launch, loot and return ---")
+	var catalog = ZoneCatalogScript.new()
+	sceneManager.change_scene("overworld")
+	_check(await _awaitSceneKey("overworld"), "the Overworld loads for the boss launch")
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	var request = RequestScript.make({
+		"encounterPath": BOSS_ENCOUNTER,
+		"zoneId": "wild_west",
+		"source": "location_ambush",
+		"sourceId": "wyatt_garrett_showdown",
+		"origin": { "sceneKey": "overworld" },
+		"progression": { "band": "early" },
+		"trailState": Locations.exportState(),
+		"seed": 4821,
+	}, catalog, Locations)
+	_check(request.isValid(), "the seeded boss request validates")
+	_check(sceneManager.launchShootout(request), "the router accepts the boss request")
+	_check(await _awaitSceneKey("shootout"), "the boss Shootout scene loads")
+	var shootout = sceneManager.get_current_scene()
+	_check(shootout.encounterName == "The Sheriff's Reckoning", "the authored boss encounter initializes instead of the debug fallback")
+	_check(shootout.encounterZoneId == "wild_west" and shootout.encounterSeed == 4821, "the Shootout keeps the boss Zone and seed")
+	_check(shootout.combatRng.seed == 4821, "the boss request seed drives the combat RNG")
+	var bossCondition: Dictionary = shootout.turnManager.winCondition
+	_check(str(bossCondition.get("type", "")) == "hp_below" and str(bossCondition.get("actorName", "")) == "Wyatt Garrett", "the live Shootout keeps the boss win condition, got %s" % [bossCondition])
+	var bossActor = shootout.getActor("Wyatt Garrett0")
+	_check(bossActor != null and str(bossActor.rodeo) != "", "the boss spawns with his unique Rodeo")
+	_check(Shootout.rodeosData.has("Iron Nerve"), "the boss Rodeo loads into the production data set")
+	_check(Shootout.aiData.has("WyattGarrett"), "the boss AI script loads into the production data set")
+
+	var itemCatalog = ItemCatalogScript.new()
+	var loot: Dictionary = shootout.generateLootForFight({}, Shootout.TEAM_PLAYER)
+	_check(int(loot.get("money", -1)) >= 0, "the boss fight rolls valid loot state")
+	var bossTableHolder = load("res://Data/Shootout/LootTables/WyattGarrett.gd").new()
+	var bossTable: Dictionary = bossTableHolder.data
+	bossTableHolder.free()
+	_check(int(bossTable.get("money", {}).get("min", 0)) >= 40 and int(bossTable.get("rolls", 0)) == 2, "the boss loot table authors richer money and two rolls")
+	var generator = ItemGenerationScript.new()
+	var bossRng := _seededRng(2468)
+	for roll in 10:
+		var rolled: Dictionary = generator.generateLoot(bossTable, {}, bossRng, "wild_west")
+		_check(int(rolled.get("money", 0)) >= 40 and int(rolled.get("money", 999)) <= 80, "a seeded boss roll stays inside the authored money range, got %s" % str(rolled.get("money")))
+		for item in rolled.get("items", []):
+			var rolledId := str(item.get("definitionId", ""))
+			_check(itemCatalog.hasDefinition(rolledId) or str(item.get("itemType", "")) in ["weapon", "equipment"], "boss loot '%s' resolves through the production catalogs" % rolledId)
+
+	shootout.battleOver = true
+	shootout.presentFightResults({
+		"winningSide": Shootout.TEAM_PLAYER,
+		"fled": false,
+		"outcome": "victory",
+		"party": {},
+		"rodeoLoot": {},
+		"loot": { "money": 0, "items": [] },
+	})
+	shootout._on_end_screen_continue_pressed()
+	_check(await _awaitSceneKey("overworld"), "the boss result returns to the launch origin")
+	_check(!sceneManager.hasPendingShootout(), "the boss return context is consumed once")
 
 
 func _testSceneRouter() -> void:

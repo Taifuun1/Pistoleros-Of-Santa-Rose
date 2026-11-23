@@ -148,28 +148,60 @@ func loadActorData(actorType: String, actorName: String) -> Dictionary:
 
 
 func validateWinCondition(condition: Dictionary, teams: Dictionary, fileName: String) -> void:
-	if condition.get("type", "rout") != "hp_below":
-		return
-	_check(str(condition.get("actorName", "")) != "", "%s: hp_below requires actorName" % fileName)
-	# Side-total fields contradict a per-actor threshold; they must not coexist.
-	for contradictory in ["target", "side", "sideTotal", "team"]:
-		_check(!condition.has(contradictory), "%s: hp_below rejects side-total field '%s'" % [fileName, contradictory])
-	_check(condition.has("fraction") != condition.has("amount"), "%s: hp_below requires exactly one of fraction/amount" % fileName)
-	if condition.has("fraction"):
-		var fraction = float(condition.fraction)
-		_check(fraction > 0.0 and fraction <= 1.0, "%s: hp_below fraction out of range" % fileName)
-	if condition.has("amount"):
-		_check(int(condition.amount) > 0, "%s: hp_below amount must be positive" % fileName)
-	if condition.has("stat"):
-		_check(str(condition.stat) in ["hp", "maxHp"], "%s: hp_below stat must be hp or maxHp" % fileName)
-	if condition.has("winner"):
-		_check(SIDES.has(str(condition.winner)), "%s: hp_below winner must be a known side" % fileName)
-	var actors = []
+	var errors := winConditionErrors(condition, teams)
+	_check(errors.is_empty(), "%s: win condition is valid: %s" % [fileName, errors])
+
+
+## Pure win-condition checker (so the suite can prove it rejects broken
+## conditions). Non-rout conditions must name an enemy that is really in the
+## fight; a typo would otherwise leave the fight unable to end on its rule.
+func winConditionErrors(condition: Dictionary, teams: Dictionary) -> Array:
+	var errors := []
+	var actors := []
 	for side in teams:
 		for actorType in teams[side]:
 			for actorName in teams[side][actorType]:
-				actors.append(actorName)
-	_check(actors.has(str(condition.get("actorName", ""))), "%s: hp_below actorName is not in the encounter" % fileName)
+				actors.append(str(actorName))
+	var conditionType := str(condition.get("type", "rout"))
+	if !(conditionType in ["rout", "defeat_actor", "survive_rounds", "hp_below"]):
+		errors.append("unknown win condition type '%s'" % conditionType)
+		return errors
+	if conditionType == "defeat_actor":
+		var defeatName := str(condition.get("actorName", ""))
+		if defeatName == "":
+			errors.append("defeat_actor requires actorName")
+		elif !actors.has(defeatName):
+			errors.append("defeat_actor actorName '%s' is not in the encounter" % defeatName)
+		if condition.has("winner") and !SIDES.has(str(condition.winner)):
+			errors.append("defeat_actor winner must be a known side")
+	if conditionType == "survive_rounds":
+		if typeof(condition.get("rounds", null)) != TYPE_INT or int(condition.get("rounds", 0)) <= 0:
+			errors.append("survive_rounds requires a positive integer rounds")
+		if condition.has("winner") and !SIDES.has(str(condition.winner)):
+			errors.append("survive_rounds winner must be a known side")
+	if conditionType == "hp_below":
+		if str(condition.get("actorName", "")) == "":
+			errors.append("hp_below requires actorName")
+		# Side-total fields contradict a per-actor threshold; they must not coexist.
+		for contradictory in ["target", "side", "sideTotal", "team"]:
+			if condition.has(contradictory):
+				errors.append("hp_below rejects side-total field '%s'" % contradictory)
+		if condition.has("fraction") == condition.has("amount"):
+			errors.append("hp_below requires exactly one of fraction/amount")
+		if condition.has("fraction"):
+			var fraction = float(condition.fraction)
+			if fraction <= 0.0 or fraction > 1.0:
+				errors.append("hp_below fraction out of range")
+		if condition.has("amount"):
+			if int(condition.amount) <= 0:
+				errors.append("hp_below amount must be positive")
+		if condition.has("stat") and !(str(condition.stat) in ["hp", "maxHp"]):
+			errors.append("hp_below stat must be hp or maxHp")
+		if condition.has("winner") and !SIDES.has(str(condition.winner)):
+			errors.append("hp_below winner must be a known side")
+		if !actors.has(str(condition.get("actorName", ""))):
+			errors.append("hp_below actorName is not in the encounter")
+	return errors
 
 
 func loadMovesData() -> Dictionary:
@@ -324,6 +356,25 @@ func _run() -> void:
 	ctx.turnManager.setWinCondition({})
 	ctx.turnManager.checkBattleEnd()
 	_check(wins == ["player team"], "wiping the enemy side wins by rout")
+
+	print("\n--- The production boss encounter (commit 21) ---")
+	var bossHolder = load("res://Data/Shootout/Encounters/WyattGarrettShowdown.gd").new()
+	var bossData: Dictionary = bossHolder.data
+	bossHolder.free()
+	var bossCondition: Dictionary = bossData.get("winCondition", {})
+	_check(str(bossData.get("kind", "")) == "showdown", "the boss fight is a Showdown")
+	_check(str(bossCondition.get("type", "")) == "hp_below", "the boss fight uses a non-rout win condition, got %s" % [bossCondition])
+	_check(str(bossCondition.get("actorName", "")) == "Wyatt Garrett", "the boss condition names the boss")
+	_check(is_equal_approx(float(bossCondition.get("fraction", 0.0)), 0.5), "the boss breaks off at a real half-HP threshold")
+	var enemyEntries := 0
+	for actorType in bossData.get("teams", {}).get("enemy team", {}):
+		enemyEntries += bossData.teams["enemy team"][actorType].size()
+	_check(enemyEntries >= 2, "the boss fight fields supporting enemies so the non-rout ending matters")
+	_check(winConditionErrors({"type": "defeat_actor", "actorName": "Nobody"}, bossData.teams).size() == 1, "a defeat_actor condition naming an absent actor is rejected")
+	_check(winConditionErrors({"type": "survive_rounds", "rounds": 0}, bossData.teams).size() == 1, "survive_rounds requires positive rounds")
+	_check(winConditionErrors({"type": "hp_below", "actorName": "Wyatt Garrett"}, bossData.teams).size() == 1, "hp_below without a threshold is rejected")
+	_check(winConditionErrors({"type": "defeat_actor", "actorName": "Wyatt Garrett"}, bossData.teams).is_empty(), "a well-formed defeat_actor condition passes")
+	_check(winConditionErrors({"type": "rout"}, bossData.teams).is_empty(), "the default rout condition passes")
 
 	# Release the fake shootouts (and their actor children) before quitting so
 	# the test process exits without node/RID leaks.

@@ -170,7 +170,9 @@ func _testAiProfiles() -> void:
 		moveNames[str(entry.data.get("name", ""))] = true
 	var scriptNames := {}
 	for fileName in _gdFiles("res://Data/Shootout/AI"):
-		scriptNames[fileName.get_basename()] = true
+		# The loader keys scripts by `data.name` (must match the file id), so the
+		# profile check resolves the file's basename, not its full path.
+		scriptNames[str(fileName).get_file().get_basename()] = true
 	var actorNames := {}
 	for folder in ACTOR_FOLDERS:
 		for entry in _collectData(folder).entries:
@@ -198,6 +200,24 @@ func _testAiProfiles() -> void:
 	_check(broken.size() == 5, "a broken profile trips every profile rule: %s" % [broken])
 	_check(_aiProfileErrors({ "archetype": "damage", "pickFromTop": 3, "weights": { "offense": 1.0, "support": 0.2, "defense": 0.5, "reposition": 0.5 } }, {}, { "Real Move": true }, {}).is_empty(), "a valid profile passes")
 
+	print("\n--- Boss AI scripts (commit 21) ---")
+	var items := _collectData("res://Data/Shootout/Items")
+	var aiScripts := _collectData("res://Data/Shootout/AI")
+	_check(!aiScripts.entries.is_empty(), "the boss AI folder ships authored scripts")
+	for entry in aiScripts.entries:
+		var scriptId := str(entry.file.get_basename())
+		var scriptErrors := _aiScriptErrors(scriptId, entry.data, moveNames, items.names)
+		_check(scriptErrors.is_empty(), "AI script '%s' has valid rules: %s" % [scriptId, scriptErrors])
+	var brokenScript := _aiScriptErrors("WyattGarrett", {
+		"name": "Wrong Name",
+		"rules": [
+			{ "when": { "hpBelow": 2.0 }, "act": { "type": "Teleport", "name": "Missing Move", "targetName": "everybody" } },
+			{ "when": { "hpAbove": 0.5 }, "act": { "type": "Moves", "name": "Missing Move", "targetName": "self" } },
+			{ "when": { "hpBelow": 0.4, "hpAbove": 0.6 }, "act": { "type": "Moves", "name": "Real Move", "targetName": "lowestHpEnemy" } },
+		],
+	}, { "Real Move": true }, { "Paregoric": true })
+	_check(brokenScript.size() == 6, "a broken AI script trips every rule: %s" % [brokenScript])
+
 
 ## Pure per-profile checker so the lint can prove it rejects broken profiles.
 func _aiProfileErrors(profile: Dictionary, scriptNames: Dictionary, moveNames: Dictionary, actorNames: Dictionary) -> Array:
@@ -223,6 +243,55 @@ func _aiProfileErrors(profile: Dictionary, scriptNames: Dictionary, moveNames: D
 	if scriptName != "":
 		if !scriptNames.has(scriptName):
 			errors.append("unknown AI script '%s'" % scriptName)
+	return errors
+
+
+## Pure per-script checker for boss priority data (commit 21): the loader keys
+## scripts by `data.name`, so that must match the file id the actor references;
+## every rule must key off HP fractions and name a real Move/item and a known
+## target selector.
+func _aiScriptErrors(scriptId: String, data: Dictionary, moveNames: Dictionary, itemNames: Dictionary) -> Array:
+	var errors := []
+	if str(data.get("name", "")) != scriptId:
+		errors.append("data.name must match the script id '%s'" % scriptId)
+	var rules = data.get("rules", null)
+	if !(rules is Array) or rules.is_empty():
+		errors.append("rules must be a non-empty Array")
+		return errors
+	for index in rules.size():
+		var rule = rules[index]
+		if !(rule is Dictionary):
+			errors.append("rule %d must be a Dictionary" % index)
+			continue
+		var when = rule.get("when", null)
+		if !(when is Dictionary):
+			errors.append("rule %d when must be a Dictionary" % index)
+			continue
+		for key in when:
+			if !(str(key) in ["hpBelow", "hpAbove"]):
+				errors.append("rule %d has unknown condition '%s'" % [index, key])
+		for key in ["hpBelow", "hpAbove"]:
+			if when.has(key):
+				var value = when[key]
+				if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or float(value) <= 0.0 or float(value) > 1.0:
+					errors.append("rule %d %s must be a fraction above 0 and at most 1" % [index, key])
+		if when.has("hpBelow") and when.has("hpAbove") and float(when.hpBelow) <= float(when.hpAbove):
+			errors.append("rule %d hpBelow must be above hpAbove" % index)
+		var act = rule.get("act", null)
+		if !(act is Dictionary):
+			errors.append("rule %d act must be a Dictionary" % index)
+			continue
+		var actType := str(act.get("type", ""))
+		if !(actType in ["Moves", "Items"]):
+			errors.append("rule %d act type '%s' is not scriptable" % [index, actType])
+		var actName := str(act.get("name", ""))
+		if actType == "Moves" and !moveNames.has(actName):
+			errors.append("rule %d references unknown Move '%s'" % [index, actName])
+		elif actType == "Items" and !itemNames.has(actName):
+			errors.append("rule %d references unknown item '%s'" % [index, actName])
+		var targetName := str(act.get("targetName", ""))
+		if !(targetName in ["", "self", "lowestHpAlly", "lowestHpEnemy"]):
+			errors.append("rule %d target '%s' is not a script target" % [index, targetName])
 	return errors
 
 
