@@ -18,6 +18,7 @@ const EVENT_CHANCE_PER_TICK: float = 0.15
 ## events only; it never falls back to another Zone's pool.
 const ZONE_EVENT_FILES: Dictionary = {
 	"kipley_wilds": "res://Data/Events/ForestEvents.gd",
+	"cassidy_hills": "res://Data/Events/HillEvents.gd",
 	"urie_prairie": "res://Data/Events/DesertEvents.gd",
 	"tillhill_marsh": "res://Data/Events/SwampEvents.gd",
 	"wild_west": "res://Data/Events/WildWestEvents.gd",

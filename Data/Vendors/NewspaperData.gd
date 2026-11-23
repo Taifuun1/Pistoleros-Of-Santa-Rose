@@ -55,6 +55,31 @@ var zones = {
 			],
 		},
 	},
+	"cassidy_hills": {
+		"zoneId": "cassidy_hills",
+		"headline": "Claim Jumpers Work the Silver Switchbacks",
+		"editorial": "The hills above Twin Creek have gone quiet in the wrong way. Crews that pay their dues are finding their sluices stripped and their shafts caved, and nobody has seen the men who do it. They keep to the high ground, they know every switchback, and they shoot like they have been waiting for company. Travel the low road where you can, and do not walk into a cut with your hands full.",
+		"generalTips": [
+			"Their guard holds the high columns; a rifle reaches down the whole slope, so cover buys you less than you think.",
+			"Poison and marks work quietly in the thin air. Cleanse early, not when the fight turns.",
+			"Nothing worth having out here is lying loose. If the ground looks picked over, look up.",
+		],
+		"encounterTips": {
+			"CassidyHillsPatrol": [
+				"Three revolvers and no tricks: they shoot sharp and duck behind the rocks when hurt.",
+				"Each carries one paregoric, so a wounded hill Pistolero can undo your best shot.",
+			],
+			"CassidyHillsWaylay": [
+				"Two pistols keep your front busy while the guard marks and poisons from column three.",
+				"His Cylinder Drop rattles your shots; reload beats fighting a dead cylinder.",
+			],
+			"CassidyHillsStandoff": [
+				"The bulldozer plants himself on the mine road and hardens his Sand — aim around him or pierce him.",
+				"The rider spurs his own shots through armor; drop him before he settles on the switchback.",
+				"The whisperer weakens and poisons from the rear; she barely fights, so she dies last or first, your choice.",
+			],
+		},
+	},
 }
 
 

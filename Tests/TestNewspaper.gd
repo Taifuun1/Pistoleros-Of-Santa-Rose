@@ -87,6 +87,27 @@ func _run() -> void:
 	pinesNames.sort()
 	_check(pinesNames == ["PinesPatrol", "PinesStandoff", "PinesWaylay"], "the three authored pines encounters are published, got %s" % [pinesNames])
 
+	print("\n--- The third authored Zone projects real news ---")
+	var hillsReport = builder.buildReport("cassidy_hills", productionPools, _resolver(), productionCopy)
+	_check(hillsReport.success and hillsReport.available, "the Cassidy Hills report is available")
+	_check(hillsReport.zoneId == "cassidy_hills", "the hills report keeps its Zone")
+	_check(str(hillsReport.headline) == productionCopy.getHeadline("cassidy_hills"), "the hills headline comes from the authored copy")
+	_check(hillsReport.parties.size() == productionPools.getPublicEntries("cassidy_hills").size(), "every published Cassidy Hills entry is projected")
+	for party in hillsReport.parties:
+		_check(!party.composition.is_empty(), "hills party '%s' lists at least one enemy" % party.encounterId)
+		_check(!party.damageTypes.is_empty(), "hills party '%s' names its damage types" % party.encounterId)
+		_check(party.mechanics == productionCopy.getEncounterTips("cassidy_hills", str(party.encounterId)) and !party.mechanics.is_empty(), "hills party '%s' carries its authored tips" % party.encounterId)
+		var hillsEntry := _findPoolEntry(productionPools, "cassidy_hills", str(party.encounterId))
+		_check(!hillsEntry.is_empty(), "hills party '%s' is published by the Zone pool" % party.encounterId)
+		if !hillsEntry.is_empty():
+			var hillsEncounter = _loadEncounter(str(hillsEntry.encounter))
+			_check(_compositionMatches(party.composition, hillsEncounter.get("teams", {})), "hills party '%s' composition matches the authored enemy team" % party.encounterId)
+	var hillsNames := []
+	for party in hillsReport.parties:
+		hillsNames.append(str(party.encounterId))
+	hillsNames.sort()
+	_check(hillsNames == ["CassidyHillsPatrol", "CassidyHillsStandoff", "CassidyHillsWaylay"], "the three authored hills encounters are published, got %s" % [hillsNames])
+
 	print("\n--- Aggregation, ordering and exclusions ---")
 	var fixturePools = EncounterPoolDataScript.new()
 	fixturePools.pools["wild_west"] = { "zoneId": "wild_west", "entries": [
