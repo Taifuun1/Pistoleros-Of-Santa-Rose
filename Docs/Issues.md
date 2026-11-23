@@ -14,8 +14,8 @@ Markdown file for listing issues that pop up.
     - Move/Flee now sit at the right edge behind a spacer, and the Attack/Item act icons are cleared whenever an enemy turn starts or the battle ends (`75fc475`)
     - Journal/Character party selector buttons are 24×24 with compact themed margins, so the portrait no longer sits in a taller button (`28dea07`)
     - Turn-order portraits resolve the real actor name in the tooltip and forward hover to the field actor's outline/stat panel (`e3eeab5`)
-    - Clicking a field actor while the Move picker is open repositions to that actor's column; target feedback uses a distinct `Highlight` marker plus the warm tint, separate from hover and the armed-act icon tint (`c900c70`)
-    - Focus zooms raise the acting/target fighters above bystanders and restore their z-order; the Cylinder line refreshes after each shot and Reload/Jammed use explicit overlaid marks (`1ea4cc9`)
+    - Clicking a field actor while the Move picker is open repositions to that actor's column; target feedback uses a distinct `Highlight` marker drawn behind the fighter plus the warm tint, separate from hover and the armed-act icon tint (`c900c70`, depth fix `8a08b7d`)
+    - Focus zooms raise the acting/target fighters above bystanders and restore their z-order; the Cylinder line refreshes after each shot and Reload/Jammed use explicit overlaid marks (`1ea4cc9`); the line now uses a cropped visible overlay because `CylinderLine.png`'s opaque row sits outside the 6px control (`8a08b7d`)
     - Focused suites: `TestShootoutUI`, `TestShootoutFocus`, `TestMultiTargetFlow`, `TestShootoutTurnTiming`, `TestEncounterFlow`, `TestInventoryTab` and `TestCharacterTab`
 
 - Fixed — Squeky Rat Shootout actors and related files were removed
