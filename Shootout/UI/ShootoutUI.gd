@@ -350,6 +350,10 @@ func _on_move_act_clicked() -> void:
 	setActSelected("Move")
 	repositionPicker.emit(true)
 
+## The field actor click path uses this instead of poking actOpen directly.
+func isRepositionPickerOpen() -> bool:
+	return actOpen == "reposition"
+
 ## The direction picker renders into the Moves group; clicking a direction
 ## emits reposition (the reposition handler clears the whole acts row).
 func _setRepositionPickerVisible(pickerVisible: bool) -> void:

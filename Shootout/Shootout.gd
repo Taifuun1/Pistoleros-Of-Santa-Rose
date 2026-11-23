@@ -438,7 +438,12 @@ func playAct(steps: Array, actingActor, targetActors) -> void:
 	animationSequencer.play(steps, actingActor, targets)
 
 func selectActor(actorName: String = "") -> void:
-	if !playerHasControl or !playerAction or selectedAct == null:
+	if !playerHasControl or !playerAction:
+		return
+	if ui.isRepositionPickerOpen():
+		_commit_field_reposition(actorName)
+		return
+	if selectedAct == null:
 		return
 	var actingActorName = turnManager.currentActorName()
 	if !targetingManager.isValidTarget(selectedAct, actorName, actingActorName):
@@ -887,6 +892,29 @@ func _on_shootout_ui_reposition_picker(pickerOpen: bool) -> void:
 		_hideRepositionMarkers()
 
 
+## Field click while the Move picker is open: the clicked actor's current column
+## is the destination. The UI direction buttons remain available, but the field
+## actor itself is now the direct reposition target.
+func _commit_field_reposition(actorName: String) -> void:
+	var actor = getActor(actorName)
+	var actingActorName = turnManager.currentActorName()
+	var actingActor = getActor(actingActorName)
+	if actor == null or actingActor == null:
+		return
+	var destination = turnManager.getActorPosition(actorName)
+	if destination < 0 or destination == turnManager.getActorPosition(actingActorName):
+		return
+	if !turnManager.canMoveActor(actingActorName, destination):
+		return
+	ui.hideActsPanel()
+	_hideRepositionMarkers()
+	playerHasControl = false
+	ui.playerHasControl = false
+	repositionActor(actingActor, destination)
+	actingActor.actorTurn.emit()
+	finishTurn(null)
+
+
 ## --- armed-act field feedback ---
 
 ## Valid targets of the armed data move/item tint warm on the field (the hover
@@ -907,6 +935,9 @@ func _refreshTargetHighlights() -> void:
 			var animations = actor.getAnimations()
 			if animations != null:
 				animations.modulate = TARGET_TINT
+			var targetMarker = actor.get_node_or_null("Highlight")
+			if targetMarker != null:
+				targetMarker.visible = true
 
 
 func _clearTargetHighlights() -> void:
@@ -916,6 +947,9 @@ func _clearTargetHighlights() -> void:
 		var animations = actor.getAnimations()
 		if animations != null:
 			animations.modulate = Color(1, 1, 1)
+		var targetMarker = actor.get_node_or_null("Highlight")
+		if targetMarker != null:
+			targetMarker.visible = false
 
 
 ## A marker on each column the current fighter can slide to; blocked

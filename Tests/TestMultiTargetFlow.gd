@@ -77,13 +77,21 @@ func _run() -> void:
 	var actingSide = shootout.turnManager.sideOfActor(shootout.turnManager.currentActorName())
 	var previewNames = players if actingSide == "player team" else enemies
 	var tinted = 0
+	var marked = 0
 	for previewName in previewNames:
 		var actor = shootout.getActor(str(previewName))
 		if actor != null and actor.getAnimations() != null and actor.getAnimations().modulate.is_equal_approx(shootout.TARGET_TINT):
 			tinted += 1
+		if actor != null and actor.get_node_or_null("Highlight") != null and actor.get_node("Highlight").visible:
+			marked += 1
 	_check(tinted == 3, "the armed multi act previews every legal ally target, got %d" % tinted)
+	_check(marked == 3, "armed targets also get the distinct target highlight marker, got %d" % marked)
 	shootout.selectedAct = null
 	shootout._clearTargetHighlights()
+	for previewName in previewNames:
+		var actor = shootout.getActor(str(previewName))
+		if actor != null:
+			_check(!actor.get_node("Highlight").visible, "clearing the armed act hides its target marker")
 	shootout.playerHasControl = false
 
 	# Taunt redirect per protected position: the enemy tank appears twice when a
@@ -128,6 +136,26 @@ func _run() -> void:
 	_check(shootout.getModifiedStat(allyB, "highTailin", displayBase) == displayBase + 2, "the shared helper returns the effect-modified stat")
 	var payload = shootout.actorStatsPayload(allyB)
 	_check(int(payload[1].get("HighTailin", 0)) == displayBase + 2, "the stats panel shows the effect-modified stat")
+
+	# U2: while the Move picker is open, clicking a field actor commits the move
+	# to that actor's column instead of requiring the Forward/Backward icon.
+	var actingName = shootout.turnManager.currentActorName()
+	var actingActor = shootout.getActor(actingName)
+	var destinationActor = null
+	for enemyName in enemies:
+		var candidate = shootout.getActor(str(enemyName))
+		if candidate != null and shootout.turnManager.getActorPosition(candidate.name) != shootout.turnManager.getActorPosition(actingName):
+			destinationActor = candidate
+			break
+	if actingActor != null and destinationActor != null:
+		var destination = shootout.turnManager.getActorPosition(destinationActor.name)
+		shootout.playerHasControl = true
+		shootout.playerAction = true
+		shootout.ui._on_move_act_clicked()
+		_check(shootout.ui.isRepositionPickerOpen(), "the Move picker is open before the field click")
+		shootout.selectActor(destinationActor.name)
+		_check(shootout.turnManager.getActorPosition(actingName) == destination, "clicking a field actor repositions to its column")
+		_check(!shootout.ui.isRepositionPickerOpen(), "the field reposition closes the Move picker")
 
 	globals.itemsData = originalItems
 	globals.movesData = originalMoves
