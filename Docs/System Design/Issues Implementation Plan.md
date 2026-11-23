@@ -85,15 +85,15 @@ Validation: `TestPrologueFlow`, `TestSaveGame`, `TestSaveRestart`, `TestNewGameR
 
 ## Phase 4 — Shootout UI and feedback
 
-Split into commits:
+**Status: implemented.** Split into five commits:
 
-1. **U1/U6 — Layout and turn visibility:** Move/Flee anchored right; hide Attack/Item panels outside the player's turn.
-2. **U3 — Inventory icon sizing:** preserve party icon aspect at 640×360.
-3. **U4/U5 — Turn order feedback:** hover highlights the actor; tooltip resolves the real actor name.
-4. **U2/U7 — Reposition and targeting:** clicking a field actor selects its column; targeting highlight stays distinct from hover and armed-act tint.
-5. **U8/U9 — Presentation and Chamber:** acting actor remains visible at zoom; current Chamber line is visible and updates; special Chambers are explicit.
+1. **U1/U6 — Layout and turn visibility:** Move/Flee anchored right; Attack/Item icons hidden outside the player's turn.
+2. **U3 — Inventory icon sizing:** party selector buttons use 24×24 portrait dimensions with compact themed margins.
+3. **U4/U5 — Turn order feedback:** hover outlines the matching field actor and shows its stats; the tooltip resolves the real actor name without the spawn index.
+4. **U2/U7 — Reposition and targeting:** clicking a field actor while the Move picker is open commits that column; targets get a distinct `Highlight` marker plus tint, separate from hover and armed-act tint.
+5. **U8/U9 — Presentation and Chamber:** focus raises the acting/target fighters above bystanders; the current Chamber line refreshes after a shot; Reload/Jammed show explicit overlaid marks.
 
-Validation: `TestShootoutUI`, `TestShootoutFocus`, `TestInventoryTab`, plus targeted scene tests and 640×360 captures.
+Validation passes: `TestShootoutUI`, `TestShootoutFocus`, `TestMultiTargetFlow`, `TestShootoutTurnTiming`, `TestEncounterFlow`, `TestInventoryTab`, `TestCharacterTab`. Manual 640×360 captures remain part of Phase 6.
 
 ## Phase 5 — Journal music
 

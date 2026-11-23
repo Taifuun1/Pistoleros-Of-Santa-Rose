@@ -6,19 +6,17 @@ Markdown file for listing issues that pop up.
 ## Open
 
 - When having the journal open for a minute or two, music starts playing
-- Move and Flee icons should be positioned to the right always in Shootout UI
-- Move to a different column by clicking on the actor position instead of icons in the UI
-- Inventory party icons seems taller than the icon dimensions
 - Music transition and menu/controller integration fixes are in place, but their manual 640×360 audio and gamepad reconfirmation is pending
-- Hovering over character icons in the charcter turn list should highlight the actor
-    - Minor visual feed back on the icon when hovering, remove transparency
-- Hovering the actor order icons, the tooltip has an unknown character
-- Attack and Item icons should not be visible when a player actor is not currently acting
-- Highlight on actors when selecting the target for a Move should be a highlight or an icon
-- Sometimes, the actor that is acting, when zoomed in, is behind the other actors
-- Which Chamber is currently active is not displayed, the line indicator is not shown
 
 ## Fixed
+
+- Fixed — Shootout UI phase 4 feedback pass
+    - Move/Flee now sit at the right edge behind a spacer, and the Attack/Item act icons are cleared whenever an enemy turn starts or the battle ends (`75fc475`)
+    - Journal/Character party selector buttons are 24×24 with compact themed margins, so the portrait no longer sits in a taller button (`28dea07`)
+    - Turn-order portraits resolve the real actor name in the tooltip and forward hover to the field actor's outline/stat panel (`e3eeab5`)
+    - Clicking a field actor while the Move picker is open repositions to that actor's column; target feedback uses a distinct `Highlight` marker plus the warm tint, separate from hover and the armed-act icon tint (`c900c70`)
+    - Focus zooms raise the acting/target fighters above bystanders and restore their z-order; the Cylinder line refreshes after each shot and Reload/Jammed use explicit overlaid marks (`1ea4cc9`)
+    - Focused suites: `TestShootoutUI`, `TestShootoutFocus`, `TestMultiTargetFlow`, `TestShootoutTurnTiming`, `TestEncounterFlow`, `TestInventoryTab` and `TestCharacterTab`
 
 - Fixed — Squeky Rat Shootout actors and related files were removed
     - Deleted the Squeky Rat actor data, assets and registry entry
