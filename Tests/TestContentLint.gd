@@ -818,6 +818,8 @@ func _prologueSceneErrors(locationName: String, nextName: String, cutsceneName: 
 		if !node.has_method("isUnlocked") or !(node.get("exitTo") is Dictionary):
 			continue
 		exits += 1
+		if node.get_node_or_null("FloatingIcon") == null:
+			errors.append("'%s' exit has no visible floating marker" % locationName)
 		var exitErrors := _exitTargetErrors(node.get("exitTo"), str(node.get("requiresCutscene")), cutsceneName, nextName)
 		if !exitErrors.is_empty() and !previousName.is_empty():
 			var reverseErrors := _exitTargetErrors(node.get("exitTo"), str(node.get("requiresCutscene")), cutsceneName, previousName)

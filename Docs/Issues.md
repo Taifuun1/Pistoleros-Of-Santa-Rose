@@ -43,6 +43,7 @@ Markdown file for listing issues that pop up.
 
 - Fixed — Prologue had no backtracking route
     - Added reverse exits from Pine Meadows, Great Fall Ridge, Blackberry Retreat and Littlehill Grove; each requires its current Location's cutscene to have played
+    - The shared tutorial `Exit` scene now renders the existing floating arrow marker, so forward and reverse exits are visible at the top edge; backtrack from x≈420: Pine Meadows → Finch Pond, Great Fall Ridge → Pine Meadows, Blackberry Retreat → Great Fall Ridge, Littlehill Grove → Blackberry Retreat
     - `TestPrologueFlow` walks Pine → Finch → Pine and `TestContentLint` validates reverse chain targets
 
 - Fixed — New Game had no tutorial save before the first completed beat

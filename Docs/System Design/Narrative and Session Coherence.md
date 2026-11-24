@@ -91,7 +91,7 @@ Change the base to `LocationInteractable` (still an `Area2D`) and call `super._r
 
 Only the five tutorial scenes instantiate this raw Exit scene, so TownExit/VendorExit behavior is unaffected.
 
-**`BaseLocation.playCutscene()`** also calls the director's `showHint()` with `prerequisiteText()` when a cutscene is not live. The prerequisite trigger remains enabled; retrying the Littlehill Approach is the recovery path. The prologue now also has reverse Location exits that unlock only after the current Location's cutscene has played, so backtracking cannot skip a beat or replay a completed cutscene.
+**`BaseLocation.playCutscene()`** also calls the director's `showHint()` with `prerequisiteText()` when a cutscene is not live. The prerequisite trigger remains enabled; retrying the Littlehill Approach is the recovery path. The prologue now also has reverse Location exits that unlock only after the current Location's cutscene has played, so backtracking cannot skip a beat or replay a completed cutscene. The shared `Exit.tscn` renders a floating arrow marker (the same convention as Town/Trail exits), so the reverse exits at x≈420 on the top edge are discoverable.
 
 ## 3. ✅ Typed safe Location resume
 
