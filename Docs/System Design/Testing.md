@@ -198,6 +198,8 @@ The post-playtest story-gate fix is covered by `Tests/TestQuestTriggers` (scene-
 
 **Phase 5 Journal music coverage:** `TestMusicPlayer` holds a paused tree past the tail deadline, verifies no track change, and checks active-stream pause/resume; `TestJournal` opens the real Journal against a short live MusicPlayer track, verifies no tail advance while paused, checks stream pause/resume, and verifies the Journal calls its music provider on open/close.
 
+**Post-Issues status and backlog:** the Issues phases 1–5 have focused green suites. Phase 6 has confirmed backtracking, map reveal, prologue save/resume, opening/location placeholder music, the reviewed Shootout UI feedback and the live Journal audio hold. Remaining work is ordered in [Post-Issues next steps](Next%20Steps%20Implementation%20Plan.md#post-issues-next-steps-current-plan): scene/failure cleanup, canonical quest rewards/progression, combat closure, shared economy/content, then QA/manual acceptance. Physical controller navigation remains deferred.
+
 ### Lower priority / consciously untested
 - **Visual/shader systems** — `Shaders/Blur`, `PlayerRevealController`/`RevealableObject`, outline shaders: headless asserts are mostly meaningless here; keep them manual/QA.
 - **`Globals/FrameData.gd`, `MusicData.gd`, item data files** — data tables; a schema/sanity test (all referenced track ids exist on disk, hit-frame indices are in range for their animations) is more useful than unit tests. An animation-scene ↔ FrameData consistency check (e.g. rifle hit frame 5 exists in every Shoot Rifle animation) would have caught recent retiming work by hand.

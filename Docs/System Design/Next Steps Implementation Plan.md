@@ -1,8 +1,62 @@
 # Next Steps Implementation Plan
 
-**Status: commits 14–23 implemented; commit 24 implemented (steps 0–6) (test inventory 72).** The [First steps implementation plan](First%20Steps%20Implementation%20Plan.md) is fully delivered (commits 1–13, suite 66/66). This plan delivered save slots before settings (settings do not live in a slot), secret rewards on the save contract, the phase-4 content expansion, and the post-18 backlog. Commit 24's placeholder removal, transactional cutscene progress, visible gate feedback, typed Location resume, contradictory-save audit, production narrative/scene lint and real prologue/fresh-process proof are implemented. Combat balance tweaks and manual acceptance remain deliberately deferred by owner decision.
+**Status: commits 14–24 and Issues Implementation Plan phases 1–5 implemented; Phase 6 manual mouse/keyboard checkpoints validated; physical controller acceptance deferred (2026-11-23).** The [First steps implementation plan](First%20Steps%20Implementation%20Plan.md) is fully delivered (commits 1–13, suite 66/66). The completed plan delivered save slots/settings/secrets, Cassidy Hills, the Wyatt Garrett boss, positioning disruption, and the playable tutorial prologue with recruitment and Overworld hand-off. Commit 24 plus the Issues fixes added safe narrative/resume, placeholder prologue music, visible exit markers, Shootout UI feedback and a Journal audio hold. The ordered remaining work is below; older completed phases are retained as history.
 
 **Global rules (unchanged):** disk ownership stays in `Globals/SaveGame.gd`; no transient combat state in saves; no new Zone/Party/boss invented to pad a slice; every commit ships its tests and updates Testing.md, the gap register and the affected design docs; commits stay logically grouped (code → wiring/UI → proof → docs).
+
+## Post-Issues next steps (current plan)
+
+Work in this order. Do not expand Zones or invent another quest before the canonical reward/progression contract is in place. Each phase must land with focused tests, `Docs/System Design/Testing.md`, this plan and [Implementation Gaps](Implementation%20Gaps.md) updated.
+
+### Phase A — P0: scene ownership and failure-path hardening
+
+1. Migrate legacy `get_tree().current_scene` consumers in event/spawn/Location/minigame code to `SceneManager.get_current_scene()` or injected parent references. Preserve direct-scene test entry points through explicit injection; do not make SceneManager itself the implicit player lookup.
+2. Add a real return-load failure case to `Tests/TestEncounterFlow.tscn`: make the origin return scene fail to load and assert the pending request/context is cleared once, no quest/Party result is applied twice, and a later valid Continue/launch still works.
+3. Add the Location-ambush launch test only after that return contract is covered. Keep the current request/result one-shot semantics and exact origin restoration.
+
+**Exit gate:** production player lookup no longer depends on the SceneManager root; return-load failure is non-destructive and retryable; `TestEncounterFlow`, `TestOverworldEvents` and the relevant save/restart suites pass.
+
+### Phase B — P1: canonical quest, rewards, and progression
+
+1. Author the next canonical quest, **Bank Robbery**, with its real definitions/objectives/cutscene integration. Do not create a synthetic follow-up to the tutorial.
+2. Add a validated quest-reward path (money/items/resources/legendaries where authored), including capacity overflow behavior and idempotent completion. Off-Trail objectives may complete, but every reward producer must remain Off-Trail blocked.
+3. Implement one authoritative progression projection: main-quest completion → `Party.level`/`Quests.currentMainQuestLevel`, item rarity, loot bands, Stagecoach speed and story Rodeo/unlock changes. Replace the placeholder common/level-1 behavior only through that projection.
+4. Unify the recruitment roster with `Data/Actors` so Party and combat cannot drift in stats, classes or weapons. Save only roster ids and validate membership on import.
+
+**Exit gate:** the canonical quest is reachable in production, completes once, pays only its authored rewards On Trail, and has no duplicate/off-Trail rewards; progression is restart-safe and drives rarity/loot bands rather than parallel constants. Cover with `TestQuests`, `TestQuestTriggers`, `TestContentLint`, `TestSaveGame`, `TestSaveRestart` and a real reward/loot scene case.
+
+
+### Phase C — P1: combat mechanic closure and measured balance
+
+1. Convert the Gunslinger `futureAbilities` prose into production Moves/effects: self Cylinder increase, bleed affliction, damage-type self-buff and bleed self-cleanse. Route class/equipment grants through `CombatLoadoutProjector`; do not add excluded affixes or a parallel ability list.
+2. Author effect-bearing Move/Item content and more equipment-granted Moves only where a consumer exists. Extend `TestEffects`, `TestActs`, `TestMoveGrants` and `TestContentLint`.
+3. Decide and author per-base weapon combat stats if weapons should differ mechanically; family-wide Magazines/ranges otherwise remain the declared rule, not a hidden gap.
+4. Re-run the seeded encounter metrics after the canonical roster/content changes. Address the recorded CanyonRaiders deviation (about three rounds against the 5–10-round target) through authored stats/content, not test masking. Add story Rodeo swaps or further boss conditions only when a canonical quest needs them.
+
+**Exit gate:** Gunslinger has no `futureAbilities` prose left for the supported abilities, every shipped Move has a real production consumer and tests, no new unsupported paid affix mechanics appear, and the metrics baseline is re-recorded with the observed balance documented.
+
+### Phase D — P2: shared economy, Zone content, and minigames
+
+1. Define `ItemCatalog.resources` and the single conversion/ownership contract for gathering, Bear Hunt/Gold Rush materials and Party inventory. Make every conversion atomic and save-safe; no reward/conversion path pays Off Trail.
+2. Connect Poker entry/return and `Party.money`, and document the exact house rules (four-card flush and every-player blind) before balancing bets. Do not leave a separate wallet as the production currency.
+3. Implement the explicit loot/injury/recovery/quest/scene event-outcome content and migrate legacy choices to that contract, with `TestOverworldEvents` coverage.
+4. Add remaining Zone actors/pools/loot/newspapers (Oakley Peak, Urie Prairie, Tillhill Marsh), general-store/camp/recovery offers and more secret destinations only when their mechanics exist. Do not substitute fabricated content for currently unavailable newspaper Zones.
+5. Optional ambient systems (dynamic visual parties, Flair, bespoke vendor art) come after the canonical economy is coherent; they are not prerequisites for the main loop.
+
+**Exit gate:** one authoritative Party economy owns money/items/resources; no parallel wallet or silent Off-Trail payout remains; every new Zone/vendor/minigame reward is reachable, save-safe and linted.
+
+### Phase E — P2: validation, generated content, and final acceptance
+
+1. Add asset/data lint for every MusicData/cutscene track, animation sheet/frame count and hit-frame reference. Keep the new prologue music fields and dictionary Location resolution covered by tests.
+2. Finish scene-flow QA: return-load failure, Location ambush, and a larger effect-death/flee/Vamoose/overflow/return-cleanup scene. Make non-gating Poker/SceneManager tests report real exit codes and reduce remaining shutdown/resource-leak warnings. Add Bear Hunt scoring simulations. Finish the Main Menu Settings entry point and Apply/Revert policy; gamepad-layout remapping remains deferred.
+3. Iterate generated Location content and PlayerReveal scene authoring only where authored behavior exists: varied chunk areas, vegetation memory, passability/path readability, and occluder setup.
+4. Record the final 640×360 manual pass: physical controller navigation, two-minute Journal audio, Shootout presentation, cutscene fades/backtracking, map reveal and mid-prologue Continue. Controller work is deliberately later and should not block the P0/P1 work.
+
+**Exit gate:** full `RunAll` and asset/content lint are green, return-load failure is safe, shutdown warnings are understood/removed where owned, and the manual acceptance checklist is recorded separately from historical snapshots.
+
+### Explicitly deferred, not part of this sequence
+
+Controller/navigation polish, dynamic visual parties and Flair, vendor schedules/haggling/buyback, fog of war/fast travel, moving visual parties, direct unequip/drag-and-drop, player-selected loot, exact level-scaled Rodeo text, cross-tab shortcuts, and loading-screen/ambient polish. These do not justify bypassing Phase A–D prerequisites.
 
 ## ✅ Commit 14 — Save slots and save-management UI
 
@@ -173,7 +227,7 @@ Ordered by dependency, same global rules: every commit ships its tests and updat
 
 **Exit gate:** non-canonical follow-up removed ✅; transactional progress and visible gates implemented ✅; contradictory narrative saves rejected before mutation ✅; safe Location checkpoint/Continue works in-process and fresh-process ✅; the production prologue runs end to end through real scene triggers with no out-of-order/duplicate narrative commits or fabricated next quest ✅; malformed narrative content fails lint ✅.
 
-**Follow-up candidates after this coherence pass:** executable quest rewards and the single level/rarity/loot-band/Rodeo projection for the canonical main quests beginning with Bank Robbery, one canonical actor roster shared by recruitment and combat, migration of legacy `get_tree().current_scene` consumers to explicit SceneManager access, and further Zone/event/economy content. These should not be mixed into the state-machine fix.
+**Follow-up candidates after this coherence pass:** see [Post-Issues next steps (current plan)](#post-issues-next-steps-current-plan) for the ordered scene/failure cleanup, canonical Bank Robbery rewards/progression, combat closure, shared economy/content, and QA phases. Do not mix them into the completed state-machine fix.
 
 
 ### Deferred unchanged

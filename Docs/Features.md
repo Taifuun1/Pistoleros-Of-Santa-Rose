@@ -45,3 +45,7 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
 - Location vendors: [Location Vendors](System%20Design/Location%20Vendors.md), [Location Vendors Implementation](System%20Design/Location%20Vendors%20Implementation.md)
 - On the Trail and attrition gates: [First Steps Implementation Plan](System%20Design/First%20Steps%20Implementation%20Plan.md), [System Coherence](System%20Design/System%20Coherence.md)
 - WFC generation architecture: [WFC Improvement Plan](System%20Design/WFC%20Improvement%20Plan.md), [WFC Review](System%20Design/WFC%20Review.md)
+
+## Next ordered work
+
+See [Post-Issues next steps](System%20Design/Next%20Steps%20Implementation%20Plan.md#post-issues-next-steps-current-plan) for the prioritized scene/failure cleanup, canonical quest rewards/progression, combat closure, shared economy/content and QA phases. The open feature list above is not an instruction to bypass those prerequisites.

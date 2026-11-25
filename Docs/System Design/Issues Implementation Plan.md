@@ -72,7 +72,7 @@ Validation: `TestPrologueFlow`, `TestSaveGame`, `TestSaveRestart`, `TestNewGameR
 
 **Status: implemented.** Squeky Rat actor data/assets/registry entries and the rat-only loot table are removed; the Wild West encounters now use the existing Pistolero raider content (`Canyon Raiders`, `Canyon Raider Camp`) with matching pool/newspaper/event copy. Shootout indexed actor ids now resolve weapon-specific idles; shotguns use the rifle idle and lassos use the base idle. Focused suites pass: `TestContentLint`, `TestActorAnimations`, `TestEncounterFlow`, `TestEncounterMetrics`, `TestNewspaper`, `TestVendorUI`, `TestVamooseFlow` and `TestPrologueFlow`.
 
-### C1 — Remove Pistolero
+### C1 — Remove Squeky Rat
 
 - Remove the actor data, assets, registry entry, encounter/event/pool references and stale fixtures.
 - Run `TestContentLint` plus encounter/pool tests; dangling references must fail lint.
@@ -103,7 +103,7 @@ Validation passes: `TestShootoutUI`, `TestShootoutFocus`, `TestMultiTargetFlow`,
 
 ## Phase 6 — Manual acceptance
 
-A2 is the final gate at 640×360 with a physical gamepad:
+**Status: reviewed mouse/keyboard checkpoints passed; physical controller acceptance deferred (2026-11-23).** Confirmed: backtracking, map purchase → Use → reveal, prologue save/Continue, opening/location placeholder music, turn-order hover/tooltips, target indicator, Chamber indicator, inventory icon sizing, field-actor repositioning and Journal audio. The final physical 640×360/gamepad pass remains for later, low-priority acceptance rather than a current implementation blocker.
 
 - Journal audio for at least two minutes.
 - Shootout layout, hover, tooltips, target feedback, depth and Chamber indicator.
