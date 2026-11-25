@@ -86,7 +86,7 @@ Add a timed `showHint(text: String, worldPosition: Vector2, duration := 2.0)` pa
 Change the base to `LocationInteractable` (still an `Area2D`) and call `super._ready()`. Keep automatic transitions for unlocked exits:
 
 - `_on_exit_body_entered()` transitions only when `isUnlocked()` is true.
-- While locked and nearby, `canActivate()` is true and `interactionPrompt` is `Cutscene.prerequisiteText(requiresCutscene)`, so the director displays the prerequisite.
+- While locked, exits are inert and **not** interaction targets. The blocking objective is shown in the Journal only; the shared floating arrow remains the world-space discovery cue.
 - `activate()` never transitions while locked. When unlocked, `canActivate()` is false and the existing body-entered transition is the only route.
 
 Only the five tutorial scenes instantiate this raw Exit scene, so TownExit/VendorExit behavior is unaffected.
@@ -181,7 +181,7 @@ Helpers:
 Flow:
 
 1. New Game → Finch Pond. Trigger and finish each cutscene, then use the actual exit to the next Location. Assert objective order, recruitment order and committed played flags.
-2. In Littlehill Grove, enter the final cutscene and Overworld exit before the fight. Assert no scene change, no played flag and no transition; the locked exit exposes the `find_morrison` prerequisite through the interaction director.
+2. In Littlehill Grove, enter the final cutscene and Overworld exit before the fight. Assert no scene change, no played flag and no transition; the locked exit remains inert with no quest label above it, while the Journal owns the `find_morrison` objective text.
 3. Activate `LittlehillApproach`, acknowledge a real victory through `presentFightResults()`/continue, and return to Littlehill Grove. Assert `regroup_pistoleros_of_santa_rose` is current.
 4. Finish the final cutscene. Assert the tutorial is completed once, Morrison is present, the played flag was committed at the end rather than at trigger time, and **no** `road_to_lazysprings` or other fabricated follow-up quest starts.
 5. Use the Overworld exit and assert chunk #8#18/tile (27, 60).
@@ -204,7 +204,7 @@ The verify scene deliberately has no `Test` prefix, so `RunAll` cannot execute i
 
 1. ✅ **Remove the non-canonical placeholder:** `Data/Quests/Definitions/RoadToLazysprings.tres`, `Data/Quests/QuestCatalog.tres`, `Data/Cutscenes/Pistoleros Regroup/LittlehillGrove.gd`, `Tests/TestQuests.gd`, `Tests/TestQuestTriggers.gd`.
 2. ✅ **Narrative transaction + idempotence:** `Globals/Cutscene.gd`, `Cutscenes/Cutscene.gd`, `Globals/Quests.gd`, `Location/Locations/BaseLocation.gd`, `Tests/TestQuestTriggers.gd`, `Tests/TestCutsceneState.gd`.
-3. ✅ **Gate feedback:** `Nodes/Exit/Exit.gd`, `Nodes/Interaction/LocationInteractionDirector.gd`, `BaseLocation.gd`, objective-text coverage in `TestQuestTriggers`.
+3. ✅ **Gate feedback:** `Nodes/Exit/Exit.gd`, `Nodes/Interaction/LocationInteractionDirector.gd`, `BaseLocation.gd`, objective-text coverage in `TestQuestTriggers`; exits use the floating arrow only and leave objective text to the Journal.
 4. ✅ **Resume + migration + narrative audit:** `Globals/Locations.gd`, `Nodes/Scene Manager/SceneManager.gd`, `Globals/SaveGame.gd`, `Tests/TestSaveGame.gd`, `Tests/TestTrailState.gd`, `Tests/TestNewGameReset.gd`, `Tests/TestLocationResume.gd`, `Tests/TestSaveRestart.gd`.
 5. ✅ **Production lint:** `Tests/TestContentLint.gd` with pure broken-fixture proof.
 6. ✅ **Real scene/restart proof:** `Tests/TestPrologueFlow.{gd,tscn}`, `Tests/PrologueResumeVerify.{gd,tscn}`, then the relevant suites and `RunAll`.

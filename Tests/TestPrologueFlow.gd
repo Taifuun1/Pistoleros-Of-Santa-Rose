@@ -50,11 +50,13 @@ func _run() -> void:
 	Cutscene.resetForNewGame()
 	sceneManager.startNewGame(2024)
 	_check(await _awaitSceneKey("cutscene"), "New Game opens the opening cutscene directly")
+	_check(MusicPlayer.currentTrackId == "Thematic/Adventure/Adventure1", "the opening cutscene fades into the placeholder quest track")
 	_check(Quests.getCurrentObjectiveId(QUEST_ID) == "", "the tutorial has not started before its opening cutscene")
 	_check(!bool(Cutscene.playedCutscenes.get("Finch Pond", false)), "the opening cutscene starts unplayed")
 	_check(await _finishCutscene("Finch Pond"), "the Finch Pond cutscene finishes")
 	_check(sceneManager.currentSceneKey == "cutscene", "the finished cutscene holds before the Location transition")
 	_check(await _awaitLocation("Finch Pond"), "the opening cutscene returns to Finch Pond")
+	_check(MusicPlayer.currentTrackId == "Thematic/Chill/Birdsong Window", "the starting Locations share the placeholder exploration track")
 	_check(bool(Cutscene.playedCutscenes.get("Finch Pond", false)), "the opening played flag commits at the end")
 	_check(Quests.getCurrentObjectiveId(QUEST_ID) == "find_gwyneth", "the opening cutscene starts the tutorial at find_gwyneth")
 
@@ -108,9 +110,8 @@ func _gatedFinalScene() -> bool:
 	_check(sceneManager.currentSceneKey == "location", "the locked Overworld exit does not transition")
 	_check(!exit.isUnlocked(), "the Overworld exit remains locked")
 	exit.playerNearby = true
-	exit._refreshPrompt()
-	_check(exit.canActivate(), "the locked exit is a usable interaction target")
-	_check(str(exit.interactionPrompt).contains("Find Morrison."), "the locked exit names find_morrison, got '%s'" % str(exit.interactionPrompt))
+	_check(!exit.canActivate(), "the locked exit is not an interaction target")
+	_check(!str(exit.interactionPrompt).contains("Find Morrison."), "the locked exit does not duplicate the Journal objective")
 	return true
 
 

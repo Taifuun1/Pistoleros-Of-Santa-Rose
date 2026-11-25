@@ -67,7 +67,7 @@ func makeData() -> Dictionary:
 		# Both the real autoload default ("Clearwater Grove") and the fake
 		# ("Lazysprings") resolve to the same track so the check holds whether
 		# or not the Locations autoload exists in this run mode.
-		"location_tracks": { "Lazysprings": ["town"], "Clearwater Grove": ["town"] },
+		"location_tracks": { "Lazysprings": ["town"], "Clearwater Grove": ["town"], "Finch Pond": ["prairie_track"] },
 		"menu_tracks": ["menu"],
 		"shop_tracks": ["town"],
 		"shootout_tracks": ["fight"],
@@ -231,12 +231,20 @@ func _test_zone_decisions(music) -> void:
 func _test_scene_decisions(music) -> void:
 	var fakeLocations = FakeLocations.new()
 	fakeLocations.name = "Locations"
+	music.locationsProvider = fakeLocations
 	root.add_child(fakeLocations)
 	music.on_scene_changed("main_menu")
 	_check(music.currentTrackId == "menu", "the main menu plays the menu tracks")
 	music.on_scene_changed("wfc_location")
 	_check(music.currentTrackId == "town", "locations play their location tracks (got %s)" % music.currentTrackId)
+	fakeLocations.currentLocation = { "location": "Finch Pond", "playerPosition": Vector2i(275, 475) }
+	music.on_scene_changed("location")
+	_check(music.currentTrackId == "prairie_track", "a tutorial Location dictionary resolves its shared prologue track (got %s)" % music.currentTrackId)
+	fakeLocations.currentLocation = "Lazysprings"
+	music.on_scene_changed("location")
+	_check(music.currentTrackId == "town", "a normal string Location id still resolves its location track")
 	fakeLocations.free()
+	music.locationsProvider = null
 	music.on_scene_changed("overworld")
 	_check(music.currentTrackId == "town", "scenes managing their own music are untouched by the scene hook")
 	music.stop_music(0.0)

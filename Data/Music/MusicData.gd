@@ -37,6 +37,9 @@ var data = {
 		],
 	},
 	# Town / location music by location name.
+	# The five Pistoleros Regroup Locations share a placeholder until each beat
+	# gets its authored track; the tutorial writes currentLocation as a
+	# dictionary, which MusicPlayer resolves to its `location` field.
 	"location_tracks": {
 		"Clearwater Grove": ["Location/Clearwater Grove"],
 		"Lazysprings": ["Town/Lazysprings1", "Town/Lazysprings2"],
@@ -45,6 +48,11 @@ var data = {
 		"Fairpeaks": ["Town/Fairpeaks1", "Town/Fairpeaks2", "Town/Fairpeaks3", "Town/Fairpeaks4"],
 		"Lantern Landing": ["Town/Lantern Landing1", "Town/Lantern Landing2", "Town/Lantern Landing3", "Town/Lantern Landing4"],
 		"Twin Creek": ["Town/Twin Creek"],
+		"Finch Pond": ["Thematic/Chill/Birdsong Window"],
+		"Pine Meadows": ["Thematic/Chill/Birdsong Window"],
+		"Great Fall Ridge": ["Thematic/Chill/Birdsong Window"],
+		"Blackberry Retreat": ["Thematic/Chill/Birdsong Window"],
+		"Littlehill Grove": ["Thematic/Chill/Birdsong Window"],
 	},
 	# Main menu / title.
 	"menu_tracks": [

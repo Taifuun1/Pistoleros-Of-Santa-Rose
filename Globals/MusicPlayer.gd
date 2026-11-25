@@ -31,6 +31,9 @@ var tracks = {}
 var musicData = {}
 # Shared Overworld Zone lookup (Data/Overworld/ZoneData.gd). Injectable for tests.
 var zoneCatalog = null
+## Locations provider for the scene hook. Injectable for tests; production
+## resolves /root/Locations.
+var locationsProvider = null
 
 var switchFade = DEFAULT_SWITCH_FADE
 var tailFade = DEFAULT_TAIL_FADE
@@ -336,10 +339,10 @@ func on_scene_changed(sceneKey: String) -> void:
 		"main_menu":
 			play_music(menu_tracks())
 		"location", "pregenerated_location", "wfc_location":
-			var locations = get_node_or_null("/root/Locations")
+			var locations = _locationsNode()
 			if locations == null:
 				return
-			play_music(location_tracks(str(locations.get("currentLocation"))))
+			play_music(location_tracks(_currentLocationName(locations)))
 		_:
 			pass
 
@@ -422,6 +425,22 @@ func zone_tracks(zone: String) -> Array:
 
 func location_tracks(locationName: String) -> Array:
 	return musicData.get("location_tracks", {}).get(locationName, [])
+
+
+## Locations normally store a string id, but the tutorial stores the authored
+## exit/nextLocation Dictionary so resume can restore its exact position. Pull
+## the `location` name out before resolving the music mapping.
+func _currentLocationName(locations: Node) -> String:
+	var current = locations.get("currentLocation")
+	if current is Dictionary:
+		return str((current as Dictionary).get("location", (current as Dictionary).get(&"location", "")))
+	return str(current)
+
+
+func _locationsNode() -> Node:
+	if locationsProvider != null:
+		return locationsProvider
+	return get_node_or_null("/root/Locations")
 
 
 func shootout_tracks() -> Array:

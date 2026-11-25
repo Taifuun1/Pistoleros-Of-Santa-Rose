@@ -1,5 +1,6 @@
 var data = {
 	"type": "cutscene",
+	"music": "Thematic/Adventure/Adventure1",
 	"setting": {
 		"quest": "Pistoleros Regroup",
 		"location": "Finch Pond"

@@ -340,9 +340,8 @@ func testCutsceneAndExitGating(productionCatalog: QuestCatalog) -> void:
 	var gatedExit = gatedLocation.get_node_or_null("Exits/Overworld/Exit")
 	check(gatedExit != null and !gatedExit.isUnlocked(), "the Overworld exit stays locked before the final cutscene")
 	gatedExit.playerNearby = true
-	gatedExit._refreshPrompt()
-	check(gatedExit.canActivate(), "a locked exit is an interaction target while the player is near")
-	check(str(gatedExit.interactionPrompt).contains("Find Morrison."), "the locked exit exposes the blocking objective, got '%s'" % str(gatedExit.interactionPrompt))
+	check(!gatedExit.canActivate(), "a locked exit is not an interaction target")
+	check(!str(gatedExit.interactionPrompt).contains("Find Morrison."), "the locked exit does not duplicate the Journal objective")
 	gatedLocation.free()
 
 	check(Quests.completeCurrentObjective(QUEST_ID, str(QUEST_ENCOUNTER["objective_id"])), "the Shootout result advances to regroup")
@@ -447,6 +446,7 @@ func testFullProgression(productionCatalog: QuestCatalog) -> void:
 		var cutsceneData = load(path).new().data
 		if !(cutsceneData is Dictionary):
 			continue
+		check(str(cutsceneData.get("music", "")) == "Thematic/Adventure/Adventure1", "'%s' uses the shared placeholder quest cutscene track" % fileName)
 		var shots: Array = cutsceneData.get("shots", [])
 		for shotValue in shots:
 			if !(shotValue is Dictionary):

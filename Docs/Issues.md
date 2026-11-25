@@ -13,6 +13,15 @@ Markdown file for listing issues that pop up.
     - `MusicPlayer` now has a Journal hold: opening the Journal pauses active playback and stops the tail-before-end timer, so a delayed playlist advance cannot start a song while the Journal is open; closing resumes the same playback position
     - `Journal` calls the hold on open/close; `TestJournal` covers the wiring and `TestMusicPlayer` holds a paused tree for longer than the tail timer without a track change (`7961c38`)
 
+- Fixed — Opening New Game kept the main-menu music and prologue had no location ambience
+    - All five Pistoleros Regroup cutscenes use the shared placeholder `Thematic/Adventure/Adventure1`; starting New Game crossfades/fades the menu track out into that cutscene track
+    - The five starting Locations share `Thematic/Chill/Birdsong Window`; `MusicPlayer` resolves the tutorial's dictionary `currentLocation` to its location name
+    - `TestPrologueFlow` asserts the opening cutscene and Finch Pond tracks; `TestMusicPlayer` covers dictionary and string Location resolution
+
+- Fixed — Quest objective text appeared above locked exits
+    - `Exit` is no longer an interaction target and no longer writes the prerequisite objective into `interactionPrompt`; the Journal owns objective text
+    - The floating exit arrow remains as the discoverability cue; `TestPrologueFlow`/`TestQuestTriggers` assert locked exits are not interaction targets
+
 - Fixed — Shootout UI phase 4 feedback pass
     - Move/Flee now sit at the right edge behind a spacer, and the Attack/Item act icons including their static `Moves.png`/`BeltIcon.png` headers are cleared whenever an enemy turn starts or the battle ends (`75fc475`, header fix `8a08b7d`)
     - Journal/Character party selector buttons are 24×24 with compact themed margins, so the portrait no longer sits in a taller button (`28dea07`)
