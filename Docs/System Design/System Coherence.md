@@ -227,7 +227,7 @@ Decide whether poker uses Party money directly or a clearly defined buy-in/cash-
 
 ### Scene and service access
 
-Use dependency injection or `SceneManager.get_current_scene()` for gameplay-scene access. Legacy direct `get_tree().current_scene` calls in events, visual spawns, Location actors and minigames must be migrated as each feature is integrated. Autoloads own cross-scene domain state; scene nodes own only live presentation/interaction state.
+Use dependency injection or `Globals/SceneReferences.gd` for gameplay-scene access. It resolves through `SceneManager.get_current_scene()`, unwraps the authored Location beneath the generic loader, and falls back to the tree's current scene only for direct F6/focused-scene runs. Events, visual spawns, Location actors and minigames no longer call `get_tree().current_scene` in production. Autoloads own cross-scene domain state; scene nodes own only live presentation/interaction state.
 
 ## 10. Content-validation gate
 

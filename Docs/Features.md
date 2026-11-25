@@ -1,4 +1,3 @@
-
 # Features
 
 Forward-looking first-iteration backlog. Implemented systems and features with a dedicated design doc are indexed at the bottom instead of being duplicated here.
@@ -20,10 +19,23 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
         - The player can camp manually
         - Camping can consume multiple supplies at once for extra benefits, such as cooking meals
 
+### Party
+- There are five party members, four of which participate in Shooutouts at a time
+- The player can set the four selected party members
+- The player can also select the party members' Moves
+- Both are done by clicking on their respective icons
+
 ### Tutorial
 - Extend the playable Pistoleros Regroup prologue with a scripted teaching Shootout covering Moves, targeting, status effects and turn order
 - Add first-time Town onboarding for shops, Trail departure, supplies and inventory management
 - Add a camping tutorial once supplies and camping are implemented
+
+### NPC flavour system
+- Populate Towns with background npcs
+- This uses a pool of different generic npc sprites for each Town
+- The NPCs move around, and "talk" to each other with speech bubbles
+- NPCs can move into houses or out of them
+- Should individual NPCs be tracked until player chooses to embark on a Trail?
 
 ## Implemented or documented in detail
 
@@ -36,4 +48,4 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
 
 ## Next ordered work
 
-See [Post-Issues next steps](System%20Design/Next%20Steps%20Implementation%20Plan.md#post-issues-next-steps-current-plan) for the prioritized scene/failure cleanup, canonical quest rewards/progression, combat closure, shared economy/content and QA phases. The open feature list above is not an instruction to bypass those prerequisites.
+See [Post-Issues next steps](System%20Design/Next%20Steps%20Implementation%20Plan.md#post-issues-next-steps-current-plan) for the prioritized canonical quest rewards/progression, combat closure, shared economy/content and QA phases. Phase A scene ownership/failure hardening is complete; the open feature list above is not an instruction to bypass the remaining prerequisites.

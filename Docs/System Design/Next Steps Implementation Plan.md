@@ -1,6 +1,6 @@
 # Next Steps Implementation Plan
 
-**Status: commits 14–24 and Issues Implementation Plan phases 1–5 implemented; Phase 6 manual mouse/keyboard checkpoints validated; physical controller acceptance deferred (2026-11-23).** The [First steps implementation plan](First%20Steps%20Implementation%20Plan.md) is fully delivered (commits 1–13, suite 66/66). The completed plan delivered save slots/settings/secrets, Cassidy Hills, the Wyatt Garrett boss, positioning disruption, and the playable tutorial prologue with recruitment and Overworld hand-off. Commit 24 plus the Issues fixes added safe narrative/resume, placeholder prologue music, visible exit markers, Shootout UI feedback and a Journal audio hold. The ordered remaining work is below; older completed phases are retained as history.
+**Status: commits 14–24, Issues Implementation Plan phases 1–5 and post-Issues Phase A implemented; Phase 6 manual mouse/keyboard checkpoints validated; physical controller acceptance deferred (2026-11-25).** The [First steps implementation plan](First%20Steps%20Implementation%20Plan.md) is fully delivered (commits 1–13, suite 66/66). The completed plan delivered save slots/settings/secrets, Cassidy Hills, the Wyatt Garrett boss, positioning disruption, and the playable tutorial prologue with recruitment and Overworld hand-off. Commit 24 plus the Issues fixes added safe narrative/resume, placeholder prologue music, visible exit markers, Shootout UI feedback and a Journal audio hold. Phase A removed the last production `get_tree().current_scene` player lookups, closed the failed-origin-return cleanup gap and proved a real Location ambush round trip. The ordered remaining work is below; older completed phases are retained as history.
 
 **Global rules (unchanged):** disk ownership stays in `Globals/SaveGame.gd`; no transient combat state in saves; no new Zone/Party/boss invented to pad a slice; every commit ships its tests and updates Testing.md, the gap register and the affected design docs; commits stay logically grouped (code → wiring/UI → proof → docs).
 
@@ -8,13 +8,11 @@
 
 Work in this order. Do not expand Zones or invent another quest before the canonical reward/progression contract is in place. Each phase must land with focused tests, `Docs/System Design/Testing.md`, this plan and [Implementation Gaps](Implementation%20Gaps.md) updated.
 
-### Phase A — P0: scene ownership and failure-path hardening
+### ✅ Phase A — P0: scene ownership and failure-path hardening
 
-1. Migrate legacy `get_tree().current_scene` consumers in event/spawn/Location/minigame code to `SceneManager.get_current_scene()` or injected parent references. Preserve direct-scene test entry points through explicit injection; do not make SceneManager itself the implicit player lookup.
-2. Add a real return-load failure case to `Tests/TestEncounterFlow.tscn`: make the origin return scene fail to load and assert the pending request/context is cleared once, no quest/Party result is applied twice, and a later valid Continue/launch still works.
-3. Add the Location-ambush launch test only after that return contract is covered. Keep the current request/result one-shot semantics and exact origin restoration.
+**Implemented (2026-11-25).** `Globals/SceneReferences.gd` resolves the active gameplay scene through SceneManager, resolves the authored Location beneath the generic wrapper, and falls back to the tree's current scene only for direct F6/focused-scene runs. Event, spawn, Location actor/interactable and all Bear Hunt/Gold Rush minigame player lookups now use it; no production code calls `get_tree().current_scene` directly. A failed origin return now clears the acknowledged one-shot Shootout context in `_abortTransition`, so the next launch is accepted. `TestEncounterFlow` adds a real missing-origin path (context/request cleared, a real quest objective applied once with no duplicate signal, later valid launch and return succeed) and a Location-ambush launch that returns to the exact same Location position; it also asserts `SceneReferences` resolves the live wrapped Location player.
 
-**Exit gate:** production player lookup no longer depends on the SceneManager root; return-load failure is non-destructive and retryable; `TestEncounterFlow`, `TestOverworldEvents` and the relevant save/restart suites pass.
+**Exit gate:** ✅ `TestEncounterFlow`, `TestOverworldEvents`, `TestLocationResume`, `TestTownExit` and `TestSaveRestart` pass; return-load failure consumes its context once and retry is non-destructive.
 
 ### Phase B — P1: canonical quest, rewards, and progression
 
