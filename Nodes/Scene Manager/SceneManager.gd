@@ -659,6 +659,10 @@ func _abortTransition(failedSceneKey := "") -> void:
 		if shootoutGlobals != null and shootoutGlobals.has_method("clearPendingRequest"):
 			shootoutGlobals.clearPendingRequest()
 		_shootoutContext = {}
+	# An acknowledged result whose origin return fails must clear its one-shot
+	# context; otherwise a later launch sees a permanently pending encounter.
+	if !_shootoutContext.is_empty() and bool(_shootoutContext.get("handled", false)):
+		_shootoutContext = {}
 	await _fadeIn()
 	transitioning = false
 	_syncInventoryPolicy()

@@ -1,5 +1,7 @@
 extends TextureRect
 
+const SceneReferences = preload("res://Globals/SceneReferences.gd")
+
 @onready var panningObject = preload("res://Minigames/Gold Rush/PanningObject.tscn")
 @onready var collectibleScript = preload("res://Minigames/Gold Rush/Collectible.gd")
 
@@ -160,7 +162,7 @@ func _end_minigame(points: int) -> void:
 	await get_tree().create_timer(2.0).timeout
 
 	# Unpause the player
-	var player_actor = get_tree().current_scene.get_node_or_null("Entities/Actors/PlayerActor")
+	var player_actor := SceneReferences.locationPlayer(self)
 	if player_actor != null:
 		player_actor.paused = false
 

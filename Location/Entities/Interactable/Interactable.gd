@@ -1,5 +1,7 @@
 extends Area2D
 
+const SceneReferences = preload("res://Globals/SceneReferences.gd")
+
 var playerClose = false
 
 
@@ -20,7 +22,9 @@ func _physics_process(_delta):
 		var animNode = get_node_or_null(NodePath(name))
 		if animNode != null and animNode.has_method("launchMinigame"):
 			animNode.launchMinigame()
-		get_tree().current_scene.get_node("Entities/Actors/PlayerActor").paused = true
+		var player := SceneReferences.locationPlayer(self)
+		if player != null:
+			player.paused = true
 		queue_free()
 
 

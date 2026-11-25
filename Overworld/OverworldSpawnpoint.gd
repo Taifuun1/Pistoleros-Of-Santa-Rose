@@ -1,5 +1,7 @@
 extends Node2D
 
+const SceneReferences = preload("res://Globals/SceneReferences.gd")
+
 var actor
 var actorName
 var actorType
@@ -42,7 +44,7 @@ func checkForSpawn():
 ## The "Actors/<type>" container spawned actors parent under. Null (with a
 ## warning) when there is no current scene or no node for this actor type.
 func _actorsRoot():
-	var currentScene = get_tree().current_scene
+	var currentScene := SceneReferences.gameplayScene(get_tree(), null, self)
 	if currentScene == null:
 		push_warning("OverworldSpawnpoint: no current scene to spawn '{actorName}' into".format({ "actorName": actorName }))
 		return null
@@ -57,7 +59,7 @@ func _on_tree_exiting():
 	for actorNameExitingTree in actors:
 		# The actor may already be freed (consumed by an event, or freed by a
 		# sibling spawnpoint exiting first); get_node here crashed on those.
-		var currentScene = get_tree().current_scene
+		var currentScene := SceneReferences.gameplayScene(get_tree(), null, self)
 		if currentScene == null:
 			return
 		var exitingActor = currentScene.get_node_or_null("Actors/{actorType}/{actorName}".format({ "actorType": actorType, "actorName": actorNameExitingTree }))

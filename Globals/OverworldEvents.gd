@@ -1,5 +1,7 @@
 extends Node
 
+const SceneReferences = preload("res://Globals/SceneReferences.gd")
+
 ## Overworld event cadence, canonical Zone pools and choice dispatch (Docs/System
 ## Design/First Steps Implementation Plan.md, commit 2). Events resolve through
 ## the shared Zone catalog; no private biome rectangles exist.
@@ -144,21 +146,14 @@ func _overworldNode() -> Node:
 	var manager := _sceneManagerNode()
 	if manager != null and manager.has_method("get_current_scene") and str(manager.get("currentSceneKey")) == "overworld":
 		return manager.get_current_scene()
-	var current := get_tree().current_scene
+	var current := SceneReferences.gameplayScene(get_tree())
 	if current != null and current.has_node("Actors/PlayerOverworldActor"):
 		return current
 	return null
 
 
 func _sceneManagerNode() -> Node:
-	var root := get_tree().root
-	var manager = root.get_node_or_null("SceneManager")
-	if manager != null:
-		return manager
-	var current := get_tree().current_scene
-	if current != null and current.has_method("get_current_scene"):
-		return current
-	return null
+	return get_tree().root.get_node_or_null("SceneManager")
 
 
 func _locationsState() -> Dictionary:

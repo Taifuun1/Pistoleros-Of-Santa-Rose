@@ -1,4 +1,7 @@
 extends Node2D
+
+const SceneReferences = preload("res://Globals/SceneReferences.gd")
+
 # Base script for Gold Rush interactable world objects.
 # Extends the standard Animations.gd interface so Interactable.gd can call
 # initAnimations() and playAnimation() as normal, while also launching the
@@ -33,9 +36,14 @@ func flipAnimation():
 	$AnimationSprite.set_flip_h(!$AnimationSprite.flip_h)
 
 func launchMinigame():
-	if minigameScene != "":
-		var minigame = load(minigameScene).instantiate()
-		get_tree().current_scene.get_node("Minigame").add_child(minigame)
+	if minigameScene == "":
+		return
+	var root := SceneReferences.locationRoot(self)
+	var host := root.get_node_or_null("Minigame") if root != null else null
+	if host == null:
+		push_warning("GoldRushInteractable: no Minigame host for '%s'." % minigameScene)
+		return
+	host.add_child(load(minigameScene).instantiate())
 
 
 func _on_animation_sprite_frame_changed() -> void:

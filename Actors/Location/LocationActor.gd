@@ -1,5 +1,7 @@
 extends CharacterBody2D
 
+const SceneReferences = preload("res://Globals/SceneReferences.gd")
+
 var speed = 25
 
 
@@ -26,7 +28,9 @@ func _physics_process(delta):
 	move_and_slide()
 
 func calculatePath():
-	$NavigationAgent2D.target_position = get_tree().current_scene.get_node("Entities/Actors/PlayerActor").global_position
+	var player := SceneReferences.locationPlayer(self)
+	if player is Node2D:
+		$NavigationAgent2D.target_position = (player as Node2D).global_position
 	
 	#var direction = Vector2.ZERO
 	#

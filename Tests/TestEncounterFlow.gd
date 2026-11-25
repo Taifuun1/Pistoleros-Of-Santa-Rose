@@ -4,6 +4,7 @@ extends Node
 ## (Docs/System Design/First Steps Implementation Plan.md, commit 2): typed
 ## requests, deterministic pool selection, canonical Zone event dispatch, real
 ## Overworld → canyon Shootout → same-position return, and one-shot cleanup.
+## Phase A adds failed-origin cleanup/retry and a Location-ambush return.
 ## Run as TestEncounterFlow.tscn.
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
@@ -18,6 +19,7 @@ const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const EquipmentDataScript = preload("res://Data/Items/EquipmentData.gd")
 const WeaponDataScript = preload("res://Data/Items/WeaponData.gd")
 const ItemGenerationScript = preload("res://Globals/ItemGeneration.gd")
+const SceneReferencesScript = preload("res://Globals/SceneReferences.gd")
 
 const CANYON_RATS := "res://Data/Shootout/Encounters/CanyonRaiders.gd"
 const CANYON_RAT_NEST := "res://Data/Shootout/Encounters/CanyonRaiderCamp.gd"
@@ -63,6 +65,8 @@ func _run() -> void:
 	await _testCassidyHillsRoute()
 	await _testBossRoute()
 	await _testSceneRouter()
+	await _testFailedReturnQuestResultOnce()
+	await _testLocationAmbushRoute()
 	await _testQuestEncounterProgression()
 
 
@@ -620,6 +624,133 @@ func _testSceneRouter() -> void:
 	await sceneManager._abortTransition("shootout")
 	_check(globals.pendingRequest == null and !sceneManager.hasPendingShootout(), "a failed Shootout load clears request and context")
 
+	# A valid origin key whose scene path cannot load must still consume the
+	# acknowledged result exactly once instead of leaving a pending context.
+	sceneManager._shootoutContext = {
+		"request": request,
+		"origin": { "sceneKey": "pregenerated_location", "location": "Missing Phase A Return" },
+		"handled": false,
+		"scene": null,
+	}
+	sceneManager._on_shootout_ended("", { "outcome": "victory" })
+	_check(sceneManager.transitioning, "a failed origin return starts its transition")
+	_check(await _awaitTransitionEnd(), "the failed origin return finishes without hanging")
+	_check(sceneManager.currentSceneKey == "overworld", "a failed origin return keeps the current scene")
+	_check(!sceneManager.hasPendingShootout(), "a failed origin return clears the one-shot context")
+	_check(Shootout.pendingRequest == null, "a failed origin return leaves no pending request")
+	sceneManager._on_shootout_ended("", { "outcome": "victory" })
+	_check(!sceneManager.hasPendingShootout(), "a duplicate result cannot reopen a consumed return context")
+
+	# The cleared context must not poison the next legitimate encounter.
+	_check(sceneManager.launchShootout(request), "a later valid launch is accepted after a failed return")
+	_check(await _awaitSceneKey("shootout"), "the later valid launch loads its Shootout")
+	var retryShootout = sceneManager.get_current_scene()
+	retryShootout.battleOver = true
+	retryShootout.presentFightResults({
+		"winningSide": Shootout.TEAM_PLAYER,
+		"fled": false,
+		"outcome": "victory",
+		"party": {},
+		"rodeoLoot": {},
+		"loot": { "money": 0, "items": [] },
+	})
+	retryShootout._on_end_screen_continue_pressed()
+	_check(await _awaitSceneKey("overworld"), "the later valid launch returns normally")
+
+
+func _testFailedReturnQuestResultOnce() -> void:
+	print("\n--- Failed origin return applies a quest result once ---")
+	var catalog = load(PRODUCTION_QUEST_CATALOG)
+	_check(catalog != null and Quests.loadCatalog(catalog), "the production quest catalog loads for the failure route")
+	Quests.resetForNewGame()
+	_check(Quests.startQuest(QUEST_ID), "the failure route starts the prologue quest")
+	for objectiveId in ["find_gwyneth", "find_aiyana", "find_manuel"]:
+		_check(Quests.completeCurrentObjective(QUEST_ID, objectiveId), "%s advances before the failure route" % objectiveId)
+
+	var request = RequestScript.make({
+		"encounterPath": LITTLEHILL_APPROACH,
+		"zoneId": "kipley_wilds",
+		"source": "quest",
+		"sourceId": "%s:find_morrison" % QUEST_ID,
+		"progression": { "questId": QUEST_ID, "objectiveId": "find_morrison", "band": "early" },
+		"trailState": Locations.exportState(),
+		"seed": 9753,
+	}, ZoneCatalogScript.new(), Locations)
+	_check(request.isValid(), "the quest failure request validates")
+	sceneManager.change_scene("overworld")
+	_check(await _awaitSceneKey("overworld"), "the Overworld loads for the quest failure route")
+
+	var questSignals: Array[String] = []
+	var recordQuest := func(questId: String) -> void:
+		questSignals.append(questId)
+	Quests.questStateChanged.connect(recordQuest)
+	sceneManager._shootoutContext = {
+		"request": request,
+		"origin": { "sceneKey": "pregenerated_location", "location": "Missing Phase A Quest Return" },
+		"handled": false,
+		"scene": null,
+	}
+	sceneManager._on_shootout_ended("", { "outcome": "victory" })
+	_check(await _awaitTransitionEnd(), "the quest result finishes its failed return")
+	var applied := questSignals.size()
+	_check(applied == 1, "the failed return applies the quest result once")
+	_check(Quests.getCurrentObjectiveId(QUEST_ID) == "regroup_pistoleros_of_santa_rose", "the failed return still commits the acknowledged objective")
+	sceneManager._on_shootout_ended("", { "outcome": "victory" })
+	_check(questSignals.size() == applied, "a duplicate callback cannot apply the quest result twice")
+	Quests.questStateChanged.disconnect(recordQuest)
+
+
+func _testLocationAmbushRoute() -> void:
+	print("\n--- Location ambush launch and same-position return ---")
+	var catalog = ZoneCatalogScript.new()
+	Locations.currentQuest = ""
+	Locations.currentLocation = "Lazysprings"
+	sceneManager.change_scene("pregenerated_location", { "location": "Lazysprings" })
+	_check(await _awaitSceneKey("pregenerated_location"), "Lazysprings loads for the Location ambush")
+	await get_tree().process_frame
+	var location = sceneManager.get_current_scene()
+	var player = location.get_node_or_null("Entities/Actors/PlayerActor")
+	_check(player != null, "the Location actor exists before the ambush")
+	if player == null:
+		return
+	var authoredLocation = SceneReferencesScript.locationRoot(location)
+	_check(authoredLocation != null and (authoredLocation == location or location.is_ancestor_of(authoredLocation)), "SceneReferences resolves the authored Location root")
+	_check(SceneReferencesScript.locationPlayer(location) == player, "SceneReferences resolves the Location player through SceneManager")
+	var originPosition: Vector2 = Vector2(123.5, 456.25)
+	player.global_position = originPosition
+	await get_tree().physics_frame
+
+	var request = RequestScript.make({
+		"encounterPath": CANYON_RATS,
+		"zoneId": "wild_west",
+		"source": "location_ambush",
+		"sourceId": "location_ambush_phase_a",
+		"progression": { "band": "early" },
+		"trailState": Locations.exportState(),
+		"seed": 8642,
+	}, catalog, Locations)
+	_check(request.isValid(), "the Location ambush request validates")
+	_check(sceneManager.launchShootout(request), "the router accepts the Location ambush")
+	_check(await _awaitSceneKey("shootout"), "the Location ambush loads the Shootout")
+	var shootout = sceneManager.get_current_scene()
+	_check(shootout.encounterSource == "location_ambush", "the Shootout keeps the Location ambush source")
+	shootout.battleOver = true
+	shootout.presentFightResults({
+		"winningSide": Shootout.TEAM_PLAYER,
+		"fled": false,
+		"outcome": "victory",
+		"party": {},
+		"rodeoLoot": {},
+		"loot": { "money": 0, "items": [] },
+	})
+	shootout._on_end_screen_continue_pressed()
+	_check(await _awaitSceneKey("pregenerated_location"), "the Location ambush returns to its origin Location")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var returned = sceneManager.get_current_scene().get_node_or_null("Entities/Actors/PlayerActor")
+	_check(returned != null and returned.global_position.distance_to(originPosition) < 0.01, "the Location ambush returns to the exact origin position")
+	_check(!sceneManager.hasPendingShootout(), "the Location ambush return context is consumed once")
+
 
 func _testQuestEncounterProgression() -> void:
 	print("\n--- Quest encounter launch and objective progression ---")
@@ -703,6 +834,14 @@ func _seededRng(value: int) -> RandomNumberGenerator:
 func _awaitSceneKey(sceneKey: String, maxFrames := 900) -> bool:
 	for _index in maxFrames:
 		if sceneManager.currentSceneKey == sceneKey && !sceneManager.transitioning:
+			return true
+		await get_tree().process_frame
+	return false
+
+
+func _awaitTransitionEnd(maxFrames := 900) -> bool:
+	for _index in maxFrames:
+		if !sceneManager.transitioning:
 			return true
 		await get_tree().process_frame
 	return false

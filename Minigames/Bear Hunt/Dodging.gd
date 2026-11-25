@@ -1,5 +1,7 @@
 extends TextureRect
 
+const SceneReferences = preload("res://Globals/SceneReferences.gd")
+
 @onready var player: Area2D
 var projectiles = []
 var collectibles = []
@@ -374,7 +376,7 @@ func _end_minigame(points: int):
 
 	await get_tree().create_timer(2.0).timeout
 
-	var player_actor = get_tree().current_scene.get_node_or_null("Entities/Actors/PlayerActor")
+	var player_actor := SceneReferences.locationPlayer(self)
 	if player_actor != null:
 		player_actor.paused = false
 

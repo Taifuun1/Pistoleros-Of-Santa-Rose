@@ -1,5 +1,7 @@
 extends TextureRect
 
+const SceneReferences = preload("res://Globals/SceneReferences.gd")
+
 @onready var miningObject = preload("res://Minigames/Gold Rush/MiningObject.tscn")
 
 var objectSize: float = 48.0
@@ -91,7 +93,7 @@ func _end_minigame(points: int) -> void:
 
 	await get_tree().create_timer(5.0).timeout
 
-	var player_actor = get_tree().current_scene.get_node_or_null("Entities/Actors/PlayerActor")
+	var player_actor := SceneReferences.locationPlayer(self)
 	if player_actor != null:
 		player_actor.paused = false
 

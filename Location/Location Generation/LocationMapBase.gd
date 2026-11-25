@@ -51,8 +51,6 @@ func changeChunk(direction = movedDirection, directionRelative = Vector2i(0, 0))
 		generatedChunks[currentChunk].interactables = getInteractablePositions(generatedChunks[currentChunk].interactables, tileTypes.ground)
 	addInteractables(generatedChunks[currentChunk].interactables, tileTypes.ground)
 	
-	# get_tree().current_scene.get_node("AI/NavigationRegion2D").bake_navigation_polygon()
-	
 	$AI/Pathfinding.initPathfindingAstarNode(generatedChunks[currentChunk].tiles)
 	
 	var newDirection = "left"

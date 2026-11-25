@@ -1,5 +1,7 @@
 extends AStar
 
+const SceneReferences = preload("res://Globals/SceneReferences.gd")
+
 var speed = 75
 
 var aIType = "passive"
@@ -9,11 +11,7 @@ var currentMovementTarget = null
 
 
 func _location_scene() -> Node:
-	var scene := get_tree().current_scene
-	# Location scenes can be embedded by tests or transition wrappers.
-	if scene != null and not scene.has_node("Entities/Actors/LocationActor") and get_parent() != null:
-		return get_parent().get_parent()
-	return scene
+	return SceneReferences.locationRoot(self)
 
 
 func init(newAIType):
@@ -31,13 +29,6 @@ func _physics_process(delta):
 		
 		scene.get_node("Entities/Actors/LocationActor").global_position = localActorPosition.move_toward(currentMovementTarget, delta * speed)
 		
-		#get_tree().current_scene.get_node("Entities/Actors/NpcActor").velocity = direction * speed
-		#
-		#get_tree().current_scene.get_node("Entities/Actors/NpcActor").move_and_slide()
-		
-		#print(currentMovementTarget)
-		#print(movementPath)
-		#print(direction)
 		if scene.get_node("Entities/Actors/LocationActor").position.distance_to(currentMovementTarget) < 1:
 			currentMovementTarget = null
 		
