@@ -196,7 +196,7 @@ The post-playtest story-gate fix is covered by `Tests/TestQuestTriggers` (scene-
 
 **Phase 4 Shootout UI coverage:** `Tests/TestShootoutUI` covers the right-anchored utility icons, turn-order tooltip names/signals, explicit Reload markers and the existing layout invariants; `Tests/TestShootoutFocus` proves the focused acting/target actors rise above bystanders and restore their z-order; `Tests/TestMultiTargetFlow` proves target markers clear with the armed act, field-click repositioning, and the automatic current-Chamber line refresh after a shot; `Tests/TestInventoryTab`/`Tests/TestCharacterTab` prove the 24×24 compact party selector buttons. `Tests/TestShootoutTurnTiming` and `Tests/TestEncounterFlow` pass on the real Shootout path.
 
-**Phase 5 Journal music coverage:** `TestMusicPlayer` holds a paused tree past the tail deadline, verifies no track change, and checks active-stream pause/resume; `TestJournal` verifies the Journal calls its music provider on open/close.
+**Phase 5 Journal music coverage:** `TestMusicPlayer` holds a paused tree past the tail deadline, verifies no track change, and checks active-stream pause/resume; `TestJournal` opens the real Journal against a short live MusicPlayer track, verifies no tail advance while paused, checks stream pause/resume, and verifies the Journal calls its music provider on open/close.
 
 ### Lower priority / consciously untested
 - **Visual/shader systems** — `Shaders/Blur`, `PlayerRevealController`/`RevealableObject`, outline shaders: headless asserts are mostly meaningless here; keep them manual/QA.

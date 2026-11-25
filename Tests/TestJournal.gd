@@ -98,6 +98,7 @@ func _ready() -> void:
 	await testInventoryNoSideEffects()
 	await testCharacterControllerFocusHandoff()
 	await testCharacterProductionRefresh()
+	await testJournalMusicHold()
 	await testSceneTreeSetup()
 	await testSettingsReturnToMenu()
 
@@ -697,6 +698,46 @@ func _restorePartyState(party, partyBefore: Dictionary, inventoryBefore: Array, 
 	party.money = moneyBefore
 	party._nextInstanceNumber = nextIdBefore
 	party.partyChanged.emit("")
+
+
+## Real autoload MusicPlayer integration: the Journal opens with the game
+## paused, a short track's tail deadline passes without a track change, and
+## closing resumes the same playback.
+func testJournalMusicHold() -> void:
+	print("\n--- Journal audio hold ---")
+	var music = get_node_or_null("/root/MusicPlayer")
+	if music == null:
+		check(false, "the music autoload is available for the Journal audio test")
+		return
+	installFakeTabs()
+	var trackId = "__journal_hold_test"
+	var originalTail = music.tailFade
+	music.tailFade = 0.05
+	var wav = AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = 8000
+	wav.stereo = false
+	var bytes = PackedByteArray()
+	bytes.resize(int(0.5 * wav.mix_rate) * 2)
+	wav.data = bytes
+	music.tracks[trackId] = wav
+	music.play_music(trackId, 0.0)
+	var generation = music.generation
+	var changes = [0]
+	var handler = func(_id): changes[0] += 1
+	music.track_changed.connect(handler)
+	journal.open()
+	check(get_tree().paused, "the Journal pauses the game for the audio hold")
+	await get_tree().create_timer(0.8).timeout
+	check(music.currentTrackId == trackId and music.generation == generation and changes[0] == 0, "the Journal hold prevents the short track's tail from advancing the playlist")
+	check(music.players[music.activePlayerIndex].stream_paused, "the Journal hold pauses the active audio stream")
+	journal.close()
+	check(!music.players[music.activePlayerIndex].stream_paused, "closing the Journal resumes the active audio stream")
+	check(!get_tree().paused, "closing the Journal releases the audio pause")
+	music.track_changed.disconnect(handler)
+	music.stop_music(0.0)
+	music.tracks.erase(trackId)
+	music.tailFade = originalTail
 
 
 func testSceneTreeSetup() -> void:

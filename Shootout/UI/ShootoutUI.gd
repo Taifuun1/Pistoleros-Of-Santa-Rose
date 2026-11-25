@@ -324,7 +324,7 @@ func hideActsPanel() -> void:
 ## Utility acts with no data entry render as the last icons of the Acts row:
 ## the Move icon toggles the reposition direction picker, Flee ends the fight.
 const UTILITY_ACTS = [
-	{ "name": "Move", "icon": preload("res://Assets/Icons/BootsIcon.png"), "tooltip": "Move forward or backward" },
+	{ "name": "Move", "icon": preload("res://Assets/Icons/BootsIcon.png"), "tooltip": "Choose a destination by clicking an actor" },
 	{ "name": "Flee", "icon": preload("res://Assets/Icons/HighTailinIcon.png"), "tooltip": "Flee the fight" },
 ]
 
@@ -352,57 +352,33 @@ func _renderUtilityActs() -> void:
 func _on_move_act_clicked() -> void:
 	if actOpen == "reposition":
 		actOpen = null
-		_setRepositionPickerVisible(false)
 		setActSelected("")
 		repositionPicker.emit(false)
 		return
 	actOpen = "reposition"
-	_setRepositionPickerVisible(true)
 	setActSelected("Move")
 	repositionPicker.emit(true)
+
+## Kept as a compatibility seam for callers that still project direction
+## usability; the field markers and actor-click picker no longer render
+## Forward/Backward UI buttons.
+func setDirectionsUsable(_usability: Dictionary) -> void:
+	pass
 
 ## The field actor click path uses this instead of poking actOpen directly.
 func isRepositionPickerOpen() -> bool:
 	return actOpen == "reposition"
 
-## The direction picker renders into the Moves group; clicking a direction
-## emits reposition (the reposition handler clears the whole acts row).
-func _setRepositionPickerVisible(pickerVisible: bool) -> void:
-	var movesGroup = get_node(ACTS_PATH).get_node_or_null("Moves")
-	if movesGroup == null:
-		return
-	if !pickerVisible:
-		for directionAct in movesGroup.get_children():
-			if directionAct.actName in ["Forward", "Backward"]:
-				directionAct.queue_free()
-				movesGroup.remove_child(directionAct)
-		return
-	for direction in ["Forward", "Backward"]:
-		var directionAct = load("res://Shootout/UI/ShootoutAct.tscn").instantiate()
-		directionAct.init(direction, Shootout.ACT_TYPE_REPOSITION, true)
-		attachTooltip(directionAct, direction, actTooltip(direction, Shootout.ACT_TYPE_REPOSITION, {}))
-		directionAct.actClicked.connect(_on_direction_act_clicked.bind(direction))
-		movesGroup.add_child(directionAct)
-
-func _on_direction_act_clicked(direction: String) -> void:
-	reposition.emit(direction.to_lower())
+## Deprecated direction-picker renderer: moving is now committed by clicking a
+## field actor, so no Forward/Backward buttons are added to the Moves group.
+func _setRepositionPickerVisible(_pickerVisible: bool) -> void:
+	pass
 
 ## Flee is greyed out while the fight kind does not allow it yet.
 func setFleeEnabled(enabled: bool) -> void:
 	var fleeIcon = get_node(ACTS_PATH).get_node_or_null("Flee")
 	if fleeIcon != null:
 		fleeIcon.setEnabled(enabled)
-
-## Marks the picker's directions usable/blocked (Shootout calls this when the
-## picker opens; blocked directions are greyed out instead of silently
-## doing nothing on click).
-func setDirectionsUsable(usability: Dictionary) -> void:
-	var movesGroup = get_node(ACTS_PATH).get_node_or_null("Moves")
-	if movesGroup == null:
-		return
-	for directionAct in movesGroup.get_children():
-		if directionAct.actName in usability:
-			directionAct.setEnabled(usability[directionAct.actName])
 
 ## Cylinder display in the pre-existing MagazineContainer/Magazine row of a
 ## stats panel: one Chamber icon per slot (Docs/System Design/Shootout/Shootout

@@ -11,7 +11,7 @@ Markdown file for listing issues that pop up.
 
 - Fixed — Music played while the Journal was open
     - `MusicPlayer` now has a Journal hold: opening the Journal pauses active playback and stops the tail-before-end timer, so a delayed playlist advance cannot start a song while the Journal is open; closing resumes the same playback position
-    - `Journal` calls the hold on open/close; `TestJournal` covers the wiring and `TestMusicPlayer` holds a paused tree for longer than the tail timer without a track change (`7961c38`)
+    - `Journal` calls the hold on open/close; `TestJournal` now opens the real Journal against a short live MusicPlayer track and verifies the tail cannot advance while paused, plus the open/close provider calls (`7961c38`, integration `TestJournal`)
 
 - Fixed — Opening New Game kept the main-menu music and prologue had no location ambience
     - All five Pistoleros Regroup cutscenes use the shared placeholder `Thematic/Adventure/Adventure1`; starting New Game crossfades/fades the menu track out into that cutscene track
@@ -26,7 +26,7 @@ Markdown file for listing issues that pop up.
     - Move/Flee now sit at the right edge behind a spacer, and the Attack/Item act icons including their static `Moves.png`/`BeltIcon.png` headers are cleared whenever an enemy turn starts or the battle ends (`75fc475`, header fix `8a08b7d`)
     - Journal/Character party selector buttons are 24×24 with compact themed margins, so the portrait no longer sits in a taller button (`28dea07`)
     - Turn-order portraits resolve the real actor name in the tooltip and forward hover to the field actor's outline/stat panel (`e3eeab5`)
-    - Clicking a field actor while the Move picker is open repositions to that actor's column; target feedback uses a distinct `Highlight` marker drawn behind the fighter plus the warm tint, separate from hover and the armed-act icon tint (`c900c70`, depth fix `8a08b7d`)
+    - Clicking a field actor while the Move picker is open repositions to that actor's column; the Move utility no longer renders Forward/Backward buttons. Target feedback uses a distinct `Highlight` marker drawn behind the fighter plus the warm tint, separate from hover and the armed-act icon tint (`c900c70`, depth fix `8a08b7d`; field-only picker)
     - Focus zooms raise the acting/target fighters above bystanders and restore their z-order; the Cylinder line refreshes after each shot and Reload/Jammed use explicit overlaid marks (`1ea4cc9`); the line now uses a cropped visible overlay because `CylinderLine.png`'s opaque row sits outside the 6px control (`8a08b7d`)
     - Focused suites: `TestShootoutUI`, `TestShootoutFocus`, `TestMultiTargetFlow`, `TestShootoutTurnTiming`, `TestEncounterFlow`, `TestInventoryTab` and `TestCharacterTab`
 
