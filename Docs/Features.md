@@ -25,19 +25,6 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
 - Add first-time Town onboarding for shops, Trail departure, supplies and inventory management
 - Add a camping tutorial once supplies and camping are implemented
 
-### Generated Location polish
-- Larger chunk areas
-- Fix apple pie pathfinding test not supposed to be there
-- Placement bug where chunk is changed and the player is instantly thrown to the next chunk
-- Clamp the camera to chunk borders
-- Change leaving the Location to an interactable
-- Add herb-picking minigames
-- Add flavour and variety to chunks
-    - Use bushes or empty tiles instead of only trees
-    - Add more flowers
-    - Record chunk vegetation in memory
-- Make tight paths more visible, wider and generally more passable
-
 ## Implemented or documented in detail
 
 - Dynamic Overworld spawn parties: [Overworld Spawns](System%20Design/Overworld%20Spawns.md)
@@ -45,6 +32,7 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
 - Location vendors: [Location Vendors](System%20Design/Location%20Vendors.md), [Location Vendors Implementation](System%20Design/Location%20Vendors%20Implementation.md)
 - On the Trail and attrition gates: [First Steps Implementation Plan](System%20Design/First%20Steps%20Implementation%20Plan.md), [System Coherence](System%20Design/System%20Coherence.md)
 - WFC generation architecture: [WFC Improvement Plan](System%20Design/WFC%20Improvement%20Plan.md), [WFC Review](System%20Design/WFC%20Review.md)
+- Generated Location polish: [Generated Location Polish](System%20Design/Generated%20Location%20Polish.md)
 
 ## Next ordered work
 

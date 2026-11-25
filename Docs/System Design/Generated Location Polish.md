@@ -1,0 +1,783 @@
+# Generated Location polish — high- and code-level design
+
+**Status: proposal for review (2026-11-25). No implementation in this document is complete merely by being described here.**
+
+This document turns the Generated Location polish backlog into an implementation contract for WFC-generated Locations. It covers larger chunks, generation and revisit state, transition and camera fixes, an explicit Overworld exit, explored-chunk mapping, vegetation, passability and herb-picking minigames.
+
+Related documents: [Bank Robbery Implementation Plan](Bank%20Robbery%20Implementation%20Plan.md), [Next Steps Implementation Plan](Next%20Steps%20Implementation%20Plan.md), [WFC Improvement Plan](WFC%20Improvement%20Plan.md), [WFC Review](WFC%20Review.md), [PlayerReveal](PlayerReveal.md) and [Testing](Testing.md).
+
+## 1. Goals
+
+1. Make generated chunks larger without multiplying startup work or reintroducing frame stalls.
+2. Remove debug actors and fix repeated chunk-transition placement.
+3. Keep the camera inside the active chunk.
+4. Replace automatic Location-to-Overworld transitions with an explicit interaction.
+5. Remember generated content and explored chunks across revisits and saves without serializing entire tile grids.
+6. Add an abstract, decorative overview map of explored chunks.
+7. Increase vegetation variety while keeping appearances deterministic.
+8. Make paths readable, wider and reliably passable.
+9. Add a reusable herb-picking minigame whose results integrate with Bank Robbery and, later, the shared resource economy.
+
+## 2. Non-goals and ordering
+
+- This is not another WFC solver rewrite. The conventional model/builder/solver and worker-pool solve already exist.
+- Neighboring chunks do not need pixel-perfect matching border openings in this iteration; crossing remains a discrete transition.
+- The overview is not a detailed terrain minimap, fast-travel screen or general Overworld fog-of-war system.
+- Dynamic animals, Town NPC flavor and migration of every Bear Hunt/Gold Rush reward are separate work.
+- Active minigames are not resumable saves.
+- This document does not bypass the canonical Phase B–E order. The Bank Robbery herb slice belongs to Phase B; ordinary resource ownership belongs to Phase D; broad visual/content polish belongs to Phase E.
+
+## 3. Current-state findings that shape the design
+
+| Area | Current implementation | Required consequence |
+|---|---|---|
+| Chunk dimensions | `WaveFunctionCollapse.gridSize` and `HelperVariables.locationChunkSize` both say `24×48`; `ChunkProcessor` also hardcodes `23`, `46`, `47`, `24` and `48` | Use one per-Location dimension source and shared geometry helpers |
+| Determinism | WFC is seeded, but layout, post-processing, interactables and vegetation still use global `randomize()`/`randi()` | Seed the complete session, not only the solver |
+| Scheduling | All 75 Clearwater Grove chunks are eventually generated | Generate the current chunk and nearby chunks on demand |
+| Post-processing | Scene-node processing follows the worker solve | Move pure generation work into the worker task |
+| Chunk transitions | The player is placed directly on the destination border while new exit areas are active | Use inward validated arrival and a transition lock |
+| Camera | `PlayerLocationActor.tscn` has a zoom-2 `Camera2D` but no limits | Recalculate limits after every chunk display |
+| Overworld exit | The origin-chunk top border automatically loads the Overworld at hardcoded chunk `#8#18`, tile `(26,62)` | Use an interactable and existing Overworld return state |
+| Apple pie actor | Debug `LocationActor` instances with `ApplePie.png` are present in generated production scenes | Remove the instances and unused navigation/render glue |
+| Vegetation | `DynamicSprite.init()` picks a random sprite whenever a chunk is displayed | Record sprite identity in chunk state |
+| Interactables | They are freed on use, but source data can respawn them on revisit | Assign stable ids and commit depletion |
+| Paths | Border connections carve one-cell paths; weighted A* makes trees and grass equally cheap | Prefer existing ground and apply an explicit clearance pass |
+| Minigames | Existing overlays are 240×240 and write directly to `Locations.minigamePoints` | Herb picking emits a result; an external owner commits it |
+
+`SceneManager` adds a scene before calling `initScene(context)`. Generated-location startup must therefore defer generation until after context application. A generated Location is checkpoint-ready only after its chunk, player and camera are initialized.
+
+## 4. Target architecture
+
+```text
+Location data
+  ├─ chunkSize, layout rules, archetypes, vegetation, herbs
+  └─ session seed
+          |
+          v
+GeneratedLocationSession
+  ├─ logical layout and connections
+  ├─ current/discovered chunks
+  ├─ harvested interactable ids
+  └─ runtime chunk-state cache
+          |
+          v
+Demand-based chunk scheduler
+  └─ current chunk + immediate neighbors
+          |
+          v
+Worker task: WFC solve + pure-data post-processing
+  ├─ seeded noise and archetype selection
+  ├─ border selection and route carving
+  ├─ path-clearance validation
+  ├─ vegetation records
+  └─ interactable records
+          |
+          v
+Main-thread chunk renderer
+  ├─ terrain, vegetation, interactables, exit
+  ├─ safe player placement
+  ├─ camera limits
+  └─ discovery notification
+          |
+          ├────────> Location overview map
+          └────────> Herb interactable -> minigame -> reward owner
+```
+
+The **logical chunk graph** determines physical connectivity. The **overview projection** only draws that graph with visual offsets. Free-flow map presentation must never change which chunks connect.
+
+## 5. Generated Location sessions and persistence
+
+### 5.1 Session and chunk contracts
+
+Add a pure-data `RefCounted` class:
+
+```gdscript
+class_name GeneratedLocationSession
+extends RefCounted
+
+var formatVersion: int
+var locationId: String
+var instanceId: String
+var sessionSeed: int
+var chunkSize: Vector2i
+var layoutChunks: Array[Vector2i]
+var currentChunk: Vector2i
+var discoveredChunks: Dictionary        # Vector2i -> true, runtime
+var harvestedInteractableIds: Dictionary # String -> true, runtime
+var chunks: Dictionary                  # Vector2i -> chunk state, runtime cache
+```
+
+A runtime chunk record becomes:
+
+```gdscript
+{
+    "tiles": Dictionary, # Vector2i -> semantic tile id
+    "openBorders": Dictionary,
+    "generationType": String,
+    "vegetation": [
+        {
+            "id": String,
+            "tile": Vector2i,
+            "kind": String, # tree | bush | flower
+            "sprite": String,
+            "blocking": bool,
+        }
+    ],
+    "interactables": {
+        "stable-source-id": {
+            "tile": Vector2i,
+            "type": String,
+            "definitionId": String,
+            "harvested": bool,
+        }
+    },
+}
+```
+
+`GeneratedLocationSession` owns deterministic reconstruction and runtime caches. It does not render nodes, write saves directly or grant rewards.
+
+### 5.2 Ownership
+
+- Add `Globals/GeneratedLocations.gd` for ordinary static generated Locations.
+- Static sessions use stable ids derived from the canonical Location id.
+- Bank Robbery expedition sessions remain owned by the future expedition service. That service supplies them to the Location scene and serializes them with expedition state.
+- Never save the same expedition session through both the static generated-Location owner and the expedition owner.
+- `Locations.currentLocation` remains compatible with existing String-based WFC scene resolution; generated session identity is additive context, not a replacement Location value type.
+
+### 5.3 Saved and derived state
+
+Save only:
+
+- Session/instance id and Location id.
+- Session seed and chunk dimensions.
+- Generated logical layout, or a layout version from which it can be rebuilt.
+- Current and discovered chunks.
+- Harvested interactable ids.
+- Resume position and resume chunk.
+
+Do **not** save full WFC tile dictionaries, scene nodes, textures, RNG objects, resources, border sensors, cached vegetation or active minigame state.
+
+Vegetation and interactables must be regenerated identically from:
+
+```text
+sessionSeed + instanceId + chunkPosition + generationVersion
+```
+
+Use a separate local `RandomNumberGenerator` for layout, post-processing, vegetation and interactables. Remove global `randomize()`, `randi()` and `randf()` from these paths. Sort candidate tiles before seeded selection so dictionary iteration order cannot alter results.
+
+### 5.4 Resume integration
+
+Extend the `wfc_location` resume context with:
+
+```gdscript
+{
+    "generatedSessionId": String,
+    "currentChunk": Vector2i,
+    "playerPosition": Vector2,
+}
+```
+
+`LocationMap.initScene()` stores the context, and generation starts through `call_deferred()` so it cannot read stale Location state during `_ready()`.
+
+A chunk is checkpoint-ready only after:
+
+1. Its terrain and entities are displayed.
+2. The player has been placed safely.
+3. Camera limits are installed.
+4. Discovery state is updated.
+
+`SceneManager` must not capture a generated Location while it is still waiting for its first chunk.
+
+## 6. Larger chunks and generation budgeting
+
+### 6.1 Initial dimensions
+
+Use **32×64 tiles** for the first larger-chunk pass:
+
+- 2,048 cells per chunk.
+- Approximately **1.78×** the current 1,152-cell area.
+- Large enough to be noticeable without jumping directly to four times the solver and rendering workload.
+
+Keep Clearwater Grove's existing 75-chunk logical layout initially. This isolates size/performance changes from a separate map-size redesign. New Bank Robbery herb Locations should use much smaller authored layouts.
+
+### 6.2 Single dimension source
+
+Add to each `Data/Location Generation/*.gd` definition:
+
+```gdscript
+var generationVariables = {
+    "chunkSize": Vector2i(32, 64),
+    "entryChunk": Vector2i.ZERO,
+    "entryBorder": "top",
+    # Existing tileset/vegetation data.
+}
+```
+
+Remove the duplicated runtime dimension sources `WaveFunctionCollapse.gridSize` and `HelperVariables.locationChunkSize`. Pass `chunkSize` explicitly to the solver, generation/post-processing, gameplay A* construction, bounds checks, border transforms, camera bounds and tests.
+
+Derive border coordinates instead of hardcoding them:
+
+```text
+right edge       = chunkSize.x - 1
+bottom two rows  = chunkSize.y - 2 and chunkSize.y - 1
+bottom halfway   = chunkSize.y - 2 or chunkSize.y - 1, following existing parity rules
+entry x          = chunkSize.x / 2
+```
+
+### 6.3 Demand-based scheduling
+
+Replace “eventually generate every layout chunk” with:
+
+1. Generate the entry/resume chunk first.
+2. Once displayed, queue its existing logical neighbors.
+3. On entering a chunk, prioritize it if not ready, then queue its neighbors.
+4. Do not generate distant, undiscovered chunks merely because a generator is idle.
+
+Keep `CONCURRENT_CHUNK_GENERATORS = 1` until profiling supports increasing it.
+
+### 6.4 Worker-side post-processing
+
+Extract pure generation work from `ChunkProcessor.gd` into a `RefCounted` post-processor. The worker task should produce the complete chunk-state record; the main thread should only instantiate and render it.
+
+Worker inputs must be immutable or task-local:
+
+- WFC model.
+- Logical neighbor set.
+- Chunk dimensions.
+- Primitive command/definition data.
+- A task-local RNG.
+- A duplicated `FastNoiseLite` resource with a task-local seed.
+
+Do not mutate shared noise resources or read scene nodes from worker code.
+
+## 7. Chunk-transition and camera fixes
+
+### 7.1 Transition state machine
+
+Replace direct `Area2D.body_entered → changeChunk()` behavior with:
+
+```text
+ACTIVE
+  -> REQUESTED(direction, destination)
+  -> WAITING_FOR_GENERATION
+  -> COMMITTING
+  -> ACTIVE
+```
+
+Only one request may exist. While waiting or committing:
+
+- Pause player movement.
+- Ignore further border signals.
+- Do not create another transition request.
+- Keep the current chunk visible until the destination is ready.
+
+### 7.2 Safe arrival
+
+Separate initial display from border-crossing display:
+
+```gdscript
+func showInitialChunk() -> void
+func showArrivalChunk(direction: Vector2i) -> void
+```
+
+For a crossing:
+
+1. Determine the arrival border from the opposite side of the crossing.
+2. Read that border's halfway tile.
+3. Move inward by two tiles.
+4. Validate that the tile is walkable and within the playable grid.
+5. If invalid, find the nearest valid tile through a deterministic bounded search.
+6. Place the player before enabling destination border sensors.
+7. Keep the transition lock until the player is inside the grid and outside all border sensors.
+8. Unpause only after sensor state has settled on a physics frame.
+
+Use thin outward-crossing sensors rather than broad areas around the arrival tile. A timeout must never be the mechanism that makes placement correct.
+
+### 7.3 Camera limits
+
+After each chunk display:
+
+1. Calculate the playable tile footprint using the actual `TileMap.map_to_local()` transform.
+2. Include all corners and staggered-row parity, not just `(0,0)` and `(width-1,height-1)`.
+3. Expand by the half-tile footprint.
+4. Convert the resulting world-space bounds to integer camera limits.
+5. Apply them to `$Entities/Actors/PlayerActor/Camera2D`.
+6. Reset camera smoothing when changing chunks so it cannot drag from the previous chunk's bounds.
+
+The limits use playable tile geometry, not the tops of tall tree sprites. Trees may visually overlap the edge without expanding the camera into empty space.
+
+## 8. Explicit Overworld exit and apple-pie cleanup
+
+### 8.1 Generated Location exit
+
+Add `GeneratedLocationExit`, extending `LocationInteractable`, with:
+
+- Prompt: **Leave Location**.
+- A floating arrow using the existing interaction presentation.
+- Placement just inside the entry chunk's entry border.
+- No automatic `body_entered` scene change.
+- No hardcoded Overworld coordinates.
+
+On activation:
+
+```gdscript
+Locations.enterOverworld()
+HelperFunctions.changeScene("overworld")
+```
+
+The existing Overworld autoload already records the exact entry position and reseeds `spawnChunk`/`spawnTile`; that remains the return source of truth.
+
+The entry border must not also receive an automatic chunk-crossing sensor. Other origin-chunk borders continue to lead to logical neighbor chunks.
+
+Tests must prove that returning does not immediately re-enter the Location.
+
+### 8.2 Remove debug pathfinding content
+
+From Clearwater Grove, Donnafolk Cave and West Field Mines:
+
+- Remove the `LocationActor` instance and its unused ext-resources.
+- Remove the production apple-pie `AnimatedSprite2D`/navigation setup.
+- Remove render-time `AI/Pathfinding` initialization if no production consumer remains.
+- Remove the `LocationActor` special case from `LocationMapBase.resetChunk()`.
+
+Keep the standalone A* test sandbox. `Actors/Location/LocationActor.*` can remain for future actor work unless a final reference audit shows it is entirely obsolete.
+
+Add `LocationInteractionDirector`, a minigame `CanvasLayer` and the overview-map layer to each generated Location scene.
+
+## 9. Vegetation variety and memory
+
+### 9.1 Data-driven archetypes
+
+Extend each generation archetype with vegetation rules rather than encoding “all type-2 tiles become one of four trees” in `LocationMapBase`.
+
+Example for Clearwater Grove:
+
+```gdscript
+"vegetation": {
+    "treeChance": 55,
+    "bushChance": 20,
+    "clearingChance": 25,
+    "flowerChance": 8,
+    "treeSprites": ["Birch1", "Birch2", "Birch3", "Birch4"],
+    "bushSprites": ["Bush1", "Bush2", "Bush3", "Bush4"],
+    "flowerSprites": [
+        "FlowerSmallBlue", "FlowerSmallPink",
+        "FlowerSmallYellow", "FlowerSmallViolet"
+    ],
+}
+```
+
+Initial behavior:
+
+- **Trees:** blocking, revealable, existing tall-sprite treatment.
+- **Bushes:** small bushes decorative; selected large bushes may block only outside required corridors.
+- **Clearings:** semantic tree tile becomes ground; no outdoor object is instantiated.
+- **Flowers:** non-blocking decorative sprites on eligible ground tiles.
+- Forest, sparse forest and lake archetypes use different weights rather than duplicating the same table.
+
+Caves and mines retain their own mushroom/rock identities instead of inheriting grassland vegetation.
+
+### 9.2 Recording and rendering
+
+Generate vegetation records once during post-processing. A renderer consumes `kind`, `sprite`, `tile` and `blocking`; it never calls random functions.
+
+This replaces random selection inside `DynamicSprite.init()` for generated vegetation. Existing uses of `DynamicSprite` outside this pipeline need not change.
+
+Apply the existing reveal group/material setup to blocking trees, large bushes and herb interactables. Small ground flowers do not need reveal materials.
+
+### 9.3 Interactable placement and depletion
+
+- Assign each interactable a stable id based on session, chunk and tile.
+- Sample eligible tiles without replacement.
+- Exclude border arrivals, required path tiles, blocking vegetation and other interactables.
+- Store selected positions in chunk state.
+- Do not free the world interactable merely because its minigame opened.
+- Remove/deplete it only after the reward owner accepts the result.
+- Cancelling or failing to launch leaves it available.
+- Revisiting a chunk filters out harvested ids.
+
+## 10. Passable and readable paths
+
+### 10.1 Decision
+
+Use **post-WFC route and clearance processing**, not another WFC constraint pass. Noise weights may tune archetype density later, but noise alone cannot guarantee connectivity or actor clearance.
+
+### 10.2 Shared geometry
+
+Add a pure `ChunkGeometry` helper for:
+
+- Grid bounds.
+- Staggered/isometric gameplay neighbors.
+- Border coordinates.
+- Walkability semantics.
+- Deterministic nearest-walkable-tile search.
+
+Use it from post-processing and tests. Keep WFC's four-direction pattern propagation separate from gameplay's isometric adjacency.
+
+Initial semantic rules:
+
+```text
+Ground (1): walkable
+Water (0): normally blocked, expensive to carve through
+Trees (2): normally blocked, moderately expensive to clear
+Walls (3): blocked and not carvable by the ordinary route pass
+```
+
+### 10.3 Route selection and clearance
+
+Change weighted A* costs approximately to:
+
+```text
+Existing ground: 1
+Trees/bushes:    4
+Water:           8
+Walls:           excluded
+```
+
+This prefers existing clearings without preventing necessary connections.
+
+After choosing each required route:
+
+1. Carve its centerline to ground.
+2. Apply a small clearance brush so each route tile has sufficient walkable neighbors for a two-cell-thick throat.
+3. Favor the lateral side with fewer additional tiles to clear.
+4. Preserve the selected border openings and arrival tiles.
+5. Do not widen every open area or clear the whole forest.
+
+After all routes and vegetation are placed, validate:
+
+- Every open border connects to every other required open border.
+- The initial/resume spawn is walkable.
+- Every herb/minigame interactable is reachable.
+- No blocking vegetation occupies a required route or arrival tile.
+
+Generation should retry deterministically with `seed + attempt` if validation fails, then surface a test-visible error rather than silently accepting an inaccessible chunk.
+
+## 11. Explored-chunk overview map
+
+### 11.1 Presentation
+
+Add a dedicated `LocationOverviewMap` overlay, separate from the Journal Overworld map.
+
+- One small rectangle, diamond or biome icon per discovered chunk.
+- Current chunk highlighted.
+- Entry/Overworld-exit chunk marked.
+- Connections drawn only between discovered logical neighbors.
+- Undiscovered chunks and edges leading to them are not revealed.
+- Opening starts fitted to discovered content; **Center** focuses the current chunk.
+- Reuse `MAP_ZOOM_IN`, `MAP_ZOOM_OUT` and `MAP_CENTER_PLAYER`.
+- Add `TOGGLE_LOCATION_MAP`, initially bound to **M** and a standard gamepad map button.
+- `ui_cancel` closes the overlay.
+- While open, player movement, border transitions, interactions and Journal activation are blocked.
+
+### 11.2 Discovery semantics
+
+Discovery is recorded only after a chunk is successfully displayed:
+
+- Initial entry discovers the entry chunk.
+- Resume discovers only chunks already stored in the session.
+- Generation alone never reveals a chunk.
+- Merely standing near a border does not reveal its destination.
+
+### 11.3 Free-flow projection
+
+Add a pure `LocationOverviewProjection`:
+
+```text
+basePosition = logicalChunk * chunkSpacing
+visualOffset = seededOffset(instanceId, logicalChunk)
+mapPosition  = basePosition + visualOffset
+```
+
+Start with offsets around ±20% of chunk spacing. This creates a hand-drawn/free-flow appearance while preserving topology and preventing excessive drift. Cache positions per session and recompute only when a new chunk is discovered.
+
+### 11.4 Decorative background
+
+Use the requested grasslands/Overworld-tree treatment as **map decoration only**:
+
+- Grassland atlas tiles drawn into a clipped background.
+- Seeded individual tree sprites at low density.
+- A subdued palette so nodes and connections remain readable.
+- No gameplay collisions, reveal shaders, actors or actual WFC chunks.
+- No global RNG when the map opens.
+
+At 640×360, the map must remain legible with only the entry chunk and with the full current Location discovered.
+
+## 12. Herb-picking minigame options
+
+### 12.1 Existing scope reference
+
+| Minigame | Scope |
+|---|---|
+| Mining | 17 seconds; 18 clickable rocks; durability, particles, collectible physics; ~100-line controller plus ~236-line object |
+| Robbing | 20 seconds; moving click targets, collectibles, spawn/despawn timers; ~175-line controller plus ~218-line object; has an automated simulation |
+| Panning | 60 seconds; consumes collected materials, breakable objects, random valuable drops |
+| Dodging | ~383 lines; 11 projectile patterns and chained attacks |
+| Hunting | 20 seconds; ~533 lines; player movement, shooting, bears, projectiles, pelts |
+| Gathering | 40 seconds; ~774 lines; maze, A*, three enemy behaviors, loot and power-ups |
+
+Herb picking should initially match **Robbing or less**, not Bear Hunt Gathering.
+
+### 12.2 Option A — Clean Cut, recommended
+
+A focused timing game:
+
+1. A close-up herb shows three or four highlighted cutting points in sequence.
+2. A cutter marker sweeps across a short timing track.
+3. The player clicks or presses `INTERACT` inside the highlighted cutting band.
+4. Each cut scores poor/good/perfect.
+5. After the final cut, the overlay shows herb name, quality and gathered quantity.
+
+**Initial scope:**
+
+- Four cuts.
+- Maximum roughly three seconds per cut.
+- Approximately 8–12 seconds of play plus a short result panel.
+- One 240×240 scene and a ~150–220-line controller.
+- Reuse Golden Alexander/world herb art initially; bands and cutter guides can be UI shapes.
+- Mouse and existing `INTERACT` keyboard/controller input use the same command path.
+
+**Initial result balance:**
+
+```text
+base quantity = 4
+quality bonus = 0–8
+total yield   = 4–12
+```
+
+At an average of eight units, the 200-unit Bank Robbery fund requires about 25 successful plants, rather than nearly 100 low-yield repetitions. This is starting balance data, not a new quest rule; simulate and adjust it against exploration time.
+
+### 12.3 Option B — Root Trace
+
+The player guides a small knife/cursor around a root shape, staying inside a broad channel and avoiding two or three marked root forks.
+
+- 12–20 seconds.
+- Approximately 250–350 lines including cursor control and hit testing.
+- More tactile and less arcade-like than Clean Cut.
+- Requires careful controller cursor tuning and custom close-up art.
+- Higher risk of frustrating repeated gathering.
+
+### 12.4 Option C — Right Plant, Right Part
+
+Each round displays a target leaf/flower silhouette and six plants. The player selects the matching mature plant, then makes one timing-based pick. Three rounds complete the harvest.
+
+- 10–15 seconds.
+- Approximately 180–250 lines.
+- Closest to Robbing's target-selection complexity.
+- More visual/identification gameplay and less timing pressure.
+- Needs enough distinct herb art to prevent ambiguous matches.
+
+### 12.5 Recommendation
+
+Implement **Clean Cut** for Bank Robbery, keeping the result contract generic enough to add Root Trace or Right Plant later as alternate herb definitions. Do not implement all three in the first pass.
+
+## 13. Herb minigame and reward contract
+
+### 13.1 Minigame API
+
+```gdscript
+signal finished(result: Dictionary)
+signal cancelled
+
+func configure(config: Dictionary) -> void
+```
+
+Configuration:
+
+```gdscript
+{
+    "sourceId": String,
+    "sessionId": String,
+    "herbId": "golden_alexander",
+    "questId": "bank_robbery", # Empty for ordinary gathering.
+    "seed": int,
+    "baseYield": 4,
+    "maximumQualityBonus": 8,
+}
+```
+
+Result:
+
+```gdscript
+{
+    "sourceId": String,
+    "sessionId": String,
+    "herbId": "golden_alexander",
+    "questId": "bank_robbery",
+    "quality": int,
+    "quantity": int,
+    "resultSeed": int,
+}
+```
+
+The minigame:
+
+- Owns only presentation, timing, input and result calculation.
+- Uses an injected/local RNG.
+- Emits `finished` exactly once.
+- Does not write Party inventory, `Party.money`, `Locations.minigamePoints`, quest funds or expedition state.
+- Allows cancellation before completion without consuming the plant.
+
+### 13.2 Commit path
+
+The Location passes the result to the active harvest/reward owner:
+
+- **Bank Robbery:** validate On-Trail eligibility and an unharvested source, append quest-tagged loot to pending Trail Return loot, and mark the source harvested in one synchronous, idempotent command.
+- **Ordinary herbs:** remain unavailable until the Phase D shared resource owner exists; then route to `ItemCatalog.resources`/Party inventory.
+- **No eligible owner:** refuse to launch or return `gathering_unavailable` without consuming the plant.
+
+A repeated result for the same `sourceId` returns `already_harvested` and grants nothing. Trail Return conversion remains the only path from quest loot to the Bank Robbery fund.
+
+## 14. File-level plan
+
+### 14.1 Add
+
+| Path | Purpose |
+|---|---|
+| `Globals/GeneratedLocations.gd` | Static session ownership, snapshots/reset |
+| `Location/Location Generation/GeneratedLocationSession.gd` | Seeds, layout, discovery, depletion, runtime chunk cache |
+| `Location/Location Generation/Chunk Generation/ChunkGeometry.gd` | Shared grid/border/neighbor helpers |
+| `Location/Location Generation/Chunk Generation/ChunkPostProcessor.gd` | Pure worker-safe post-processing |
+| `Location/Entities/Interactable/GeneratedLocationExit.*` | Explicit Overworld exit |
+| `Location/Entities/Interactable/HerbInteractable.*` | Persistent proximity herb interaction |
+| `Minigames/Herb Picking/HerbPicking.*` | Clean Cut minigame |
+| `Data/Herbs/HerbData.gd` | Herb presentation and yield definitions |
+| `UI/Locations/LocationOverviewMap.*` | Overview overlay |
+| `UI/Locations/LocationOverviewProjection.gd` | Deterministic graph layout/projection |
+| `Tests/TestGeneratedLocationSession.gd` | Seeds, snapshots, discovery, depletion |
+| `Tests/TestChunkPostProcessor.gd` | Geometry, paths, vegetation, validation |
+| `Tests/TestGeneratedLocationFlow.tscn` | Crossing, camera, exit, resume |
+| `Tests/TestLocationOverviewMap.tscn` | Reveal, rendering, input and layout |
+| `Tests/TestHerbPicking.tscn` | Timing, results, cancellation, idempotent commit |
+
+### 14.2 Modify
+
+- `Location/Location Generation/LocationMapBase.gd` and `LocationMap.gd`: session-driven rendering, transition state machine, discovery, safe placement, camera and deferred initialization.
+- `Location/Location Generation/LocationGeneration.gd`: worker-side solve plus pure post-processing.
+- `Chunk Generation/ChunkProcessor.gd` and `ChunkProcessorBase.gd`: extract pure logic; remove fixed dimensions and global RNG.
+- `Chunk Generation/WFCChunkGenerator.gd`: accept explicit dimensions/session seed.
+- `Wave Function Collapse/WFCSolver.gd`: no algorithm change; seed from the generated instance.
+- `Nodes/AStar/AStar.gd` and `Globals/HelperFunctions.gd`: explicit dimensions and shared gameplay neighbors.
+- All three `Data/Location Generation/*.gd` files: dimensions, archetype vegetation and herb data.
+- All three generated `.tscn` scenes: remove debug actor/navigation; add interaction, minigame and map layers.
+- `Globals/Locations.gd`: generated resume metadata.
+- `Nodes/Scene Manager/SceneManager.gd`: wait for generated `resumeReady` before checkpointing.
+- `Globals/SaveGame.gd`, `NewGameCoordinator.gd` and `project.godot`: static session save/reset registration.
+- `Actors/Location/PlayerLocationActor.tscn`: only if camera configuration is moved into the scene rather than applied entirely by the map.
+
+### 14.3 Documentation updates as implementation lands
+
+- `Docs/Features.md`: index this document instead of duplicating the detailed backlog.
+- `Bank Robbery Implementation Plan.md`: reference Clean Cut and its quantity/result contract.
+- `Next Steps Implementation Plan.md`: reference this design from Phase B herb work and Phase E generated-content work.
+- `Testing.md`: add suites and record actual runs when implemented.
+- `Implementation Gaps.md`: mark items complete only as their code lands.
+- `PlayerReveal.md`: document the vegetation renderer's reveal behavior.
+
+## 15. Implementation order
+
+### Phase 0 — Characterization
+
+- Add tests at the current 24×48 size.
+- Capture deterministic WFC output, border shapes, current transition behavior and generation timings.
+- Preserve the existing WFC solver contract.
+
+### Phase 1 — Correctness and session foundation
+
+- Remove apple-pie actors.
+- Add generated sessions and local RNG ownership.
+- Fix deferred scene initialization.
+- Implement safe chunk transitions, camera limits and explicit Overworld exit.
+- Add static session save/resume support.
+
+This is the prerequisite for reliable Bank Robbery expeditions.
+
+### Phase 2 — Bank Robbery herb vertical slice
+
+- Add Clean Cut.
+- Add persistent herb interactables.
+- Route results through the expedition's pending-loot/depletion command.
+- Test duplicate completion, cancellation, restart and Off-Trail refusal.
+- Do not add an ordinary herb economy before Phase D.
+
+### Phase 3 — Larger chunks and worker isolation
+
+- Parameterize dimensions while still testing 24×48.
+- Move pure post-processing into the worker task.
+- Switch to demand-based generation.
+- Move to 32×64 and compare startup/frame-gap benchmarks.
+
+### Phase 4 — Paths and vegetation
+
+- Add weighted routes and clearance.
+- Add reachability validation.
+- Add deterministic trees/bushes/clearings/flowers.
+- Verify exact vegetation reproduction after revisits and restart.
+
+### Phase 5 — Overview map and visual pass
+
+- Add discovery projection and overlay.
+- Add seeded free-flow offsets and decorative grassland/tree background.
+- Complete 640×360 mouse/keyboard checks; physical-controller acceptance remains subject to the existing deferred QA policy.
+
+## 16. Acceptance and verification
+
+### 16.1 Automated coverage
+
+- All generated cells and border tiles stay inside their derived bounds.
+- The same session seed produces identical layout, chunk tiles, vegetation and interactables regardless of generation order.
+- Every required border pair, spawn and herb is reachable over a seeded sample of chunks.
+- Twenty repeated crossings in every direction produce exactly one transition each and no accidental second crossing.
+- Arrival tiles are walkable, inward and outside active transition sensors.
+- Camera limits update correctly at zoom 2 on every border.
+- Overworld exit activates only through `INTERACT`, returns to the actual entrance and does not immediately re-enter.
+- Vegetation and harvested state survive chunk changes, Location re-entry and a real process restart.
+- Overview reveals only entered chunks and never leaks undiscovered topology.
+- Clean Cut produces bounded deterministic results, emits once and never directly changes money, points, inventory or quest funds.
+- Cancelled/failed herb interactions do not deplete the plant; duplicate results cannot pay twice.
+- Larger-chunk generation preserves the existing post-load frame-gap target or records an explicitly reviewed new baseline.
+
+### 16.2 Commands after implementation
+
+```bash
+godot --headless --script res://Tests/RunAll.gd -- GeneratedLocation Herb Chunk
+godot --headless --script res://Tests/RunAll.gd -- LocationOverview
+godot --headless res://Location/Location%20Generation/Test/ClearwaterGroveSceneTest.tscn
+godot --headless --script res://Tests/RunAll.gd
+```
+
+### 16.3 Manual 640×360 pass
+
+- Cross every border repeatedly, including while holding movement toward the next border.
+- Approach all four camera extremes.
+- Leave through the interactable from more than one generated Location.
+- Compare vegetation before and after repeated chunk visits.
+- Walk all main routes and several side routes with the actual player collision shape.
+- Open the overview with one, several and all chunks discovered.
+- Complete Clean Cut with mouse and keyboard/controller bindings and verify result readability.
+
+## 17. Risks and mitigations
+
+| Risk | Mitigation |
+|---|---|
+| A hardcoded 24×48 coordinate survives resizing | Use explicit dimensions everywhere and add 24×48 compatibility tests before switching to 32×64 |
+| WFC stays deterministic but decoration does not | Remove global RNG from the complete generation path and compare complete chunk-state snapshots |
+| Shared noise resources race between workers | Give each task its own duplicated noise resource and seed |
+| Larger post-processing stalls rendering | Run pure post-processing in the worker and generate only current/neighbor chunks |
+| Safe arrival still overlaps a sensor | Use inward placement, thin outward sensors and a physics-settled transition guard; test held movement |
+| Decorative vegetation blocks a required route | Generate routes before blocking decoration and run final reachability/clearance validation |
+| A herb pays twice or respawns | Use stable source ids and one idempotent reward-plus-depletion command |
+| Session data is duplicated between owners | Static Locations and expeditions have disjoint session ownership and save contracts |
+| Overview decoration exposes hidden chunks | Build nodes and edges from discovered state only; decoration uses an unrelated visual seed |
+| Free-flow map positions become unreadable | Bound offsets to a fraction of spacing and test fit/center at 640×360 |
+| Gathering 200 units becomes repetitive | Start with 4–12 yield, measure successful plants and total expedition time, then tune data rather than adding minigame complexity |
+
+## 18. Resolved design decisions
+
+1. Initial larger chunk size is **32×64**, with the existing Clearwater Grove logical chunk count preserved for the first comparison.
+2. Generation is demand-based, prioritizing the active chunk and its neighbors.
+3. Chunk appearance is deterministic from session metadata; full tile grids are not serialized.
+4. Clean Cut is the first herb-picking minigame; Root Trace and Right Plant, Right Part are alternatives, not additional first-pass scope.
+5. Herb results are economy-agnostic and committed by the active expedition/resource owner.
+6. Path improvements happen after WFC through weighted routing and clearance, not through a second solver constraint system.
+7. Overview free-flow positioning is visual only and cannot alter logical connectivity.
