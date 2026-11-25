@@ -2,7 +2,7 @@
 
 This is the canonical quest sequence and story-reference for Pistoleros of Santa Rose. It is derived from the scene dialogue in `Docs/Dialogue/`; [Story](Story.md) remains the theme/cast/outline reference and supplies the final-scene outline for Train Robbery.
 
-**Implementation status is deliberately separate from canon.** `pistoleros_regroup` is the only canonical quest currently implemented. The five main quests have dialogue and cutscene data under `Data/Cutscenes/`, but their quest definitions, objectives, progression and completion wiring are not implemented yet. The ids suggested below are stable implementation ids for future use, not a claim that those resources exist.
+**Implementation status is deliberately separate from canon.** `pistoleros_regroup` is the only canonical quest currently implemented. The five main quests have dialogue and cutscene data under `Data/Cutscenes/`, but their quest definitions, objectives, progression and completion wiring are not implemented yet. The ids suggested below are stable implementation ids for future use, not a claim that those resources exist. Bank Robbery’s review/implementation plan is [Bank Robbery Implementation Plan](System%20Design/Bank%20Robbery%20Implementation%20Plan.md).
 
 ## Sequence
 

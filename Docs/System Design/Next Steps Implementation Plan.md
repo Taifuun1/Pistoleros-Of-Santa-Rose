@@ -16,12 +16,15 @@ Work in this order. Do not expand Zones or invent another quest before the canon
 
 ### Phase B — P1: canonical quest, rewards, and progression
 
-1. Author the next canonical quest, **Bank Robbery**, with its real definitions/objectives/cutscene integration. Do not create a synthetic follow-up to the tutorial.
-2. Add a validated quest-reward path (money/items/resources/legendaries where authored), including capacity overflow behavior and idempotent completion. Off-Trail objectives may complete, but every reward producer must remain Off-Trail blocked.
-3. Implement one authoritative progression projection: main-quest completion → `Party.level`/`Quests.currentMainQuestLevel`, item rarity, loot bands, Stagecoach speed and story Rodeo/unlock changes. Replace the placeholder common/level-1 behavior only through that projection.
-4. Unify the recruitment roster with `Data/Actors` so Party and combat cannot drift in stats, classes or weapons. Save only roster ids and validate membership on import.
+Detailed Bank Robbery review: [Bank Robbery Implementation Plan](Bank%20Robbery%20Implementation%20Plan.md).
 
-**Exit gate:** the canonical quest is reachable in production, completes once, pays only its authored rewards On Trail, and has no duplicate/off-Trail rewards; progression is restart-safe and drives rarity/loot bands rather than parallel constants. Cover with `TestQuests`, `TestQuestTriggers`, `TestContentLint`, `TestSaveGame`, `TestSaveRestart` and a real reward/loot scene case.
+1. Author the next canonical quest, **Bank Robbery**, with its real definitions/objectives/cutscene integration. Do not create a synthetic follow-up to the tutorial.
+2. Implement the Bank Robbery herb trail and Trail Return: WFC-generated nearby Locations, player-selected exploration, quest-specific loot conversion into the separate 200-unit quest fund, and the new Bank Robbery herb minigame.
+3. Add a validated quest-reward path (money/items/resources/legendaries where authored), including capacity overflow behavior and idempotent completion. Off-Trail objectives may complete, but every reward producer must remain Off-Trail blocked.
+4. Implement one authoritative progression projection: main-quest completion → `Party.level`/`Quests.currentMainQuestLevel`, item rarity, loot bands, Stagecoach speed and story Rodeo/unlock changes. Replace the placeholder common/level-1 behavior only through that projection.
+5. Unify the recruitment roster with `Data/Actors` so Party and combat cannot drift in stats, classes or weapons. Save only roster ids and validate membership on import.
+
+**Exit gate:** the canonical quest is reachable in production, completes once, uses the separate quest fund rather than Party money for preparation, pays only its 500 bank reward On Trail, and has no duplicate/off-Trail rewards; progression is restart-safe and drives rarity/loot bands rather than parallel constants. Cover with `TestQuests`, `TestQuestTriggers`, `TestContentLint`, `TestSaveGame`, `TestSaveRestart` and a real reward/loot scene case.
 
 
 ### Phase C — P1: combat mechanic closure and measured balance

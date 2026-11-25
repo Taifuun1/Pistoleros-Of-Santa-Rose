@@ -533,7 +533,7 @@ Inspect a real active quest before and after several objective transitions, then
 - **Resolved — current versus tracked:** all active current objectives appear on Map. If clutter later becomes a problem, design tracking separately rather than overloading list selection.
 - **Resolved — icons:** create distinct Current and Completed icons; use Active for active list rows as specified above.
 - **Future history granularity:** completed objectives are the only first-iteration entries. Narrative-only events require a later design and must not be inferred from played cutscenes.
-- **Future quest rules:** branching/parallel objectives, counters, optional/failed quests, categories, and rewards require review before extending the linear state model.
+- **Parallel objective review:** the Bank Robbery dependency fork/join, multiple Next entries, quest fund and Trail Return are designed in [Bank Robbery Implementation Plan](../Bank%20Robbery%20Implementation%20Plan.md). They still require implementation and save-format migration; the current linear model remains production behavior.
 - **Future persistence:** save format, New Game reset, and migration from cutscene flags belong with the save-service design.
 
 
