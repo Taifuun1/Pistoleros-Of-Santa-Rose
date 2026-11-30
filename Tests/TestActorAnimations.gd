@@ -194,9 +194,11 @@ func _run() -> void:
 	_check(locationPlayer != null, "the location player resolves through the registry")
 	if locationPlayer != null:
 		var locationFrames: SpriteFrames = locationPlayer.get_node("AnimationSprite").sprite_frames
-		for state in ["Idle", "Idle2", "Run", "Run2"]:
+		for state in ["Idle", "Run"]:
 			_check(locationFrames.has_animation(state), "the location player builds '%s'" % state)
 		_check(locationFrames.get_frame_count("Idle") == 8 and locationFrames.get_frame_count("Run") == 8, "the location states keep their frame counts")
+		var idleSheet: Texture2D = locationFrames.get_frame_texture("Idle", 0)
+		_check(idleSheet is AtlasTexture and (idleSheet as AtlasTexture).atlas.resource_path.ends_with("WalkerLangleyIdle.png"), "the location player idles with Walker Langley's authored sheet")
 		if locationPlayer.get_node("AnimationPlayer").has_animation("Idle"):
 			_check(is_equal_approx(locationPlayer.get_node("AnimationPlayer").get_animation("Idle").length, 0.8), "Idle keeps its authored 0.8s length")
 		_check(locationPlayer.get_node("AnimationSprite").offset == Vector2(0, -15), "the location player keeps its sprite offset")

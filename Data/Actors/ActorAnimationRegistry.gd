@@ -240,17 +240,15 @@ var actors = {
 			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/BobtailGuardAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
 		},
 	},
-	# Location player (commit 19): the embedded Idle/Idle2/Run/Run2 set of
-	# PlayerLocationActor.tscn converted to data. Only Idle/Run are played
-	# today; Idle2/Run2 stay available for the art swap.
+	# Location player (commit 19): the embedded Idle/Run set of
+	# PlayerLocationActor.tscn converted to data. It plays Walker Langley's
+	# authored idle and run sheets as the player's location art.
 	"PlayerLocation": {
 		"defaultIdle": "Idle",
 		"spriteOffset": Vector2(0, -15),
 		"states": {
-			"Idle": { "sheet": "res://Assets/Characters/Templates/Legacy/Test2Animation_40x40.png", "frames": 8, "step": 0.1, "loop": true },
-			"Idle2": { "sheet": "res://Assets/Characters/Templates/Legacy/Test2Animation_40x40_run_smears_4_outline.png", "frames": 8, "step": 0.1, "loop": true },
+			"Idle": { "sheet": "res://Assets/Characters/Named People/Walker Langley/WalkerLangleyIdle.png", "frames": 8, "step": 0.1, "loop": true },
 			"Run": { "sheet": "res://Assets/Characters/Named People/Walker Langley/WalkerLangleyRun.png", "frames": 8, "step": 0.15, "loop": true },
-			"Run2": { "sheet": "res://Assets/Characters/Named People/Walker Langley/WalkerLangeyRun2.png", "frames": 8, "step": 0.15, "loop": true },
 		},
 	},
 	# Overworld wagon player (commit 19): the directional Move set of
