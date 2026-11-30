@@ -1,0 +1,15 @@
+[gd_scene format=3 uid="uid://blynfecfo4ycm"]
+
+[ext_resource type="Script" uid="uid://c10k3dhpxkleb" path="res://Location/Outdoor Object/OutdoorObject.gd" id="1_outdoor"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_outdoor"]
+resource_local_to_scene = true
+radius = 8.0
+
+[node name="OutdoorObject" type="StaticBody2D" unique_id=24320741]
+script = ExtResource("1_outdoor")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=737277366]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=652937530]
+shape = SubResource("CircleShape2D_outdoor")

@@ -1,0 +1,12 @@
+[gd_scene format=3 uid="uid://defxxyxavv25r"]
+
+[ext_resource type="Script" uid="uid://dbg6ma17kp214" path="res://Location/House/House.gd" id="1_0hdwn"]
+
+[node name="House" type="StaticBody2D" unique_id=499248866]
+script = ExtResource("1_0hdwn")
+
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="." unique_id=1897712256]
+polygon = PackedVector2Array(0, 37, -72, 1, 0, -35, 72, 1)
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=836096793]
+offset = Vector2(18, -21)
