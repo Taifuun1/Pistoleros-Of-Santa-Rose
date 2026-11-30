@@ -169,3 +169,4 @@ MAP_CENTER_PLAYER={
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
+environment/defaults/default_clear_color=Color(0.40021324, 0.27108857, 0.23072872, 1)
