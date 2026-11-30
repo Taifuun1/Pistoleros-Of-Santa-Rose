@@ -16,5 +16,5 @@ Use when running tests for nodes.
 1. Run Godot in Pistoleros-Of-Santa-Rose directory with the following command:
 
 ```bash
-cd c:/Users/h3tul/Documents/Pistoleros-Of-Santa-Rose && "/c/Program Files (x86)/Steam/steamapps/common/Godot Engine/godot.windows.opt.tools.64.exe" --path . --headless --script {{script_path}}
+cd c:/Users/{{username}}/Documents/Pistoleros-Of-Santa-Rose && "/c/Program Files (x86)/Steam/steamapps/common/Godot Engine/godot.windows.opt.tools.64.exe" --path . --headless --script {{script_path}}
 ```
