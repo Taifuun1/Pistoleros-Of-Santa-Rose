@@ -1,19 +1,20 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3 uid="uid://y5pher8ynjli"]
 
-[ext_resource type="Script" path="res://Location/Entities/Town/TownExit.gd" id="1_townexit"]
+[ext_resource type="Script" uid="uid://pcnffsa3pmkp" path="res://Location/Entities/Town/TownExit.gd" id="1_townexit"]
 [ext_resource type="PackedScene" path="res://Nodes/Floating Icon/FloatingIcon.tscn" id="2_floating"]
-[ext_resource type="Texture2D" path="res://Assets/Icons/Arrow.png" id="3_icon"]
+[ext_resource type="Texture2D" uid="uid://dgrtne2sj5kql" path="res://Assets/Icons/LeavePointer.png" id="3_icon"]
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_townexit"]
-radius = 18.0
+[sub_resource type="ConvexPolygonShape2D" id="ConvexPolygonShape2D_3u25s"]
+points = PackedVector2Array(-12, 0, 0, -6, 12, 0, 0, 6)
 
-[node name="TownExit" type="Area2D"]
+[node name="TownExit" type="Area2D" unique_id=942351763]
 script = ExtResource("1_townexit")
 interactionPrompt = "Leave town"
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
-shape = SubResource("CircleShape2D_townexit")
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1195203613]
+shape = SubResource("ConvexPolygonShape2D_3u25s")
 
-[node name="FloatingIcon" parent="." instance=ExtResource("2_floating")]
+[node name="FloatingIcon" parent="." unique_id=1430976513 instance=ExtResource("2_floating")]
 position = Vector2(0, -26)
 icon = ExtResource("3_icon")
+
