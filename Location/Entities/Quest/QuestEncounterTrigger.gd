@@ -2,7 +2,8 @@ extends "res://Nodes/Interaction/LocationInteractable.gd"
 
 ## Proximity trigger that launches an authored quest Shootout. The request is
 ## validated by SceneManager; objective completion happens centrally from the
-## acknowledged Shootout result, never from this node.
+## acknowledged Shootout result, never from this node. It carries no world-space
+## label: the Journal owns objective text.
 
 @export var questId := ""
 @export var objectiveId := ""

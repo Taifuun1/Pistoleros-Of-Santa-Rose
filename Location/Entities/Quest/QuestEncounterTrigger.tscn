@@ -9,7 +9,7 @@ radius = 18.0
 
 [node name="QuestEncounterTrigger" type="Area2D"]
 script = ExtResource("1_trigger")
-interactionPrompt = "Clear the approach"
+interactionPrompt = ""
 questId = "pistoleros_regroup"
 objectiveId = "find_morrison"
 encounterPath = "res://Data/Shootout/Encounters/LittlehillApproach.gd"

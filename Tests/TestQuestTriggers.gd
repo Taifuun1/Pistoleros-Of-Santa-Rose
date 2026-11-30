@@ -10,6 +10,7 @@ const QuestDefinitionScript = preload("res://Data/Quests/QuestDefinition.gd")
 const QuestCatalogScript = preload("res://Data/Quests/QuestCatalog.gd")
 const SceneManagerScript = preload("res://Nodes/Scene Manager/SceneManager.gd")
 const LocationInteractionDirectorScript = preload("res://Nodes/Interaction/LocationInteractionDirector.gd")
+const QuestEncounterTriggerScene = preload("res://Location/Entities/Quest/QuestEncounterTrigger.tscn")
 
 const PRODUCTION_CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
 const CUTSCENE_DIR := "res://Data/Cutscenes/Pistoleros Regroup/"
@@ -104,7 +105,7 @@ func _ready() -> void:
 	await testLocationScenes()
 	await testCutsceneAndExitGating(productionCatalog)
 	await testNarrativeTransaction(productionCatalog)
-	await testGateHint()
+	await testSilentPromptLabel()
 	await testFullProgression(productionCatalog)
 	await testQuestShotDispatch()
 	await testPartyShotDispatch()
@@ -294,6 +295,7 @@ func testLocationScenes() -> void:
 				check(str(trigger.objectiveId) == str(QUEST_ENCOUNTER["objective_id"]), "the encounter trigger owns find_morrison")
 				check(str(trigger.encounterPath) == str(QUEST_ENCOUNTER["encounter_path"]), "the encounter trigger launches its authored encounter")
 				check(str(trigger.zoneId) == str(QUEST_ENCOUNTER["zone_id"]), "the encounter trigger carries its authored Zone")
+				check(str(trigger.interactionPrompt).is_empty(), "the encounter trigger shows no world-space quest label")
 			check(bool(expected.get("overworld_exit", false)), "the last tutorial Location exits to the Overworld")
 			var overworldExit = instance.get_node_or_null("Exits/Overworld/Exit")
 			check(overworldExit != null, "Littlehill Grove owns its Overworld exit")
@@ -325,7 +327,6 @@ func testCutsceneAndExitGating(productionCatalog: QuestCatalog) -> void:
 		check(Quests.completeCurrentObjective(QUEST_ID, objectiveId), "the gating test completes %s" % objectiveId)
 	check(Quests.isCurrentObjective(QUEST_ID, str(QUEST_ENCOUNTER["objective_id"])), "find_morrison is current before the Shootout")
 	check(!Cutscene.canPlayCutscene("Littlehill Grove"), "the final cutscene waits for find_morrison")
-	check(Cutscene.prerequisiteText("Littlehill Grove") == "Find Morrison.", "the gate hint names the blocking objective")
 	check(!Cutscene.canPlayCutscene("Pine Meadows"), "a completed beat's cutscene is not live again")
 
 	var packed = load(str(PROLOGUE_LOCATIONS["Littlehill Grove"]["path"]))
@@ -337,6 +338,8 @@ func testCutsceneAndExitGating(productionCatalog: QuestCatalog) -> void:
 	gatedLocation.playCutscene(null, "Littlehill Grove")
 	check(!gatedLocation.playCutsceneNext, "a cutscene whose completion cannot apply stays inert")
 	check(!bool(Cutscene.playedCutscenes["Littlehill Grove"]), "an inert trigger does not consume the cutscene")
+	var prompt = gatedLocation.get_node_or_null("Interaction/LocationInteractionDirector/Prompt")
+	check(prompt == null or (!prompt.visible and str(prompt.text).is_empty()), "an inert cutscene trigger shows no world-space quest label")
 	var gatedExit = gatedLocation.get_node_or_null("Exits/Overworld/Exit")
 	check(gatedExit != null and !gatedExit.isUnlocked(), "the Overworld exit stays locked before the final cutscene")
 	gatedExit.playerNearby = true
@@ -346,10 +349,8 @@ func testCutsceneAndExitGating(productionCatalog: QuestCatalog) -> void:
 
 	check(Quests.completeCurrentObjective(QUEST_ID, str(QUEST_ENCOUNTER["objective_id"])), "the Shootout result advances to regroup")
 	check(Cutscene.canPlayCutscene("Littlehill Grove"), "the final cutscene is live once regroup is current")
-	check(Cutscene.prerequisiteText("Littlehill Grove") == "Watch the cutscene", "a live unplayed beat asks the player to watch it")
 	Cutscene.playedCutscenes["Littlehill Grove"] = true
 	check(!Cutscene.canPlayCutscene("Littlehill Grove"), "a played cutscene is no longer live")
-	check(Cutscene.prerequisiteText("Littlehill Grove").is_empty(), "a played cutscene has no prerequisite hint")
 	var unlockedLocation = packed.instantiate()
 	var unlockedExit = unlockedLocation.get_node_or_null("Exits/Overworld/Exit")
 	check(unlockedExit != null and unlockedExit.isUnlocked(), "the Overworld exit opens after the final cutscene plays")
@@ -411,20 +412,24 @@ func testNarrativeTransaction(productionCatalog: QuestCatalog) -> void:
 	Quests.resetForNewGame()
 
 
-## Step 2 regression: the hint path shows and expires independently of targets.
-func testGateHint() -> void:
-	print("\n--- Gate hint prompt ---")
+## Regression: a target can stay interactive with no world-space label. The
+## quest encounter trigger opts out with an empty interactionPrompt.
+func testSilentPromptLabel() -> void:
+	print("\n--- Silent prompt label ---")
 	var director = LocationInteractionDirectorScript.new()
 	var label := Label.new()
 	label.name = "Prompt"
 	director.add_child(label)
 	director.promptLabel = label
 	add_child(director)
-	await get_tree().process_frame
-	director.showHint("Find Morrison.", Vector2(10, 20), 0.5)
-	check(label.visible and label.text == "Find Morrison.", "the hint renders the prerequisite")
-	director._physics_process(0.6)
-	check(!label.visible, "the hint hides after its duration")
+	var trigger = QuestEncounterTriggerScene.instantiate()
+	director.add_child(trigger)
+	director.currentTarget = trigger
+	director._updatePrompt()
+	check(!label.visible, "a target with an empty prompt shows no world-space label")
+	trigger.interactionPrompt = "Clear the approach"
+	director._updatePrompt()
+	check(label.visible and label.text == "Clear the approach", "a named prompt still renders")
 	director.queue_free()
 	await get_tree().process_frame
 

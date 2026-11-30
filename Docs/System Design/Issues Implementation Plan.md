@@ -36,7 +36,7 @@ Working rules:
 
 ### N3 — Safe backtracking and gate recovery
 
-- Gate prerequisite hints are already implemented; retain them.
+- Gate prerequisite hints were removed on request: cutscene triggers stay silent when their beat is not live, and the Journal owns objective text.
 - Add previous-Location exits to the five prologue scenes, requiring the current Location's cutscene to have played.
 - Returning must not replay a cutscene, duplicate quest progress or skip a forward beat.
 - Extend `TestPrologueFlow` with a forward → backward → forward route.

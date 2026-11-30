@@ -125,50 +125,6 @@ func canPlayCutscene(cutsceneName: String) -> bool:
 	return true
 
 
-## Player-facing prerequisite for an inert trigger. It names the current
-## objective blocking the beat, or tells the player to watch a live cutscene.
-func prerequisiteText(cutsceneName: String) -> String:
-	if bool(playedCutscenes.get(cutsceneName, false)):
-		return ""
-	var data = _cutsceneData(cutsceneName)
-	if data == null:
-		return ""
-	var startedQuests := {}
-	var checkedQuests := {}
-	var quests = _questsNode()
-	for shotValue in data.get("shots", []):
-		if typeof(shotValue) != TYPE_DICTIONARY:
-			continue
-		var shot := shotValue as Dictionary
-		if str(shot.get("object", "")) != "quest":
-			continue
-		var shotData = shot.get("data", {})
-		if !(shotData is Dictionary):
-			continue
-		var action := str(shotData.get("action", ""))
-		var questId := str(shotData.get("quest_id", ""))
-		if action == "start":
-			startedQuests[questId] = true
-			continue
-		if action != "complete_objective":
-			continue
-		var objectiveId := str(shotData.get("objective_id", ""))
-		if questId.is_empty() or objectiveId.is_empty():
-			return "Complete the story prerequisite."
-		if startedQuests.has(questId) or checkedQuests.has(questId):
-			continue
-		checkedQuests[questId] = true
-		if quests == null or !quests.has_method("isCurrentObjective"):
-			return "Complete the story prerequisite."
-		if bool(quests.call("isCurrentObjective", questId, objectiveId)):
-			continue
-		var objectiveText := ""
-		if quests.has_method("getCurrentObjectiveText"):
-			objectiveText = str(quests.call("getCurrentObjectiveText", questId))
-		return objectiveText if !objectiveText.strip_edges().is_empty() else "Complete the story prerequisite."
-	return "Watch the cutscene"
-
-
 ## Pure payload audit for committed narrative state. SaveGame will call this
 ## before importing any domain; it never reads or mutates the live services.
 ## `arc` defaults to the live arc; a save audit passes its own arc value.

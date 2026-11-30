@@ -9,6 +9,11 @@ Markdown file for listing issues that pop up.
 
 ## Fixed
 
+- Fixed — Quest text appeared in the world at cutscene and quest triggers
+    - Tutorial cutscene triggers are now silent when their beat is not live: the timed prerequisite hint, `LocationInteractionDirector.showHint()` and `Cutscene.prerequisiteText()` were removed, so the Journal owns objective text
+    - The Littlehill Approach quest trigger no longer renders its "Clear the approach" label; an empty `interactionPrompt` hides the shared world-space prompt while the target stays interactive
+    - `TestQuestTriggers` asserts an inert cutscene trigger shows no world-space label and the encounter trigger carries no prompt
+
 - Fixed — Music played while the Journal was open
     - `MusicPlayer` now has a Journal hold: opening the Journal pauses active playback and stops the tail-before-end timer, so a delayed playlist advance cannot start a song while the Journal is open; closing resumes the same playback position
     - `Journal` calls the hold on open/close; `TestJournal` now opens the real Journal against a short live MusicPlayer track and verifies the tail cannot advance while paused, plus the open/close provider calls (`7961c38`, integration `TestJournal`)

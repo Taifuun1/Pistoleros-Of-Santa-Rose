@@ -20,23 +20,13 @@ func initLocation() -> void:
 func playCutscene(_body: Node2D, cutsceneName: StringName):
 	var name := str(cutsceneName)
 	# A cutscene whose quest completion is not applicable yet stays inert; the
-	# trigger must not consume a story beat before its gameplay prerequisite.
+	# trigger must not consume a story beat before its gameplay prerequisite. The
+	# blocking objective belongs in the Journal, never in a world-space label.
 	if !Cutscene.canPlayCutscene(name):
-		_showPrerequisiteHint(_body, name)
 		return
 	Cutscene.cutsceneName = name
 	playCutsceneNext = true
 	$Fade.play("Fade Out")
-
-
-func _showPrerequisiteHint(body: Node2D, cutsceneName: String) -> void:
-	var director = get_node_or_null("Interaction/LocationInteractionDirector")
-	if director == null or !director.has_method("showHint"):
-		return
-	var hintPosition := global_position
-	if body is Node2D:
-		hintPosition = body.global_position
-	director.call("showHint", Cutscene.prerequisiteText(cutsceneName), hintPosition)
 
 
 ## An exit target is an Overworld exit when it carries `overworld: true` plus a

@@ -7,7 +7,10 @@ extends Area2D
 
 signal activated(target)
 
+## Shown above the target while it is the closest interactable. An empty prompt
+## keeps the target interactive without a world-space label.
 @export var interactionPrompt := "Interact"
+
 @export var enabled := true
 
 var playerNearby := false

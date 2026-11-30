@@ -2,7 +2,9 @@ extends Node
 
 ## One interaction director per Location/vendor room (Docs/System Design/
 ## Location Vendors Implementation.md, patch 3). It selects the closest
-## eligible proximity target and activates only that target on INTERACT.
+## eligible proximity target and activates only that target on INTERACT. A
+## target with an empty interactionPrompt stays interactive without a
+## world-space label.
 
 signal targetChanged(target)
 signal activated(target)
@@ -10,11 +12,6 @@ signal activated(target)
 @onready var promptLabel: Label = get_node_or_null("Prompt")
 
 var currentTarget: Node = null
-## Timed world hint used by inert story gates. A real interactable target always
-## takes precedence over the hint.
-var hintText := ""
-var hintPosition := Vector2.ZERO
-var hintRemaining := 0.0
 
 
 func _ready() -> void:
@@ -22,9 +19,7 @@ func _ready() -> void:
 	_updatePrompt()
 
 
-func _physics_process(delta: float) -> void:
-	if hintRemaining > 0.0:
-		hintRemaining = maxf(0.0, hintRemaining - delta)
+func _physics_process(_delta: float) -> void:
 	var best = _findBestTarget()
 	if best == currentTarget:
 		_updatePrompt()
@@ -32,17 +27,6 @@ func _physics_process(delta: float) -> void:
 	currentTarget = best
 	_updatePrompt()
 	targetChanged.emit(currentTarget)
-
-
-## Shows a temporary prerequisite hint at a world position. It never activates
-## a target, changes quest state or blocks the interaction input.
-func showHint(text: String, worldPosition: Vector2, duration := 2.0) -> void:
-	if text.strip_edges().is_empty():
-		return
-	hintText = text
-	hintPosition = worldPosition
-	hintRemaining = maxf(0.0, duration)
-	_updatePrompt()
 
 
 ## The exact target an INTERACT press would activate, or null.
@@ -84,14 +68,14 @@ func _unhandled_input(event: InputEvent) -> void:
 func _updatePrompt() -> void:
 	if promptLabel == null:
 		return
+	var prompt := ""
 	if currentTarget != null:
-		promptLabel.visible = true
-		promptLabel.text = str(currentTarget.interactionPrompt)
-		promptLabel.global_position = currentTarget.global_position + Vector2(-40.0, -46.0)
+		prompt = str(currentTarget.interactionPrompt).strip_edges()
+	if prompt.is_empty():
+		promptLabel.visible = false
 		return
-	if hintRemaining > 0.0 and !hintText.is_empty():
-		promptLabel.visible = true
-		promptLabel.text = hintText
-		promptLabel.global_position = hintPosition + Vector2(-40.0, -46.0)
-		return
-	promptLabel.visible = false
+	promptLabel.visible = true
+	promptLabel.text = prompt
+	# The label hugs its text, so center it on the target with the text width.
+	var textWidth := promptLabel.get_minimum_size().x
+	promptLabel.global_position = currentTarget.global_position + Vector2(-textWidth * 0.5, -46.0)

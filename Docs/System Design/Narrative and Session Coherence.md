@@ -36,7 +36,7 @@ Do not add a replacement travel quest. Bank Robbery's own opening scene begins i
 
 - Add `commitPlayed(cutsceneName: String) -> bool`. It validates a non-empty authored name, sets `playedCutscenes[name] = true` once and returns whether it committed. This is the only writer of played flags.
 - Keep `canPlayCutscene()` as the prerequisite query, but return `false` for an already-played cutscene as well as for an inapplicable completion. `_cutsceneData()` remains a read-only data loader.
-- Add `prerequisiteText(cutsceneName: String) -> String` for gate feedback. It returns the current objective text blocking the first applicable completion, or `"Watch the cutscene"` when the beat is live but unplayed. It returns empty for played/missing content.
+- ~~Add `prerequisiteText(cutsceneName: String) -> String` for gate feedback. It returned the current objective text blocking the first applicable completion, or `"Watch the cutscene"` when the beat was live but unplayed.~~ **Removed (2026-11-26):** cutscene gates are silent; the Journal owns objective text, so the function and its world-space hint were deleted.
 - Add `narrativeErrors(played: Dictionary, questStates: Dictionary, memberKeys: Dictionary, arc := "") -> Array[String]`, a pure payload audit. For every played cutscene it checks, in shot order:
   - `start`: the quest exists in `questStates`;
   - `complete_objective`: the objective is in that quest's `completed_objective_ids`;
@@ -75,11 +75,11 @@ A quest shot accepts either a successful mutation or the already-target state (`
 
 ## 2. ✅ Visible, recoverable gates
 
-Do not add a second quest-state flag or a parallel hint UI. Reuse `LocationInteractionDirector` and the current objective projection.
+Do not add a second quest-state flag or a parallel hint UI: the Journal owns objective text, and the only world-space text is the closest target's own `interactionPrompt`.
 
 **`Nodes/Interaction/LocationInteractionDirector.gd`**
 
-Add a timed `showHint(text: String, worldPosition: Vector2, duration := 2.0)` path using the existing `Prompt` label. A real interactable target takes precedence; otherwise the hint remains visible for its duration. Target selection and INTERACT behavior are unchanged.
+Render the closest target's `interactionPrompt` in the existing `Prompt` label. Target selection and INTERACT behavior are unchanged. An empty `interactionPrompt` hides the label, so a target can stay interactive without a world-space label (used by the quest encounter trigger).
 
 **`Nodes/Exit/Exit.gd`**
 
@@ -91,7 +91,7 @@ Change the base to `LocationInteractable` (still an `Area2D`) and call `super._r
 
 Only the five tutorial scenes instantiate this raw Exit scene, so TownExit/VendorExit behavior is unaffected.
 
-**`BaseLocation.playCutscene()`** also calls the director's `showHint()` with `prerequisiteText()` when a cutscene is not live. The prerequisite trigger remains enabled; retrying the Littlehill Approach is the recovery path. The prologue now also has reverse Location exits that unlock only after the current Location's cutscene has played, so backtracking cannot skip a beat or replay a completed cutscene. The shared `Exit.tscn` renders a floating arrow marker (the same convention as Town/Trail exits), so the reverse exits at x≈420 on the top edge are discoverable.
+**`BaseLocation.playCutscene()`** refuses a cutscene that is not live and renders nothing; the blocking objective lives in the Journal, and retrying the Littlehill Approach is the recovery path (the inert trigger is never a world-space label). The prologue now also has reverse Location exits that unlock only after the current Location's cutscene has played, so backtracking cannot skip a beat or replay a completed cutscene. The shared `Exit.tscn` renders a floating arrow marker (the same convention as Town/Trail exits), so the reverse exits at x≈420 on the top edge are discoverable.
 
 ## 3. ✅ Typed safe Location resume
 
@@ -191,7 +191,7 @@ The verify scene deliberately has no `Test` prefix, so `RunAll` cannot execute i
 
 ### Existing suites to extend
 
-- `TestQuestTriggers`: played flag is absent immediately after `playCutscene()` and present only after the terminating shot; rejected quest/party shots never commit; idempotent replay does not duplicate progress; prerequisite text matches the current objective; the final cutscene has no follow-up `start` shot and emits only the tutorial completion signal.
+- `TestQuestTriggers`: played flag is absent immediately after `playCutscene()` and present only after the terminating shot; an inert cutscene trigger renders no world-space label; rejected quest/party shots never commit; idempotent replay does not duplicate progress; the final cutscene has no follow-up `start` shot and emits only the tutorial completion signal.
 - `TestQuests`: the production catalog contains exactly the canonical tutorial (no `road_to_lazysprings`), and completing the tutorial leaves no fabricated active quest or marker.
 - `TestCutsceneState`: played-flag snapshots and reset preserve committed flags; the in-flight cutscene transaction itself is never serialized.
 - `TestSaveGame`: v3→v4 migration defaults to Overworld, v2→v3 still runs before v4, malformed resume shapes fail, and contradictory played/quest/member payloads return `narrative_inconsistent` with rollback.
@@ -204,7 +204,7 @@ The verify scene deliberately has no `Test` prefix, so `RunAll` cannot execute i
 
 1. ✅ **Remove the non-canonical placeholder:** `Data/Quests/Definitions/RoadToLazysprings.tres`, `Data/Quests/QuestCatalog.tres`, `Data/Cutscenes/Pistoleros Regroup/LittlehillGrove.gd`, `Tests/TestQuests.gd`, `Tests/TestQuestTriggers.gd`.
 2. ✅ **Narrative transaction + idempotence:** `Globals/Cutscene.gd`, `Cutscenes/Cutscene.gd`, `Globals/Quests.gd`, `Location/Locations/BaseLocation.gd`, `Tests/TestQuestTriggers.gd`, `Tests/TestCutsceneState.gd`.
-3. ✅ **Gate feedback:** `Nodes/Exit/Exit.gd`, `Nodes/Interaction/LocationInteractionDirector.gd`, `BaseLocation.gd`, objective-text coverage in `TestQuestTriggers`; exits use the floating arrow only and leave objective text to the Journal.
+3. ✅ **Gate feedback:** `Nodes/Exit/Exit.gd`, `Nodes/Interaction/LocationInteractionDirector.gd`, `BaseLocation.gd`, world-label coverage in `TestQuestTriggers`; exits use the floating arrow only, cutscene triggers render nothing, and objective text stays in the Journal, while an empty `interactionPrompt` keeps the Littlehill Approach interactive with no label.
 4. ✅ **Resume + migration + narrative audit:** `Globals/Locations.gd`, `Nodes/Scene Manager/SceneManager.gd`, `Globals/SaveGame.gd`, `Tests/TestSaveGame.gd`, `Tests/TestTrailState.gd`, `Tests/TestNewGameReset.gd`, `Tests/TestLocationResume.gd`, `Tests/TestSaveRestart.gd`.
 5. ✅ **Production lint:** `Tests/TestContentLint.gd` with pure broken-fixture proof.
 6. ✅ **Real scene/restart proof:** `Tests/TestPrologueFlow.{gd,tscn}`, `Tests/PrologueResumeVerify.{gd,tscn}`, then the relevant suites and `RunAll`.
