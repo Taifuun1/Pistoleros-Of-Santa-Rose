@@ -110,25 +110,33 @@ func _testPregeneratedFlow() -> void:
 	var room = sceneManager.get_current_scene()
 	_check(room.vendorId == "lazysprings_general" and room.roomReady, "room loads the catalog interior")
 	_check(room.get_node("Room").get_child_count() == 1, "authored interior is instanced once")
+	_checkExitOnMarker(room, room.get_node("Room").get_child(0), "the general store exit sits on its authored marker")
 	var roomPlayer = room.get_node_or_null("Entities/Actors/PlayerActor")
 	var actor = room.get_node_or_null("Room/LazyspringsGeneralStore/VendorActor")
 	_check(roomPlayer != null and actor != null, "room contains the persistent player and vendor actor")
 	_check(actor.vendorId == "lazysprings_general", "vendor actor carries the same vendor id")
+	_check(actor.animationId == "GeneralStoreShopkeeper", "the general store vendor selects its authored shopkeeper idle")
 	var roomSpawn = room.get_node_or_null("Room/LazyspringsGeneralStore/PlayerSpawn")
 	_check(roomSpawn != null, "room interior authors a player spawn")
 	await _checkSpawnOutsideActivation(roomPlayer, room.get_node("VendorExit"), "room spawn is outside the exit activation shape")
+	await _checkSpawnOutsideActivation(roomPlayer, actor, "room spawn is outside the vendor activation shape")
 
-	roomPlayer.global_position = Vector2(0, -30)
+	# The vendor's activation tile sits in front of the counter, not on the
+	# vendor, because the player talks to them over it.
+	roomPlayer.global_position = actor.global_position + actor.interactionOffset
 	await _physicsFrames(6)
 	director = room.get_node_or_null("LocationInteractionDirector")
 	_check(director.getBestTarget() == actor, "vendor actor is the closest target inside the room")
+	_checkVendorActorPresentation(actor)
 	director._unhandled_input(_actionEvent("INTERACT"))
 	_check(sceneManager.vendorMenu.isOpen and get_tree().paused, "vendor interaction opens the modal and pauses")
 	_check(sceneManager.vendorMenu.titleLabel.text == "Lazysprings General Store", "modal shows the vendor name")
 	sceneManager.closeVendor()
 	_check(!sceneManager.vendorMenu.isOpen and !get_tree().paused, "closing the modal restores gameplay")
 
-	roomPlayer.global_position = Vector2(0, 40)
+	# The exit follows the interior's authored marker, so the test walks to the
+	# room's own exit rather than a shared default position.
+	roomPlayer.global_position = room.get_node("VendorExit").global_position
 	await _physicsFrames(6)
 	_check(director.getBestTarget() == room.get_node("VendorExit"), "exit becomes the closest target")
 	director._unhandled_input(_actionEvent("INTERACT"))
@@ -172,15 +180,16 @@ func _testGenericFlow() -> void:
 	var room = sceneManager.get_current_scene()
 	var roomPlayer = room.get_node_or_null("Entities/Actors/PlayerActor")
 	var actor = room.get_node_or_null("Room/LazyspringsGeneralStore/VendorActor")
-	roomPlayer.global_position = Vector2(0, -30)
+	roomPlayer.global_position = actor.global_position + actor.interactionOffset
 	await _physicsFrames(6)
 	director = room.get_node_or_null("LocationInteractionDirector")
 	_check(director.getBestTarget() == actor, "generic room vendor interaction is available")
+	_checkVendorActorPresentation(actor)
 	director._unhandled_input(_actionEvent("INTERACT"))
 	_check(sceneManager.vendorMenu.isOpen, "generic flow opens the vendor modal")
 	sceneManager.closeVendor()
 
-	roomPlayer.global_position = Vector2(0, 40)
+	roomPlayer.global_position = room.get_node("VendorExit").global_position
 	await _physicsFrames(6)
 	director._unhandled_input(_actionEvent("INTERACT"))
 	await sceneManager.scene_changed
@@ -264,7 +273,8 @@ func _testTownContent() -> void:
 	var bankActor = bankRoom.get_node_or_null("Room/LazyspringsBank/VendorActor")
 	_check(bankRoomPlayer != null and bankActor != null and bankActor.vendorId == "lazysprings_bank", "the bank interior places its vendor actor")
 	await _checkSpawnOutsideActivation(bankRoomPlayer, bankRoom.get_node("VendorExit"), "the bank room spawn stays outside the exit activation shape")
-	bankRoomPlayer.global_position = Vector2(0, 40)
+	_checkExitOnMarker(bankRoom, bankRoom.get_node("Room").get_child(0), "the bank exit sits on its authored marker")
+	bankRoomPlayer.global_position = bankRoom.get_node("VendorExit").global_position
 	await _physicsFrames(6)
 	director = bankRoom.get_node_or_null("LocationInteractionDirector")
 	director._unhandled_input(_actionEvent("INTERACT"))
@@ -318,6 +328,33 @@ func _checkSpawnOnMarker(player: Node2D, target: Node2D, message: String) -> voi
 	if player != null and target != null:
 		offset = player.global_position - target.global_position
 	_check(offset.length() <= ENTRANCE_TOLERANCE, message)
+
+
+## The shared room shell moves its VendorExit onto the interior's ExitMarker, so
+## every shop authors its own way out instead of inheriting one room's layout.
+func _checkExitOnMarker(room: Node, interior: Node, message: String) -> void:
+	var vendorExit = room.get_node_or_null("VendorExit") if room != null else null
+	var marker = interior.get_node_or_null("ExitMarker") if interior != null else null
+	_check(vendorExit != null and marker is Node2D and vendorExit.global_position.distance_to((marker as Node2D).global_position) < 0.001, message)
+
+
+## The vendor plays its exported registry idle instead of the placeholder sprite,
+## and its activation shape is the front tile the player talks from across the
+## counter.
+func _checkVendorActorPresentation(actor: Node) -> void:
+	if actor == null:
+		_check(false, "vendor actor is available for presentation checks")
+		return
+	var shape := actor.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	_check(shape != null and shape.position == actor.interactionOffset and shape.position.y > 0.0, "the vendor activation tile sits in front of the vendor")
+	var placeholder := actor.get_node_or_null("Sprite2D") as Sprite2D
+	var animation = actor.get_node_or_null("Animation")
+	_check(animation != null and placeholder != null and !placeholder.visible, "the animated vendor replaces the placeholder sprite")
+	if animation == null:
+		return
+	var sprite := animation.get_node_or_null("AnimationSprite") as AnimatedSprite2D
+	var player := animation.get_node_or_null("AnimationPlayer") as AnimationPlayer
+	_check(sprite != null and player != null and player.is_playing() and player.current_animation == sprite.animation, "the vendor idle loops through the shared animation runtime")
 
 
 ## Asserts a spawn is outside the target's activation shape, so a spawn there

@@ -91,3 +91,6 @@ iconTexture = ExtResource("5_icon")
 
 [node name="PlayerSpawn" type="Marker2D" parent="."]
 position = Vector2(0, 18)
+
+[node name="ExitMarker" type="Marker2D" parent="."]
+position = Vector2(0, 48)

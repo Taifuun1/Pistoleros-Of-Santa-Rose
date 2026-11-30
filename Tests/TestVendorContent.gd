@@ -17,8 +17,9 @@ const EncounterPoolDataScript = preload("res://Data/Shootout/EncounterPoolData.g
 const MAP_MANIFEST := "res://Data/Overworld/OverworldMapData.tres"
 const COMBAT_ITEM_DIR := "res://Data/Shootout/Items"
 const LOCATION_SCENE_PATTERN := "res://Location/Locations/%s/%s.tscn"
-## VendorRoom.tscn authors VendorExit here; VendorExit.tscn activates inside a
-## radius-18 circle, so a room spawn closer than that would trap the player.
+## The shell's fallback exit position for an interior that authors no
+## `ExitMarker`; VendorExit.tscn activates inside a radius-18 circle, so a room
+## spawn closer than that would trap the player.
 const EXIT_MARKER := Vector2(0, 48)
 const EXIT_ACTIVATION_RADIUS := 18.0
 
@@ -116,8 +117,11 @@ func _testRoom(vendor: Dictionary) -> void:
 	_check(actor != null, "vendor '%s' room contains its vendor actor" % vendorId)
 	var spawnNode = _findDescendantNamed(room, "PlayerSpawn")
 	_check(spawnNode is Marker2D, "vendor '%s' room authors a player spawn marker" % vendorId)
+	var exitNode = _findDescendantNamed(room, "ExitMarker")
+	_check(exitNode is Marker2D, "vendor '%s' room authors its exit marker" % vendorId)
 	if spawnNode is Marker2D:
-		var distance = (spawnNode as Marker2D).position.distance_to(EXIT_MARKER)
+		var exitPosition: Vector2 = (exitNode as Marker2D).position if exitNode is Marker2D else EXIT_MARKER
+		var distance = (spawnNode as Marker2D).position.distance_to(exitPosition)
 		_check(distance > EXIT_ACTIVATION_RADIUS + 1.0, "vendor '%s' spawn sits %.0fpx from the exit, outside its activation radius" % [vendorId, distance])
 	room.free()
 

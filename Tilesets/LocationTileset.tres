@@ -2,6 +2,7 @@
 
 [ext_resource type="Texture2D" uid="uid://b1ft8jlgtonx2" path="res://Assets/Tilesets/Rocky Hills/RockyHills.png" id="1_yddnk"]
 [ext_resource type="Texture2D" uid="uid://hfcmcfoxy5a2" path="res://Assets/Tilesets/Grass Lands/GrassLands.png" id="2_8fr6a"]
+[ext_resource type="Texture2D" uid="uid://bi08elt26aryd" path="res://Assets/Tilesets/Locations/Floors.png" id="3_m2sdn"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_qsjfq"]
 texture = ExtResource("1_yddnk")
@@ -693,6 +694,15 @@ texture_region_size = Vector2i(24, 48)
 4:4/0 = 0
 5:4/0 = 0
 
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_dpdju"]
+texture = ExtResource("3_m2sdn")
+texture_region_size = Vector2i(24, 48)
+0:0/0 = 0
+1:0/0 = 0
+2:0/0 = 0
+3:0/0 = 0
+4:0/0 = 0
+
 [resource]
 tile_shape = 1
 tile_size = Vector2i(24, 12)
@@ -716,3 +726,4 @@ terrain_set_1/terrain_3/color = Color(0.756863, 0.247059, 0.188235, 1)
 navigation_layer_0/layers = 1
 sources/1 = SubResource("TileSetAtlasSource_w8yh2")
 sources/0 = SubResource("TileSetAtlasSource_qsjfq")
+sources/2 = SubResource("TileSetAtlasSource_dpdju")

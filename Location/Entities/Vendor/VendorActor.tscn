@@ -1,24 +1,23 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene format=3 uid="uid://dqx68yi5ifw3"]
 
-[ext_resource type="Script" path="res://Location/Entities/Vendor/VendorActor.gd" id="1_vendor"]
+[ext_resource type="Script" uid="uid://j75ttmr5k8el" path="res://Location/Entities/Vendor/VendorActor.gd" id="1_vendor"]
 [ext_resource type="PackedScene" path="res://Nodes/Floating Icon/FloatingIcon.tscn" id="2_floating"]
-[ext_resource type="Texture2D" path="res://Assets/Miscellaneous/Character_24px.png" id="3_body"]
-[ext_resource type="Texture2D" path="res://Assets/Icons/WalkerLangleyIcon.png" id="4_icon"]
+[ext_resource type="Texture2D" uid="uid://bmu0kalnsjcms" path="res://Assets/Icons/WalkerLangleyIcon.png" id="4_icon"]
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_vendor"]
-radius = 18.0
+[sub_resource type="ConvexPolygonShape2D" id="ConvexPolygonShape2D_vendor"]
+points = PackedVector2Array(-12, 0, 0, -6, 12, 0, 0, 6)
 
-[node name="VendorActor" type="Area2D"]
+[node name="VendorActor" type="Area2D" unique_id=951004954]
 script = ExtResource("1_vendor")
 interactionPrompt = "Talk"
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
-shape = SubResource("CircleShape2D_vendor")
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=2093808403]
+position = Vector2(24, 12)
+shape = SubResource("ConvexPolygonShape2D_vendor")
 
-[node name="Sprite2D" type="Sprite2D" parent="."]
-texture = ExtResource("3_body")
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=898307108]
 offset = Vector2(0, -12)
 
-[node name="FloatingIcon" parent="." instance=ExtResource("2_floating")]
-position = Vector2(0, -34)
+[node name="FloatingIcon" parent="." unique_id=1180790966 instance=ExtResource("2_floating")]
+position = Vector2(0, -40)
 icon = ExtResource("4_icon")

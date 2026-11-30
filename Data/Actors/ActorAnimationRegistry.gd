@@ -266,6 +266,17 @@ var actors = {
 			"Move Up Side": { "sheet": "res://Assets/Map Entities/Wagon/WagonUpSide.png", "frameSize": Vector2i(24, 24), "frames": 4, "step": 0.5, "loop": true },
 		},
 	},
+	# Vendor NPCs: the VendorActor scene plays the entry's default idle as the
+	# shopkeeper's sprite, selected per room through its exported `animationId`.
+	# Vendors without authored art leave `animationId` empty and keep the
+	# scene's shared placeholder texture.
+	"GeneralStoreShopkeeper": {
+		"defaultIdle": "Idle",
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle": { "sheet": "res://Assets/Characters/NPCs/GeneralStoreShopkeeper.png", "frames": 8 },
+		},
+	},
 	# Overworld wanderer (commit 19): the first "runtime": "overworld" entry.
 	# The service builds the OverworldAnimations runtime with per-state
 	# Sprite2D nodes, so CanvasTexture normal maps survive the migration.

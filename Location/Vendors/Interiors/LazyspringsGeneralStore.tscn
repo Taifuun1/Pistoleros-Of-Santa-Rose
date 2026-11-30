@@ -1,91 +1,33 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene format=4 uid="uid://bs0lhhejw56gb"]
 
-[ext_resource type="Texture2D" path="res://Assets/Templates/6x8Floor.png" id="1_floor"]
-[ext_resource type="Texture2D" path="res://Assets/Indoor Objects/Counter.png" id="2_counter"]
-[ext_resource type="Texture2D" path="res://Assets/Indoor Objects/Table.png" id="3_table"]
-[ext_resource type="PackedScene" path="res://Location/Entities/Vendor/VendorActor.tscn" id="4_vendor"]
+[ext_resource type="TileSet" uid="uid://jcv4fj5jci30" path="res://Tilesets/LocationTileset.tres" id="1_7rw3w"]
+[ext_resource type="TileSet" uid="uid://3cjwhqd8trvl" path="res://Tilesets/LocationObjects.tres" id="2_ci2ed"]
+[ext_resource type="Texture2D" uid="uid://0p3rwqyg7qud" path="res://Assets/Icons/InteractablePointer.png" id="4_7rw3w"]
+[ext_resource type="PackedScene" uid="uid://dqx68yi5ifw3" path="res://Location/Entities/Vendor/VendorActor.tscn" id="4_vendor"]
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_h"]
-size = Vector2(196, 20)
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_v"]
-size = Vector2(20, 122)
-
-[node name="LazyspringsGeneralStore" type="Node2D"]
+[node name="LazyspringsGeneralStore" type="Node2D" unique_id=719764836]
 y_sort_enabled = true
 
-[node name="Floor" type="Sprite2D" parent="."]
-z_index = -10
-texture = ExtResource("1_floor")
+[node name="TileMapLayer" type="TileMapLayer" parent="." unique_id=747722253]
+z_index = -1
+y_sort_enabled = true
+tile_map_data = PackedByteArray("AAAAAAEAAgACAAAAAAAAAAIAAgACAAAAAAAAAAMAAgACAAAAAAAAAAQAAgACAAAAAAAAAAUAAgACAAAAAAAAAAYAAgACAAAAAAAAAAcAAgACAAAAAAAAAAgAAgACAAAAAAAAAAkAAgACAAAAAAAAAAoAAgACAAAAAAAAAAsAAgACAAAAAAAAABEAAgACAAAAAAABAAAAAgACAAAAAAABAAEAAgACAAAAAAABAAIAAgACAAAAAAABAAMAAgACAAAAAAABAAQAAgACAAAAAAABAAUAAgACAAAAAAABAAYAAgACAAAAAAABAAcAAgACAAAAAAABAAgAAgACAAAAAAABAAkAAgACAAAAAAABAAoAAgACAAAAAAABAAsAAgACAAAAAAABAAwAAgACAAAAAAABAA0AAgACAAAAAAABAA8AAgACAAAAAAABABAAAgACAAAAAAABABEAAgACAAAAAAABABIAAgACAAAAAAABABMAAgACAAAAAAACAAAAAgACAAAAAAACAAEAAgACAAAAAAACAAIAAgACAAAAAAACAAMAAgACAAAAAAACAAQAAgACAAAAAAACAAUAAgACAAAAAAACAAYAAgACAAAAAAACAAcAAgACAAAAAAACAAgAAgACAAAAAAACAAkAAgACAAAAAAACAAoAAgACAAAAAAACAAsAAgACAAAAAAACAAwAAgACAAAAAAACAA0AAgACAAAAAAACAA4AAgACAAAAAAACAA8AAgACAAAAAAACABAAAgACAAAAAAACABEAAgACAAAAAAACABIAAgACAAAAAAACABMAAgACAAAAAAACABQAAgACAAAAAAACABUAAgACAAAAAAADAAIAAgACAAAAAAADAAMAAgACAAAAAAADAAQAAgACAAAAAAADAAUAAgACAAAAAAADAAYAAgACAAAAAAADAAcAAgACAAAAAAADAAgAAgACAAAAAAADAAkAAgACAAAAAAADAAoAAgACAAAAAAADAAsAAgACAAAAAAADAAwAAgACAAAAAAADAA0AAgACAAAAAAADAA4AAgACAAAAAAADAA8AAgACAAAAAAADABAAAgACAAAAAAADABEAAgACAAAAAAADABIAAgACAAAAAAADABMAAgACAAAAAAADABQAAgACAAAAAAADABUAAgACAAAAAAADABYAAgACAAAAAAAEAAMAAgACAAAAAAAEAAQAAgACAAAAAAAEAAUAAgACAAAAAAAEAAYAAgACAAAAAAAEAAcAAgACAAAAAAAEAAgAAgACAAAAAAAEAAkAAgACAAAAAAAEAAoAAgACAAAAAAAEAAsAAgACAAAAAAAEAAwAAgACAAAAAAAEAA0AAgACAAAAAAAEAA4AAgACAAAAAAAEAA8AAgACAAAAAAAEABAAAgACAAAAAAAEABEAAgACAAAAAAAEABIAAgACAAAAAAAEABMAAgACAAAAAAAEABQAAgACAAAAAAAFAAIAAgACAAAAAAAFAAMAAgACAAAAAAAFAAQAAgACAAAAAAAFAAUAAgACAAAAAAAFAAYAAgACAAAAAAAFAAcAAgACAAAAAAAFAAgAAgACAAAAAAAFAAkAAgACAAAAAAAFAAoAAgACAAAAAAAFAAsAAgACAAAAAAAFAAwAAgACAAAAAAAFAA0AAgACAAAAAAAFAA4AAgACAAAAAAAFAA8AAgACAAAAAAAFABAAAgACAAAAAAAFABEAAgACAAAAAAAFABIAAgACAAAAAAAGAAQAAgACAAAAAAAGAAUAAgACAAAAAAAGAAYAAgACAAAAAAAGAAcAAgACAAAAAAAGAAgAAgACAAAAAAAGAAkAAgACAAAAAAAGAAoAAgACAAAAAAAGAAsAAgACAAAAAAAGAAwAAgACAAAAAAAGAA0AAgACAAAAAAAGAA4AAgACAAAAAAAGAA8AAgACAAAAAAAGABAAAgACAAAAAAAHAAYAAgACAAAAAAAHAAcAAgACAAAAAAAHAAgAAgACAAAAAAAHAAkAAgACAAAAAAAHAAoAAgACAAAAAAAHAAsAAgACAAAAAAAHAAwAAgACAAAAAAAHAA0AAgACAAAAAAAHAA4AAgACAAAAAAD//wcAAgACAAAAAAD//wYAAgACAAAAAAD//wUAAgACAAAAAAD+/wUAAgACAAAAAAD//wQAAgACAAAAAAD//wMAAgACAAAAAAABAP//AgACAAAAAAAAABAAAgACAAAAAAAAAAwAAgACAAAAAAAAAA0AAgACAAAAAAABAA4AAgACAAAAAAAAAA8AAgACAAAAAAD//w8AAgACAAAAAAAAAA4AAgACAAAAAAD//w0AAgACAAAAAAD//w4AAgACAAAAAAD//wkAAgACAAAAAAD//wgAAgACAAAAAAD+/wcAAgACAAAAAAD+/wYAAgACAAAAAAAIAAwAAgACAAAAAAAIAAoAAgACAAAAAAAIAAsAAgACAAAAAAAIAAgAAgACAAAAAAAIAAkAAgACAAAAAAAJAAoAAgACAAAAAAD+/wgAAgACAAAAAAD+/wkAAgACAAAAAAD//woAAgACAAAAAAD//wsAAgACAAAAAAA=")
+tile_set = ExtResource("1_7rw3w")
 
-[node name="Table" type="Sprite2D" parent="."]
-position = Vector2(-55, 20)
-texture = ExtResource("3_table")
+[node name="TileMapLayer2" type="TileMapLayer" parent="." unique_id=2089650149]
+y_sort_enabled = true
+tile_map_data = PackedByteArray("AAACAAYAHgAAAAAAAAACAAUAHAAAAAAAAAACAAAAHQAAAAAAAAACAAEAHgAAAAAAAAADAAIAHAAAAAAAAAADAAMAHAAAAAAAAAABAAgAHgAAAAAAAAABAAcAHAAAAAAAAAAAAAkAHQAAAAAAAAAAAAoAHAAAAAAAAAACAA4AMgAAAAAAAAACAA0AMgAAAAAAAAADAAwAMgAAAAAAAAADAAsAMgAAAAAAAAAEAAoAMgAAAAAAAAADABEAMgAAAAAAAAAEABAAMgAAAAAAAAAEAA8AMgAAAAAAAAAFAA4AMgAAAAAAAAAFAA0AMgAAAAAAAAAFAAQAMgAAAAAAABAFAAUAMgAAAAAAABAGAAcAMgAAAAAAABAHAAgAMgAAAAAAABD9/wUAQgABAAAAAAD+/wQAQgABAAAAAAD+/wMAQgABAAAAAAD//wIAQgABAAAAAAD//wEAQgABAAAAAAAAAAAAQgABAAAAAAAAAP//QgABAAAAAAABAP7/QgABAAAAAAAEAAEAQgABAAAAAAD//wwAQgABAAAAAAD+/w0AQgABAAAAAAD9/wcAQgACAAAAAAD+/wgAQgACAAAAAAD+/wkAQgACAAAAAAD//woAQgACAAAAAAD+/w8AQgACAAAAAAD//xAAQgACAAAAAAD//xEAQgACAAAAAAAAABIAQgACAAAAAAAAABMAQgACAAAAAAABABQAQgACAAAAAAACABYAQgACAAAAAAACABcAQgACAAAAAAADAAEAQgACAAAAAAADAAAAQgACAAAAAAACAP//QgACAAAAAAACAP7/QgACAAAAAAADABcAQgABAAAAAAAEABYAQgABAAAAAAAEABUAQgABAAAAAAAFABQAQgABAAAAAAAFABMAQgABAAAAAAAGABIAQgABAAAAAAAGABEAQgABAAAAAAAHABAAQgABAAAAAAAHAA8AQgABAAAAAAAIAA4AQgABAAAAAAAIAA0AQgABAAAAAAAJAAwAQgABAAAAAAAJAAsAQgABAAAAAAAJAAkAQgACAAAAAAAJAAgAQgACAAAAAAAIAAcAQgACAAAAAAAIAAYAQgACAAAAAAAHAAUAQgACAAAAAAAHAAQAQgACAAAAAAAGAAMAQgACAAAAAAAGAAIAQgACAAAAAAAFAAEAQgACAAAAAAABAP3/QgADAAAAAAD//wsAHgAAAAAAAAADAAQAHgAAAAAAAAAIAAoAGgAAAAAAAAAIAAsAGgAAAAAAAAABAAIAGgAAAAAAAAAAAAMAGgAAAAAAAAD//w4AQAAAAAAAAAD//w0AFwAAAAAAAAAAAAwAGgAAAAAAAAAHAAkAQAAAAAAAAAD//wYAFwAAAAAAAAD+/wcAGgAAAAAAAAAIAAwADAAAAAAAAAA=")
+tile_set = ExtResource("2_ci2ed")
 
-[node name="Counter" type="Sprite2D" parent="."]
-position = Vector2(0, -20)
-texture = ExtResource("2_counter")
-
-[node name="WallTop" type="StaticBody2D" parent="."]
-position = Vector2(0, -61)
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="WallTop"]
-shape = SubResource("RectangleShape2D_h")
-
-[node name="Visual" type="ColorRect" parent="WallTop"]
-z_index = 5
-offset_left = -98.0
-offset_top = -10.0
-offset_right = 98.0
-offset_bottom = 10.0
-color = Color(0.231373, 0.164706, 0.117647, 1)
-
-[node name="WallBottom" type="StaticBody2D" parent="."]
-position = Vector2(0, 61)
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="WallBottom"]
-shape = SubResource("RectangleShape2D_h")
-
-[node name="Visual" type="ColorRect" parent="WallBottom"]
-z_index = 5
-offset_left = -98.0
-offset_top = -10.0
-offset_right = 98.0
-offset_bottom = 10.0
-color = Color(0.231373, 0.164706, 0.117647, 1)
-
-[node name="WallLeft" type="StaticBody2D" parent="."]
-position = Vector2(-92, 0)
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="WallLeft"]
-shape = SubResource("RectangleShape2D_v")
-
-[node name="Visual" type="ColorRect" parent="WallLeft"]
-z_index = 5
-offset_left = -10.0
-offset_top = -61.0
-offset_right = 10.0
-offset_bottom = 61.0
-color = Color(0.231373, 0.164706, 0.117647, 1)
-
-[node name="WallRight" type="StaticBody2D" parent="."]
-position = Vector2(92, 0)
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="WallRight"]
-shape = SubResource("RectangleShape2D_v")
-
-[node name="Visual" type="ColorRect" parent="WallRight"]
-z_index = 5
-offset_left = -10.0
-offset_top = -61.0
-offset_right = 10.0
-offset_bottom = 61.0
-color = Color(0.231373, 0.164706, 0.117647, 1)
-
-[node name="VendorActor" parent="." instance=ExtResource("4_vendor")]
-position = Vector2(0, -42)
+[node name="VendorActor" parent="." unique_id=341218041 instance=ExtResource("4_vendor")]
+position = Vector2(40, 47)
 vendorId = "lazysprings_general"
+animationId = "GeneralStoreShopkeeper"
+iconTexture = ExtResource("4_7rw3w")
 interactionPrompt = "Talk to Shopkeeper"
 
-[node name="PlayerSpawn" type="Marker2D" parent="."]
-position = Vector2(0, 18)
+[node name="PlayerSpawn" type="Marker2D" parent="." unique_id=571744071]
+position = Vector2(63, 124)
+
+[node name="ExitMarker" type="Marker2D" parent="." unique_id=1902418337]
+position = Vector2(63, 124)

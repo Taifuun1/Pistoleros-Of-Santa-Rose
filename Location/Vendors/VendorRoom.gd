@@ -3,6 +3,8 @@ extends Node2D
 ## Generic vendor room shell (Docs/System Design/Location Vendors
 ## Implementation.md, patch 3). It owns the persistent player/director/exit and
 ## loads the authored interior from VendorCatalog for the requested vendorId.
+## The exit moves onto the interior's `ExitMarker`, so each room places its own
+## way out; the shell's authored position is the fallback when none exists.
 ## A failed interior load leaves a readable fallback and the exit usable.
 
 var vendorId := ""
@@ -13,6 +15,7 @@ var _initSceneCalled := false
 
 @onready var roomRoot: Node2D = $Room
 @onready var playerActor: Node2D = $Entities/Actors/PlayerActor
+@onready var vendorExit: Node2D = get_node_or_null("VendorExit")
 @onready var fallbackLabel: Label = get_node_or_null("Fallback")
 
 
@@ -50,6 +53,9 @@ func initScene(context: Dictionary) -> void:
 	var spawn = interior.get_node_or_null("PlayerSpawn")
 	if spawn != null and playerActor != null:
 		playerActor.global_position = spawn.global_position
+	var exitMarker = interior.get_node_or_null("ExitMarker")
+	if exitMarker is Node2D and vendorExit != null:
+		vendorExit.global_position = (exitMarker as Node2D).global_position
 	roomReady = true
 
 
