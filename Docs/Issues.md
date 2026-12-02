@@ -9,6 +9,12 @@ Markdown file for listing issues that pop up.
 
 ## Fixed
 
+- Fixed — General store props drew over the player
+    - `LazyspringsGeneralStore.tscn`'s `Props` node carried `z_index = 1`, so its 40 hand-placed pack sprites always drew over the player; it now shares the actors' z bucket and Y-sorts its own children
+    - Each pack keeps its exact art placement but its node origin (Y-sort key) now sits just after the `StoreDisplay` tiles it rests on (`display key + 1`, with `Sprite2D.offset` compensating), so the packs still draw above the displays while a player standing in front of them is drawn on top
+    - The object tiles' `y_sort_origin` values are unchanged: they stay tuned so the player does not clip into counters, walls and shelves
+    - Verified by rendering: no display pixel covers a pack, and no pack pixel covers a player standing in front of the display row
+
 - Fixed — Quest text appeared in the world at cutscene and quest triggers
     - Tutorial cutscene triggers are now silent when their beat is not live: the timed prerequisite hint, `LocationInteractionDirector.showHint()` and `Cutscene.prerequisiteText()` were removed, so the Journal owns objective text
     - The Littlehill Approach quest trigger no longer renders its "Clear the approach" label; an empty `interactionPrompt` hides the shared world-space prompt while the target stays interactive
