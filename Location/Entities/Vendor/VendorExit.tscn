@@ -4,17 +4,16 @@
 [ext_resource type="PackedScene" path="res://Nodes/Floating Icon/FloatingIcon.tscn" id="2_floating"]
 [ext_resource type="Texture2D" uid="uid://dgrtne2sj5kql" path="res://Assets/Icons/LeavePointer.png" id="3_icon"]
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_exit"]
-radius = 18.0
+[sub_resource type="ConvexPolygonShape2D" id="ConvexPolygonShape2D_se6pd"]
+points = PackedVector2Array(-12, 0, 0, -6, 12, 0, 0, 6)
 
 [node name="VendorExit" type="Area2D" unique_id=1296491064]
 script = ExtResource("1_exit")
 interactionPrompt = "Leave"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1916355676]
-shape = SubResource("CircleShape2D_exit")
+shape = SubResource("ConvexPolygonShape2D_se6pd")
 
 [node name="FloatingIcon" parent="." unique_id=800162636 instance=ExtResource("2_floating")]
-position = Vector2(0, -24)
+position = Vector2(0, -18)
 icon = ExtResource("3_icon")
-
