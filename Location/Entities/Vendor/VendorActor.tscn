@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" uid="uid://j75ttmr5k8el" path="res://Location/Entities/Vendor/VendorActor.gd" id="1_vendor"]
 [ext_resource type="PackedScene" path="res://Nodes/Floating Icon/FloatingIcon.tscn" id="2_floating"]
-[ext_resource type="Texture2D" uid="uid://bmu0kalnsjcms" path="res://Assets/Icons/WalkerLangleyIcon.png" id="4_icon"]
 
 [sub_resource type="ConvexPolygonShape2D" id="ConvexPolygonShape2D_vendor"]
 points = PackedVector2Array(-12, 0, 0, -6, 12, 0, 0, 6)
@@ -20,4 +19,3 @@ offset = Vector2(0, -12)
 
 [node name="FloatingIcon" parent="." unique_id=1180790966 instance=ExtResource("2_floating")]
 position = Vector2(0, -40)
-icon = ExtResource("4_icon")

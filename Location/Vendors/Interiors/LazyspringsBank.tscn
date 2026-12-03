@@ -1,96 +1,32 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene format=4 uid="uid://gvis2xc8cp4p"]
 
-[ext_resource type="Texture2D" path="res://Assets/Templates/6x8Floor.png" id="1_floor"]
-[ext_resource type="Texture2D" path="res://Assets/Indoor Objects/Counter4.png" id="2_counter"]
-[ext_resource type="Texture2D" path="res://Assets/Indoor Objects/MirrorLarge.png" id="3_mirror"]
-[ext_resource type="PackedScene" path="res://Location/Entities/Vendor/VendorActor.tscn" id="4_vendor"]
-[ext_resource type="Texture2D" path="res://Assets/Icons/MoneyIcon.png" id="5_icon"]
+[ext_resource type="TileSet" uid="uid://jcv4fj5jci30" path="res://Tilesets/LocationTileset.tres" id="1_4qfry"]
+[ext_resource type="TileSet" uid="uid://3cjwhqd8trvl" path="res://Tilesets/LocationObjects.tres" id="2_rvehc"]
+[ext_resource type="PackedScene" uid="uid://dqx68yi5ifw3" path="res://Location/Entities/Vendor/VendorActor.tscn" id="4_vendor"]
+[ext_resource type="Texture2D" uid="uid://du6gxqpjaiso4" path="res://Assets/Icons/MoneyIcon.png" id="5_icon"]
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_h"]
-size = Vector2(196, 20)
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_v"]
-size = Vector2(20, 122)
-
-[node name="LazyspringsBank" type="Node2D"]
+[node name="LazyspringsBank" type="Node2D" unique_id=1563648514]
 y_sort_enabled = true
 
-[node name="Floor" type="Sprite2D" parent="."]
-z_index = -10
-texture = ExtResource("1_floor")
+[node name="TileMapLayer" type="TileMapLayer" parent="." unique_id=1656573205]
+z_index = -1
+y_sort_enabled = true
+tile_map_data = PackedByteArray("AAAAAP3/AgAEAAAAAAABAPz/AgAEAAAAAAABAPv/AgAEAAAAAAACAPr/AgAEAAAAAAACAPn/AgAEAAAAAAADAPj/AgAEAAAAAAADAPf/AgAEAAAAAAABAP7/AgAEAAAAAAABAP//AgAEAAAAAAACAAAAAgAEAAAAAAADAAIAAgAEAAAAAAACAAEAAgAEAAAAAAADAAMAAgAEAAAAAAAEAAQAAgAEAAAAAAAEAAMAAgAEAAAAAAAFAAIAAgAEAAAAAAAFAAEAAgAEAAAAAAAGAAAAAgAEAAAAAAAGAP//AgAEAAAAAAAHAP7/AgAEAAAAAAAGAP3/AgAEAAAAAAAGAPz/AgAEAAAAAAAGAPv/AgAEAAAAAAAGAPr/AgAEAAAAAAAFAPn/AgAEAAAAAAAFAPj/AgAEAAAAAAAEAPf/AgAEAAAAAAAEAPb/AgAEAAAAAAAHAP3/AgAEAAAAAAAHAPz/AgAEAAAAAAAFAPv/AgAEAAAAAAAFAPz/AgAEAAAAAAAEAPv/AgAEAAAAAAADAPv/AgAEAAAAAAADAPr/AgAEAAAAAAADAPn/AgAEAAAAAAAEAPj/AgAEAAAAAAACAPv/AgAEAAAAAAACAPz/AgAEAAAAAAABAP3/AgAEAAAAAAAEAAIAAgAEAAAAAAAEAAEAAgAEAAAAAAAEAAAAAgAEAAAAAAAEAP//AgAEAAAAAAAEAP7/AgAEAAAAAAADAP3/AgAEAAAAAAACAP3/AgAEAAAAAAACAP7/AgAEAAAAAAACAP//AgAEAAAAAAADAAAAAgAEAAAAAAADAP//AgAEAAAAAAADAP7/AgAEAAAAAAADAPz/AgAEAAAAAAADAAEAAgAEAAAAAAAFAAAAAgAEAAAAAAAFAP//AgAEAAAAAAAGAP7/AgAEAAAAAAAFAP7/AgAEAAAAAAAEAP3/AgAEAAAAAAAFAP3/AgAEAAAAAAAEAPz/AgAEAAAAAAAEAPr/AgAEAAAAAAAFAPr/AgAEAAAAAAAEAPn/AgAEAAAAAAA=")
+tile_set = ExtResource("1_4qfry")
 
-[node name="Vault" type="Sprite2D" parent="."]
-position = Vector2(-58, 24)
-texture = ExtResource("3_mirror")
+[node name="TileMapLayer2" type="TileMapLayer" parent="." unique_id=1171046462]
+y_sort_enabled = true
+tile_map_data = PackedByteArray("AAACAAEAOAACAAAAAAACAAAAQgACAAAAAAABAP//QgACAAAAAAABAP7/QgACAAAAAAAAAP3/QgACAAAAAAAIAP7/QgABAAAAAAAHAP//QgABAAAAAAAHAAAAQgABAAAAAAAGAAEAQgABAAAAAAAGAAIAQgABAAAAAAAFAAMAQgABAAAAAAAFAAQAQgABAAAAAAAEAAQAQgACAAAAAAADAAMAQgACAAAAAAADAAIAQgAIAAAAAAAEAAUAQgAEAAAAAAAEAPn/HwAAAAAAAAAFAPr/IAAAAAAAAAAEAPj/HwAAAAAAABAFAPv/IAAAAAAAAAAGAPz/HwAAAAAAAAAHAPz/IAAAAAAAAAAGAP3/HgAAAAAAAAAAAPz/QgACAAAAAAACAPb/QgABAAEAAAABAPf/QgABAAEAAAADAPP/QgABAAEAAAADAPT/QgABAAEAAAACAPX/QgABAAEAAAABAPj/QgABAAEAAAAAAPn/QgABAAEAAAAAAPr/QgABAAAAAAD///v/QgAGAAAAAAAEAPP/QgACAAEAAAAFAPT/QgACAAEAAAAFAPX/QgACAAEAAAAGAPb/QgACAAEAAAAGAPf/QgACAAEAAAAHAPj/QgACAAEAAAAHAPn/QgACAAEAAAAIAPr/QgACAAEAAAAIAPv/QgACAAAAAAAIAP3/QgABAAAAAAAJAPz/QgAFAAAAAAACAPn/NAAAAAAAAAA=")
+tile_set = ExtResource("2_rvehc")
 
-[node name="Counter" type="Sprite2D" parent="."]
-position = Vector2(0, -20)
-texture = ExtResource("2_counter")
-
-[node name="WallTop" type="StaticBody2D" parent="."]
-position = Vector2(0, -61)
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="WallTop"]
-shape = SubResource("RectangleShape2D_h")
-
-[node name="Visual" type="ColorRect" parent="WallTop"]
-z_index = 5
-offset_left = -98.0
-offset_top = -10.0
-offset_right = 98.0
-offset_bottom = 10.0
-color = Color(0.231373, 0.164706, 0.117647, 1)
-
-[node name="WallBottom" type="StaticBody2D" parent="."]
-position = Vector2(0, 61)
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="WallBottom"]
-shape = SubResource("RectangleShape2D_h")
-
-[node name="Visual" type="ColorRect" parent="WallBottom"]
-z_index = 5
-offset_left = -98.0
-offset_top = -10.0
-offset_right = 98.0
-offset_bottom = 10.0
-color = Color(0.231373, 0.164706, 0.117647, 1)
-
-[node name="WallLeft" type="StaticBody2D" parent="."]
-position = Vector2(-92, 0)
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="WallLeft"]
-shape = SubResource("RectangleShape2D_v")
-
-[node name="Visual" type="ColorRect" parent="WallLeft"]
-z_index = 5
-offset_left = -10.0
-offset_top = -61.0
-offset_right = 10.0
-offset_bottom = 61.0
-color = Color(0.231373, 0.164706, 0.117647, 1)
-
-[node name="WallRight" type="StaticBody2D" parent="."]
-position = Vector2(92, 0)
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="WallRight"]
-shape = SubResource("RectangleShape2D_v")
-
-[node name="Visual" type="ColorRect" parent="WallRight"]
-z_index = 5
-offset_left = -10.0
-offset_top = -61.0
-offset_right = 10.0
-offset_bottom = 61.0
-color = Color(0.231373, 0.164706, 0.117647, 1)
-
-[node name="VendorActor" parent="." instance=ExtResource("4_vendor")]
+[node name="VendorActor" parent="." unique_id=1433252206 instance=ExtResource("4_vendor")]
 position = Vector2(0, -42)
 vendorId = "lazysprings_bank"
-interactionPrompt = "Talk to the Clerk"
 iconTexture = ExtResource("5_icon")
+interactionPrompt = "Talk to the Clerk"
 
-[node name="PlayerSpawn" type="Marker2D" parent="."]
+[node name="PlayerSpawn" type="Marker2D" parent="." unique_id=1832315965]
 position = Vector2(0, 18)
 
-[node name="ExitMarker" type="Marker2D" parent="."]
+[node name="ExitMarker" type="Marker2D" parent="." unique_id=2034816255]
 position = Vector2(0, 48)
