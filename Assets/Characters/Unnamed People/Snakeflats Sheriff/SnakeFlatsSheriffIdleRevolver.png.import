@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b8mfi4uuh7p57"
-path="res://.godot/imported/GeneralStoreShopkeeper.png-e550725cf53ea3019eb4c7e8abc9a983.ctex"
+uid="uid://b27kagmxva4xp"
+path="res://.godot/imported/SnakeFlatsSheriffIdleRevolver.png-dde67f39eda7b20aa2d219b35b2c361e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Characters/NPCs/GeneralStoreShopkeeper.png"
-dest_files=["res://.godot/imported/GeneralStoreShopkeeper.png-e550725cf53ea3019eb4c7e8abc9a983.ctex"]
+source_file="res://Assets/Characters/Unnamed People/Snakeflats Sheriff/SnakeFlatsSheriffIdleRevolver.png"
+dest_files=["res://.godot/imported/SnakeFlatsSheriffIdleRevolver.png-dde67f39eda7b20aa2d219b35b2c361e.ctex"]
 
 [params]
 
