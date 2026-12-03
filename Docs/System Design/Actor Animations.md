@@ -14,7 +14,7 @@ Design for one generic way to build and drive actor animations. **Status: fully 
 - `Animations/BaseAnimation.gd` + `.tscn`: the shared runtime — `initAnimations(idleAnimation, frameHit)`, `playAnimation(name, isOneshot, lookForFrameHit, next)`, `flipAnimation`, `onAnimationFrameHit`. All consumers instantiate this shape and drive it with names. `Animations/Overworld/OverworldAnimations.gd` is the lighter overworld runtime: `playAnimation(animation)` with replay-on-finish.
 - `Actors/Shootout/ShootoutActor.gd`, `Actors/Cutscene/CutsceneActor.gd`, `Actors/Overworld/OverworldActor.gd` and both player actors resolve their animation node through `Globals/ActorAnimationService.gd` (commit 19); no call site loads a per-actor scene anymore.
 - `Globals/FrameData.gd`: per-weapon combat hit frames (unchanged combat read).
-- Vendor NPCs resolve their idle through the same registry: `VendorActor.gd` exports an `animationId` (actor id) and asks the service for that entry's `defaultIdle`; an empty id keeps the scene's shared placeholder texture. The first entry is `GeneralStoreShopkeeper` (an 8-frame 40×40 `Idle` sheet, `Assets/Characters/NPCs/GeneralStoreShopkeeper.png`).
+- Vendor NPCs resolve their idle through the same registry: `VendorActor.gd` exports an `animationId` (actor id) and asks the service for that entry's `defaultIdle`; an empty id keeps the scene's shared placeholder texture. The first entry is `GeneralStoreShopkeeper` (an 8-frame 40×40 `Idle` sheet, `Assets/Characters/NPCs/Vendors/GeneralStoreShopkeeper.png`).
 
 ## Decisions
 

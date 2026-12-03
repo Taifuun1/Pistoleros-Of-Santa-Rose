@@ -9,6 +9,11 @@ Markdown file for listing issues that pop up.
 
 ## Fixed
 
+- Fixed — General store shopkeeper sprite didn't render
+    - The shopkeeper art moved to `Assets/Characters/NPCs/Vendors/GeneralStoreShopkeeper.png`, but the `GeneralStoreShopkeeper` registry entry still pointed at the old `Assets/Characters/NPCs/` path
+    - `ActorAnimationService` skips a state whose sheet is missing, so the vendor built an empty `SpriteFrames`, hid its placeholder and drew nothing; the registry entry now uses the new path (the sheet is still 8×40×40 frames)
+    - `TestActorAnimations` now asserts the vendor's `Idle` frames, sheet location and playable default idle, and the documentation paths were updated
+
 - Fixed — General store props drew over the player
     - `LazyspringsGeneralStore.tscn`'s `Props` node carried `z_index = 1`, so its 40 hand-placed pack sprites always drew over the player; it now shares the actors' z bucket and Y-sorts its own children
     - Each pack keeps its exact art placement but its node origin (Y-sort key) now sits just after the `StoreDisplay` tiles it rests on (`display key + 1`, with `Sprite2D.offset` compensating), so the packs still draw above the displays while a player standing in front of them is drawn on top

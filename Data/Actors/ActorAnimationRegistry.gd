@@ -274,7 +274,7 @@ var actors = {
 		"defaultIdle": "Idle",
 		"spriteOffset": Vector2(0, -15),
 		"states": {
-			"Idle": { "sheet": "res://Assets/Characters/NPCs/GeneralStoreShopkeeper.png", "frames": 8 },
+			"Idle": { "sheet": "res://Assets/Characters/NPCs/Vendors/GeneralStoreShopkeeper.png", "frames": 8 },
 		},
 	},
 	# Overworld wanderer (commit 19): the first "runtime": "overworld" entry.

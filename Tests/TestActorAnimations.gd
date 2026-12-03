@@ -216,6 +216,21 @@ func _run() -> void:
 		_check(wagon.get_node("AnimationSprite").offset == Vector2(0, -24), "the wagon keeps its sprite offset")
 		wagon.free()
 
+	print("\n--- Vendor NPCs resolve their authored idle ---")
+	# The vendor path slices the authored sheet under `NPCs/Vendors`; a stale
+	# sheet path leaves the actor with an empty SpriteFrames, so the vendor
+	# draws nothing instead of failing loudly.
+	var shopkeeper = service.forActor("NPCs", "GeneralStoreShopkeeper")
+	_check(shopkeeper != null, "the general store shopkeeper resolves through the registry")
+	if shopkeeper != null:
+		var shopkeeperFrames: SpriteFrames = shopkeeper.get_node("AnimationSprite").sprite_frames
+		_check(shopkeeperFrames.has_animation("Idle") and shopkeeperFrames.get_frame_count("Idle") == 8, "the shopkeeper builds its authored 8-frame Idle")
+		var shopkeeperFrame: Texture2D = shopkeeperFrames.get_frame_texture("Idle", 0)
+		_check(shopkeeperFrame is AtlasTexture and (shopkeeperFrame as AtlasTexture).atlas.resource_path.ends_with("NPCs/Vendors/GeneralStoreShopkeeper.png"), "the shopkeeper idle slices the Vendors sheet")
+		var shopkeeperIdle: String = str(service.registry.defaultIdleFor("GeneralStoreShopkeeper"))
+		_check(shopkeeper.get_node("AnimationPlayer").has_animation(shopkeeperIdle), "the shopkeeper's default idle '%s' is playable" % shopkeeperIdle)
+		shopkeeper.free()
+
 	print("")
 	if failures == 0:
 		print("ALL CHECKS PASSED")
