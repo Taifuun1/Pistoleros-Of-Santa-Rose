@@ -2,22 +2,24 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dsawdbutsg6cm"
-path="res://.godot/imported/Money.png-dd2146baadb658607f4b4890f1233fba.ctex"
+uid="uid://4rb4ea5fqwry"
+path="res://.godot/imported/NewspaperIcon.png-a1eb4c23842d9cc84adbfa0aec4dbc70.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Icons/Money.png"
-dest_files=["res://.godot/imported/Money.png-dd2146baadb658607f4b4890f1233fba.ctex"]
+source_file="res://Assets/Icons/NewspaperIcon.png"
+dest_files=["res://.godot/imported/NewspaperIcon.png-a1eb4c23842d9cc84adbfa0aec4dbc70.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
@@ -25,6 +27,10 @@ mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
 process/fix_alpha_border=true
 process/premult_alpha=false
 process/normal_map_invert_y=false
