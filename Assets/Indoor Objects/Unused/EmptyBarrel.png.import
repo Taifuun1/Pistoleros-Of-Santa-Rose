@@ -3,21 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://06cahajufcjo"
-path="res://.godot/imported/EmptyBarrel.png-789f461cf2698026f5bc8ab5a8b74791.ctex"
+path="res://.godot/imported/EmptyBarrel.png-29efb4b3feabc907c695c44af6bbd470.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Indoor Objects/EmptyBarrel.png"
-dest_files=["res://.godot/imported/EmptyBarrel.png-789f461cf2698026f5bc8ab5a8b74791.ctex"]
+source_file="res://Assets/Indoor Objects/Unused/EmptyBarrel.png"
+dest_files=["res://.godot/imported/EmptyBarrel.png-29efb4b3feabc907c695c44af6bbd470.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
@@ -25,6 +27,10 @@ mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
 process/fix_alpha_border=true
 process/premult_alpha=false
 process/normal_map_invert_y=false
