@@ -34,10 +34,10 @@ This is deliberately a dependency DAG, not arbitrary branching, optional objecti
 |---|---|---|
 | Parallel objective dependency model | Medium | Core quest state, save validation, cutscene/trigger queries and map markers change |
 | Separate quest fund | Medium | New persistent owner and trail/minigame payout routing; Party money must not be used as the fund |
-| Herb trail expedition and Trail Return screen | Large | WFC-generated Locations, deterministic visit/loot state, return UI and conversion |
+| Herb trail expedition and Trail Return screen | Large | Temporary WFC-generated Locations that disappear when the Trail ends, deterministic visit/loot state, return UI and conversion |
 | Reward/progression integration | Medium | One-time rewards, overflow, Off-Trail blocking and progression projection |
-| Dialogue data repair | Medium | Every Bank Robbery actor needs canonical names and positions; prose actions need executable staging |
-| Bank Robbery locations, cutscene settings, encounters and art | Large | Only Lazysprings exists; 12 cutscene settings, Snakeflats, the ranch and missing NPC/action art are absent |
+| Dialogue data repair | Medium | Every Bank Robbery actor needs canonical names, positions and speaker labels (`????` before the Wyatt Garrett reveal); prose actions need executable staging |
+| Bank Robbery locations, cutscene settings, encounters and art | Large | Only Lazysprings exists; 12 cutscene settings, Snakeflats and the ranch are absent, and the authored NPC art still needs actor data/registry wiring plus action staging |
 | Tests, lint and documentation | Medium | Focused flow, save/restart, reward, UI and asset-lint coverage |
 
 **Recommendation:** treat this as a multi-commit Phase B, not one patch. Land the quest dependency model, fund and trail contract first; then wire the Bank Robbery content; then do the artwork pass. The content/art work should not block the runtime contract, but the quest must not be marked fully implemented until the content requirements below are satisfied.
@@ -70,7 +70,7 @@ Objectives 3 and 4 are the parallel fork. Objective 5 is the join. The player ma
 |---|---|
 | `arrive_in_lazysprings` | Lazysprings |
 | `plan_the_continental_robbery` | Lazysprings |
-| `raise_robbery_funds` | Generated herb trail (dynamic target) |
+| `raise_robbery_funds` | Generated herb trail (no Journal map marker — the Locations are expedition-scoped) |
 | `get_horses_from_texas_freedom` | Texas Freedom Ranch |
 | `prepare_for_snakeflats` | Lazysprings |
 | `travel_to_snakeflats` | Snakeflats |
@@ -78,7 +78,7 @@ Objectives 3 and 4 are the parallel fork. Objective 5 is the join. The player ma
 | `escape_snakeflats` | Snakeflats |
 | `return_to_lazysprings` | Lazysprings |
 
-Only `Lazysprings` currently resolves in `Data/Overworld/OverworldMapData.tres`. Texas Freedom Ranch and Snakeflats need authored Overworld chunk entries, map manifest regeneration and Location scenes. The herb trail's generated Locations are dynamic, so either give them stable expedition ids that the map can resolve or keep `raise_robbery_funds` targetless until the expedition is active; do not put coordinates in quest data.
+Only `Lazysprings` currently resolves in `Data/Overworld/OverworldMapData.tres`. Texas Freedom Ranch and Snakeflats need authored Overworld chunk entries, map manifest regeneration and Location scenes. The herb trail's generated Locations are dynamic and temporary: they exist only while the expedition is active and **disappear when the Trail is finished**, so they never become permanent map manifest entries. They also get **no marker on the Journal's Map tab**: `raise_robbery_funds` carries no `map_target_id`, so `getCurrentMapMarkers()` emits nothing for it (no quest badge, no "Show on map" navigation) and the Quests tab shows no map action. The Locations themselves still exist out in the Overworld trail — the player finds them by exploring — and because they are not manifest Locations they get no POI marker on that map either. Do not put coordinates in quest data.
 
 
 ## Runtime model changes
@@ -102,14 +102,14 @@ Derived queries:
 - `isObjectiveAvailable(questId, objectiveId)`
 - `getAvailableObjectives(questId)`
 - `getCurrentObjectiveId()` remains a compatibility “first available” query
-- `getCurrentMapMarkers()` emits every available objective with a target
+- `getCurrentMapMarkers()` emits every available objective with an authored target; an objective without one (the generated herb trail) emits no marker, so `UI/Journal/Tabs/MapTab.gd` draws no quest badge for it
 - `getCurrentObjectiveTarget()` uses deterministic authored order for Vamoose/checkpoint routing
 
 Save validation must accept any subset of objectives that respects prerequisites. Unknown, duplicate and prerequisite-violating objectives are rejected. The quest state format version must bump; old linear prologue saves migrate to the same dependency shape.
 
 ### Quests tab
 
-`current_objective` becomes `current_objectives: Array[Dictionary]`. The Next section renders one row per available objective, in authored order, with the existing map action per target. The progress/history section stays completed-objective history.
+`current_objective` becomes `current_objectives: Array[Dictionary]`. The Next section renders one row per available objective, in authored order, with the existing map action per target. The herb-trail objective has no authored target, so its row shows no map action. The progress/history section stays completed-objective history.
 
 The Quests tab also gains a **Quest fund** row for Bank Robbery (`Bank Robbery Fund: X / 200`). Completed objectives and objective history remain the sole progression display. Hidden/future objectives must not be exposed, and the tab remains read-only.
 
@@ -144,18 +144,18 @@ The fund is saved with the session and reset by New Game. It is not carried inve
 This is the Bank Robbery implementation of `raise_robbery_funds`:
 
 1. From Lazysprings, the player uses the Trail departure while `raise_robbery_funds` is available.
-2. A Trail expedition seeds a small set of herb Locations in nearby Overworld chunks around Lazysprings. First pass: three Locations.
-3. Those Locations use the same WFC generation pipeline and Location construction pattern as Clearwater Grove (`LocationMap`, `LocationGeneration`, `WFCChunkGenerator`, shared WFC inputs), with Bank Robbery-specific herb content and seeds.
+2. A Trail expedition seeds a small set of herb Locations in nearby Overworld chunks around Lazysprings. First pass: three Locations. They are expedition-scoped: they exist only while that Trail is active and disappear when it is finished.
+3. Those Locations use the same WFC generation pipeline and Location construction pattern as Clearwater Grove (`LocationMap`, `LocationGeneration`, `WFCChunkGenerator`, shared WFC inputs), with Bank Robbery-specific herb content and seeds. They are not marked on the Journal's Map tab (no quest badge, no Quests-tab map action); the player finds them by exploring the trail.
 4. The player chooses which Locations to enter and how much to explore. There is no forced order and no requirement to clear every seeded Location.
 5. Herb content produces **quest-specific loot** through the new Bank Robbery herb minigame. Bear Hunt and Gold Rush are later-quest minigames and are not part of this fund.
 6. The player returns to Lazysprings. A new **Trail Return** screen shows the expedition loot.
 7. Quest-specific loot is converted to Bank Robbery fund currency. Normal loot remains Party loot. The conversion is applied only when the player confirms the return screen.
    - First-pass conversion: one herb/quest-loot unit = one fund unit.
    - Quest loot carries its `quest_id`; Trail Return routes tagged loot to that quest fund and everything else to Party.
-8. If the fund is still below 200, the player can leave on another expedition; cleared Locations stay cleared and newly seeded Locations use a deterministic next seed.
+8. If the fund is still below 200, the player can leave on another expedition. The previous expedition's Locations disappeared with its finished Trail, so each new expedition seeds a fresh set of three Locations from the deterministic next seed; visited/cleared state never carries over between expeditions.
 9. `raise_robbery_funds` completes after the confirmed Trail Return when the fund reaches 200. Further Bank Robbery quest-specific loot continues to the quest fund unless a later cap is authored.
 
-The expedition seed, generated Location ids, visited/cleared state and pending Trail Return loot must be saved. A restart must not reroll the same expedition or duplicate its payout. The Trail Return screen must apply its result exactly once and must not be reopenable as a second payout. Trigger it on Lazysprings return while this quest expedition has pending loot; do not show it for unrelated Towns or ordinary Trails.
+The active expedition's seed, generated Location ids, visited/cleared state and pending Trail Return loot must be saved. A restart must not reroll the same expedition or duplicate its payout. Ending the Trail finishes the expedition: its generated Locations are removed from the world, their recorded ids and cleared state are discarded, and the next expedition reseeds from the next deterministic seed. The Trail Return screen must apply its result exactly once and must not be reopenable as a second payout. Trigger it on Lazysprings return while this quest expedition has pending loot; do not show it for unrelated Towns or ordinary Trails.
 
 ### Fund target and sources
 
@@ -191,8 +191,21 @@ The Bank Robbery cutscene scripts are not executable as-is.
   - `Walker` → `Walker Langley`
   - `Morrison` → `Morrison Branson`
   - `Manuel` → `Manuel Cárdenas`
+- The **Law Keeper is Wyatt Garrett** — the same character, actor data and sprite. Merge the duplicate `Law Keeper` and `Wyatt Garrett` actor entries in `OutsideBank` and `AfterFight` into one `Wyatt Garrett` actor and give the Law Keeper's lines to Wyatt Garrett; nothing in data or art may declare a separate Law Keeper character.
 - Add an explicit `position` for every actor in every Bank Robbery cutscene. The cutscene loader assigns `actorData.position`; missing values are not valid content.
-- Keep `type` consistent with the animation registry. Missing `Other` actors need authored actor data or an explicit reuse decision.
+- Keep `type` consistent with the animation registry. Remaining `Other` actors (Snakeflats Sheriff, Bank Assistant) need authored actor data or an explicit reuse decision; the Law Keeper is already resolved as Wyatt Garrett.
+
+### Speaker labels and the Wyatt Garrett reveal
+
+Cutscene dialog currently renders only its text (`UI/Dialog/Dialog.gd::setDialog(text)` takes no speaker), so dialog shots gain an optional `speaker` label that defaults to the actor's canonical name, shown above the text.
+
+Wyatt Garrett is the Law Keeper in disguise, so his **pre-reveal** lines display `????` while the actor stays `Wyatt Garrett` — same actor entry and sprite, so staging, animation and the cutscene actor list are unchanged:
+
+- `OutsideBank`: every Wyatt dialog line is labelled `????` (his only line there is "...Hmmm...").
+- `AfterFight`: lines stay `????` until the introduction line ("And you wouldn't be far from the truth. I'm Wyatt Garrett, the Deputy Marshal of the Midwest Law."); from that line on the label is `Wyatt Garrett`.
+- The `Law Keeper` label never reaches the screen, and no cutscene declares a separate Law Keeper actor.
+
+The label is presentation only and must be authored per shot; it never changes the actor name used for lookups, staging or animation selection, and it must not be derived at runtime from cutscene order or a quest flag.
 
 ### Convert prose actions into staged shots
 
@@ -200,7 +213,7 @@ The Bank Robbery cutscene scripts are not executable as-is.
 
 | Cutscene | Current prose | Required staging |
 |---|---|---|
-| `OutsideBank` | Sheriff and Law Keeper walk in | `move` both actors into frame |
+| `OutsideBank` | The Sheriff and Wyatt Garrett (the Law Keeper) walk in | `move` the Sheriff and Wyatt Garrett into frame |
 | `OutsideBank` | Gwyneth draws her gun | `animation` shot using Gwyneth’s revolver draw |
 | `OutsideBank` | Deputies arrive | `move` additional lawgiver actors into position |
 | `AfterFight` | Wyatt shoots the hats off | `animation` shot plus staged hat/prop reaction |
@@ -214,17 +227,22 @@ Do not keep an `action` shot that only contains a description if the intent is v
 
 ### Direct sprites and animations
 
-**Present:** Walker, Gwyneth, Aiyana, Manuel, Morrison and Wyatt have sprite sheets and registry entries. `Deputy` exists as a rifle Bobtail Guard and can temporarily stand in for a lawgiver.
+**Present:** Walker, Gwyneth, Aiyana, Manuel, Morrison and Wyatt have sprite sheets and registry entries. `Deputy` exists as a rifle Bobtail Guard and can temporarily stand in for a lawgiver. The **Law Keeper is Wyatt Garrett** and uses that same sprite and actor entry, so no separate Law Keeper asset exists or is needed.
+
+**Authored art that is not wired yet** (sheets exist, but there is no `Data/Actors` file or registry entry, so the actor still draws nothing when spawned by name):
+
+- **Texas Freedom** — `Assets/Characters/Named People/Texas Freedom/`: Idle, Idle Rifle, Draw Rifle, Run, Walk, Push Hat and Tip.
+- **Snakeflats Sheriff** — `Assets/Characters/Unnamed People/Snakeflats Sheriff/`: Idle Revolver, Draw Revolver, Run and Walk.
+- **Bank Assistant** — `Assets/Characters/Unnamed People/Bank Assistant/`: Idle only.
 
 **Missing direct character assets:**
 
-- **Texas Freedom** — no `Assets/Characters/Named People/Texas Freedom`, no `Data/Actors/Named People/TexasFreedom.gd`, no registry entry.
-- **Snakeflats Sheriff** — no actor data, registry entry, or unique art.
-- **Law Keeper** — no actor data or registry entry; `Deputy` reuse is the first-pass fallback.
-- **Bank Assistant** — no actor data, registry entry, or civilian sprite.
+- **Texas Freedom** — art is done; needs `Data/Actors/Named People/TexasFreedom.gd` and an `ActorAnimationRegistry` entry (cutscenes animate through the registry only).
+- **Snakeflats Sheriff** — art is done; needs actor data and a registry entry.
+- **Bank Assistant** — art is done (Idle only); needs actor data and a registry entry, and its sheet must grow if more states are staged.
 - **Player Location actor** — currently uses legacy test/Walker placeholder sheets; this is existing placeholder debt, not a Bank Robbery blocker.
 
-**Missing scripted animation/effects:** no Bank Robbery cutscene contains `animation`, `move` or `particles` shots. The prose actions above need authored staging. There is no bank-safe art, horse art, herb art, brewery prop set or explosion particle asset. `Assets/Tools/Dynamite.png` exists; `LazyspringsBank.tscn` uses a Mirror sprite as its vault and is not a bank-robbery safe.
+**Missing scripted animation/effects:** no Bank Robbery cutscene contains `animation`, `move` or `particles` shots. The prose actions above need authored staging. The bank-safe prop is authored as `Assets/Indoor Objects/Safe.png` (not imported or referenced yet), and `Assets/Tools/Dynamite.png` exists; horse art, herb art and the explosion/particles asset are still missing. Brewery prop art is not required. The Lazysprings bank vendor room has no vault prop yet, so it is not a robbery-ready bank.
 
 ### Cutscene setting scenes
 
@@ -257,7 +275,7 @@ No `Location/Locations/Bank Robbery/` content folder exists, and there are no ma
 - **Brewery / herb area** is not authored as a gameplay Location.
 - The Overworld manifest currently contains only Lazysprings, Clearsprings, Clearwater Grove, Twin Creek Mines, Donnafolk Caves, Gold Run and Bandit Camp.
 - New static Location ids need chunk scripts, map manifest regeneration, `pregenerated`/`isTown` flags and resume/vendor ownership decisions.
-- The herb trail's WFC Locations are expedition-scoped; their ids, seeds and cleared state need a save contract independent of the static map manifest.
+- The herb trail's WFC Locations are expedition-scoped and temporary: they exist only while their Trail is active and disappear when it is finished. Only the active expedition's ids, seeds and cleared state need a save contract, independent of the static map manifest; nothing about them is added to `OverworldMapData.tres`.
 
 
 ## Implementation sequence
@@ -276,7 +294,7 @@ No `Location/Locations/Bank Robbery/` content folder exists, and there are no ma
 
 1. Set the Party starting money baseline to 25.
 2. Add the dedicated quest-fund owner and save/reset integration.
-3. Add the Trail expedition state: seed, generated Location ids, visited/cleared state and pending Trail Return loot.
+3. Add the active Trail expedition state (seed, generated Location ids, visited/cleared state and pending Trail Return loot), and discard it when the Trail ends so the generated Locations disappear.
 4. Add the Trail Return confirmation path; apply quest loot to the fund and normal loot to Party exactly once.
 5. Add the new Bank Robbery herb minigame and quest-specific loot conversion.
 6. Add 500 Party money as the only Bank Robbery objective money reward.
@@ -285,21 +303,21 @@ No `Location/Locations/Bank Robbery/` content folder exists, and there are no ma
 
 ### B3 — Bank Robbery content
 
-1. Repair names and positions across the 12 cutscene scripts.
+1. Repair names, positions and speaker labels across the 12 cutscene scripts (`????` for Wyatt Garrett before his introduction).
 2. Convert prose actions into move/animation/particles shots.
 3. Author the 12 cutscene setting scenes.
 4. Author Lazysprings herb/brewery interactions and the separate Texas Freedom Ranch and Snakeflats Locations.
-5. Author three nearby WFC herb Locations using the Clearwater Grove generation pipeline, with a deterministic expedition seed and clear/visited state.
+5. Author three nearby WFC herb Locations using the Clearwater Grove generation pipeline, with a deterministic expedition seed and clear/visited state, and remove them from the world when the Trail is finished.
 6. Add the Trail Return screen and Lazysprings return trigger.
 7. Add the Texas Freedom mini-boss encounter with a `survive_rounds: 12` win condition and the Sheriff encounter, using the existing full-round condition.
 8. Add the quest-entry trigger, sequential/parallel triggers and join checks.
 9. Add quest shots to the cutscenes.
-10. Regenerate the Overworld map manifest and wire the new map targets.
+10. Regenerate the Overworld map manifest and wire the new map targets; the herb-trail objective deliberately carries no map target, so the Journal's Map tab shows no badge for it.
 
 ### B4 — Art/content pass
 
-1. Author or explicitly approve placeholder reuse for Texas Freedom, the Sheriff, the Law Keeper and the Bank Assistant.
-2. Add the bank safe, horses, herbs, brewery props and explosion/staging effects.
+1. Wire the authored Texas Freedom, Snakeflats Sheriff and Bank Assistant sprites: add `Data/Actors` files and animation-registry entries (the sheets already exist). The Law Keeper needs no art: he is Wyatt Garrett and uses Wyatt's existing sprite.
+2. Add the missing horse art, herb art and explosion/staging effects. The bank safe uses the existing `Assets/Indoor Objects/Safe.png`; no brewery prop art is required.
 3. Fill missing cutscene blocking and action animations.
 4. Decide whether the Player Location placeholder art is part of this pass or remains separate debt.
 
@@ -309,10 +327,14 @@ No `Location/Locations/Bank Robbery/` content folder exists, and there are no ma
 - Parallel completion in both orders and join gating.
 - Quest fund only from the Bank Robbery herb trail/minigame; normal loot to Party; Off-Trail blocking.
 - Trail Return applies loot exactly once; restart mid-expedition does not reroll or duplicate.
+- Ending the Trail removes the generated herb Locations, discards their ids/cleared state, and the next expedition reseeds without reusing them.
+- Every Bank Robbery cutscene declares Wyatt Garrett once; no cutscene carries a separate Law Keeper actor.
+- Wyatt Garrett's pre-reveal dialog is labelled `????` and switches to his name at the introduction line; the `Law Keeper` label never renders.
 - `rob_the_snakeflats_bank` pays 500 once; no other objective pays money.
 - Journal shows multiple Next objectives and the 200 fund balance; objective history is the progression display.
+- The Journal's Map tab renders no quest badge for the herb-trail objective, and its Quests row has no map action.
 - Save/restart mid-quest, New Game reset and legacy save migration.
-- Cutscene setting, actor-name, actor-position, action-shot and map-target lint.
+- Cutscene setting, actor-name, actor-position, action-shot, speaker-label and map-target lint; a herb-trail objective that carries a map target fails.
 - Full Lazysprings → parallel fork → herb trail → brewery → Snakeflats → Lazysprings Bank Robbery flow.
 - Update `Docs/Quests.md`, `Testing.md`, this plan, `Next Steps Implementation Plan.md`, `Implementation Gaps.md` and the Journal/Quests design doc.
 
@@ -328,6 +350,10 @@ No `Location/Locations/Bank Robbery/` content folder exists, and there are no ma
 - The Texas Freedom fight ends after surviving 12 full rounds and advances the ranch objective.
 - The quest is idempotent: replaying a cutscene or duplicate result cannot double-complete an objective, double-pay 500, or duplicate Trail Return loot.
 - Rewards, minigame payouts and Trail Return conversions are blocked Off Trail.
+- Generated herb-trail Locations exist only while their expedition is active and disappear when the Trail is finished; a later expedition never reuses them.
+- Generated herb-trail Locations exist out on the Overworld but carry no badge on the Journal's Map tab: `raise_robbery_funds` has no map target or marker, and its Quests row has no map action.
+- The Law Keeper is Wyatt Garrett — the same actor data and sprite — and no cutscene declares a separate Law Keeper character.
+- Wyatt Garrett's dialog is labelled `????` until he introduces himself as Deputy Marshal, then by name; the Law Keeper label never appears.
 - The dialogue data has canonical names, positions and executable staging for every action beat.
 - Content lint fails if a wired Bank Robbery setting, actor, encounter or map target is missing.
 
@@ -337,5 +363,9 @@ No `Location/Locations/Bank Robbery/` content folder exists, and there are no ma
 2. **Fund target:** 200.
 3. **Minigame scope:** Bear Hunt and Gold Rush belong to later quests; Bank Robbery has new herb minigame content. Poker is available at all Towns and allows a limited wager from Party funds, with a chance to win or lose money; it does not feed the quest fund.
 4. **Location/content authoring:** Snakeflats, Texas Freedom Ranch and the herb/brewery content will be authored before implementation.
-5. **NPC art:** unique art for Texas Freedom, the Sheriff, the Law Keeper and the Bank Assistant will be authored before implementation.
+5. **NPC art:** Texas Freedom, the Snakeflats Sheriff and the Bank Assistant art is authored (Texas Freedom and the Sheriff have full sets, the Bank Assistant an Idle sheet); only their `Data/Actors` files and animation-registry entries remain. The Law Keeper is Wyatt Garrett, so he reuses Wyatt's existing sprite and actor entry and gets no separate art.
 6. **Ranch outcome:** Texas Freedom is a mini-boss fight. The objective is to survive 12 full rounds, using the existing `survive_rounds` win condition.
+7. **Temporary herb Locations:** the generated herb-trail Locations disappear when the Trail is finished. They are never permanent Overworld map entries, and each new expedition reseeds instead of revisiting cleared Locations.
+8. **Law Keeper identity:** the Law Keeper is Wyatt Garrett — the same character and sprite. The duplicate Law Keeper actor in `OutsideBank` and `AfterFight` is merged into Wyatt Garrett and the Law Keeper's lines become his.
+9. **Wyatt Garrett's speaker label:** dialog shows `????` for Wyatt Garrett until his introduction line, then `Wyatt Garrett`. The actor is always Wyatt Garrett and the label is authored per shot; the Law Keeper label never reaches the screen.
+10. **No herb-trail Journal marker:** the generated herb Locations are never marked on the Journal's Map tab. `raise_robbery_funds` has no map target, so `getCurrentMapMarkers()` publishes nothing for it (no quest badge, no "Show on map" navigation) and its Quests row has no map action, even though the Locations themselves exist out on the trail.
