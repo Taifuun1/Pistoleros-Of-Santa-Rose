@@ -7,9 +7,9 @@
 [ext_resource type="Texture2D" uid="uid://dkcqxl6yblft4" path="res://Assets/Outdoor Objects/LilypadLarge.png" id="4_jo48o"]
 [ext_resource type="Texture2D" uid="uid://bpm7cx17unmjx" path="res://Assets/Outdoor Objects/Rocks2.png" id="4_q6m63"]
 [ext_resource type="Texture2D" uid="uid://cacq815l8s6jj" path="res://Assets/Outdoor Objects/LilypadTiny.png" id="5_d0bnb"]
-[ext_resource type="Texture2D" uid="uid://bs4mekydmyf2u" path="res://Assets/Indoor Objects/AppleJackBarrel2.png" id="5_f2ac1"]
+[ext_resource type="Texture2D" uid="uid://duawhtxfj3cun" path="res://Assets/Indoor Objects/AppleJackBarrel.png" id="5_mvydu"]
 [ext_resource type="Texture2D" uid="uid://cj8egfm6csxdw" path="res://Assets/Outdoor Objects/LilypadTinyGroup2.png" id="6_mp62m"]
-[ext_resource type="Texture2D" uid="uid://byc5vtu6wg11u" path="res://Assets/Indoor Objects/AppleJackBarrel.png" id="6_r1888"]
+[ext_resource type="Texture2D" uid="uid://byc5vtu6wg11u" path="res://Assets/Indoor Objects/Unused/AppleJackBarrel.png" id="6_r1888"]
 [ext_resource type="Texture2D" uid="uid://w4wr78m1uuh4" path="res://Assets/Indoor Objects/BeerBarrel.png" id="7_a6v53"]
 [ext_resource type="Texture2D" uid="uid://brlbja2pmk01d" path="res://Assets/Outdoor Objects/LilypadTinyGroup.png" id="7_q6m63"]
 [ext_resource type="Texture2D" uid="uid://ctpd8gfmk4cuq" path="res://Assets/Outdoor Objects/Lilypad2.png" id="8_3mlfn"]
@@ -34,16 +34,16 @@
 [ext_resource type="Texture2D" uid="uid://bcns0djhithvo" path="res://Assets/Indoor Objects/Counter5.png" id="26_xa7nf"]
 [ext_resource type="Texture2D" uid="uid://cjhn148pyg88a" path="res://Assets/Indoor Objects/Counter.png" id="27_8pcb3"]
 [ext_resource type="Texture2D" uid="uid://cgg1fs6f17bwu" path="res://Assets/Indoor Objects/CounterPlain.png" id="28_xej1v"]
-[ext_resource type="Texture2D" uid="uid://06cahajufcjo" path="res://Assets/Indoor Objects/EmptyBarrel.png" id="29_a0x8b"]
+[ext_resource type="Texture2D" uid="uid://06cahajufcjo" path="res://Assets/Indoor Objects/Unused/EmptyBarrel.png" id="29_a0x8b"]
 [ext_resource type="Texture2D" uid="uid://kngf6v4lbno3" path="res://Assets/Indoor Objects/GinBarrel2.png" id="30_ctp13"]
-[ext_resource type="Texture2D" uid="uid://b6hsy3crpgeyg" path="res://Assets/Indoor Objects/GinBarrel.png" id="31_p7s8j"]
+[ext_resource type="Texture2D" uid="uid://b6hsy3crpgeyg" path="res://Assets/Indoor Objects/Unused/GinBarrel.png" id="31_p7s8j"]
 [ext_resource type="Texture2D" uid="uid://cb2bbf3s4nyff" path="res://Assets/Indoor Objects/Mirror.png" id="32_5bwjh"]
 [ext_resource type="Texture2D" uid="uid://dlvosdw4j7y5f" path="res://Assets/Indoor Objects/MirrorLarge2.png" id="33_v4se4"]
 [ext_resource type="Texture2D" uid="uid://c4isqq14rf6t1" path="res://Assets/Indoor Objects/MirrorLarge.png" id="34_6wofd"]
 [ext_resource type="Texture2D" uid="uid://bbcwqult81oxa" path="res://Assets/Indoor Objects/OpenBarrel2.png" id="36_665ww"]
 [ext_resource type="Texture2D" uid="uid://ovqvdkg2b1np" path="res://Assets/Indoor Objects/PotatoBarrel.png" id="37_tpe6h"]
-[ext_resource type="Texture2D" uid="uid://bkw4obmju0650" path="res://Assets/Indoor Objects/SarsaparillaBarrel2.png" id="41_gqoie"]
-[ext_resource type="Texture2D" uid="uid://bpokwg730dwhb" path="res://Assets/Indoor Objects/SarsaparillaBarrel.png" id="42_7ovw8"]
+[ext_resource type="Texture2D" uid="uid://c3achgf0y651u" path="res://Assets/Indoor Objects/SarsaparillaBarrel.png" id="38_hfubf"]
+[ext_resource type="Texture2D" uid="uid://bpokwg730dwhb" path="res://Assets/Indoor Objects/Unused/SarsaparillaBarrel.png" id="42_7ovw8"]
 [ext_resource type="Texture2D" uid="uid://cle240r0lptm4" path="res://Assets/Indoor Objects/Shelf.png" id="43_1pp38"]
 [ext_resource type="Texture2D" uid="uid://83e4wsu813ow" path="res://Assets/Indoor Objects/Shelves.png" id="44_4p3dq"]
 [ext_resource type="Texture2D" uid="uid://faltory6350c" path="res://Assets/Indoor Objects/SmallMirror.png" id="45_27h7w"]
@@ -55,7 +55,7 @@
 [ext_resource type="Texture2D" uid="uid://lme0ip1qh3sw" path="res://Assets/Indoor Objects/Table4.png" id="51_3is6r"]
 [ext_resource type="Texture2D" uid="uid://dvmpkocp6foqv" path="res://Assets/Indoor Objects/Table5.png" id="52_pitev"]
 [ext_resource type="Texture2D" uid="uid://cuyfwh6srr0ky" path="res://Assets/Indoor Objects/WhiskeyBarrel2.png" id="62_oet3f"]
-[ext_resource type="Texture2D" uid="uid://cx53135aggrlr" path="res://Assets/Indoor Objects/WhiskeyBarrel.png" id="63_mcgbq"]
+[ext_resource type="Texture2D" uid="uid://cx53135aggrlr" path="res://Assets/Indoor Objects/Unused/WhiskeyBarrel.png" id="63_mcgbq"]
 [ext_resource type="Texture2D" uid="uid://b4df8bcddhjlq" path="res://Assets/Tilesets/Locations/Walls.png" id="64_r1888"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_hkv3m"]
@@ -81,10 +81,9 @@ texture_region_size = Vector2i(24, 24)
 0:0/0 = 0
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_pqtax"]
-texture = ExtResource("5_f2ac1")
+texture = ExtResource("5_mvydu")
 texture_region_size = Vector2i(24, 24)
 0:0/0 = 0
-0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(0, 1, -8, 5, 0, 9, 8, 5)
 0:1/0 = 0
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_cynty"]
@@ -284,10 +283,10 @@ texture_region_size = Vector2i(24, 12)
 0:1/0 = 0
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_dxgrv"]
-texture = ExtResource("41_gqoie")
-texture_region_size = Vector2i(24, 12)
+texture = ExtResource("38_hfubf")
+texture_region_size = Vector2i(24, 24)
 0:0/0 = 0
-0:1/0 = 0
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(0, 1, -8, 5, 0, 9, 8, 5)
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ivc6n"]
 texture = ExtResource("42_7ovw8")
