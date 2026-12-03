@@ -5,7 +5,23 @@ Markdown file for listing issues that pop up.
 
 ## Open
 
-- Music transition and menu/controller integration fixes are in place, but their manual 640×360 audio and gamepad reconfirmation is pending
+- VendorActor, and possibly more nodes, don't update the collisionbox location in the editor
+- Text updates
+    - gunsmith -> gunstore_shopkeeper
+    - gazette -> newspaper
+- Text and UI issues, many likely related
+    - Text in stores title is cut off from the bottom
+    - Buy and sell buttons don't margins or spacing
+    - Buttons and tooltips use the wrong font
+    - Content should be horizontally aligned
+    - ItemStats doesn't show color-coded titles
+    - Store items don't stretch to fill the whole container area, or at least buttons aren't all the way to the bottom
+    - Text in dialogs is cut off partially from every side
+    - In the newspaper interactable, the text is overlapping vertically slightly, like there isn't enough padding for the text
+- Music
+    - Music doesn't loop in the store
+    - Keep the music playing in the journal
+- Main party has incorrect classes
 
 ## Fixed
 
