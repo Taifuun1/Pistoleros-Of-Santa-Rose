@@ -2,14 +2,14 @@
 
 This is the canonical quest sequence and story-reference for Pistoleros of Santa Rose. It is derived from the scene dialogue in `Docs/Dialogue/`; [Story](Story.md) remains the theme/cast/outline reference and supplies the final-scene outline for Train Robbery.
 
-**Implementation status is deliberately separate from canon.** `pistoleros_regroup` is the only canonical quest currently implemented. The five main quests have dialogue and cutscene data under `Data/Cutscenes/`, but their quest definitions, objectives, progression and completion wiring are not implemented yet. The ids suggested below are stable implementation ids for future use, not a claim that those resources exist. Bank Robbery’s review/implementation plan is [Bank Robbery Implementation Plan](System%20Design/Bank%20Robbery%20Implementation%20Plan.md).
+**Implementation status is deliberately separate from canon.** `pistoleros_regroup` is the only canonical quest that is playable. The five main quests have dialogue and cutscene data under `Data/Cutscenes/`; Bank Robbery also has an authored `bank_robbery` quest definition (`Data/Quests/Definitions/BankRobbery.tres`, with its parallel branches and join prerequisites) registered in the catalog, but it has no entry trigger, objective completion wiring, fund or content yet, and the other four main quests have no quest definitions. The ids suggested below are stable implementation ids for future use, not a claim that those resources exist. Bank Robbery’s review/implementation plan is [Bank Robbery Implementation Plan](System%20Design/Bank%20Robbery%20Implementation%20Plan.md).
 
 ## Sequence
 
 | Story position | Quest | Suggested id | Dialogue and cutscene source | Current implementation |
 |---|---|---|---|---|
 | Prologue | **Pistoleros Regroup** | `pistoleros_regroup` | `Docs/Dialogue/Pistoleros Regroup.md`; `Data/Cutscenes/Pistoleros Regroup/` | Playable tutorial |
-| Main quest 1 | **Bank Robbery** | `bank_robbery` | `Docs/Dialogue/Bank Robbery.md`; `Data/Cutscenes/Bank Robbery/` | Dialogue/cutscene data only |
+| Main quest 1 | **Bank Robbery** | `bank_robbery` | `Docs/Dialogue/Bank Robbery.md`; `Data/Cutscenes/Bank Robbery/` | Dialogue/cutscene data plus the authored `bank_robbery` definition (B1; no triggers or content wiring) |
 | Main quest 2 | **Jailbreak** | `jailbreak` | `Docs/Dialogue/Jailbreak.md`; `Data/Cutscenes/Jailbreak/` | Dialogue/cutscene data only |
 | Main quest 3 | **Stagecoach** | `stagecoach` | `Docs/Dialogue/Stagecoach.md`; `Data/Cutscenes/Stagecoach/` | Dialogue/cutscene data only |
 | Main quest 4 | **Ghost Town** | `ghost_town` | `Docs/Dialogue/Ghost Town.md`; `Data/Cutscenes/Ghost Town/` | Dialogue/cutscene data only |

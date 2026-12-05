@@ -1,6 +1,6 @@
 # Bank Robbery Implementation Plan
 
-**Status: proposal for review (2026-11-25, revised 2026-12-05). The former open questions are resolved below. No Bank Robbery quest runtime, fund, trail expedition, Trail Return UI or gameplay Location is implemented yet, and the existing Bank Robbery cutscene data is unrepaired; the character art, the herb art and the bank safe are already authored (see [Required content and assets](#required-content-and-assets)).**
+**Status: proposal for review (2026-11-25, revised 2026-12-05). The former open questions are resolved below. B1 — the core quest dependency model — is implemented: `prerequisite_objective_ids`, availability derived from the completed ids, fork/join completion, quest save format version 2 with version-1 migration, one marker per targeted available objective, and the authored `bank_robbery` definition in `Data/Quests/Definitions/BankRobbery.tres`. The fund, trail expedition, Trail Return UI, content wiring and gameplay Locations are not implemented, and the existing Bank Robbery cutscene data is unrepaired; the character art, the herb art and the bank safe are already authored (see [Required content and assets](#required-content-and-assets)).**
 
 This document turns the Phase B review into an implementation contract for the first main quest, **Bank Robbery**. It covers the quest steps, parallel objectives, the separate quest fund, the herb-trail loop, dialogue-data repair and the missing content/assets. [Canonical quests](../Quests.md) remains the story reference; this document is the implementation plan.
 
@@ -8,7 +8,7 @@ This document turns the Phase B review into an implementation contract for the f
 
 ### Can multiple steps be available at once?
 
-**Not with the current quest runtime.** `Globals/Quests.gd` stores exactly one `current_objective_id` per quest, `completeCurrentObjective()` rejects anything that is not that exact objective, `_validatedQuestState()` enforces a completed prefix, the Quests tab accepts one `current_objective` Dictionary, and `getCurrentMapMarkers()` emits at most one marker per quest.
+**Yes in the domain and Map APIs since B1; the single-row Journal projection remains until B2.** The original `Globals/Quests.gd` stored exactly one `current_objective_id` per quest, `completeCurrentObjective()` rejected anything that was not that exact objective, `_validatedQuestState()` enforced a completed prefix, the Quests tab accepted one `current_objective` Dictionary, and `getCurrentMapMarkers()` emitted at most one marker per quest. B1 replaced that runtime model; the Quests tab still consumes the first-available `current_objective` projection.
 
 Supporting herb gathering and horse acquisition in parallel is a **medium-sized core change**, not a Bank Robbery data flag. The recommended model is a small dependency graph:
 
@@ -78,7 +78,7 @@ Objectives 3 and 4 are the parallel fork. Objective 5 is the join. The player ma
 | `escape_snakeflats` | Snakeflats |
 | `return_to_lazysprings` | Lazysprings |
 
-Only `Lazysprings` currently resolves in `Data/Overworld/OverworldMapData.tres`. Texas Freedom Ranch and Snakeflats need authored Overworld chunk entries, map manifest regeneration and Location scenes. The herb trail's generated Locations are dynamic and temporary: they exist only while the expedition is active and **disappear when the Trail is finished**, so they never become permanent map manifest entries. They also get **no marker on the Journal's Map tab**: `raise_robbery_funds` carries no `map_target_id`, so `getCurrentMapMarkers()` emits nothing for it (no quest badge, no "Show on map" navigation) and the Quests tab shows no map action. The Locations themselves still exist out in the Overworld trail — the player finds them by exploring — and because they are not manifest Locations they get no POI marker on that map either. Do not put coordinates in quest data.
+Only `Lazysprings` currently resolves in `Data/Overworld/OverworldMapData.tres`. Texas Freedom Ranch and Snakeflats need authored Overworld chunk entries, map manifest regeneration and Location scenes. The herb trail's generated Locations are dynamic and temporary: they exist only while the expedition is active and **disappear when the Trail is finished**, so they never become permanent map manifest entries. They also get **no marker on the Journal's Map tab**: `raise_robbery_funds` carries no `map_target_id`, so `getCurrentMapMarkers()` emits nothing for it (no quest badge, no "Show on map" navigation) and the Quests tab shows no map action. The Locations themselves still exist out in the Overworld trail — the player finds them by exploring — and because they are not manifest Locations they get no POI marker on that map either. Do not put coordinates in quest data. The B1 definition therefore authors `Lazysprings` targets only and leaves the herb trail, the ranch and Snakeflats targetless until B3 adds their manifest entries; production lint rejects any authored target that does not resolve.
 
 
 ## Runtime model changes
@@ -94,7 +94,7 @@ Runtime state becomes:
 - quest status;
 - optional quest-fund balance.
 
-Completion changes from “the one current objective” to “an available, incomplete objective.” A compatibility wrapper may keep `completeCurrentObjective()` for callers that only have one available objective, but new content should use `completeObjective(questId, objectiveId)`.
+Completion is now “an available, incomplete objective” rather than “the one current objective.” `completeCurrentObjective()` remains as a compatibility wrapper for callers that only have one available objective; new content uses `completeObjective(questId, objectiveId)`.
 
 Derived queries:
 
@@ -109,7 +109,7 @@ Save validation must accept any subset of objectives that respects prerequisites
 
 ### Quests tab
 
-`current_objective` becomes `current_objectives: Array[Dictionary]`. The Next section renders one row per available objective, in authored order, with the existing map action per target. The herb-trail objective has no authored target, so its row shows no map action. The progress/history section stays completed-objective history.
+**B2 planned change:** `current_objective` becomes `current_objectives: Array[Dictionary]`. The Next section renders one row per available objective, in authored order, with the existing map action per target. The herb-trail objective has no authored target, so its row shows no map action. The progress/history section stays completed-objective history. Until then, `current_objective` contains the first available objective and the tab renders one Next row.
 
 The Quests tab also gains a **Quest fund** row for Bank Robbery (`Bank Robbery Fund: X / 200`). Completed objectives and objective history remain the sole progression display. Hidden/future objectives must not be exposed, and the tab remains read-only.
 
@@ -284,13 +284,26 @@ No `Location/Locations/Bank Robbery/` content folder exists, and there are no ma
 
 ### B1 — Core quest model
 
-1. Add prerequisite ids to objective definitions and the Bank Robbery definition.
-2. Refactor `Quests` to derive available objectives and complete any available objective.
-3. Preserve the linear prologue through explicit prerequisites.
-4. Bump the quest save format and validate prerequisite-respecting state.
-5. Update cutscene and quest-encounter callers.
-6. Update map-marker and objective-query APIs.
-7. Add `TestQuests` coverage for fork/join availability, out-of-order rejection, idempotency and save migration.
+**Status: ✅ implemented (2026-12-05).** `QuestObjectiveDefinition.prerequisite_objective_ids`, DAG validation (unknown/self/repeated prerequisites, a required entry objective, cycles) and `prerequisitesMet()`/`availableObjectiveIds()` are in place; `Globals/Quests.gd` derives the available set, completes any available objective through `completeObjective()` (keeping `completeCurrentObjective()` as the first-available compatibility wrapper), publishes one marker per targeted available objective and stores only completed ids. The snapshot is format version 2 with version-1 linear migration. The prologue chain is explicit, `Data/Quests/Definitions/BankRobbery.tres` authors the nine objectives with the fork/join prerequisites, cutscene shots/cutscene gating/the encounter trigger/SceneManager use the new API, and `Tests/TestQuests` covers DAG validation, fork/join availability in both orders, out-of-order rejection, idempotency, active mid-fork restore, compatibility behavior and migration. The authored definition carries `Lazysprings` targets only; the ranch, Snakeflats and generated herb trail stay targetless until B3 adds their manifest entries.
+
+1. ✅ Add prerequisite ids to objective definitions and the Bank Robbery definition.
+2. ✅ Refactor `Quests` to derive available objectives and complete any available objective.
+3. ✅ Preserve the linear prologue through explicit prerequisites.
+4. ✅ Bump the quest save format and validate prerequisite-respecting state.
+5. ✅ Update cutscene and quest-encounter callers.
+6. ✅ Update map-marker and objective-query APIs.
+7. ✅ Add `TestQuests` coverage for fork/join availability, out-of-order rejection, idempotency and save migration.
+
+#### B1 documentation, comments, and test alignment plan
+
+Scope this maintenance pass to the implemented B1 dependency model and its directly related docs/tests. The runtime exposes every available objective to domain queries and Map markers, while the Journal projection and Quests tab intentionally still show only the first available objective until B2. Do not implement B2–B4 features or fix unrelated vendor-content failures in this pass.
+
+1. **Documentation:** update `Docs/Quests.md`, `Journal/Quests.md`, `Content and Balance Catalog.md`, `Narrative and Session Coherence.md`, `System Coherence.md`, `Implementation Gaps.md`, `Next Steps Implementation Plan.md`, `First Steps Implementation Plan.md`, and `Testing.md`. Describe the data-only Bank Robbery definition, prerequisite DAG, primary completion/availability APIs, version-2 persistence, and first-available Journal projection accurately. Keep historical implementation stages labeled as history rather than presenting their old state as current.
+2. **Comments:** in touched source and test files, explain durable behavior and non-obvious invariants. Move phase/commit chronology out of code comments and retain parameter structure notes for untyped collection parameters.
+3. **Tests:** use `completeObjective()` and `isObjectiveAvailable()` for primary-path coverage in `TestQuests`, `TestQuestTriggers`, `TestEncounterFlow`, `TestOverworldMapTab`, `TestSaveGame` and `TestSaveRestart`; keep focused checks for the first-available compatibility APIs; cover active mid-fork save/restore and inconsistent active/completed snapshot statuses without changing production behavior.
+4. **Validation:** run only `TestQuests`, `TestQuestTriggers`, `TestEncounterFlow`, `TestOverworldMapTab`, `TestSaveGame`, `TestSaveRestart`, and `TestContentLint`. Record the observed results in `Testing.md`; do not claim a full-suite run or unrelated fixes.
+
+**Outcome: completed (2026-12-05).** The scoped documentation, durable comments and focused tests are aligned. All seven planned suites pass; see `Testing.md` for the exact validation record. This maintenance pass changed no production behavior.
 
 ### B2 — Economy, fund and Journal
 

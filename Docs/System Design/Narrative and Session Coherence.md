@@ -18,9 +18,9 @@
 - `Data/Quests/Definitions/RoadToLazysprings.tres` is deleted.
 - Its `ext_resource` and catalog entry are removed from `Data/Quests/QuestCatalog.tres`.
 - The final `start` quest shot is removed from `Data/Cutscenes/Pistoleros Regroup/LittlehillGrove.gd`; the cutscene still recruits Morrison and completes the tutorial.
-- `Tests/TestQuests.gd` now asserts the single-definition production catalog and the absence of the placeholder.
+- At commit 24, `Tests/TestQuests.gd` asserted the single-definition production catalog and the absence of the placeholder. The current suite expects the tutorial plus the data-only Bank Robbery definition added by B1.
 - `Tests/TestQuestTriggers.gd` no longer defines `NEXT_QUEST_ID`; the expected progression is tutorial start + five objective completions, with no follow-up entry, marker or signal.
-- The post-prologue Journal legitimately shows only the completed tutorial. The next canonical quest is Bank Robbery, whose definition does not exist yet.
+- At commit 24, the post-prologue Journal legitimately showed only the completed tutorial and Bank Robbery's definition did not exist yet. B1 has since authored `bank_robbery` as data only; it still has no production entry trigger, so normal play does not start it automatically.
 
 Do not add a replacement travel quest. Bank Robbery's own opening scene begins in Lazysprings.
 
@@ -59,7 +59,7 @@ func isObjectiveCompleted(questId: String, objectiveId: String) -> bool
 func getCurrentObjectiveText(questId: String) -> String
 ```
 
-A quest shot accepts either a successful mutation or the already-target state (`startQuest()` or `isQuestKnown()`, `completeCurrentObjective()` or `isObjectiveCompleted()`). Party shots likewise accept `already_recruited`. Unknown ids and genuinely out-of-order commands still fail.
+A quest shot accepts either a successful mutation or the already-target state (`startQuest()` or `isQuestKnown()`, `completeObjective()` or `isObjectiveCompleted()`). Party shots likewise accept `already_recruited`. Unknown ids and genuinely out-of-order commands still fail.
 
 **`Location/Locations/BaseLocation.gd`**
 
@@ -168,7 +168,7 @@ Add broken fixtures proving the checker rejects an unknown quest objective, an u
 
 ### `Tests/TestPrologueFlow.tscn`
 
-Add one gated scene suite with its own SceneManager (`initialScene = ""`) and a test-specific save path. Use production scenes and signals, not direct `Quests.completeCurrentObjective()` shortcuts.
+Add one gated scene suite with its own SceneManager (`initialScene = ""`) and a test-specific save path. Use production scenes and signals, not direct `Quests.completeObjective()` shortcuts.
 
 Helpers:
 
@@ -192,7 +192,7 @@ The verify scene deliberately has no `Test` prefix, so `RunAll` cannot execute i
 ### Existing suites to extend
 
 - `TestQuestTriggers`: played flag is absent immediately after `playCutscene()` and present only after the terminating shot; an inert cutscene trigger renders no world-space label; rejected quest/party shots never commit; idempotent replay does not duplicate progress; the final cutscene has no follow-up `start` shot and emits only the tutorial completion signal.
-- `TestQuests`: the production catalog contains exactly the canonical tutorial (no `road_to_lazysprings`), and completing the tutorial leaves no fabricated active quest or marker.
+- `TestQuests`: at commit 24, the production catalog contained exactly the canonical tutorial (no `road_to_lazysprings`), and completing the tutorial left no fabricated active quest or marker. The current catalog also includes data-only Bank Robbery, which has no automatic start trigger.
 - `TestCutsceneState`: played-flag snapshots and reset preserve committed flags; the in-flight cutscene transaction itself is never serialized.
 - `TestSaveGame`: v3→v4 migration defaults to Overworld, v2→v3 still runs before v4, malformed resume shapes fail, and contradictory played/quest/member payloads return `narrative_inconsistent` with rollback.
 - `TestNewGameReset`: the initial New Game checkpoint is written before the opening cutscene when no valid save exists, and the first safe Location boundary updates it.
