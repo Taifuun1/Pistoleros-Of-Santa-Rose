@@ -1,6 +1,6 @@
 # Bank Robbery Implementation Plan
 
-**Status: proposal for review (2026-11-25). The former open questions are resolved below; no Bank Robbery code, data, scenes or assets are implemented yet.**
+**Status: proposal for review (2026-11-25, revised 2026-12-05). The former open questions are resolved below. No Bank Robbery quest runtime, fund, trail expedition, Trail Return UI or gameplay Location is implemented yet, and the existing Bank Robbery cutscene data is unrepaired; the character art, the herb art and the bank safe are already authored (see [Required content and assets](#required-content-and-assets)).**
 
 This document turns the Phase B review into an implementation contract for the first main quest, **Bank Robbery**. It covers the quest steps, parallel objectives, the separate quest fund, the herb-trail loop, dialogue-data repair and the missing content/assets. [Canonical quests](../Quests.md) remains the story reference; this document is the implementation plan.
 
@@ -37,7 +37,7 @@ This is deliberately a dependency DAG, not arbitrary branching, optional objecti
 | Herb trail expedition and Trail Return screen | Large | Temporary WFC-generated Locations that disappear when the Trail ends, deterministic visit/loot state, return UI and conversion |
 | Reward/progression integration | Medium | One-time rewards, overflow, Off-Trail blocking and progression projection |
 | Dialogue data repair | Medium | Every Bank Robbery actor needs canonical names, positions and speaker labels (`????` before the Wyatt Garrett reveal); prose actions need executable staging |
-| Bank Robbery locations, cutscene settings, encounters and art | Large | Only Lazysprings exists; 12 cutscene settings, Snakeflats and the ranch are absent, and the authored NPC art still needs actor data/registry wiring plus action staging |
+| Bank Robbery locations, cutscene settings, encounters and art | Large | Only Lazysprings exists; 12 cutscene settings, Snakeflats and the ranch are absent, and the authored NPC/herb art still needs actor data, registry entries and gameplay wiring plus action staging |
 | Tests, lint and documentation | Medium | Focused flow, save/restart, reward, UI and asset-lint coverage |
 
 **Recommendation:** treat this as a multi-commit Phase B, not one patch. Land the quest dependency model, fund and trail contract first; then wire the Bank Robbery content; then do the artwork pass. The content/art work should not block the runtime contract, but the quest must not be marked fully implemented until the content requirements below are satisfied.
@@ -242,7 +242,9 @@ Do not keep an `action` shot that only contains a description if the intent is v
 - **Bank Assistant** — art is done (Idle only); needs actor data and a registry entry, and its sheet must grow if more states are staged.
 - **Player Location actor** — currently uses legacy test/Walker placeholder sheets; this is existing placeholder debt, not a Bank Robbery blocker.
 
-**Missing scripted animation/effects:** no Bank Robbery cutscene contains `animation`, `move` or `particles` shots. The prose actions above need authored staging. The bank-safe prop is authored as `Assets/Indoor Objects/Safe.png` (not imported or referenced yet), and `Assets/Tools/Dynamite.png` exists; horse art, herb art and the explosion/particles asset are still missing. Brewery prop art is not required. The Lazysprings bank vendor room has no vault prop yet, so it is not a robbery-ready bank.
+**Missing scripted animation/effects:** no Bank Robbery cutscene contains `animation`, `move` or `particles` shots. The prose actions above need authored staging.
+
+**Authored props and herb art:** the bank safe is `Assets/Indoor Objects/Safe.png`, and the herb interactables are authored in `Assets/Interactables/`: `GoldenAlexander.png` (12×12, with `GoldenAlexanderShake`/`GoldenAlexanderSway` already referenced by `Animations/Locations/Flowers/GoldenAlexanderAnimations.tscn`), `BeeBalm.png`, `StJohnsWort.png` and `Yarrow.png` (all 12×12), plus 24×24 versions of the three herbs under `Assets/Quests/`. `Assets/Tools/Dynamite.png` exists. None of this art has item data, minigame, quest or loot wiring yet. Horse art and the explosion/particles asset are still missing, brewery prop art is not required, and the Lazysprings bank vendor room has no vault prop yet, so it is not a robbery-ready bank.
 
 ### Cutscene setting scenes
 
@@ -317,7 +319,7 @@ No `Location/Locations/Bank Robbery/` content folder exists, and there are no ma
 ### B4 — Art/content pass
 
 1. Wire the authored Texas Freedom, Snakeflats Sheriff and Bank Assistant sprites: add `Data/Actors` files and animation-registry entries (the sheets already exist). The Law Keeper needs no art: he is Wyatt Garrett and uses Wyatt's existing sprite.
-2. Add the missing horse art, herb art and explosion/staging effects. The bank safe uses the existing `Assets/Indoor Objects/Safe.png`; no brewery prop art is required.
+2. Add the missing horse art and explosion/staging effects. Herb art (`Assets/Interactables/` plus the 24×24 `Assets/Quests/` variants) and the bank safe (`Assets/Indoor Objects/Safe.png`) are authored; no brewery prop art is required.
 3. Fill missing cutscene blocking and action animations.
 4. Decide whether the Player Location placeholder art is part of this pass or remains separate debt.
 
@@ -369,3 +371,4 @@ No `Location/Locations/Bank Robbery/` content folder exists, and there are no ma
 8. **Law Keeper identity:** the Law Keeper is Wyatt Garrett — the same character and sprite. The duplicate Law Keeper actor in `OutsideBank` and `AfterFight` is merged into Wyatt Garrett and the Law Keeper's lines become his.
 9. **Wyatt Garrett's speaker label:** dialog shows `????` for Wyatt Garrett until his introduction line, then `Wyatt Garrett`. The actor is always Wyatt Garrett and the label is authored per shot; the Law Keeper label never reaches the screen.
 10. **No herb-trail Journal marker:** the generated herb Locations are never marked on the Journal's Map tab. `raise_robbery_funds` has no map target, so `getCurrentMapMarkers()` publishes nothing for it (no quest badge, no "Show on map" navigation) and its Quests row has no map action, even though the Locations themselves exist out on the trail.
+11. **Herb art:** Golden Alexander, Bee Balm, St John's Wort and Yarrow are authored — 12×12 world sprites in `Assets/Interactables/` and 24×24 variants in `Assets/Quests/`. Only item data, the herb minigame and the loot/fund wiring remain.
