@@ -2,22 +2,24 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cyrvae6u5mbn7"
-path="res://.godot/imported/GoldenAlexanderShake.png-6159db01939769985336e6f9eab1be48.ctex"
+uid="uid://bql50tkwd0pms"
+path="res://.godot/imported/GoldenAlexanderSway.png-a9faa9696846053f56afaf02a09a90d5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Outdoor Objects/Interactables/GoldenAlexanderShake.png"
-dest_files=["res://.godot/imported/GoldenAlexanderShake.png-6159db01939769985336e6f9eab1be48.ctex"]
+source_file="res://Assets/Interactables/GoldenAlexanderSway.png"
+dest_files=["res://.godot/imported/GoldenAlexanderSway.png-a9faa9696846053f56afaf02a09a90d5.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
@@ -25,6 +27,10 @@ mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
 process/fix_alpha_border=true
 process/premult_alpha=false
 process/normal_map_invert_y=false

@@ -1,8 +1,8 @@
-[gd_scene load_steps=16 format=3 uid="uid://cgpyy7ecku3hq"]
+[gd_scene format=3 uid="uid://cgpyy7ecku3hq"]
 
 [ext_resource type="Script" uid="uid://bq6jayolks7el" path="res://Animations/Animations.gd" id="1_wdfxw"]
-[ext_resource type="Texture2D" uid="uid://bql50tkwd0pms" path="res://Assets/Outdoor Objects/Interactables/GoldenAlexanderSway.png" id="2_82bcg"]
-[ext_resource type="Texture2D" uid="uid://cyrvae6u5mbn7" path="res://Assets/Outdoor Objects/Interactables/GoldenAlexanderShake.png" id="2_t61mb"]
+[ext_resource type="Texture2D" uid="uid://bql50tkwd0pms" path="res://Assets/Interactables/GoldenAlexanderSway.png" id="2_82bcg"]
+[ext_resource type="Texture2D" uid="uid://cyrvae6u5mbn7" path="res://Assets/Interactables/GoldenAlexanderShake.png" id="2_t61mb"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_vk0cn"]
 atlas = ExtResource("2_t61mb")
