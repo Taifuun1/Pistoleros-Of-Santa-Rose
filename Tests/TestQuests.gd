@@ -1,7 +1,7 @@
 extends SceneTree
 
-## Headless validation for the quest definitions and authoritative state
-## (Docs/System Design/Journal/Quests.md, stage 1).
+## Headless validation for typed quest definitions, prerequisite availability,
+## runtime progression, Journal/Map projections and versioned persistence.
 ## Run with: godot --headless --script res://Tests/TestQuests.gd
 
 const QuestObjectiveDefinitionScript = preload("res://Data/Quests/QuestObjectiveDefinition.gd")
@@ -28,6 +28,9 @@ func _run() -> void:
 	testInvalidCatalogClearsState()
 	testStartRejections()
 	testLinearProgress()
+	testPrerequisiteValidation()
+	testParallelAvailability()
+	testCompatibilityAPI()
 	testNoUpcomingObjectives()
 	testTargetlessObjective()
 	testDeterministicOrdering()
@@ -93,14 +96,14 @@ func testProductionCatalog() -> void:
 	_check(catalog is QuestCatalog, "the production catalog resource loads as QuestCatalog")
 	if !(catalog is QuestCatalog):
 		return
-	_check(catalog.definitions.size() == 1, "the production catalog contains only the canonical tutorial")
+	_check(catalog.definitions.size() == 2, "the production catalog contains the tutorial and Bank Robbery")
 	_check(catalog.validate().is_empty(), "the production catalog is valid")
 	_check(service.loadCatalog(catalog), "the production catalog loads through the service")
 	_check(service.isQuestDataAvailable(), "the production catalog is available")
 	_check(service.getQuestJournalEntries().is_empty(), "the production catalog has no known quests before start")
 	_check(service.getCurrentMapMarkers().is_empty(), "the production catalog has no markers before start")
 
-	_check(catalog.definitions.size() == 1, "the production catalog contains exactly the canonical tutorial quest")
+	_check(catalog.definitions.size() == 2, "the production catalog contains exactly the tutorial and Bank Robbery")
 	var definition: QuestDefinition = _definitionById(catalog, "pistoleros_regroup")
 	_check(definition != null, "the tutorial quest definition exists")
 	_check(_definitionById(catalog, "road_to_lazysprings") == null, "the non-canonical follow-up is absent")
@@ -122,18 +125,50 @@ func testProductionCatalog() -> void:
 			continue
 		_check(mapData != null and !mapData.resolveLocation(objective.map_target_id).is_empty(), "objective '%s' map target '%s' resolves through the manifest" % [objective.objective_id, objective.map_target_id])
 
+	var bankRobbery: QuestDefinition = _definitionById(catalog, "bank_robbery")
+	_check(bankRobbery != null, "the Bank Robbery definition is authored")
+	if bankRobbery != null:
+		_check(bankRobbery.sort_order == 1, "Bank Robbery sorts after the tutorial")
+		_check(bankRobbery.validate().is_empty(), "the Bank Robbery definition validates: %s" % [bankRobbery.validate()])
+		var bankObjectiveIds := []
+		for objective in bankRobbery.objectives:
+			bankObjectiveIds.append(objective.objective_id)
+		var expectedBankObjectiveIds := [
+			"arrive_in_lazysprings",
+			"plan_the_continental_robbery",
+			"raise_robbery_funds",
+			"get_horses_from_texas_freedom",
+			"prepare_for_snakeflats",
+			"travel_to_snakeflats",
+			"rob_the_snakeflats_bank",
+			"escape_snakeflats",
+			"return_to_lazysprings",
+		]
+		_check(bankObjectiveIds == expectedBankObjectiveIds, "the Bank Robbery objective order matches the plan, got %s" % [bankObjectiveIds])
+		_check(bankRobbery.availableObjectiveIds([]) == ["arrive_in_lazysprings"], "only the arrival objective is available before the quest starts")
+		var afterPlan := ["arrive_in_lazysprings", "plan_the_continental_robbery"]
+		_check(bankRobbery.availableObjectiveIds(afterPlan) == ["raise_robbery_funds", "get_horses_from_texas_freedom"], "the saloon plan opens both branches together, got %s" % [bankRobbery.availableObjectiveIds(afterPlan)])
+		_check(!bankRobbery.prerequisitesMet("prepare_for_snakeflats", afterPlan + ["raise_robbery_funds"]), "the join waits for the ranch branch")
+		_check(bankRobbery.prerequisitesMet("prepare_for_snakeflats", afterPlan + ["raise_robbery_funds", "get_horses_from_texas_freedom"]), "the join opens when both branches complete")
+		var herbObjective := bankRobbery.objectiveById("raise_robbery_funds")
+		_check(herbObjective != null and herbObjective.map_target_id.is_empty(), "the generated herb trail carries no map target")
+		for objective in bankRobbery.objectives:
+			if objective.map_target_id.is_empty():
+				continue
+			_check(mapData != null and !mapData.resolveLocation(objective.map_target_id).is_empty(), "Bank Robbery objective '%s' map target '%s' resolves through the manifest" % [objective.objective_id, objective.map_target_id])
+
 	_check(service.startQuest("pistoleros_regroup"), "the production quest starts")
 	var entry := _entryById(service.getQuestJournalEntries(), "pistoleros_regroup")
 	_check(entry["current_objective"]["objective_id"] == "find_gwyneth", "the production quest starts at find_gwyneth")
-	_check(service.getCurrentObjectiveId("pistoleros_regroup") == "find_gwyneth", "the service reports the exact current objective")
-	_check(service.isCurrentObjective("pistoleros_regroup", "find_gwyneth"), "the service confirms the current objective")
-	_check(!service.isCurrentObjective("pistoleros_regroup", "find_aiyana"), "the service rejects the next objective")
-	_check(!service.isCurrentObjective("missing_quest", "find_gwyneth"), "the service rejects an unknown quest")
+	_check(service.getCurrentObjectiveId("pistoleros_regroup") == "find_gwyneth", "the service reports the first available objective")
+	_check(service.isObjectiveAvailable("pistoleros_regroup", "find_gwyneth"), "the service confirms the current objective")
+	_check(!service.isObjectiveAvailable("pistoleros_regroup", "find_aiyana"), "the service rejects the next objective")
+	_check(!service.isObjectiveAvailable("missing_quest", "find_gwyneth"), "the service rejects an unknown quest")
 	_check(service.isQuestKnown("pistoleros_regroup"), "a started quest is known")
 	_check(!service.isQuestKnown("missing_quest"), "an unknown quest is not known")
 	_check(!service.isObjectiveCompleted("pistoleros_regroup", "find_gwyneth"), "an unchecked objective is not completed")
 	_check(service.getCurrentObjectiveText("pistoleros_regroup") == "Find Gwyneth.", "the current objective text is exposed read-only")
-	_check(service.completeCurrentObjective("pistoleros_regroup", "find_gwyneth"), "the production first objective completes")
+	_check(service.completeObjective("pistoleros_regroup", "find_gwyneth"), "the production first objective completes")
 	_check(service.isObjectiveCompleted("pistoleros_regroup", "find_gwyneth"), "a completed objective is recorded")
 	_check(service.getCurrentObjectiveId("pistoleros_regroup") == "find_aiyana", "the current-objective query advances")
 	_check(service.getCurrentObjectiveText("pistoleros_regroup") == "Find Aiyana.", "the current objective text advances")
@@ -182,34 +217,34 @@ func testLinearProgress() -> void:
 	_check(markers.size() == 1 and markers[0]["objective_id"] == "find_gwyneth" and markers[0]["target_id"] == "Finch Pond", "the current objective produces its map marker")
 	_check(markers[0]["icon"] == "quest_current", "markers use the quest_current icon")
 
-	_check(!service.completeCurrentObjective("pistoleros_regroup", "regroup_camp"), "a non-current objective cannot complete")
-	_check(!service.completeCurrentObjective("unknown_quest", "find_gwyneth"), "an unknown quest cannot complete")
+	_check(!service.completeObjective("pistoleros_regroup", "regroup_camp"), "a non-current objective cannot complete")
+	_check(!service.completeObjective("unknown_quest", "find_gwyneth"), "an unknown quest cannot complete")
 	_check(changedQuestIds == ["pistoleros_regroup"], "rejected completions emit no signal")
 
-	_check(service.completeCurrentObjective("pistoleros_regroup", "find_gwyneth"), "the current objective completes")
+	_check(service.completeObjective("pistoleros_regroup", "find_gwyneth"), "the current objective completes")
 	entry = _entryById(service.getQuestJournalEntries(), "pistoleros_regroup")
 	_check(entry["current_objective"]["objective_id"] == "regroup_camp", "the next objective becomes current")
 	_check(entry["history"].size() == 1 and entry["history"][0]["objective_id"] == "find_gwyneth", "completed history records the objective")
 	_check(entry["history"][0]["text"] == "Found Gwyneth's trail", "history uses history_text")
 	_check(service.getCurrentMapMarkers().is_empty(), "a targetless current objective produces no marker")
 
-	_check(!service.completeCurrentObjective("pistoleros_regroup", "find_gwyneth"), "a completed objective cannot complete again")
-	_check(!service.completeCurrentObjective("pistoleros_regroup", "reach_lazysprings"), "an out-of-order objective cannot complete")
+	_check(!service.completeObjective("pistoleros_regroup", "find_gwyneth"), "a completed objective cannot complete again")
+	_check(!service.completeObjective("pistoleros_regroup", "reach_lazysprings"), "an out-of-order objective cannot complete")
 	entry = _entryById(service.getQuestJournalEntries(), "pistoleros_regroup")
 	_check(entry["current_objective"]["objective_id"] == "regroup_camp" and entry["history"].size() == 1, "rejected completions leave state unchanged")
 
-	_check(service.completeCurrentObjective("pistoleros_regroup", "regroup_camp"), "the second objective completes")
+	_check(service.completeObjective("pistoleros_regroup", "regroup_camp"), "the second objective completes")
 	markers = service.getCurrentMapMarkers()
 	_check(markers.size() == 1 and markers[0]["target_id"] == "Lazysprings", "the third objective exposes its map target")
 
-	_check(service.completeCurrentObjective("pistoleros_regroup", "reach_lazysprings"), "the final objective completes")
+	_check(service.completeObjective("pistoleros_regroup", "reach_lazysprings"), "the final objective completes")
 	entry = _entryById(service.getQuestJournalEntries(), "pistoleros_regroup")
 	_check(entry["status"] == "completed", "the final objective completes the quest")
 	_check(entry["current_objective"].is_empty(), "a completed quest has no current objective")
 	_check(entry["history"].size() == 3, "all completed objectives remain in history")
 	_check(entry["history"][2]["objective_id"] == "reach_lazysprings", "history preserves completion order")
 	_check(service.getCurrentMapMarkers().is_empty(), "a completed quest produces no marker")
-	_check(!service.completeCurrentObjective("pistoleros_regroup", "reach_lazysprings"), "a completed quest rejects further progress")
+	_check(!service.completeObjective("pistoleros_regroup", "reach_lazysprings"), "a completed quest rejects further progress")
 	_check(changedQuestIds.size() == 4, "start plus three completions emit four signals, got %d" % changedQuestIds.size())
 
 
@@ -220,7 +255,7 @@ func testNoUpcomingObjectives() -> void:
 	var entry := _entryById(service.getQuestJournalEntries(), "pistoleros_regroup")
 	_check(!str(entry).contains("Regroup at camp"), "the second objective text is not exposed")
 	_check(!str(entry).contains("Reach Lazysprings"), "the third objective text is not exposed")
-	service.completeCurrentObjective("pistoleros_regroup", "find_gwyneth")
+	service.completeObjective("pistoleros_regroup", "find_gwyneth")
 	entry = _entryById(service.getQuestJournalEntries(), "pistoleros_regroup")
 	_check(!str(entry).contains("Reach Lazysprings"), "the next future objective stays hidden after advancing")
 	_check(str(entry).contains("Regroup at camp"), "the current objective becomes visible after advancing")
@@ -290,17 +325,17 @@ func testReloadClearsRuntimeState() -> void:
 	_check(service.currentMainQuestLevel == { "level": 1, "rarity": "common" }, "currentMainQuestLevel is preserved")
 
 
-## Versioned snapshot contract for the save service (Docs/System Design/First
-## Steps Implementation Plan.md, save-service commit): progression inputs,
-## objective chains and the New Game reset.
+## The versioned snapshot contract covers progression inputs, objective chains
+## and New Game reset.
 func testSnapshotRoundTrip() -> void:
 	print("\n--- Save snapshot round trip ---")
 	_check(service.loadCatalog(_progressCatalog()), "the progress catalog loads")
 	_check(service.startQuest("pistoleros_regroup"), "the quest starts")
-	_check(service.completeCurrentObjective("pistoleros_regroup", "find_gwyneth"), "the first objective completes")
+	_check(service.completeObjective("pistoleros_regroup", "find_gwyneth"), "the first objective completes")
 	var snapshot: Dictionary = service.exportState()
-	_check(snapshot.formatVersion == 1, "the snapshot carries the quest state format version")
-	_check(snapshot.states["pistoleros_regroup"].current_objective_id == "regroup_camp", "the snapshot records the current objective")
+	_check(snapshot.formatVersion == 2, "the snapshot carries the quest state format version")
+	_check(snapshot.states["pistoleros_regroup"].completed_objective_ids == ["find_gwyneth"], "the snapshot records the completed objectives")
+	_check(!snapshot.states["pistoleros_regroup"].has("current_objective_id"), "availability is derived, not persisted")
 
 	var target = QuestsScript.new()
 	_check(target.loadCatalog(_progressCatalog()), "a second service loads the same catalog")
@@ -310,11 +345,11 @@ func testSnapshotRoundTrip() -> void:
 
 	var before: Dictionary = target.exportState()
 	var invalidChain := snapshot.duplicate(true)
-	invalidChain.states["pistoleros_regroup"].current_objective_id = "reach_lazysprings"
-	_check(target.importState(invalidChain).reason == "invalid_state", "a skipped objective is rejected")
+	invalidChain.states["pistoleros_regroup"].completed_objective_ids = ["find_gwyneth", "reach_lazysprings"]
+	_check(target.importState(invalidChain).reason == "invalid_state", "a skipped prerequisite is rejected")
 	_check(target.exportState() == before, "a rejected payload leaves quest state untouched")
 	var unknownQuest := snapshot.duplicate(true)
-	unknownQuest.states["missing_quest"] = { "status": "active", "current_objective_id": "anything", "completed_objective_ids": [] }
+	unknownQuest.states["missing_quest"] = { "status": "active", "completed_objective_ids": [] }
 	_check(target.importState(unknownQuest).reason == "invalid_state", "an unknown quest id is rejected")
 	var duplicateObjective := snapshot.duplicate(true)
 	duplicateObjective.states["pistoleros_regroup"].completed_objective_ids = ["find_gwyneth", "find_gwyneth"]
@@ -322,20 +357,167 @@ func testSnapshotRoundTrip() -> void:
 	var emptyRarity := snapshot.duplicate(true)
 	emptyRarity.currentMainQuestLevel = { "level": 1, "rarity": "" }
 	_check(target.importState(emptyRarity).reason == "invalid_state", "an empty progression rarity is rejected")
+	var legacyKey := snapshot.duplicate(true)
+	legacyKey.states["pistoleros_regroup"].current_objective_id = "regroup_camp"
+	_check(target.importState(legacyKey).reason == "invalid_state", "a version-2 payload rejects the legacy current-objective key")
 	_check(target.exportState() == before, "no rejected payload committed anything")
 
-	_check(target.completeCurrentObjective("pistoleros_regroup", "regroup_camp"), "the second objective completes")
-	_check(target.completeCurrentObjective("pistoleros_regroup", "reach_lazysprings"), "the quest completes")
+	_check(target.completeObjective("pistoleros_regroup", "regroup_camp"), "the second objective completes")
+	_check(target.completeObjective("pistoleros_regroup", "reach_lazysprings"), "the quest completes")
 	var completed: Dictionary = target.exportState()
 	_check(completed.states["pistoleros_regroup"].status == "completed", "the completed snapshot records the status")
-	_check(completed.states["pistoleros_regroup"].current_objective_id == "", "the completed snapshot has no current objective")
+	_check(completed.states["pistoleros_regroup"].completed_objective_ids.size() == 3, "the completed snapshot records every objective")
 	_check(target.importState(completed).success, "the completed snapshot re-imports")
+	var activeWithAllObjectives := completed.duplicate(true)
+	activeWithAllObjectives.states["pistoleros_regroup"].status = "active"
+	_check(target.importState(activeWithAllObjectives).reason == "invalid_state", "an active snapshot cannot contain every completed objective")
+	var completedWithMissingObjective := snapshot.duplicate(true)
+	completedWithMissingObjective.states["pistoleros_regroup"].status = "completed"
+	_check(target.importState(completedWithMissingObjective).reason == "invalid_state", "a completed snapshot requires every objective")
+	_check(target.exportState() == completed, "inconsistent statuses leave the completed state untouched")
+
+	# Version-1 linear saves still import and re-export as version 2.
+	var legacySnapshot := {
+		"formatVersion": 1,
+		"currentMainQuestLevel": { "level": 1, "rarity": "common" },
+		"states": {
+			"pistoleros_regroup": {
+				"status": "active",
+				"current_objective_id": "regroup_camp",
+				"completed_objective_ids": ["find_gwyneth"],
+			},
+		},
+	}
+	target.resetForNewGame()
+	_check(target.importState(legacySnapshot).success, "a version-1 snapshot imports")
+	_check(target.getCurrentObjectiveId("pistoleros_regroup") == "regroup_camp", "the migrated objective is projected")
+	_check(target.exportState().formatVersion == 2, "the migrated state exports as version 2")
+	_check(!target.exportState().states["pistoleros_regroup"].has("current_objective_id"), "the migrated state drops the legacy key")
+	var brokenLegacy := legacySnapshot.duplicate(true)
+	brokenLegacy.states["pistoleros_regroup"].current_objective_id = "reach_lazysprings"
+	_check(target.importState(brokenLegacy).reason == "invalid_state", "a version-1 snapshot that skips an objective is rejected")
 
 	target.resetForNewGame()
 	_check(target.exportState().states.is_empty(), "New Game clears quest progress")
 	_check(target.exportState().currentMainQuestLevel == { "level": 1, "rarity": "common" }, "New Game restores the progression level")
 	target.free()
 	_check(service.importState(snapshot).success, "the live service keeps accepting valid snapshots")
+
+
+## Prerequisite ids must resolve, stay acyclic and leave at least one entry
+## objective.
+func testPrerequisiteValidation() -> void:
+	print("\n--- Prerequisite validation ---")
+	var unknown := _makeDefinition("quest_p1", "Q", "S", 0, [
+		_makeObjective("entry", "E", "E", ""),
+		_makeObjective("next", "N", "N", "", ["missing"]),
+	])
+	_check(_hasError(unknown.validate(), "requires unknown objective"), "an unknown prerequisite is rejected")
+	var selfReference := _makeDefinition("quest_p2", "Q", "S", 0, [
+		_makeObjective("entry", "E", "E", ""),
+		_makeObjective("loop", "L", "L", "", ["loop"]),
+	])
+	_check(_hasError(selfReference.validate(), "requires itself"), "a self prerequisite is rejected")
+	var repeated := _makeDefinition("quest_p3", "Q", "S", 0, [
+		_makeObjective("entry", "E", "E", ""),
+		_makeObjective("next", "N", "N", "", ["entry", "entry"]),
+	])
+	_check(_hasError(repeated.validate(), "lists prerequisite"), "a repeated prerequisite is rejected")
+	var cyclic := _makeDefinition("quest_p4", "Q", "S", 0, [
+		_makeObjective("a", "A", "A", ""),
+		_makeObjective("b", "B", "B", "", ["a"]),
+		_makeObjective("c", "C", "C", "", ["b"]),
+	])
+	cyclic.objectives[0].prerequisite_objective_ids.assign(["c"])
+	_check(_hasError(cyclic.validate(), "prerequisite cycle"), "a prerequisite cycle is rejected")
+	var noEntry := _makeDefinition("quest_p5", "Q", "S", 0, [
+		_makeObjective("a", "A", "A", "", ["b"]),
+		_makeObjective("b", "B", "B", "", ["a"]),
+	])
+	_check(_hasError(noEntry.validate(), "has no entry objective"), "a quest without an entry objective is rejected")
+
+
+## A fork exposes both branches, the join stays locked until both complete,
+## either completion order works, and every targeted available objective
+## publishes its own marker.
+func testParallelAvailability() -> void:
+	print("\n--- Parallel objectives and the join ---")
+	var definition := _forkJoinDefinition()
+	_check(service.loadCatalog(_makeCatalog([definition])), "the fork/join catalog loads")
+	_check(service.startQuest("bank_fork"), "the fork quest starts")
+	_check(service.getAvailableObjectiveIds("bank_fork") == ["arrive"], "only the entry objective is available")
+	_check(service.completeObjective("bank_fork", "herbs") == false, "a branch cannot complete before the entry objective")
+	_check(service.completeObjective("bank_fork", "brewery") == false, "the join cannot complete early")
+	_check(service.completeObjective("bank_fork", "arrive"), "the entry objective completes")
+	_check(service.getAvailableObjectiveIds("bank_fork") == ["herbs", "horses"], "both branches become available together, got %s" % [service.getAvailableObjectiveIds("bank_fork")])
+	var availableObjectives: Array = service.getAvailableObjectives("bank_fork")
+	_check(availableObjectives.size() == 2 and availableObjectives[0].objective_id == "herbs" and availableObjectives[1].objective_id == "horses", "available objective definitions keep authored order")
+	_check(service.isObjectiveAvailable("bank_fork", "herbs") and service.isObjectiveAvailable("bank_fork", "horses"), "each branch is available")
+	_check(!service.isObjectiveAvailable("bank_fork", "brewery"), "the join stays unavailable while either branch is open")
+	_check(service.getCurrentObjectiveId("bank_fork") == "herbs", "the compatibility query returns the first available objective")
+	var parallelEntry := _entryById(service.getQuestJournalEntries(), "bank_fork")
+	_check(parallelEntry["current_objective"]["objective_id"] == "herbs", "the single-row Journal projection uses the first available objective")
+	var markers: Array[Dictionary] = service.getCurrentMapMarkers()
+	_check(markers.size() == 1 and markers[0]["objective_id"] == "horses" and markers[0]["target_id"] == "Clearwater Grove", "only the targeted branch publishes a marker, got %s" % [markers])
+	_check(service.completeObjective("bank_fork", "horses"), "the second branch completes first")
+	_check(!service.isObjectiveAvailable("bank_fork", "brewery"), "the join waits for the other branch")
+	var midForkSave: Dictionary = service.exportState()
+	var midForkRestore = QuestsScript.new()
+	_check(midForkRestore.loadCatalog(_makeCatalog([definition])), "the mid-fork catalog loads for restore")
+	_check(midForkRestore.importState(midForkSave).success, "an active mid-fork snapshot imports")
+	_check(midForkRestore.getAvailableObjectiveIds("bank_fork") == ["herbs"], "restore preserves the unfinished branch")
+	_check(!midForkRestore.isObjectiveAvailable("bank_fork", "brewery"), "restore keeps the join locked")
+	_check(midForkRestore.getQuestJournalEntries()[0]["status"] == "active", "a partially complete fork stays active after restore")
+	midForkRestore.free()
+	_check(service.completeObjective("bank_fork", "herbs"), "the first branch completes second")
+	_check(service.isObjectiveAvailable("bank_fork", "brewery"), "the join unlocks once both branches complete")
+	_check(service.completeObjective("bank_fork", "brewery"), "the join completes")
+	_check(service.getQuestJournalEntries()[0]["status"] == "completed", "the fork quest completes with the join")
+	_check(service.completeObjective("bank_fork", "brewery") == false, "a completed objective cannot complete twice")
+	_check(service.getAvailableObjectiveIds("bank_fork").is_empty(), "a completed quest has no available objective")
+
+	# The mirrored completion order reaches the same story state.
+	var reverse = QuestsScript.new()
+	_check(reverse.loadCatalog(_makeCatalog([definition])), "the fork catalog loads in a second service")
+	reverse.startQuest("bank_fork")
+	reverse.completeObjective("bank_fork", "arrive")
+	reverse.completeObjective("bank_fork", "herbs")
+	reverse.completeObjective("bank_fork", "horses")
+	reverse.completeObjective("bank_fork", "brewery")
+	var forwardEntry := _entryById(service.getQuestJournalEntries(), "bank_fork")
+	var reverseEntry := _entryById(reverse.getQuestJournalEntries(), "bank_fork")
+	_check(forwardEntry["status"] == reverseEntry["status"] and forwardEntry["history"].size() == reverseEntry["history"].size(), "either completion order reaches the same quest state")
+	_check(reverseEntry["history"][1]["objective_id"] == "herbs" and reverseEntry["history"][2]["objective_id"] == "horses", "history keeps completion order")
+	reverse.free()
+
+	var parallelSave: Dictionary = service.exportState()
+	var restored = QuestsScript.new()
+	_check(restored.loadCatalog(_makeCatalog([definition])), "the fork catalog loads for the restore")
+	_check(restored.importState(parallelSave).success, "a parallel completion order imports")
+	_check(restored.getQuestJournalEntries()[0]["status"] == "completed", "the restored fork quest stays completed")
+	restored.free()
+
+
+func testCompatibilityAPI() -> void:
+	print("\n--- First-available compatibility API ---")
+	_check(service.loadCatalog(_makeCatalog([_forkJoinDefinition()])), "the compatibility catalog loads")
+	service.startQuest("bank_fork")
+	service.completeObjective("bank_fork", "arrive")
+	_check(service.getCurrentObjectiveId("bank_fork") == "herbs", "the compatibility query selects the first available objective")
+	_check(service.isCurrentObjective("bank_fork", "herbs") and service.isCurrentObjective("bank_fork", "horses"), "the availability alias accepts every available objective")
+	_check(!service.completeCurrentObjective("bank_fork", "horses"), "the compatibility command rejects a later available objective")
+	_check(service.completeCurrentObjective("bank_fork", "herbs"), "the compatibility command completes the first available objective")
+	_check(service.getCurrentObjectiveId("bank_fork") == "horses", "the next available objective becomes the compatibility target")
+	_check(service.completeCurrentObjective("bank_fork", "horses"), "the compatibility command follows the remaining branch")
+
+
+func _forkJoinDefinition() -> QuestDefinition:
+	return _makeDefinition("bank_fork", "Bank Fork", "Fork/join fixture.", 0, [
+		_makeObjective("arrive", "Arrive", "Arrived", "Lazysprings"),
+		_makeObjective("herbs", "Gather herbs", "Gathered herbs", "", ["arrive"]),
+		_makeObjective("horses", "Get horses", "Got horses", "Clearwater Grove", ["arrive"]),
+		_makeObjective("brewery", "Meet at the brewery", "Met at the brewery", "Lazysprings", ["herbs", "horses"]),
+	])
 
 
 func _loadSingleQuestCatalog() -> void:
@@ -355,18 +537,19 @@ func _singleObjectiveDefinition() -> QuestDefinition:
 func _progressCatalog() -> QuestCatalog:
 	var definition := _makeDefinition("pistoleros_regroup", "Pistoleros Regroup", "Regroup the gang.", 0, [
 		_makeObjective("find_gwyneth", "Find Gwyneth", "Found Gwyneth's trail", "Finch Pond"),
-		_makeObjective("regroup_camp", "Regroup at camp", "Regrouped at camp", ""),
-		_makeObjective("reach_lazysprings", "Reach Lazysprings", "Reached Lazysprings", "Lazysprings"),
+		_makeObjective("regroup_camp", "Regroup at camp", "Regrouped at camp", "", ["find_gwyneth"]),
+		_makeObjective("reach_lazysprings", "Reach Lazysprings", "Reached Lazysprings", "Lazysprings", ["regroup_camp"]),
 	])
 	return _makeCatalog([definition])
 
 
-func _makeObjective(objectiveId: String, objectiveText: String, historyText: String, mapTargetId: String) -> QuestObjectiveDefinition:
+func _makeObjective(objectiveId: String, objectiveText: String, historyText: String, mapTargetId: String, prerequisites: Array = []) -> QuestObjectiveDefinition:
 	var objective = QuestObjectiveDefinitionScript.new()
 	objective.objective_id = objectiveId
 	objective.objective_text = objectiveText
 	objective.history_text = historyText
 	objective.map_target_id = mapTargetId
+	objective.prerequisite_objective_ids.assign(prerequisites)
 	return objective
 
 

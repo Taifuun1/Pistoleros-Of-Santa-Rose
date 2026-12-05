@@ -82,8 +82,8 @@ func commitPlayed(cutsceneName: String) -> bool:
 
 ## True when the named cutscene's quest completion shots can apply right now.
 ## A cutscene that completes an objective stays inert until that objective is
-## the quest's exact current objective, so a trigger cannot consume a story beat
-## before its gameplay prerequisite. Played cutscenes are never live again.
+## available, so a trigger cannot consume a story beat before its gameplay
+## prerequisites. Played cutscenes are never live again.
 func canPlayCutscene(cutsceneName: String) -> bool:
 	if bool(playedCutscenes.get(cutsceneName, false)):
 		return false
@@ -112,15 +112,15 @@ func canPlayCutscene(cutsceneName: String) -> bool:
 		var objectiveId := str(shotData.get("objective_id", ""))
 		if questId.is_empty() or objectiveId.is_empty():
 			return false
-		# A quest this cutscene starts itself has no current objective yet.
+		# A quest started by this cutscene has no availability to gate yet.
 		if startedQuests.has(questId) or checkedQuests.has(questId):
 			continue
 		checkedQuests[questId] = true
 		if quests == null:
 			quests = _questsNode()
-		if quests == null or !quests.has_method("isCurrentObjective"):
+		if quests == null or !quests.has_method("isObjectiveAvailable"):
 			return false
-		if !bool(quests.call("isCurrentObjective", questId, objectiveId)):
+		if !bool(quests.call("isObjectiveAvailable", questId, objectiveId)):
 			return false
 	return true
 

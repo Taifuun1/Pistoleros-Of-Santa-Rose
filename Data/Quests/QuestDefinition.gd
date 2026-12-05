@@ -2,7 +2,9 @@ extends Resource
 class_name QuestDefinition
 
 ## Authored quest definition (Docs/System Design/Journal/Quests.md). Objectives
-## are ordered and linear in the first iteration.
+## are listed in projection order; availability is a prerequisite DAG over them,
+## so a quest may expose several objectives at once (parallel branches) and a
+## join objective becomes available only after every branch completes.
 
 @export var quest_id: String = ""
 @export var title: String = ""
@@ -40,7 +42,95 @@ func validate() -> Array[String]:
 			errors.append("quest '%s' objective '%s' has empty history_text" % [quest_id, objective.objective_id])
 		if !objective.map_target_id.is_empty() and objective.map_target_id.strip_edges().is_empty():
 			errors.append("quest '%s' objective '%s' has a whitespace map_target_id" % [quest_id, objective.objective_id])
+	if !objectives.is_empty():
+		errors.append_array(_prerequisiteErrors(seenObjectiveIds))
 	return errors
+
+
+## Prerequisite rules: ids must exist, no self-reference, no repeats, one entry
+## objective at minimum, and no cycles (the dependency graph is a DAG).
+func _prerequisiteErrors(seenObjectiveIds: Dictionary) -> Array[String]:
+	var errors: Array[String] = []
+	var hasEntryObjective := false
+	for objective in objectives:
+		if objective == null:
+			continue
+		if objective.prerequisite_objective_ids.is_empty():
+			hasEntryObjective = true
+		var seenPrerequisites := {}
+		for prerequisiteValue in objective.prerequisite_objective_ids:
+			var prerequisiteId := str(prerequisiteValue)
+			if prerequisiteId == objective.objective_id:
+				errors.append("quest '%s' objective '%s' requires itself" % [quest_id, objective.objective_id])
+			elif !seenObjectiveIds.has(prerequisiteId):
+				errors.append("quest '%s' objective '%s' requires unknown objective '%s'" % [quest_id, objective.objective_id, prerequisiteId])
+			if seenPrerequisites.has(prerequisiteId):
+				errors.append("quest '%s' objective '%s' lists prerequisite '%s' twice" % [quest_id, objective.objective_id, prerequisiteId])
+			seenPrerequisites[prerequisiteId] = true
+	if !hasEntryObjective:
+		errors.append("quest '%s' has no entry objective (every objective has prerequisites)" % quest_id)
+	errors.append_array(_cycleErrors())
+	return errors
+
+
+func _cycleErrors() -> Array[String]:
+	var errors: Array[String] = []
+	var visiting := {}
+	var visited := {}
+	for objective in objectives:
+		if objective == null:
+			continue
+		_visitForCycle(objective.objective_id, visiting, visited, errors)
+	return errors
+
+
+func _visitForCycle(objectiveId: String, visiting: Dictionary, visited: Dictionary, errors: Array[String]) -> void:
+	if visited.has(objectiveId):
+		return
+	if visiting.has(objectiveId):
+		errors.append("quest '%s' has a prerequisite cycle through '%s'" % [quest_id, objectiveId])
+		return
+	var objective := objectiveById(objectiveId)
+	if objective == null:
+		return
+	visiting[objectiveId] = true
+	for prerequisiteValue in objective.prerequisite_objective_ids:
+		_visitForCycle(str(prerequisiteValue), visiting, visited, errors)
+	visiting.erase(objectiveId)
+	visited[objectiveId] = true
+
+
+## True when every prerequisite of the objective is present in the completed ids.
+## `completedObjectiveIds` is the quest state's ordered completion list.
+## param: Array[String]
+func prerequisitesMet(objectiveId: String, completedObjectiveIds: Array) -> bool:
+	var objective := objectiveById(objectiveId)
+	if objective == null:
+		return false
+	for prerequisiteValue in objective.prerequisite_objective_ids:
+		if !completedObjectiveIds.has(str(prerequisiteValue)):
+			return false
+	return true
+
+
+## Incomplete objectives whose prerequisites are all completed, in authored order.
+## param: Array[String]
+func availableObjectiveIds(completedObjectiveIds: Array) -> Array[String]:
+	var available: Array[String] = []
+	for objective in objectives:
+		if objective == null or completedObjectiveIds.has(objective.objective_id):
+			continue
+		if prerequisitesMet(objective.objective_id, completedObjectiveIds):
+			available.append(objective.objective_id)
+	return available
+
+
+## The authored objective with this id, or null when absent.
+func objectiveById(objectiveId: String) -> QuestObjectiveDefinition:
+	for objective in objectives:
+		if objective != null and objective.objective_id == objectiveId:
+			return objective
+	return null
 
 
 ## Index of an objective id in authored order, or -1 when absent.

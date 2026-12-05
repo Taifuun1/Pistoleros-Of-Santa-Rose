@@ -16,6 +16,7 @@ objective_id = "find_aiyana"
 objective_text = "Find Aiyana."
 history_text = "Aiyana was found."
 map_target_id = ""
+prerequisite_objective_ids = Array[String](["find_gwyneth"])
 
 [sub_resource type="Resource" id="Resource_find_manuel"]
 script = ExtResource("2_objective")
@@ -23,6 +24,7 @@ objective_id = "find_manuel"
 objective_text = "Find Manuel."
 history_text = "Manuel was found."
 map_target_id = ""
+prerequisite_objective_ids = Array[String](["find_aiyana"])
 
 [sub_resource type="Resource" id="Resource_find_morrison"]
 script = ExtResource("2_objective")
@@ -30,6 +32,7 @@ objective_id = "find_morrison"
 objective_text = "Find Morrison."
 history_text = "Morrison was found."
 map_target_id = ""
+prerequisite_objective_ids = Array[String](["find_manuel"])
 
 [sub_resource type="Resource" id="Resource_regroup"]
 script = ExtResource("2_objective")
@@ -37,6 +40,7 @@ objective_id = "regroup_pistoleros_of_santa_rose"
 objective_text = "Regroup the Pistoleros of Santa Rose."
 history_text = "The Pistoleros of Santa Rose regrouped."
 map_target_id = ""
+prerequisite_objective_ids = Array[String](["find_morrison"])
 
 [resource]
 script = ExtResource("1_definition")

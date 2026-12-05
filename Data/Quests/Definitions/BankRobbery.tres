@@ -1,0 +1,83 @@
+[gd_resource type="Resource" script_class="QuestDefinition" load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://Data/Quests/QuestDefinition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://Data/Quests/QuestObjectiveDefinition.gd" id="2_objective"]
+
+[sub_resource type="Resource" id="Resource_arrive_in_lazysprings"]
+script = ExtResource("2_objective")
+objective_id = "arrive_in_lazysprings"
+objective_text = "Arrive in Lazysprings."
+history_text = "Arrived in Lazysprings."
+map_target_id = "Lazysprings"
+
+[sub_resource type="Resource" id="Resource_plan_the_continental_robbery"]
+script = ExtResource("2_objective")
+objective_id = "plan_the_continental_robbery"
+objective_text = "Meet the gang at the Lazysprings saloon."
+history_text = "Met the gang at the Lazysprings saloon."
+map_target_id = "Lazysprings"
+prerequisite_objective_ids = Array[String](["arrive_in_lazysprings"])
+
+[sub_resource type="Resource" id="Resource_raise_robbery_funds"]
+script = ExtResource("2_objective")
+objective_id = "raise_robbery_funds"
+objective_text = "Gather herbs on the trail and return them to Lazysprings."
+history_text = "Raised the robbery funds by gathering herbs."
+map_target_id = ""
+prerequisite_objective_ids = Array[String](["plan_the_continental_robbery"])
+
+[sub_resource type="Resource" id="Resource_get_horses"]
+script = ExtResource("2_objective")
+objective_id = "get_horses_from_texas_freedom"
+objective_text = "Get horses from Texas Freedom's ranch."
+history_text = "Got horses from Texas Freedom's ranch."
+map_target_id = ""
+prerequisite_objective_ids = Array[String](["plan_the_continental_robbery"])
+
+[sub_resource type="Resource" id="Resource_prepare_for_snakeflats"]
+script = ExtResource("2_objective")
+objective_id = "prepare_for_snakeflats"
+objective_text = "Meet the gang at the brewery."
+history_text = "Agreed on the Snakeflats plan at the brewery."
+map_target_id = "Lazysprings"
+prerequisite_objective_ids = Array[String](["raise_robbery_funds", "get_horses_from_texas_freedom"])
+
+[sub_resource type="Resource" id="Resource_travel_to_snakeflats"]
+script = ExtResource("2_objective")
+objective_id = "travel_to_snakeflats"
+objective_text = "Travel to Snakeflats."
+history_text = "Travelled to Snakeflats."
+map_target_id = ""
+prerequisite_objective_ids = Array[String](["prepare_for_snakeflats"])
+
+[sub_resource type="Resource" id="Resource_rob_the_snakeflats_bank"]
+script = ExtResource("2_objective")
+objective_id = "rob_the_snakeflats_bank"
+objective_text = "Rob the Snakeflats bank."
+history_text = "Robbed the Snakeflats bank."
+map_target_id = ""
+prerequisite_objective_ids = Array[String](["travel_to_snakeflats"])
+
+[sub_resource type="Resource" id="Resource_escape_snakeflats"]
+script = ExtResource("2_objective")
+objective_id = "escape_snakeflats"
+objective_text = "Fight your way out and escape with the money."
+history_text = "Escaped Snakeflats with the bank money."
+map_target_id = ""
+prerequisite_objective_ids = Array[String](["rob_the_snakeflats_bank"])
+
+[sub_resource type="Resource" id="Resource_return_to_lazysprings"]
+script = ExtResource("2_objective")
+objective_id = "return_to_lazysprings"
+objective_text = "Return to the Lazysprings saloon."
+history_text = "Returned to the Lazysprings saloon."
+map_target_id = "Lazysprings"
+prerequisite_objective_ids = Array[String](["escape_snakeflats"])
+
+[resource]
+script = ExtResource("1_definition")
+quest_id = "bank_robbery"
+title = "Bank Robbery"
+summary = "Raise the robbery money, get horses and rob the Snakeflats bank."
+sort_order = 1
+objectives = Array[Resource]([SubResource("Resource_arrive_in_lazysprings"), SubResource("Resource_plan_the_continental_robbery"), SubResource("Resource_raise_robbery_funds"), SubResource("Resource_get_horses"), SubResource("Resource_prepare_for_snakeflats"), SubResource("Resource_travel_to_snakeflats"), SubResource("Resource_rob_the_snakeflats_bank"), SubResource("Resource_escape_snakeflats"), SubResource("Resource_return_to_lazysprings")])

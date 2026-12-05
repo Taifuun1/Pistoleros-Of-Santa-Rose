@@ -1,19 +1,22 @@
 extends Node
 
-## Authoritative quest state (Docs/System Design/Journal/Quests.md, stage 1).
-## Definitions are authored Resources; this autoload owns only known quests'
-## runtime progress and projects it for the Journal and Map read APIs. The
-## Journal never mutates state: gameplay triggers call startQuest() and
-## completeCurrentObjective().
+## Authoritative quest state (Docs/System Design/Journal/Quests.md). Definitions
+## are authored Resources; this autoload owns only known quests' runtime progress
+## and projects it for the Journal and Map read APIs. Available objectives are
+## derived from completed ids and authored prerequisites, so parallel branches
+## can be current at once. The Journal never mutates state: gameplay triggers
+## call startQuest() and completeObjective().
 
 signal questStateChanged(questId: String)
 
 const STATUS_ACTIVE := "active"
 const STATUS_COMPLETED := "completed"
 const CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
-## Save snapshot format for exportState()/importState() (Docs/System Design/
-## First Steps Implementation Plan.md, save-service commit).
-const STATE_FORMAT_VERSION := 1
+## Save snapshot format for exportState()/importState(). Version 2 stores only
+## completed ids because availability is derived; version-1 linear saves are
+## accepted and migrate to version 2 on the next export.
+const STATE_FORMAT_VERSION := 2
+const LEGACY_STATE_FORMAT_VERSION := 1
 const DEFAULT_MAIN_QUEST_LEVEL = {
 	"level": 1,
 	"rarity": "common"
@@ -23,7 +26,7 @@ var currentMainQuestLevel = DEFAULT_MAIN_QUEST_LEVEL.duplicate(true)
 
 ## quest_id -> QuestDefinition.
 var _definitions: Dictionary = {}
-## quest_id -> {"status", "current_objective_id", "completed_objective_ids"}.
+## quest_id -> {"status", "completed_objective_ids"} in completion order.
 var _states: Dictionary = {}
 var _dataAvailable := false
 
@@ -60,47 +63,57 @@ func isQuestDataAvailable() -> bool:
 	return _dataAvailable
 
 
-## Makes a quest known and active at its first objective.
+## Makes a quest known and active. Its entry objective starts available; the rest
+## unlock when their prerequisites complete.
 func startQuest(questId: String) -> bool:
 	if !_dataAvailable or !_definitions.has(questId) or _states.has(questId):
 		return false
 	var definition: QuestDefinition = _definitions[questId]
+	if definition.availableObjectiveIds([]).is_empty():
+		push_warning("Quests: '%s' has no entry objective." % questId)
+		return false
 	_states[questId] = {
 		"status": STATUS_ACTIVE,
-		"current_objective_id": definition.objectives[0].objective_id,
 		"completed_objective_ids": [],
 	}
 	questStateChanged.emit(questId)
 	return true
 
 
-## Completes the exact current objective once and advances or completes the
-## quest. Unknown, duplicate, and out-of-order calls do not change state.
-func completeCurrentObjective(questId: String, objectiveId: String) -> bool:
+## Completes any available objective once: the quest is active, the objective is
+## authored and incomplete, and every prerequisite is completed. Completing the
+## last objective marks the quest completed. Unknown, duplicate and unavailable
+## calls do not change state. Parallel objectives may complete in any order.
+func completeObjective(questId: String, objectiveId: String) -> bool:
 	if !_dataAvailable or !_states.has(questId):
 		return false
 	var state: Dictionary = _states[questId]
 	if str(state.get("status", "")) != STATUS_ACTIVE:
 		return false
-	if str(state.get("current_objective_id", "")) != objectiveId:
-		return false
-	var definition: QuestDefinition = _definitions[questId]
-	var objectiveIndex := definition.objectiveIndex(objectiveId)
-	if objectiveIndex < 0:
+	var definition: QuestDefinition = _definitions.get(questId, null)
+	if definition == null or definition.objectiveById(objectiveId) == null:
 		return false
 	var completedObjectives: Array = state.get("completed_objective_ids", [])
 	if completedObjectives.has(objectiveId):
 		return false
+	if !definition.prerequisitesMet(objectiveId, completedObjectives):
+		return false
 
 	completedObjectives.append(objectiveId)
-	if objectiveIndex + 1 < definition.objectives.size():
-		state["current_objective_id"] = definition.objectives[objectiveIndex + 1].objective_id
-	else:
+	if completedObjectives.size() >= definition.objectives.size():
 		state["status"] = STATUS_COMPLETED
-		state["current_objective_id"] = ""
 	_states[questId] = state
 	questStateChanged.emit(questId)
 	return true
+
+
+## Compatibility wrapper for callers that only own one available objective: it
+## completes the quest's first available objective and nothing else. New content
+## uses completeObjective() so parallel branches can complete in any order.
+func completeCurrentObjective(questId: String, objectiveId: String) -> bool:
+	if objectiveId.is_empty() or getCurrentObjectiveId(questId) != objectiveId:
+		return false
+	return completeObjective(questId, objectiveId)
 
 
 ## UI-facing journal projection. Returns fresh Dictionaries/Arrays on every call
@@ -116,8 +129,10 @@ func getQuestJournalEntries() -> Array[Dictionary]:
 	return entries
 
 
-## Current objectives for the Overworld map, in the same deterministic order as
-## the journal projection. Completed quests and targetless objectives are absent.
+## Every available objective that carries a map target, in the same
+## deterministic order as the journal projection (quest sort order, then authored
+## objective order). Completed quests, completed objectives and targetless
+## objectives are absent, so the generated herb trail draws no Journal badge.
 func getCurrentMapMarkers() -> Array[Dictionary]:
 	var markers: Array[Dictionary] = []
 	if !_dataAvailable:
@@ -125,15 +140,15 @@ func getCurrentMapMarkers() -> Array[Dictionary]:
 	for definition in _sortedDefinitions():
 		if !_states.has(definition.quest_id):
 			continue
-		var objective := _currentObjectiveFor(definition, _states[definition.quest_id])
-		if objective == null or objective.map_target_id.is_empty():
-			continue
-		markers.append({
-			"quest_id": definition.quest_id,
-			"objective_id": objective.objective_id,
-			"target_id": objective.map_target_id,
-			"icon": "quest_current",
-		})
+		for objective in _availableObjectives(definition, _states[definition.quest_id]):
+			if objective.map_target_id.is_empty():
+				continue
+			markers.append({
+				"quest_id": definition.quest_id,
+				"objective_id": objective.objective_id,
+				"target_id": objective.map_target_id,
+				"icon": "quest_current",
+			})
 	return markers
 
 
@@ -146,21 +161,57 @@ func hasActiveQuest() -> bool:
 	return false
 
 
-## The exact current objective id for a known active quest, or empty.
-func getCurrentObjectiveId(questId: String) -> String:
+## Every available objective id for a known active quest, in authored order.
+## param: Array[String]
+func getAvailableObjectiveIds(questId: String) -> Array[String]:
+	var available: Array[String] = []
 	if !_dataAvailable or !_states.has(questId):
-		return ""
+		return available
 	var definition: QuestDefinition = _definitions.get(questId, null)
 	if definition == null:
-		return ""
-	var objective := _currentObjectiveFor(definition, _states[questId])
-	return str(objective.objective_id) if objective != null else ""
+		return available
+	for objective in _availableObjectives(definition, _states[questId]):
+		available.append(objective.objective_id)
+	return available
 
 
-## Read-only domain query for world triggers. They must not infer quest state
-## from flags or mutate it from a projection.
+## Every available objective definition for a known active quest, in authored
+## order. Definitions are authored Resources; callers must not mutate them.
+func getAvailableObjectives(questId: String) -> Array[QuestObjectiveDefinition]:
+	var available: Array[QuestObjectiveDefinition] = []
+	if !_dataAvailable or !_states.has(questId):
+		return available
+	var definition: QuestDefinition = _definitions.get(questId, null)
+	if definition == null:
+		return available
+	return _availableObjectives(definition, _states[questId])
+
+
+## Availability query for world triggers and cutscene gating: true only while the
+## objective is authored, incomplete and every prerequisite is completed. They
+## must not infer quest state from flags or mutate it from a projection.
+func isObjectiveAvailable(questId: String, objectiveId: String) -> bool:
+	if objectiveId.is_empty() or !_dataAvailable or !_states.has(questId):
+		return false
+	var definition: QuestDefinition = _definitions.get(questId, null)
+	if definition == null or definition.objectiveById(objectiveId) == null:
+		return false
+	var completed: Array = _states[questId].get("completed_objective_ids", [])
+	if completed.has(objectiveId):
+		return false
+	return definition.prerequisitesMet(objectiveId, completed)
+
+
+## Compatibility "first available" query used by the single-row Journal
+## projection and legacy callers. Empty when no objective is available.
+func getCurrentObjectiveId(questId: String) -> String:
+	var available := getAvailableObjectiveIds(questId)
+	return available[0] if !available.is_empty() else ""
+
+
+## Deprecated alias of isObjectiveAvailable() kept for existing callers/tests.
 func isCurrentObjective(questId: String, objectiveId: String) -> bool:
-	return !objectiveId.is_empty() and getCurrentObjectiveId(questId) == objectiveId
+	return isObjectiveAvailable(questId, objectiveId)
 
 
 ## True when a quest has been started or completed. Used by cutscene shots to
@@ -178,36 +229,38 @@ func isObjectiveCompleted(questId: String, objectiveId: String) -> bool:
 	return completed is Array and (completed as Array).has(objectiveId)
 
 
-## The authored text of a known active quest's current objective, or empty.
-## Gate prompts use this instead of exposing the mutable state Dictionary.
+## The authored text of a known active quest's first available objective, or
+## empty. Gate prompts use this instead of exposing the mutable state Dictionary.
 func getCurrentObjectiveText(questId: String) -> String:
 	if !_dataAvailable or !_states.has(questId):
 		return ""
 	var definition: QuestDefinition = _definitions.get(questId, null)
 	if definition == null:
 		return ""
-	var objective := _currentObjectiveFor(definition, _states[questId])
-	return objective.objective_text if objective != null else ""
+	var available := _availableObjectives(definition, _states[questId])
+	return available[0].objective_text if !available.is_empty() else ""
 
 
-## The authored map target of the highest-priority active quest's current
-## objective, or "" when no checkpoint is available. Vamoose resolves its
-## destination from this instead of a copied flag.
+## The authored map target of the highest-priority available objective, or ""
+## when no checkpoint is available. Parallel objectives are scanned in authored
+## order so a targetless branch never hides a later targeted one. Vamoose
+## resolves its destination from this instead of a copied flag.
 func getCurrentObjectiveTarget() -> String:
 	if !_dataAvailable:
 		return ""
 	for definition in _sortedDefinitions():
 		if !_states.has(definition.quest_id):
 			continue
-		var objective := _currentObjectiveFor(definition, _states[definition.quest_id])
-		if objective != null and !objective.map_target_id.is_empty():
-			return objective.map_target_id
+		for objective in _availableObjectives(definition, _states[definition.quest_id]):
+			if !objective.map_target_id.is_empty():
+				return objective.map_target_id
 	return ""
 
 
 ## Versioned save snapshot: the progression inputs plus every known quest's
-## status, current objective and completed-objective order. Definitions stay in
-## the authored catalog; only runtime progress is persisted.
+## status and completed-objective order. Availability is derived from those ids
+## and the authored prerequisites, so it is never persisted. Definitions stay in
+## the authored catalog; only runtime progress is written.
 func exportState() -> Dictionary:
 	var states := {}
 	var questIds: Array = _states.keys()
@@ -220,7 +273,6 @@ func exportState() -> Dictionary:
 			continue
 		states[questId] = {
 			"status": str(state.get("status", STATUS_ACTIVE)),
-			"current_objective_id": str(state.get("current_objective_id", "")),
 			"completed_objective_ids": (state.get("completed_objective_ids", []) as Array).duplicate(),
 		}
 	return {
@@ -230,12 +282,16 @@ func exportState() -> Dictionary:
 	}
 
 
-## Validates the entire payload (objective chains included) before committing;
-## a rejected import leaves quest state untouched.
+## Validates the entire payload (objective sequences included) before committing;
+## a rejected import leaves quest state untouched. Version-1 linear payloads are
+## migrated through the same validation, so an old save cannot skip objectives.
 func importState(state) -> Dictionary:
 	if !_dataAvailable:
 		return _stateFailure("data_unavailable")
-	if !(state is Dictionary) or int(state.get("formatVersion", -1)) != STATE_FORMAT_VERSION:
+	if !(state is Dictionary):
+		return _stateFailure("invalid_state")
+	var formatVersion := int(state.get("formatVersion", -1))
+	if formatVersion != STATE_FORMAT_VERSION and formatVersion != LEGACY_STATE_FORMAT_VERSION:
 		return _stateFailure("invalid_state")
 	var levelValue = state.get("currentMainQuestLevel", null)
 	if !(levelValue is Dictionary):
@@ -258,7 +314,11 @@ func importState(state) -> Dictionary:
 		var entryValue = statesValue[questIdValue]
 		if !(entryValue is Dictionary):
 			return _stateFailure("invalid_state")
-		var validatedState := _validatedQuestState(_definitions[questId], entryValue)
+		var validatedState := {}
+		if formatVersion == LEGACY_STATE_FORMAT_VERSION:
+			validatedState = _migratedLegacyQuestState(_definitions[questId], entryValue)
+		else:
+			validatedState = _validatedQuestState(_definitions[questId], entryValue)
 		if validatedState.is_empty():
 			return _stateFailure("invalid_state")
 		validated[questId] = validatedState
@@ -283,10 +343,49 @@ func resetForNewGame() -> void:
 		questStateChanged.emit(str(questId))
 
 
-## A payload state is only valid when its completed objectives are the authored
-## order with no gaps or repeats and the current objective is the next one (or
-## empty exactly when the quest is completed).
+## A version-2 state is valid when it lists known, unique objective ids in a real
+## completion order (every objective's prerequisites appear before it), the
+## status matches the completion set, and no unknown keys appear. Any
+## prerequisite-respecting subset is accepted, which is what lets parallel
+## branches be saved in either order.
 func _validatedQuestState(definition: QuestDefinition, entry: Dictionary) -> Dictionary:
+	if !_hasOnlyKeys(entry, ["status", "completed_objective_ids"]):
+		return {}
+	var status := str(entry.get("status", ""))
+	if status != STATUS_ACTIVE and status != STATUS_COMPLETED:
+		return {}
+	var completedValue = entry.get("completed_objective_ids", null)
+	if !(completedValue is Array):
+		return {}
+	var completed := []
+	var seen := {}
+	for objectiveIdValue in completedValue:
+		if typeof(objectiveIdValue) != TYPE_STRING:
+			return {}
+		var objectiveId := str(objectiveIdValue)
+		if seen.has(objectiveId) or definition.objectiveIndex(objectiveId) < 0:
+			return {}
+		if !definition.prerequisitesMet(objectiveId, completed):
+			return {}
+		seen[objectiveId] = true
+		completed.append(objectiveId)
+	if status == STATUS_COMPLETED:
+		if completed.size() != definition.objectives.size():
+			return {}
+	elif completed.size() >= definition.objectives.size():
+		return {}
+	return {
+		"status": status,
+		"completed_objective_ids": completed,
+	}
+
+
+## Version-1 saves stored `current_objective_id` plus a completed prefix. They are
+## converted to the completed-ids shape when the authored definition still
+## matches that linear reading, then revalidated as version 2.
+func _migratedLegacyQuestState(definition: QuestDefinition, entry: Dictionary) -> Dictionary:
+	if !_hasOnlyKeys(entry, ["status", "current_objective_id", "completed_objective_ids"]):
+		return {}
 	var status := str(entry.get("status", ""))
 	if status != STATUS_ACTIVE and status != STATUS_COMPLETED:
 		return {}
@@ -312,11 +411,17 @@ func _validatedQuestState(definition: QuestDefinition, entry: Dictionary) -> Dic
 			return {}
 	elif !currentId.is_empty() or completed.size() != definition.objectives.size():
 		return {}
-	return {
+	return _validatedQuestState(definition, {
 		"status": status,
-		"current_objective_id": currentId,
 		"completed_objective_ids": completed,
-	}
+	})
+
+
+func _hasOnlyKeys(entry: Dictionary, allowedKeys: Array) -> bool:
+	for keyValue in entry:
+		if !allowedKeys.has(str(keyValue)):
+			return false
+	return true
 
 
 func _stateFailure(reason: String) -> Dictionary:
@@ -337,8 +442,9 @@ func _projectQuest(definition: QuestDefinition, state: Dictionary) -> Dictionary
 		})
 
 	var currentObjective: Dictionary = {}
-	var objective := _currentObjectiveFor(definition, state)
-	if objective != null:
+	var available := _availableObjectives(definition, state)
+	if !available.is_empty():
+		var objective := available[0]
 		currentObjective = {
 			"objective_id": objective.objective_id,
 			"text": objective.objective_text,
@@ -356,14 +462,20 @@ func _projectQuest(definition: QuestDefinition, state: Dictionary) -> Dictionary
 	}
 
 
-func _currentObjectiveFor(definition: QuestDefinition, state: Dictionary) -> QuestObjectiveDefinition:
+## Available objectives (incomplete, prerequisites met) in authored order. The
+## single-row journal projection, "first available" queries and map markers all
+## derive from this one function so they cannot disagree.
+func _availableObjectives(definition: QuestDefinition, state: Dictionary) -> Array[QuestObjectiveDefinition]:
+	var available: Array[QuestObjectiveDefinition] = []
 	if str(state.get("status", "")) != STATUS_ACTIVE:
-		return null
-	var objectiveId := str(state.get("current_objective_id", ""))
-	var index := definition.objectiveIndex(objectiveId)
-	if index < 0:
-		return null
-	return definition.objectives[index]
+		return available
+	var completed: Array = state.get("completed_objective_ids", [])
+	for objective in definition.objectives:
+		if objective == null or completed.has(objective.objective_id):
+			continue
+		if definition.prerequisitesMet(objective.objective_id, completed):
+			available.append(objective)
+	return available
 
 
 ## Authored order: sort_order, then stable quest id as the tie-breaker.

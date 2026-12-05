@@ -1,9 +1,8 @@
 extends Node
 
-## Real application-restart proof for the disk save service (Docs/System Design/
-## First Steps Implementation Plan.md, save-service commit): this process plays a
-## session, saves through the production checkpoint, then spawns a second Godot
-## process that loads the file and verifies every restored domain
+## Real application-restart proof for the disk save service: this process plays
+## a session, saves through the production checkpoint, then spawns a second
+## Godot process that loads the file and verifies every restored domain
 ## (Tests/SaveRestartVerify.gd). It then exercises the production Continue route
 ## and proves New Game stays independent of the stored save.
 ## Run as TestSaveRestart.tscn.
@@ -112,7 +111,7 @@ func _run() -> void:
 		_check(coordinates.cellToChunkTile(coordinates.worldToCell(restoredPlayer.global_position)) == expectedCell, "the resumed player stands on the restored position's cell")
 	coordinates.dispose()
 
-	print("\n--- A slot selection survives a restart (commit 14) ---")
+	print("\n--- A slot selection survives a restart ---")
 	# The played session is live after Continue: store it in slot A, then a
 	# different session in slot B, and prove both that a fresh process restores
 	# through the slot index and that the untouched sibling keeps its own session.
@@ -182,17 +181,16 @@ func _playSession() -> void:
 	if acceptedIds.size() == 1:
 		_check(bool(Party.equipItem("Walker Langley", str(acceptedIds[0])).get("success", false)), "the granting Cattleman is equipped")
 	_check(Quests.startQuest(QUEST_ID), "the quest starts")
-	Quests.completeCurrentObjective(QUEST_ID, Quests.getCurrentObjectiveId(QUEST_ID))
+	Quests.completeObjective(QUEST_ID, Quests.getCurrentObjectiveId(QUEST_ID))
 	expectedObjective = Quests.getCurrentObjectiveId(QUEST_ID)
 	_check(!expectedObjective.is_empty(), "the quest advances to its next objective")
 	_check(bool(Discovery.importState({ "formatVersion": 1, "revealedIds": [EXPECTED_REVEAL] }).get("success", false)), "a map reveal is stored")
-	# The revealed cache is claimed in the played session (commit 16): the
-	# one-shot id and the granted reward must both survive the restart.
+	# The revealed cache's one-shot id and granted reward must survive restart.
 	var claim: Dictionary = Discovery.claimSecretTarget(EXPECTED_REVEAL)
 	_check(bool(claim.get("success", false)), "the revealed secret cache is claimed: %s" % str(claim))
 	_check(Discovery.isClaimed(EXPECTED_REVEAL), "the claimed target id is recorded")
 	Cutscene.playedCutscenes["Finch Pond"] = true
-	# Commit 23: the four recruited main-party members are saved with the session.
+	# Recruited main-party members are part of the saved session.
 	for memberKey in ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]:
 		_check(bool(Party.recruitMember(memberKey).get("success", false)), "%s joins the party for the saved session" % memberKey)
 

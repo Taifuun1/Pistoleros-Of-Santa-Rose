@@ -492,6 +492,7 @@ func _testNarrativeContent() -> void:
 	print("\n--- Narrative content lint ---")
 	var catalog = load(QUEST_CATALOG_PATH)
 	_check(catalog is QuestCatalog, "the production quest catalog loads for narrative lint")
+	_check(catalog is QuestCatalog and (catalog as QuestCatalog).validate().is_empty(), "the production quest catalog validates, including prerequisites")
 	var quests := {}
 	if catalog is QuestCatalog:
 		for definition in catalog.definitions:

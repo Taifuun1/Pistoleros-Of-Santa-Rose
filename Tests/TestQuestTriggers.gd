@@ -1,8 +1,7 @@
 extends Node
 
-## Scene-run validation for the cutscene quest shot and the Pistoleros Regroup
-## progression data (Docs/System Design/Journal/Quests.md, stage 4). Runs as a
-## scene because the shot calls the Quests autoload.
+## Scene-run validation for cutscene quest shots and Pistoleros Regroup
+## progression data. Runs as a scene because the shots call the Quests autoload.
 
 const CutsceneScript = preload("res://Cutscenes/Cutscene.gd")
 const QuestObjectiveDefinitionScript = preload("res://Data/Quests/QuestObjectiveDefinition.gd")
@@ -140,6 +139,7 @@ func _makeCatalog() -> QuestCatalog:
 	second.objective_id = "second_objective"
 	second.objective_text = "Do the second thing."
 	second.history_text = "Did the second thing."
+	second.prerequisite_objective_ids.assign(["first_objective"])
 	var definition = QuestDefinitionScript.new()
 	definition.quest_id = "test_quest"
 	definition.title = "Test Quest"
@@ -324,8 +324,8 @@ func testCutsceneAndExitGating(productionCatalog: QuestCatalog) -> void:
 	check(Cutscene.canPlayCutscene("Finch Pond"), "the opening cutscene is live before the quest starts")
 	check(Quests.startQuest(QUEST_ID), "the gating test starts the tutorial")
 	for objectiveId in ["find_gwyneth", "find_aiyana", "find_manuel"]:
-		check(Quests.completeCurrentObjective(QUEST_ID, objectiveId), "the gating test completes %s" % objectiveId)
-	check(Quests.isCurrentObjective(QUEST_ID, str(QUEST_ENCOUNTER["objective_id"])), "find_morrison is current before the Shootout")
+		check(Quests.completeObjective(QUEST_ID, objectiveId), "the gating test completes %s" % objectiveId)
+	check(Quests.isObjectiveAvailable(QUEST_ID, str(QUEST_ENCOUNTER["objective_id"])), "find_morrison is available before the Shootout")
 	check(!Cutscene.canPlayCutscene("Littlehill Grove"), "the final cutscene waits for find_morrison")
 	check(!Cutscene.canPlayCutscene("Pine Meadows"), "a completed beat's cutscene is not live again")
 
@@ -347,7 +347,7 @@ func testCutsceneAndExitGating(productionCatalog: QuestCatalog) -> void:
 	check(!str(gatedExit.interactionPrompt).contains("Find Morrison."), "the locked exit does not duplicate the Journal objective")
 	gatedLocation.free()
 
-	check(Quests.completeCurrentObjective(QUEST_ID, str(QUEST_ENCOUNTER["objective_id"])), "the Shootout result advances to regroup")
+	check(Quests.completeObjective(QUEST_ID, str(QUEST_ENCOUNTER["objective_id"])), "the Shootout result advances to regroup")
 	check(Cutscene.canPlayCutscene("Littlehill Grove"), "the final cutscene is live once regroup is current")
 	Cutscene.playedCutscenes["Littlehill Grove"] = true
 	check(!Cutscene.canPlayCutscene("Littlehill Grove"), "a played cutscene is no longer live")
@@ -446,7 +446,7 @@ func testFullProgression(productionCatalog: QuestCatalog) -> void:
 	for fileName in EXPECTED_SHOT_FILES:
 		if fileName == "LittlehillGrove.gd":
 			check(Quests.getCurrentObjectiveId(QUEST_ID) == str(QUEST_ENCOUNTER["objective_id"]), "the Shootout objective precedes the final cutscene")
-			check(Quests.completeCurrentObjective(QUEST_ID, str(QUEST_ENCOUNTER["objective_id"])), "the quest-encounter result completes its objective")
+			check(Quests.completeObjective(QUEST_ID, str(QUEST_ENCOUNTER["objective_id"])), "the quest-encounter result completes its objective")
 		var path: String = CUTSCENE_DIR + fileName
 		var cutsceneData = load(path).new().data
 		if !(cutsceneData is Dictionary):

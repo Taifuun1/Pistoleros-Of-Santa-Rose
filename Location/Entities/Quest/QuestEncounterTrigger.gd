@@ -16,7 +16,7 @@ func canActivate() -> bool:
 		return false
 	if questId.is_empty() or objectiveId.is_empty() or encounterPath.is_empty() or zoneId.is_empty():
 		return false
-	return Quests != null and Quests.call("isCurrentObjective", questId, objectiveId)
+	return Quests != null and Quests.call("isObjectiveAvailable", questId, objectiveId)
 
 
 func activate() -> void:

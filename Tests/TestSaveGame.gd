@@ -1,9 +1,8 @@
 extends SceneTree
 
-## Headless validation for the disk save service (Docs/System Design/First Steps
-## Implementation Plan.md, save-service commit; System Coherence.md §8). Covers
-## payload assembly, the schema/cross-reference audit, validate-before-commit
-## rollback, format migration and atomic replacement.
+## Headless validation for the disk save service: payload assembly, schema and
+## cross-reference audits, validate-before-commit rollback, format migration and
+## atomic replacement.
 ## Run with: godot --headless --script res://Tests/TestSaveGame.gd
 
 const SaveGameScript = preload("res://Globals/SaveGame.gd")
@@ -202,7 +201,7 @@ func testMalformedRollback() -> void:
 	# A later domain rejects its payload after Party committed: the commit is
 	# rolled back instead of half-applied.
 	var badQuests := payload.duplicate(true)
-	badQuests.quests.states[QUEST_ID].current_objective_id = "not_an_objective"
+	badQuests.quests.states[QUEST_ID].completed_objective_ids = ["not_an_objective"]
 	var badQuestsResult: Dictionary = context.saveGame.commitPayload(badQuests)
 	_check(!badQuestsResult.success and badQuestsResult.reason == "invalid_state", "an inconsistent objective chain is rejected")
 	_check(_capture(context) == baseline, "a rejected quest payload rolls the committed domains back")
@@ -212,6 +211,25 @@ func testMalformedRollback() -> void:
 	var badBankResult: Dictionary = context.saveGame.commitPayload(badBank)
 	_check(!badBankResult.success and badBankResult.reason == "invalid_state", "an invalid Bank entry is rejected by the vendor importer")
 	_check(_capture(context) == baseline, "a rejected vendor payload rolls the committed domains back")
+
+	# A version-1 quest snapshot (linear current_objective_id) commits through the
+	# save service and re-exports as quest format version 2.
+	var legacyQuests := payload.duplicate(true)
+	legacyQuests.quests = {
+		"formatVersion": 1,
+		"currentMainQuestLevel": (payload.quests.currentMainQuestLevel as Dictionary).duplicate(true),
+		"states": {
+			QUEST_ID: {
+				"status": "active",
+				"current_objective_id": "find_aiyana",
+				"completed_objective_ids": ["find_gwyneth"],
+			},
+		},
+	}
+	var legacyQuestsResult: Dictionary = context.saveGame.commitPayload(legacyQuests)
+	_check(bool(legacyQuestsResult.get("success", false)), "a version-1 quest snapshot commits through the save service: %s" % str(legacyQuestsResult))
+	_check(int(context.quests.exportState().formatVersion) == 2, "the committed legacy quest snapshot re-exports as format version 2")
+	_check(context.quests.getCurrentObjectiveId(QUEST_ID) == "find_aiyana", "the migrated quest objective is projected")
 
 	_writeRaw(JSON.stringify(payload))
 	_check(context.saveGame.loadSave().success, "the intact session restores after the rejection cases")
@@ -340,9 +358,8 @@ func testAtomicReplacementAndDelete() -> void:
 	_release(context)
 
 
-## Save slots (commit 14): slot files under user://saves with an active-slot
-## index; the payload schema is untouched. The slot directory is wiped before
-## and after so the shared user:// directory stays clean.
+## Save slots live under user://saves with an active-slot index. The payload
+## schema is untouched; the slot directory is cleaned before and after the test.
 func testSaveSlots() -> void:
 	print("")
 	print("--- Save slots ---")
@@ -540,7 +557,7 @@ func _dirtySession(context: Dictionary) -> void:
 	# The rolled gunsmith stock must exist so the payload carries a real cycle.
 	context.vendors.getVendorSnapshot("test_gunsmith")
 	context.quests.startQuest(QUEST_ID)
-	context.quests.completeCurrentObjective(QUEST_ID, context.quests.getCurrentObjectiveId(QUEST_ID))
+	context.quests.completeObjective(QUEST_ID, context.quests.getCurrentObjectiveId(QUEST_ID))
 	context.cutscene.playedCutscenes["Finch Pond"] = true
 	context.cutscene.cutsceneName = "Pine Meadows"
 	context.overworld.storeLastKnownPlayerPosition(PLAYER_POSITION)

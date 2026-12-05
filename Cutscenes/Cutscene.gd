@@ -207,7 +207,7 @@ func _playQuestShot(data: Dictionary) -> void:
 		"start":
 			accepted = Quests.startQuest(questId) or Quests.isQuestKnown(questId)
 		"complete_objective":
-			accepted = Quests.completeCurrentObjective(questId, objectiveId) or Quests.isObjectiveCompleted(questId, objectiveId)
+			accepted = Quests.completeObjective(questId, objectiveId) or Quests.isObjectiveCompleted(questId, objectiveId)
 		_:
 			narrativeFailed = true
 			push_warning("Cutscene: unknown quest action '%s'." % action)

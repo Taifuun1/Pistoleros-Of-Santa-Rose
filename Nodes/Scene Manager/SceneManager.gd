@@ -369,10 +369,10 @@ func _applyQuestEncounterResult(request, results: Dictionary) -> void:
 		push_warning("SceneManager: quest encounter is missing its objective identity.")
 		return
 	var quests = get_node_or_null("/root/Quests")
-	if quests == null or !quests.has_method("completeCurrentObjective"):
+	if quests == null or !quests.has_method("completeObjective"):
 		push_warning("SceneManager: the Quests service is unavailable.")
 		return
-	if !bool(quests.call("completeCurrentObjective", questId, objectiveId)):
+	if !bool(quests.call("completeObjective", questId, objectiveId)):
 		push_warning("SceneManager: quest encounter result rejected (%s:%s)." % [questId, objectiveId])
 
 

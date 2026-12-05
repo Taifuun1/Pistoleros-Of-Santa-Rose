@@ -665,7 +665,7 @@ func _testFailedReturnQuestResultOnce() -> void:
 	Quests.resetForNewGame()
 	_check(Quests.startQuest(QUEST_ID), "the failure route starts the prologue quest")
 	for objectiveId in ["find_gwyneth", "find_aiyana", "find_manuel"]:
-		_check(Quests.completeCurrentObjective(QUEST_ID, objectiveId), "%s advances before the failure route" % objectiveId)
+		_check(Quests.completeObjective(QUEST_ID, objectiveId), "%s advances before the failure route" % objectiveId)
 
 	var request = RequestScript.make({
 		"encounterPath": LITTLEHILL_APPROACH,
@@ -760,8 +760,8 @@ func _testQuestEncounterProgression() -> void:
 	Quests.resetForNewGame()
 	_check(Quests.startQuest(QUEST_ID), "the prologue quest starts")
 	for objectiveId in ["find_gwyneth", "find_aiyana", "find_manuel"]:
-		_check(Quests.completeCurrentObjective(QUEST_ID, objectiveId), "%s advances the quest" % objectiveId)
-	_check(Quests.isCurrentObjective(QUEST_ID, "find_morrison"), "the Shootout objective is current")
+		_check(Quests.completeObjective(QUEST_ID, objectiveId), "%s advances the quest" % objectiveId)
+	_check(Quests.isObjectiveAvailable(QUEST_ID, "find_morrison"), "the Shootout objective is current")
 
 	var progression := {
 		"questId": QUEST_ID,
@@ -781,7 +781,7 @@ func _testQuestEncounterProgression() -> void:
 	var trigger = load("res://Location/Entities/Quest/QuestEncounterTrigger.tscn").instantiate()
 	add_child(trigger)
 	trigger.playerNearby = true
-	_check(trigger.canActivate(), "the production trigger is active for its exact current objective")
+	_check(trigger.canActivate(), "the production trigger is active for its available objective")
 
 	var questRequest = RequestScript.make(requestOptions, ZoneCatalogScript.new(), Locations)
 	_check(questRequest.isValid(), "the quest encounter request validates")
@@ -789,11 +789,11 @@ func _testQuestEncounterProgression() -> void:
 	sceneManager._applyQuestEncounterResult(questRequest, {
 		"winningSide": Shootout.TEAM_ENEMY, "fled": false, "outcome": "defeat", "party": {},
 	})
-	_check(Quests.isCurrentObjective(QUEST_ID, "find_morrison"), "a defeat leaves the objective current")
+	_check(Quests.isObjectiveAvailable(QUEST_ID, "find_morrison"), "a defeat leaves the objective current")
 	sceneManager._applyQuestEncounterResult(questRequest, {
 		"winningSide": Shootout.TEAM_PLAYER, "fled": true, "outcome": "fled", "party": {},
 	})
-	_check(Quests.isCurrentObjective(QUEST_ID, "find_morrison"), "a flight leaves the objective current")
+	_check(Quests.isObjectiveAvailable(QUEST_ID, "find_morrison"), "a flight leaves the objective current")
 
 	sceneManager.change_scene("overworld")
 	_check(await _awaitSceneKey("overworld"), "the Overworld loads for the quest launch")
@@ -816,10 +816,10 @@ func _testQuestEncounterProgression() -> void:
 	shootout._on_end_screen_continue_pressed()
 	_check(await _awaitSceneKey("overworld"), "the quest result returns to the Overworld")
 	_check(Quests.getCurrentObjectiveId(QUEST_ID) == "regroup_pistoleros_of_santa_rose", "the acknowledged victory completes the quest objective")
-	_check(!Quests.isCurrentObjective(QUEST_ID, "find_morrison"), "the completed objective does not remain current")
+	_check(!Quests.isObjectiveAvailable(QUEST_ID, "find_morrison"), "the completed objective does not remain current")
 
 	# A repeated command is idempotent even when it bypasses the one-shot router.
-	Quests.completeCurrentObjective(QUEST_ID, "find_morrison")
+	Quests.completeObjective(QUEST_ID, "find_morrison")
 	_check(Quests.getCurrentObjectiveId(QUEST_ID) == "regroup_pistoleros_of_santa_rose", "a repeated quest-encounter result cannot regress progression")
 	_check(!trigger.canActivate(), "the completed quest trigger no longer activates")
 	trigger.free()

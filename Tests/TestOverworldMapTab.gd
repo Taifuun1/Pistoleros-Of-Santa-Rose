@@ -94,9 +94,8 @@ func check(condition: bool, testName: String) -> void:
 		print("FAIL: ", testName)
 
 
-## Commit 23: the production tutorial is confined to premade Locations, so its
-## objectives must never render a quest badge even though the marker pipeline
-## itself stays functional.
+## The production tutorial is confined to premade Locations, so its objectives
+## never render quest badges even though the marker pipeline stays functional.
 func testProductionTutorialMarkers() -> void:
 	print("\n--- Production tutorial markers ---")
 	var quests = get_tree().root.get_node_or_null("Quests")
@@ -110,7 +109,7 @@ func testProductionTutorialMarkers() -> void:
 	tab._refreshQuestMarkers()
 	check(tab._questMarkers.is_empty(), "the tutorial renders no quest markers on the Journal map")
 	for objectiveId in ["find_gwyneth", "find_aiyana", "find_manuel", "find_morrison", "regroup_pistoleros_of_santa_rose"]:
-		check(quests.completeCurrentObjective("pistoleros_regroup", objectiveId), "the tutorial advances through '%s'" % objectiveId)
+		check(quests.completeObjective("pistoleros_regroup", objectiveId), "the tutorial advances through '%s'" % objectiveId)
 		check(quests.getCurrentMapMarkers().is_empty(), "no marker while '%s' is current" % objectiveId)
 	quests.resetForNewGame()
 	tab._refreshQuestMarkers()
