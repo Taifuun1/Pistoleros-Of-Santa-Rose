@@ -168,7 +168,8 @@ func _currentObjectiveId() -> String:
 	var entries: Array[Dictionary] = Quests.getQuestJournalEntries()
 	for entry in entries:
 		if entry["quest_id"] == "test_quest":
-			return str(entry["current_objective"].get("objective_id", ""))
+			var objectives: Array = entry.get("current_objectives", [])
+			return str((objectives[0] as Dictionary).get("objective_id", "")) if !objectives.is_empty() else ""
 	return ""
 
 
@@ -473,7 +474,7 @@ func testFullProgression(productionCatalog: QuestCatalog) -> void:
 	check(entries.size() == 1, "the full run leaves only the completed tutorial, got %d" % entries.size())
 	var tutorialEntry := _entryById(entries, QUEST_ID)
 	check(str(tutorialEntry.get("status", "")) == "completed", "the full run completes Pistoleros Regroup")
-	check((tutorialEntry.get("current_objective", {}) as Dictionary).is_empty(), "the completed tutorial has no current objective")
+	check((tutorialEntry.get("current_objectives", []) as Array).is_empty(), "the completed tutorial has no current objective")
 	var history: Array = tutorialEntry.get("history", [])
 	var historyIds := []
 	for historyEntry in history:

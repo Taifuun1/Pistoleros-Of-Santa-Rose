@@ -80,7 +80,29 @@ func commitPlayed(cutsceneName: String) -> bool:
 	return true
 
 
-## True when the named cutscene's quest completion shots can apply right now.
+## Authored trigger gate used by every cutscene trigger (Location, Town and the
+## Overworld arrival trigger). Optional keys:
+## `requiresQuestCompleted`, `requiresQuest` (known), `requiresCutscene` (played)
+## and `requiresObjectiveCompleted` (`"quest_id:objective_id"`). A missing Quests
+## service fails closed instead of firing a story beat.
+func canTrigger(gate: Dictionary) -> bool:
+	var quests = _questsNode()
+	var questCompleted := str(gate.get("requiresQuestCompleted", ""))
+	if !questCompleted.is_empty() and (quests == null or !bool(quests.call("isQuestCompleted", questCompleted))):
+		return false
+	var questKnown := str(gate.get("requiresQuest", ""))
+	if !questKnown.is_empty() and (quests == null or !bool(quests.call("isQuestKnown", questKnown))):
+		return false
+	var requiredCutscene := str(gate.get("requiresCutscene", ""))
+	if !requiredCutscene.is_empty() and !bool(playedCutscenes.get(requiredCutscene, false)):
+		return false
+	var objective := str(gate.get("requiresObjectiveCompleted", ""))
+	if !objective.is_empty():
+		var parts := objective.split(":")
+		if parts.size() != 2 or quests == null or !bool(quests.call("isObjectiveCompleted", parts[0], parts[1])):
+			return false
+	return true
+
 ## A cutscene that completes an objective stays inert until that objective is
 ## available, so a trigger cannot consume a story beat before its gameplay
 ## prerequisites. Played cutscenes are never live again.

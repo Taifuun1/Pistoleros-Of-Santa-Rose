@@ -1,0 +1,85 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Location/Locations/BaseLocation.gd" id="1_sisd4"]
+[ext_resource type="PackedScene" path="res://Cutscenes/Generic Cutscenes/Fade.tscn" id="2_ntdh3"]
+[ext_resource type="Script" path="res://Cutscenes/Generic Cutscenes/Fade.gd" id="3_bk24c"]
+
+[sub_resource type="Animation" id="Animation_j3ryo"]
+resource_name = "Fade In"
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Fade/CanvasLayer/ColorRect:color")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(0, 0, 0, 1), Color(0, 0, 0, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_83n3h"]
+resource_name = "Fade Out"
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Fade/CanvasLayer/ColorRect:color")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(0, 0, 0, 0), Color(0, 0, 0, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_aaix7"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Fade/CanvasLayer/ColorRect:color")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(0, 0, 0, 1)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_q83yv"]
+_data = {
+&"Fade In": SubResource("Animation_j3ryo"),
+&"Fade Out": SubResource("Animation_83n3h"),
+&"RESET": SubResource("Animation_aaix7")
+}
+
+[node name="OutsideBank" type="Node2D" unique_id=625377809]
+script = ExtResource("1_sisd4")
+cutsceneArc = "Bank Robbery"
+
+[node name="Ground" type="Polygon2D" parent="." unique_id=2034658876]
+z_index = -10
+color = Color(0.42, 0.33, 0.24, 1)
+polygon = PackedVector2Array(-100, 0, 740, 0, 740, 440, -100, 440)
+
+[node name="Fade" type="AnimationPlayer" parent="." unique_id=42311383 instance=ExtResource("2_ntdh3")]
+libraries/ = SubResource("AnimationLibrary_q83yv")
+script = ExtResource("3_bk24c")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="Fade" unique_id=480651253]
+
+[node name="ColorRect" type="ColorRect" parent="Fade/CanvasLayer" unique_id=1334894544]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Waiter" type="Timer" parent="Fade" unique_id=1284250240]
+one_shot = true
+
+[connection signal="timeout" from="Fade/Waiter" to="Fade" method="_on_waiter_timeout"]

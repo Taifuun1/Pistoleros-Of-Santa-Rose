@@ -13,6 +13,8 @@ var pendingMoves: int = 0
 ## when every required quest/party shot succeeded.
 var narrativeFailed := false
 var narrativeCommitted := false
+## Linked sequential beat waiting for the fade-out (`nextCutscene`).
+var pendingNextCutscene: Dictionary = {}
 ## Brief black-screen hold after the cutscene commits so the final frame does not
 ## flash into the Location while the scene transition starts.
 const END_HOLD_SECONDS := 0.35
@@ -70,13 +72,14 @@ func advanceScene() -> void:
 	if scene == null:
 		wait = true
 		_commitNarrative()
+		pendingNextCutscene = _nextCutsceneLink()
 		$Fade.playAnimation("Fade Out")
+	elif scene.object == "dialog":
+		playerAction = true
+		var speaker := str(scene.data.get("speaker", scene.data.get("actor", "")))
+		$Dialog.setDialog(scene.data.text, speaker)
 	else:
 		match scene.object:
-			"dialog":
-				playerAction = true
-				$Dialog.setDialog(scene.data.text)
-
 			"camera":
 				$Camera2D.position = scene.data.position
 
@@ -104,6 +107,77 @@ func advanceScene() -> void:
 				# { "object": "music", "data": { "name": "<MusicPlayer track id>" } };
 				# an empty name fades the music out.
 				MusicPlayer.on_cutscene_music_shot(scene.data)
+
+# ── Sequential beats and hand-off ─────────────────────────────────────────────
+
+## Sequential beats: a cutscene may declare
+## { "nextCutscene": { "arc": "<arc>", "name": "<cutscene name>" } }.
+## The interpreter commits the current beat, fades, swaps the data/setting/actors
+## and plays the linked beat in the same scene, so no trigger or Location
+## hand-off exists between linked beats.
+func _nextCutsceneLink() -> Dictionary:
+	var linkValue = cutscene.get("nextCutscene", {})
+	if !(linkValue is Dictionary):
+		return {}
+	var linkName := str((linkValue as Dictionary).get("name", "")).strip_edges()
+	if linkName.is_empty():
+		return {}
+	return { "arc": str((linkValue as Dictionary).get("arc", Cutscene.cutsceneArc)), "name": linkName }
+
+
+func _startChainedCutscene(link: Dictionary) -> void:
+	for child in $Setting.get_children():
+		$Setting.remove_child(child)
+		child.queue_free()
+	for child in $Actors.get_children():
+		$Actors.remove_child(child)
+		child.queue_free()
+	pendingAnimations = 0
+	pendingMoves = 0
+	narrativeFailed = false
+	narrativeCommitted = false
+	playerAction = false
+	Cutscene.cutsceneArc = str(link.get("arc", Cutscene.cutsceneArc))
+	Cutscene.cutsceneName = str(link.get("name", Cutscene.cutsceneName))
+	initCutscene(Cutscene.cutsceneArc, Cutscene.cutsceneName)
+	initCamera(cutscene.initialCameraPosition)
+	$Fade.playAnimation("Fade In")
+
+
+## Lands the player after the last beat. `nextLocation` supports the legacy arc
+## Location form, a pre-generated Location (Town or WFC) hand-off and an
+## Overworld exit, so a cutscene can end anywhere the beat requires.
+func _leaveCutscene() -> void:
+	var destination = cutscene.get("nextLocation", {})
+	if !(destination is Dictionary):
+		HelperFunctions.changeScene("location")
+		return
+	var next: Dictionary = destination
+	if bool(next.get("overworld", false)):
+		var chunkValue = next.get("chunk", null)
+		var tileValue = next.get("tile", null)
+		if typeof(chunkValue) == TYPE_VECTOR2I and typeof(tileValue) == TYPE_VECTOR2I:
+			Overworld.setSpawn(chunkValue, tileValue)
+		Locations.currentQuest = ""
+		Locations.enterOverworld()
+		await get_tree().create_timer(END_HOLD_SECONDS).timeout
+		HelperFunctions.changeScene("overworld")
+		return
+	var sceneKey := str(next.get("sceneKey", ""))
+	if sceneKey == "pregenerated_location" or sceneKey == "wfc_location":
+		var locationId := str(next.get("location", "")).strip_edges()
+		var playerPosition = next.get("playerPosition", Vector2i.ZERO)
+		if bool(next.get("isTown", false)):
+			Locations.enterTown(locationId)
+		else:
+			Locations.enterNonTownLocation(locationId)
+		Locations.currentLocation = { "location": locationId, "playerPosition": playerPosition }
+		await get_tree().create_timer(END_HOLD_SECONDS).timeout
+		HelperFunctions.changeScene(sceneKey, { "location": locationId, "playerPosition": playerPosition })
+		return
+	Locations.currentLocation = next
+	await get_tree().create_timer(END_HOLD_SECONDS).timeout
+	HelperFunctions.changeScene("location")
 
 # ── Animation shot ────────────────────────────────────────────────────────────
 
@@ -256,11 +330,12 @@ func _on_waiter_timeout() -> void:
 
 func _on_fade_animation_finished(animationName: StringName) -> void:
 	if animationName == "Fade Out":
-		Locations.currentLocation = cutscene.nextLocation
-		# Keep the completed cutscene covered long enough that the next Location
-		# does not flash in while the SceneManager begins its own transition.
-		await get_tree().create_timer(END_HOLD_SECONDS).timeout
-		HelperFunctions.changeScene("location")
+		if !pendingNextCutscene.is_empty():
+			var link := pendingNextCutscene
+			pendingNextCutscene = {}
+			_startChainedCutscene(link)
+			return
+		_leaveCutscene()
 		return
 
 	wait = false
