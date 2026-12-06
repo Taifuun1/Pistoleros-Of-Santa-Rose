@@ -362,8 +362,8 @@ func _journalQuestMarkerProvider() -> Array:
 	return [{ "quest_id": "journal_quest", "objective_id": "journal_objective", "target_id": "Lazysprings", "icon": "quest_current" }]
 
 
-## Real-shell Quests -> Journal -> Map navigation (Quests stage 3): the tab
-## emits ids, the shell selects Map, and Map focuses the exact quest badge.
+## Real-shell Quests -> Journal -> Map navigation: the tab emits ids, the shell
+## selects Map, and Map focuses the exact quest badge.
 func testQuestShowOnMap() -> void:
 	print("--- Quests to map navigation ---")
 	var questProvider := FakeQuestProvider.new()
@@ -550,7 +550,7 @@ func testInventoryNoSideEffects() -> void:
 
 
 ## Real-shell Character controller handoff (Docs/System Design/Journal/
-## Character.md, patch 3): the tab bar enters the selected member, right enters
+## Character.md): the tab bar enters the selected member, right enters
 ## the stat scroller, and ui_cancel backs out to the shell before closing.
 func testCharacterControllerFocusHandoff() -> void:
 	print("--- Character controller focus handoff ---")
@@ -589,7 +589,7 @@ func testCharacterControllerFocusHandoff() -> void:
 
 
 ## Real-shell Character production behavior (Docs/System Design/Journal/
-## Character.md, patch 3): real Party provider resolution, live and
+## Character.md): real Party provider resolution, live and
 ## activation-time refresh after a domain command, selection independence,
 ## connection counting, and no authoritative writes from inspection.
 func testCharacterProductionRefresh() -> void:

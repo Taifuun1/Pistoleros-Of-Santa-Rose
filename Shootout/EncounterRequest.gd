@@ -1,8 +1,7 @@
 class_name EncounterRequest
 extends RefCounted
 
-## Validated Shootout launch request (Docs/System Design/First Steps
-## Implementation Plan.md, commit 2). SceneManager creates/validates one of
+## Validated Shootout launch request. SceneManager creates and validates one of
 ## these and owns the return context; the Shootout scene consumes the pending
 ## request exactly once and never falls back to the debug encounter in
 ## production.

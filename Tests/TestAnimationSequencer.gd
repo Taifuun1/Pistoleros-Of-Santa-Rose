@@ -1,11 +1,10 @@
 extends SceneTree
 
-## Headless validation for the shootout turn-resolution animation flow
-## (the "stuck on the enemy turn" soft lock):
+## Headless validation for the shootout turn-resolution animation flow:
 ## 1. Animations.playAnimation restarts an animation that is already playing,
 ##    so an actor acting on back-to-back turns (closing one round, opening the
-##    next) reaches the armed frame hit again. The old code continued the
-##    leftover animation tail, the hit never fired and the turn hung forever.
+##    next) reaches the armed frame hit again instead of leaving the turn
+##    waiting on an exhausted animation tail.
 ## 2. The sequencer completes an acting step whose armed frame hit never fires
 ##    (unreachable hit-frame index) through sequenceDone instead of hanging.
 ## 3. The sequencer completes an acting step for a missing animation instead

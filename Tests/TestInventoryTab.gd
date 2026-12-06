@@ -1,7 +1,7 @@
 extends Node
 
 ## Scene-run validation of the Journal Inventory & Equipment tab (Docs/System
-## Design/Journal/Inventory and Equipment.md, patch 4). Uses a fake provider so
+## Design/Journal/Inventory and Equipment.md). Uses a fake provider so
 ## commands, states and focus are deterministic. Run as TestInventoryTab.tscn.
 
 const InventoryTabScene = preload("res://UI/Journal/Tabs/InventoryTab.tscn")

@@ -1,8 +1,8 @@
 extends "res://Nodes/Interaction/LocationInteractable.gd"
 
 ## Interactive vendor character (Docs/System Design/Location Vendors
-## Implementation.md, patches 3-4). The actor itself persists in the room and only
-## opens the persistent VendorMenu on interaction.
+## Implementation.md). The actor persists in the room and only opens the
+## persistent VendorMenu on interaction.
 
 const AnimationServiceScript = preload("res://Globals/ActorAnimationService.gd")
 

@@ -10,11 +10,27 @@ godot --headless --path . --import
 godot --headless --path . --script res://Tests/RunAll.gd
 ```
 
-To run a subset of tests, pass case-insensitive name filters after `--`:
+To run a subset of tests, pass case-insensitive name fragments after `--`.
+Every plain fragment must match:
 
 ```sh
-godot --headless --path . --script res://Tests/RunAll.gd -- Music Targeting
+godot --headless --path . --script res://Tests/RunAll.gd -- Music
+godot --headless --path . --script res://Tests/RunAll.gd -- Targeting
 ```
+
+Named development bundles select suites by related name fragments:
+
+```sh
+godot --headless --path . --script res://Tests/RunAll.gd -- @combat
+godot --headless --path . --script res://Tests/RunAll.gd -- @combat Targeting
+```
+
+The available bundles are `@animations`, `@combat`, `@overworld`, `@vendors`,
+`@progression` and `@ui`. A bundle matches a test when any of its fragments
+matches, and multiple selected bundles are ORed. Plain fragments are ANDed and
+narrow a bundle selection further. Each test runs in its own isolated Godot
+process, and `RunAll` exits nonzero if any test fails. The unfiltered command
+above remains the CI gate.
 
 ## Exports
 

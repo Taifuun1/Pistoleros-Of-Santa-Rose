@@ -9,7 +9,7 @@ This is the canonical quest sequence and story-reference for Pistoleros of Santa
 | Story position | Quest | Suggested id | Dialogue and cutscene source | Current implementation |
 |---|---|---|---|---|
 | Prologue | **Pistoleros Regroup** | `pistoleros_regroup` | `Docs/Dialogue/Pistoleros Regroup.md`; `Data/Cutscenes/Pistoleros Regroup/` | Playable tutorial |
-| Main quest 1 | **Bank Robbery** | `bank_robbery` | `Docs/Dialogue/Bank Robbery.md`; `Data/Cutscenes/Bank Robbery/` | Dialogue/cutscene data plus the authored `bank_robbery` definition (B1; no triggers or content wiring) |
+| Main quest 1 | **Bank Robbery** | `bank_robbery` | `Docs/Dialogue/Bank Robbery.md`; `Data/Cutscenes/Bank Robbery/` | Dialogue/cutscene data plus the authored data-only `bank_robbery` definition; no production triggers or content wiring |
 | Main quest 2 | **Jailbreak** | `jailbreak` | `Docs/Dialogue/Jailbreak.md`; `Data/Cutscenes/Jailbreak/` | Dialogue/cutscene data only |
 | Main quest 3 | **Stagecoach** | `stagecoach` | `Docs/Dialogue/Stagecoach.md`; `Data/Cutscenes/Stagecoach/` | Dialogue/cutscene data only |
 | Main quest 4 | **Ghost Town** | `ghost_town` | `Docs/Dialogue/Ghost Town.md`; `Data/Cutscenes/Ghost Town/` | Dialogue/cutscene data only |

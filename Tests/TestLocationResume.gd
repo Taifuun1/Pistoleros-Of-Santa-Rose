@@ -1,8 +1,8 @@
 extends Node
 
-## Scene-run proof for commit 24 step 3: a safe Location checkpoint is saved
-## through the production SceneManager and Continue restores the same premade
-## Location, selector and player position. Run as TestLocationResume.tscn.
+## Scene-run proof for Location resume: a safe checkpoint is saved through the
+## production SceneManager and Continue restores the same premade Location,
+## selector and player position. Run as TestLocationResume.tscn.
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const SAVE_PATH := "user://location_resume_test.json"

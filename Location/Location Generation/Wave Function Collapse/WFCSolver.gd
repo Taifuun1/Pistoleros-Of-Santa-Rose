@@ -8,10 +8,10 @@ class_name WFCSolver
 ## state local, meaning many solvers can run concurrently without locking.
 ##
 ## Algorithm (Gumin-style):
-##   observe  -> pick the lowest-entropy cell and collapse it to one pattern
-##   propagate-> arc-consistency using per-(cell, pattern, direction) support
-##               counts, so work is proportional to the eliminations, not to
-##               the number of input patterns
+## observe -> pick the lowest-entropy cell and collapse it to one pattern
+## propagate-> arc-consistency using per-(cell, pattern, direction) support
+## counts, so work is proportional to the eliminations, not to
+## the number of input patterns
 ## On a contradiction the attempt restarts with a new seed; after MAX_ATTEMPTS
 ## it returns a best-effort grid so a chunk always loads.
 

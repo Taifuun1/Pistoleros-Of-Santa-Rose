@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Headless validation for canonical equipment stats and the equip command
-## (Docs/System Design/Journal/Inventory and Equipment.md, patch 3).
+## (Docs/System Design/Journal/Inventory and Equipment.md).
 ## Run with: godot --headless --script res://Tests/TestEquipmentStats.gd
 
 const CharacterStatCalculatorScript = preload("res://Globals/CharacterStatCalculator.gd")

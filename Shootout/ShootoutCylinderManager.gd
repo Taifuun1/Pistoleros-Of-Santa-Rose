@@ -22,7 +22,7 @@ const DEFAULT_CYLINDER = [2, 2, 2, 2]
 
 const MIN_CYLINDER_LENGTH = 2
 const MAX_CYLINDER_LENGTH = 6
-# Bounded equipment cylinderIncrease bonus (commit 12).
+# Bounded equipment cylinderIncrease bonus.
 const MAX_EQUIPMENT_CHAMBERS = 3
 
 var shootout
@@ -30,7 +30,7 @@ var classesData = {}
 var weaponMagazines = {}
 
 # actorName -> { cylinder, chamberIndex, characterMagazine, classMagazine,
-#                weaponMagazine, modifier }
+# weaponMagazine, modifier }
 var cylinders = {}
 
 
@@ -59,7 +59,7 @@ func registerActor(actor) -> void:
 	var weaponMagazine = null
 	if actor.get("weapon") != null and actor.weapon.get("weapon", null) != null:
 		weaponMagazine = weaponMagazines.get(actor.weapon.weapon, null)
-	# Equipment cylinderIncrease affix (commit 12): extra chambers appended to
+	# Equipment cylinderIncrease affix: extra chambers appended to
 	# the rebuilt Cylinder, clamped to a small bounded bonus.
 	var extraChambers = 0
 	var actorStats = actor.get("stats")
@@ -160,7 +160,7 @@ func rebuild(actorName: String) -> void:
 		return
 	var entry = cylinders[actorName]
 	entry.cylinder = buildCylinder(entry.weaponMagazine, entry.classMagazine, entry.characterMagazine, entry.modifier)
-	# Equipment extra chambers (commit 12) repeat the last numeric Chamber so
+	# Equipment extra chambers repeat the last numeric Chamber so
 	# the Cylinder keeps its character and just cycles longer.
 	var extraChambers = int(entry.get("extraChambers", 0))
 	if extraChambers > 0:

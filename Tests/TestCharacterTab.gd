@@ -1,7 +1,7 @@
 extends Node
 
 ## Scene-run validation of the Journal Character tab (Docs/System Design/Journal/
-## Character.md, patch 2). Uses a fake provider so rendering, states and focus
+## Character.md). Uses a fake provider so rendering, states and focus
 ## are deterministic. Run as TestCharacterTab.tscn.
 
 const CharacterTabScene = preload("res://UI/Journal/Tabs/CharacterTab.tscn")

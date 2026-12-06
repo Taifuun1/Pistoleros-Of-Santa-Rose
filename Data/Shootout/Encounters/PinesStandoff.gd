@@ -1,9 +1,9 @@
 extends Node
 
 
-# Kipley Wilds showdown (commit 17): the bandit crew's core — tank,
+# Kipley Wilds showdown: the bandit crew's core — tank,
 # support and rider — against three Pistoleros of Santa Rose. The support and
-# tank archetypes play their commit-13 per-family weights in a real fight.
+# tank archetypes play their authored per-family weights in a real fight.
 var data = {
 	"name": "Whiskey Bend Standoff",
 	"kind": "showdown",

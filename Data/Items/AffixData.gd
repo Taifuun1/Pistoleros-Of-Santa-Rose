@@ -289,7 +289,7 @@ var suffixes = {
 	"of the Lucky Horseshoe": "lootItems",
 }
 
-## Affix stats excluded from generation and vendor stock (commit 12). They keep
+## Affix stats excluded from generation and vendor stock. They keep
 ## their statValues records and their pricing, so previously rolled legacy items
 ## stay importable, wearable and sellable — they just cannot re-enter a roll and
 ## have no inferred mechanics. `Globals/CombatStatRegistry.gd` AFFIX_DECISIONS

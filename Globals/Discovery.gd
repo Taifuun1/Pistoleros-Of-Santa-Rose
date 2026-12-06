@@ -1,7 +1,7 @@
 extends Node
 
 ## Secret discovery service (Docs/System Design/Location Vendors
-## Implementation.md, patch 5 / Map discovery). It owns the revealed target ids
+## Implementation.md / Map discovery). It owns the revealed target ids
 ## and map use. Validation completes before any mutation, so a rejected map is
 ## never consumed, and using a map never grants loot or moves the player.
 
@@ -12,7 +12,7 @@ const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const HelperVariablesScript = preload("res://Globals/HelperVariables.gd")
 
 const MAP_DATA_PATH := "res://Data/Overworld/OverworldMapData.tres"
-## Snapshot version 2 adds the one-shot claimed target ids (commit 16); version
+## Snapshot version 2 adds the one-shot claimed target ids; version
 ## 1 payloads migrate with an empty claim set.
 const STATE_FORMAT_VERSION := 2
 const SUPPORTED_EFFECT_KIND := "reveal_map"
@@ -172,7 +172,7 @@ func isRevealed(targetId: String) -> bool:
 	return bool(_revealedIds.get(targetId, false))
 
 
-## One-shot claim of a revealed secret's reward (commit 16). Validation order is
+## One-shot claim of a revealed secret's reward. Validation order is
 ## the contract: Trail eligibility first (Off-Trail secrets cannot be claimed),
 ## then known/revealed/one-shot checks, then the all-or-nothing capacity
 ## pre-check — a full inventory refuses before anything is granted, and the
@@ -291,7 +291,7 @@ func exportState() -> Dictionary:
 
 ## Validates the whole payload before committing; malformed imports leave the
 ## current reveals untouched. Version 1 payloads migrate with an empty claim
-## set; version 2 adds the one-shot claimed target ids (commit 16).
+## set; version 2 adds the one-shot claimed target ids.
 func importState(state) -> Dictionary:
 	if !isDiscoveryDataAvailable():
 		return _failure("data_unavailable")

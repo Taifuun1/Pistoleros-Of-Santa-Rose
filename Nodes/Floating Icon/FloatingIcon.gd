@@ -1,7 +1,7 @@
 extends Node2D
 
 ## Floating interaction/building icon (Docs/System Design/Location Vendors
-## Implementation.md, patch 3). The icon bobs vertically while its scene is
+## Implementation.md). The icon bobs vertically while its scene is
 ## running; pausing the tree pauses the bound tween.
 
 @export var icon: Texture2D:

@@ -313,10 +313,10 @@ func testLocationScenes() -> void:
 		instance.free()
 
 
-## Regression: a tutorial cutscene may only consume its beat while that beat's
-## objective is current, and an exit only opens once its beat has played. Without
-## both gates the final cutscene could run before the Shootout, its completion
-## shot would be rejected, and the tutorial would stay active beside the placeholder.
+## A tutorial cutscene may only consume its beat while that beat's objective is
+## current, and an exit only opens once its beat has played. These gates prevent
+## the final cutscene from running before its Shootout or consuming a rejected
+## completion.
 func testCutsceneAndExitGating(productionCatalog: QuestCatalog) -> void:
 	print("\n--- Cutscene and exit gating ---")
 	check(Quests.loadCatalog(productionCatalog), "the production catalog loads for the gating test")
@@ -364,9 +364,9 @@ func _onProgressionSignal(questId: String) -> void:
 	progressionSignals.append(questId)
 
 
-## Step 1 regression: played flags belong to the end of the cutscene, not its
-## trigger. Idempotent shots are accepted, rejected shots block the commit, and
-## the narrative payload audit catches effects missing from saved state.
+## Played flags belong to the end of the cutscene, not its trigger. Idempotent
+## shots are accepted, rejected shots block the commit, and the narrative payload
+## audit catches effects missing from saved state.
 func testNarrativeTransaction(productionCatalog: QuestCatalog) -> void:
 	print("\n--- Transactional cutscene progress ---")
 	await get_tree().process_frame
@@ -412,8 +412,8 @@ func testNarrativeTransaction(productionCatalog: QuestCatalog) -> void:
 	Quests.resetForNewGame()
 
 
-## Regression: a target can stay interactive with no world-space label. The
-## quest encounter trigger opts out with an empty interactionPrompt.
+## A target can stay interactive with no world-space label. The quest encounter
+## trigger opts out with an empty interactionPrompt.
 func testSilentPromptLabel() -> void:
 	print("\n--- Silent prompt label ---")
 	var director = LocationInteractionDirectorScript.new()

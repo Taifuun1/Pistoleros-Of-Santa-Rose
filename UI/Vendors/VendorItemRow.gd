@@ -2,7 +2,7 @@ extends Button
 class_name VendorItemRow
 
 ## One selectable vendor list row (Docs/System Design/Location Vendors
-## Implementation.md, patch 4). The row carries the stable command id it stands
+## Implementation.md). The row carries the stable command id it stands
 ## for (offerId or instanceId); the menu never uses an array index as identity.
 
 ## Stable id of the offer/item this row commands.

@@ -6,8 +6,7 @@ const ShadowScript = preload("res://Nodes/Actor Shadow/ActorShadow.gd")
 @export var speed = 125
 
 var paused = false
-# Commit 19: the Idle/Run set resolves through the shared registry instead
-# of the scene-embedded AnimatedSprite2D/AnimationPlayer pair.
+# The Idle/Run set resolves through the shared animation registry/service.
 var animations: Node = null
 
 
@@ -34,9 +33,8 @@ func get_input():
 			animations.get_node("AnimationSprite").set_flip_h(velocity.x < 0)
 
 
-## Plays a registry state without restarting it every physics frame (the
-## legacy AnimationPlayer.play() kept playing; a forced restart would pin
-## the walk cycle on its first frame).
+## Plays a registry state without restarting it every physics frame.
+## Restarting it every frame would pin the walk cycle on its first frame.
 func _playAnimation(animationName: String) -> void:
 	if animations == null:
 		return

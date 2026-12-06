@@ -1,6 +1,6 @@
 extends JournalTab
 
-## Journal Character tab (Docs/System Design/Journal/Character.md, patch 2): a
+## Journal Character tab (Docs/System Design/Journal/Character.md): a
 ## read-only party character sheet. It reads an injectable provider on
 ## activation and party changes, never mutates domain state and never reaches
 ## into Inventory/Journal internals through node paths.
@@ -15,9 +15,8 @@ const STAT_VALUE_WIDTH = 48.0
 const CONDITION_KINDS = ["injury", "knockout"]
 const MODIFIER_KINDS = ["injury", "knockout", "class", "equipment"]
 const STAT_FORMATS = ["integer", "percent", "text"]
-## Move loadout (Docs/System Design/First Steps Implementation Plan.md, commit
-## 11): the tab renders the provider's projection and sends activation commands
-## back through it. It never owns the loadout.
+## Move loadout: the tab renders the provider's projection and sends activation
+## commands back through it. It never owns the loadout.
 const MOVE_CAP := 4
 const MOVE_ORIGIN_LABELS = { "direct": "personal", "class": "class", "equipment": "equipment" }
 const MOVE_REASON_TEXT = {

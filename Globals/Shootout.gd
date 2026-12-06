@@ -17,10 +17,10 @@ const RODEO_TRIGGER_TURN_START = "turn_start"
 const RODEO_TRIGGER_TURN_END = "turn_end"
 const RODEO_TRIGGER_ALWAYS = "always"
 
-# Encounter launcher (Docs/System Design/First Steps Implementation Plan.md,
-# commit 2): SceneManager installs one validated EncounterRequest here before
-# switching to the Shootout scene. The scene consumes it exactly once; no
-# production request means a direct debug run, never a silent production path.
+# Encounter launcher: SceneManager installs one validated EncounterRequest here
+# before switching to the Shootout scene. The scene consumes it exactly once;
+# no production request means a direct debug run, never a silent production
+# path.
 var pendingRequest = null
 
 

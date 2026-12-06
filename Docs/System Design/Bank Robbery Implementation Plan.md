@@ -1,6 +1,6 @@
 # Bank Robbery Implementation Plan
 
-**Status: proposal for review (2026-11-25, revised 2026-12-05). The former open questions are resolved below. B1 — the core quest dependency model — is implemented: `prerequisite_objective_ids`, availability derived from the completed ids, fork/join completion, quest save format version 2 with version-1 migration, one marker per targeted available objective, and the authored `bank_robbery` definition in `Data/Quests/Definitions/BankRobbery.tres`. The fund, trail expedition, Trail Return UI, content wiring and gameplay Locations are not implemented, and the existing Bank Robbery cutscene data is unrepaired; the character art, the herb art and the bank safe are already authored (see [Required content and assets](#required-content-and-assets)).**
+**Status: active implementation plan (revised 2026-12-05). The core quest dependency model is implemented: `prerequisite_objective_ids`, availability derived from completed ids, fork/join completion, quest save format version 2 with version-1 migration, one marker per targeted available objective, and the authored data-only `bank_robbery` definition in `Data/Quests/Definitions/BankRobbery.tres`. The fund, trail expedition, Trail Return UI, production content wiring and gameplay Locations are not implemented, and the existing Bank Robbery cutscene data is unrepaired; the character art, herb art and bank safe are authored (see [Required content and assets](#required-content-and-assets)).**
 
 This document turns the Phase B review into an implementation contract for the first main quest, **Bank Robbery**. It covers the quest steps, parallel objectives, the separate quest fund, the herb-trail loop, dialogue-data repair and the missing content/assets. [Canonical quests](../Quests.md) remains the story reference; this document is the implementation plan.
 
@@ -8,7 +8,7 @@ This document turns the Phase B review into an implementation contract for the f
 
 ### Can multiple steps be available at once?
 
-**Yes in the domain and Map APIs since B1; the single-row Journal projection remains until B2.** The original `Globals/Quests.gd` stored exactly one `current_objective_id` per quest, `completeCurrentObjective()` rejected anything that was not that exact objective, `_validatedQuestState()` enforced a completed prefix, the Quests tab accepted one `current_objective` Dictionary, and `getCurrentMapMarkers()` emitted at most one marker per quest. B1 replaced that runtime model; the Quests tab still consumes the first-available `current_objective` projection.
+**Yes in the domain and Map APIs; the single-row Journal projection remains until multiple Next rows are implemented.** `Globals/Quests.gd` stores completed objective ids and derives every available objective from the prerequisite graph. `completeObjective()` accepts any available objective, `getAvailableObjectives()` and `isObjectiveAvailable()` expose the full set, and `getCurrentMapMarkers()` emits one marker per targeted available objective. The Quests tab still consumes the first-available `current_objective` projection.
 
 Supporting herb gathering and horse acquisition in parallel is a **medium-sized core change**, not a Bank Robbery data flag. The recommended model is a small dependency graph:
 
@@ -62,7 +62,7 @@ This is deliberately a dependency DAG, not arbitrary branching, optional objecti
 | 8 | `escape_snakeflats` | Fight your way out and escape with the money. | `rob_the_snakeflats_bank` | `OutsideBank` → Sheriff encounter → `AfterFight` → `WGLeavesWithGwyneth` |
 | 9 | `return_to_lazysprings` | Return to the Lazysprings saloon. | `escape_snakeflats` | Play `AfterRobberySaloon`; complete the quest |
 
-Objectives 3 and 4 are the parallel fork. Objective 5 is the join. The player may complete the herb fund first, the ranch first, or interleave them. The Journal must show both as current while they are both available.
+Objectives 3 and 4 are the parallel fork. Objective 5 is the join. The player may complete the herb fund first, the ranch first, or interleave them. The domain and Map APIs expose both while they are available; the current single-row Journal shows the first and must add multiple Next rows before this quest ships.
 
 ### Quest target map
 
@@ -78,7 +78,7 @@ Objectives 3 and 4 are the parallel fork. Objective 5 is the join. The player ma
 | `escape_snakeflats` | Snakeflats |
 | `return_to_lazysprings` | Lazysprings |
 
-Only `Lazysprings` currently resolves in `Data/Overworld/OverworldMapData.tres`. Texas Freedom Ranch and Snakeflats need authored Overworld chunk entries, map manifest regeneration and Location scenes. The herb trail's generated Locations are dynamic and temporary: they exist only while the expedition is active and **disappear when the Trail is finished**, so they never become permanent map manifest entries. They also get **no marker on the Journal's Map tab**: `raise_robbery_funds` carries no `map_target_id`, so `getCurrentMapMarkers()` emits nothing for it (no quest badge, no "Show on map" navigation) and the Quests tab shows no map action. The Locations themselves still exist out in the Overworld trail — the player finds them by exploring — and because they are not manifest Locations they get no POI marker on that map either. Do not put coordinates in quest data. The B1 definition therefore authors `Lazysprings` targets only and leaves the herb trail, the ranch and Snakeflats targetless until B3 adds their manifest entries; production lint rejects any authored target that does not resolve.
+Only `Lazysprings` currently resolves in `Data/Overworld/OverworldMapData.tres`. Texas Freedom Ranch and Snakeflats need authored Overworld chunk entries, map manifest regeneration and Location scenes. The herb trail's generated Locations are dynamic and temporary: they exist only while the expedition is active and **disappear when the Trail is finished**, so they never become permanent map manifest entries. They also get **no marker on the Journal's Map tab**: `raise_robbery_funds` carries no `map_target_id`, so `getCurrentMapMarkers()` emits nothing for it (no quest badge, no "Show on map" navigation) and the Quests tab shows no map action. The Locations themselves still exist out in the Overworld trail — the player finds them by exploring — and because they are not manifest Locations they get no POI marker on that map either. Do not put coordinates in quest data. The current definition therefore authors `Lazysprings` targets only and leaves the herb trail, the ranch and Snakeflats targetless until their manifest entries exist; production lint rejects any authored target that does not resolve.
 
 
 ## Runtime model changes

@@ -1,8 +1,8 @@
 extends Node
 
 
-# Kipley Wilds bandit grunt (commit 17): a revolver Gunslinger.
-# Animations resolve through the commit-17a registry (Docs/System Design/
+# Kipley Wilds bandit grunt: a revolver Gunslinger.
+# Animations resolve through the shared animation registry (Docs/System Design/
 # Actor Animations.md).
 var data = {
 	"actorName": "Pistolero",

@@ -165,8 +165,8 @@ var zones = {
 			{ "id": "sun_bleached_stetson", "name": "Sun-Bleached Stetson", "slot": "headwear", "dropsAnywhere": false },
 			{ "id": "dust_devil_duster", "name": "Dust Devil Duster", "slot": "duster", "dropsAnywhere": false },
 			{ "id": "cracked_leather_boots", "name": "Cracked-Leather Boots", "slot": "justins", "dropsAnywhere": false },
-			# Former Grassy Plains items (commit 20 prep): the zone folded into
-			# the Urie Prairie; placement is placeholder until the boundary pass.
+			# Prairie-themed items grouped with Urie Prairie;
+			# placement is placeholder until the boundary pass.
 			{ "id": "prairie_rider_duster", "name": "Urie Prairie Rider Duster", "slot": "duster", "dropsAnywhere": false },
 			{ "id": "green_hollow_bandana", "name": "Green Hollow Bandana", "slot": "bandana", "dropsAnywhere": false },
 			{ "id": "meadowlark_boots", "name": "Meadowlark Boots", "slot": "justins", "dropsAnywhere": false },
@@ -195,8 +195,8 @@ var zones = {
 			{ "id": "echo_walker_boots", "name": "Echo Walker Boots", "slot": "justins", "dropsAnywhere": false },
 			{ "id": "red_rock_duster", "name": "Red Rock Duster", "slot": "duster", "dropsAnywhere": false },
 			{ "id": "canyon_wind_bandana", "name": "Canyon Wind Bandana", "slot": "bandana", "dropsAnywhere": false },
-			# Former Ghost Town items (commit 20 prep): the zone folded into
-			# the Wild West; placement is placeholder until the boundary pass.
+			# Ghost-town-themed items grouped with the Wild West;
+			# placement is placeholder until the boundary pass.
 			{ "id": "undertaker_black_coat", "name": "Undertaker Black Coat", "slot": "duster", "dropsAnywhere": false },
 			{ "id": "hangman_neckerchief", "name": "Hangman Neckerchief", "slot": "bandana", "dropsAnywhere": false },
 			{ "id": "phantom_rider_spurs", "name": "Phantom Rider Spurs", "slot": "justins", "dropsAnywhere": false },

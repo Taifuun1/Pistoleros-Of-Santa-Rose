@@ -1,7 +1,7 @@
 extends Node
 
 
-# Federal deputy backing the sheriff in the first boss Showdown (commit 21):
+# Federal deputy backing the sheriff in the first boss Showdown:
 # a rifle Bobtail Guard. Reuses the authored Kipley Wilds guard sheets through
 # the registry, so the fight needs no new art.
 var data = {

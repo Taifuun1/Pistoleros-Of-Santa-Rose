@@ -1,7 +1,7 @@
 extends JournalTab
 
 ## Journal Inventory & Equipment tab (Docs/System Design/Journal/Inventory and
-## Equipment.md, patch 4). Reads authoritative snapshots through an injectable
+## Equipment.md). Reads authoritative snapshots through an injectable
 ## provider and mutates only through equip/drop commands. It never reads Party
 ## internals or other tabs through node paths.
 
@@ -535,7 +535,7 @@ func _renderInventoryDetail(item: Dictionary) -> void:
 		feedbackLabel.setRichTextLabel("")
 
 
-## Minimal belt assignment (commit 3): one button assigns/removes the selected
+## Minimal belt assignment: one button assigns/removes the selected
 ## consumable for the selected member. Belt space and quantity validation stay in
 ## the Party command.
 func _renderBeltAction(item: Dictionary, managementAllowed: bool) -> void:

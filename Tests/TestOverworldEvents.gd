@@ -1,9 +1,8 @@
 extends Node
 
 ## Scene-run validation for Overworld event cadence, canonical Zone pools and
-## explicit outcome dispatch (Docs/System Design/First Steps Implementation
-## Plan.md, commit 6). Requires the project autoloads (Overworld, Locations,
-## OverworldEvents). Run as TestOverworldEvents.tscn.
+## explicit outcome dispatch. Requires the project autoloads (Overworld,
+## Locations, OverworldEvents). Run as TestOverworldEvents.tscn.
 
 const ResolverScript = preload("res://Overworld/OverworldEventOutcomeResolver.gd")
 const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")

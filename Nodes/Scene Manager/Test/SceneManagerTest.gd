@@ -28,7 +28,7 @@ func _ready() -> void:
 		Overworld._coordinates = null
 	await get_tree().create_timer(0.8).timeout
 	print("SceneManagerTest: {passed} passed, {failed} failed".format({ "passed": testsPassed, "failed": testsFailed }))
-	get_tree().quit()
+	get_tree().quit(testsFailed)
 
 
 func runTests() -> void:

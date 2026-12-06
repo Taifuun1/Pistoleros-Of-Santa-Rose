@@ -107,7 +107,7 @@ func calculate(member: Dictionary, classData: Dictionary, replacementSlot := "",
 	return result
 
 
-## Aggregates the commit-12 supported equipment affixes into the projected stats
+## Aggregates the supported equipment affixes into the projected stats
 ## using their canonical paths. Percent reductions keep raw percent integers;
 ## the potency reduction maps onto the documented bleed/poison resistance seam.
 func _applySupportedAffixes(stats: Dictionary, itemStats: Dictionary) -> void:
@@ -445,7 +445,7 @@ func _normalizedStats(statsValue) -> Dictionary:
 		"bleed": float(resistances.get("bleed", 0.0)),
 		"poison": float(resistances.get("poison", 0.0)),
 	}
-	# Supported equipment-only affixes (commit 12) default to zero so the
+	# Supported equipment-only affixes default to zero so the
 	# aggregation and combat reads never touch a missing key.
 	for affix in ["initiative", "damageVsMarked", "damagePiercing", "cylinderIncrease",
 			"damageTakenReduction", "damageTakenReductionTaunting",

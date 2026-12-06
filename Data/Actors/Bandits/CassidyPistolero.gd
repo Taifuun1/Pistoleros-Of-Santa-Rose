@@ -1,7 +1,7 @@
 extends Node
 
 
-# Cassidy Hills bandit grunt (commit 20): a claim-jumping revolver
+# Cassidy Hills bandit grunt: a claim-jumping revolver
 # Gunslinger that works the hills above Twin Creek. Animations resolve through
 # the registry (Docs/System Design/Actor Animations.md).
 var data = {

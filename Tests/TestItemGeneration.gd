@@ -232,7 +232,7 @@ func _run() -> void:
 ## existing global-RNG behavior.
 
 
-## Commit 12: only registry-eligible affixes may roll. The pools are audited
+## Only registry-eligible affixes may roll. The pools are audited
 ## directly and a seeded roll sweep proves no excluded stat re-enters generation.
 func _testAffixEligibility(generator) -> void:
 	print("\n--- Affix generation eligibility (commit 12) ---")

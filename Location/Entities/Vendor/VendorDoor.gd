@@ -1,7 +1,7 @@
 extends "res://Nodes/Interaction/LocationInteractable.gd"
 
 ## Enterable building door (Docs/System Design/Location Vendors
-## Implementation.md, patches 3-4). The marker sits on the entrance tile the
+## Implementation.md). The marker sits on the entrance tile the
 ## floating icon points at, and the activation circle is centred on it, so
 ## returning from the room puts the player exactly under the indicator. Because
 ## that spawn is inside the activation area the prompt reappears at once;

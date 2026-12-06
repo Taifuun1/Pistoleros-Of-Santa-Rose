@@ -152,8 +152,8 @@ func getCurrentMapMarkers() -> Array[Dictionary]:
 	return markers
 
 
-## True when at least one quest is active. Authoritative replacement for the
-## removed Party.questInProgress second flag.
+## True when at least one quest is active. Quest state is the authoritative
+## progression source; callers must not keep a second in-progress flag.
 func hasActiveQuest() -> bool:
 	for questId in _states:
 		if str(_states[questId].get("status", "")) == STATUS_ACTIVE:

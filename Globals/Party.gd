@@ -27,7 +27,7 @@ const FLEE_MXHP_LOSS = 0.2
 # Placeholder: HP lost per point of MxHP lost to injuries.
 const DEFAULT_INJURY_RATE = 4
 ## Save/New Game snapshot format for Party exportState()/importState(). Version 2
-## adds each member's selected active Move loadout (commit 11).
+## adds each member's selected active Move loadout.
 const STATE_FORMAT_VERSION := 2
 ## The only save payload version this importer accepts for migration: version 1
 ## carried no selected loadout, which defaults to the member's canonical moves.
@@ -131,7 +131,7 @@ var party = {
 }
 
 
-## Authored main-party roster (commit 23). A member joins `party` when the
+## Authored main-party roster. A member joins `party` when the
 ## prologue cutscene recruits them; the same data materializes members a restored
 ## save already had. This roster is the single membership source besides Walker.
 var _recruitRoster := {}
@@ -347,7 +347,7 @@ func isMoveLoadoutDataAvailable() -> bool:
 	return isCharacterDataAvailable() and !movesData.is_empty()
 
 
-## Adds an authored main-party member (commit 23). Idempotent; unknown ids fail
+## Adds an authored main-party member. Idempotent; unknown ids fail
 ## closed. Membership is part of the Party snapshot, the Journal roster and the
 ## fight-data projection.
 func recruitMember(memberKey: String) -> Dictionary:
@@ -396,8 +396,8 @@ func getCharacterJournalSnapshot() -> Dictionary:
 			"key": key,
 			"actorName": str(member.get("actorName", key)),
 			"characterClass": str(member.get("characterClass", "")),
-			# Persistent downed/knockout state was removed; the field stays for
-			# Journal compatibility and is always false outside a fight.
+			# Members are never persistently downed outside combat.
+			# The field remains only for Journal compatibility.
 			"downed": false,
 			# HP is not carried between fights: the Journal shows effective max HP.
 			"hp": int(projection.get("maxHp", projection.get("hp", 0))),
@@ -504,7 +504,7 @@ func addItem(item: Dictionary) -> Dictionary:
 	return addItems([item])
 
 
-## All-or-nothing capacity pre-check (commit 16): true when the whole batch
+## All-or-nothing capacity pre-check: true when the whole batch
 ## would be accepted with no overflow and no partial acceptance. Nothing is
 ## mutated — callers use it to refuse before granting (secret reward claims).
 func canAddItems(items: Array) -> bool:
@@ -520,9 +520,8 @@ func canAddItems(items: Array) -> bool:
 	return bool(plan.success) and (plan.overflow as Array).is_empty() and !(plan.accepted as Array).is_empty()
 
 
-## Atomic vendor purchase (Docs/System Design/Location Vendors Implementation.md,
-## patch 2): the whole batch must fit before money or inventory changes. Partial
-## acceptance is failure here, unlike loot overflow.
+## Atomic vendor purchase: the whole batch must fit before money or inventory
+## changes. Partial acceptance is failure here, unlike loot overflow.
 func completePurchase(items: Array, totalPrice: int) -> Dictionary:
 	if !isInventoryDataAvailable():
 		return _addFailure("data_unavailable")
@@ -1012,7 +1011,7 @@ func _reservationIndex(reservations: Array, instanceId: String) -> int:
 func _fightDataFor(member: Dictionary) -> Dictionary:
 	var data := _calculateStats(member)
 	# Fighters always start a Shootout at effective max HP; HP is not carried
-	# between fights (Docs/System Design/System Coherence.md, max-HP migration).
+	# between fights.
 	data["hp"] = int(data.get("maxHp", data.get("hp", 1)))
 	# The fight receives the resolved active loadout, never the raw selection.
 	var loadout = CombatLoadoutProjectorScript.project(member, _classDataFor(member))
@@ -1505,7 +1504,7 @@ func exportState() -> Dictionary:
 			"injuryRate": int(member.get("injuryRate", DEFAULT_INJURY_RATE)),
 			"equipment": _duplicateDictionary(member.get("equipment", {})),
 			"beltReservations": _duplicateArray(member.get("beltReservations", [])),
-			# Selected active Move loadout (commit 11). Grants stay authored in
+			# Selected active Move loadout. Grants stay authored in
 			# class/item content; only the selection is mutable state.
 			"moves": _stringArray(member.get("moves", [])),
 		}
@@ -1570,7 +1569,7 @@ func importState(state) -> Dictionary:
 	for memberKeyValue in membersValue:
 		var memberKey := str(memberKeyValue)
 		# A restored save may carry a recruited member this live session has not
-		# met yet (commit 23): the authored roster materializes it. Unknown keys
+		# met yet: the authored roster materializes it. Unknown keys
 		# still fail closed.
 		var baseMember: Dictionary = party.get(memberKey, _recruitData(memberKey))
 		if baseMember.is_empty():
@@ -1726,7 +1725,7 @@ func _loadoutResolvable(candidateMember: Dictionary) -> bool:
 	return true
 
 
-## Legacy payload default: the member's canonical New Game selection.
+## Version-1 payload default: the member's canonical New Game selection.
 func _canonicalMovesFor(memberKey: String) -> Array:
 	var baselineParty: Dictionary = _newGameBaseline.get("party", {})
 	var baselineMember = baselineParty.get(memberKey, null)

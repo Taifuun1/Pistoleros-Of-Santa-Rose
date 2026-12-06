@@ -1,7 +1,7 @@
 extends Node
 
 
-# Cassidy Hills Zone events (commit 20). A claim-jumping crew works the hills
+# Cassidy Hills Zone events. A claim-jumping crew works the hills
 # above Twin Creek; the encounter choice resolves through the shared Cassidy
 # Hills encounter pool. Unmapped outcomes stay explicit `none` choices.
 var events = {

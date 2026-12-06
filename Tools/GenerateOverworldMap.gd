@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Headless full-world map bake/report tool (Docs/System Design/Journal/
-## Overworld Map.md, implementation steps 3-4). Bakes the checked-in
+## Overworld Map.md). Bakes the checked-in
 ## Assets/Journal/OverworldMap.png and Data/Overworld/OverworldMapData.tres
 ## from every declared chunk through the shared reader/coordinates/
 ## projection; the game never runs this at runtime.

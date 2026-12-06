@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Headless validation for map discovery (Docs/System Design/Location Vendors
-## Implementation.md, patch 5): atomic map use, duplicate/invalid reveals,
+## Implementation.md): atomic map use, duplicate/invalid reveals,
 ## marker payloads, snapshot isolation and the production reveal data.
 ## Run with: godot --headless --script res://Tests/TestDiscovery.gd
 
@@ -143,7 +143,7 @@ func _run() -> void:
 	quit(failures)
 
 
-## Secret reward claims (commit 16): Trail eligibility first, revealed and
+## Secret reward claims: Trail eligibility first, revealed and
 ## one-shot only, with the all-or-nothing full-inventory refusal in between.
 func testSecretClaims() -> void:
 	print("\n--- Secret claims (commit 16) ---")

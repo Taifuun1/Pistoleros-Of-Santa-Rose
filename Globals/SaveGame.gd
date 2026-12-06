@@ -1,7 +1,6 @@
 extends Node
 
-## Versioned disk save service (Docs/System Design/First Steps Implementation
-## Plan.md, save-service commit; System Coherence.md §8).
+## Versioned disk save service (Docs/System Design/System Coherence.md §8).
 ##
 ## One JSON payload assembles every persistent domain snapshot, a schema and
 ## cross-reference audit runs before any live mutation, and the commit is rolled
@@ -41,7 +40,7 @@ const MIGRATION_STEPS := {
 const DEFAULT_SAVE_PATH := "user://savegame.json"
 const TEMP_SUFFIX := ".tmp"
 const BACKUP_SUFFIX := ".bak"
-## Slot storage (commit 14): one JSON file per slot under `SLOT_DIRECTORY` plus
+## Slot storage: one JSON file per slot under `SLOT_DIRECTORY` plus
 ## an index file carrying the active slot id. An empty `activeSlot` keeps the
 ## legacy single-file behavior (`savePath`) so existing saves and call sites
 ## are untouched until a slot is created or selected.
@@ -171,7 +170,7 @@ func deleteSave() -> bool:
 	return removed
 
 
-## --- Save slots (commit 14) -------------------------------------------------
+## --- Save slots -------------------------------------------------------------
 ##
 ## Slots are plain payload files under `SLOT_DIRECTORY`; the index file carries
 ## only the active slot id. No payload schema changes: every slot is a complete
@@ -720,8 +719,8 @@ func _auditDiscovery(discoveryState: Dictionary) -> Dictionary:
 		if targetId.is_empty() or seen.has(targetId):
 			return _fail("invalid_state")
 		seen[targetId] = true
-	# Commit 16: the optional one-shot claim list must be unique non-empty
-	# strings; the semantic reveal/known-target checks happen in the Discovery
+	# The optional one-shot claim list must contain unique, non-empty strings;
+	# the semantic reveal/known-target checks happen in the Discovery
 	# import, where content drift rolls back the whole commit.
 	var claimedValue = discoveryState.get("claimedTargetIds", [])
 	if !(claimedValue is Array):

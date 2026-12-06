@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Headless validation for the Journal Character tab's read model
-## (Docs/System Design/Journal/Character.md, patch 1).
+## (Docs/System Design/Journal/Character.md).
 ## Run with: godot --headless --script res://Tests/TestCharacterSheet.gd
 
 const CharacterStatCalculatorScript = preload("res://Globals/CharacterStatCalculator.gd")

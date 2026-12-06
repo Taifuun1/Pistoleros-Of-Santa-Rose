@@ -8,22 +8,21 @@ extends SceneTree
 ##
 ## Run with:
 ##   godot --headless --script res://Tests/RunAll.gd
-## Narrow to matching tests (substring, case-insensitive) with user args:
-##   godot --headless --script res://Tests/RunAll.gd -- Music Targeting
-## Or run a named dev bundle (see GROUPS) for a fast iteration loop:
+## Narrow to matching tests (case-insensitive substrings) with user args:
+##   godot --headless --script res://Tests/RunAll.gd -- Music
+## Every plain arg must match (ANDed). Or run a named dev bundle (see GROUPS):
 ##   godot --headless --script res://Tests/RunAll.gd -- @animations
-## Bundles and substrings combine: plain args are ANDed, bundles are ORed
-## with each other, e.g. `-- @zone Quests` runs the zone bundle's Quest tests
-## only. The full run (no args) stays the CI gate.
+##   godot --headless --script res://Tests/RunAll.gd -- @combat Targeting
+## Bundle fragments and multiple selected bundles are ORed; plain args still
+## narrow the result with AND. The full run (no args) stays the CI gate.
 ##
 ## Discovered automatically: Tests/Test*.gd (headless --script) and
 ## Tests/Test*.tscn (run as scenes). When a test has both forms, only the
 ## scene runs — the scene is the canonical invocation (TestShootoutTurnTiming
 ## needs the project autoloads, which --script mode does not load).
-## EXTRA_SCENE_TESTS adds the automated in-tree scene tests that quit with a
-## real exit code. Poker's and the Scene Manager's tests quit()
-## unconditionally (always exit 0), so they cannot gate a pass/fail run and
-## are left out of the automated set.
+## EXTRA_SCENE_TESTS adds the automated in-tree scene tests that return a real
+## pass/fail exit code, including the Poker hand/flow suites and Scene Manager
+## checks.
 ##
 ## Each test's output goes into its own log file under the project's user
 ## data dir (runall/<Test>.log) and is echoed when the test finishes: spawned
@@ -42,6 +41,9 @@ const EXTRA_SCENE_TESTS = [
 	"res://Location/Location Generation/Test/WFCIntegrationTest.tscn",
 	"res://Location/Location Generation/Test/ClearwaterGroveSceneTest.tscn",
 	"res://Minigames/Gold Rush/Test/RobbingTest.tscn",
+	"res://Minigames/Poker/Test/PokerHandTest.tscn",
+	"res://Minigames/Poker/Test/PokerFlowTest.tscn",
+	"res://Nodes/Scene Manager/Test/SceneManagerTest.tscn",
 ]
 
 ## Named dev bundles for quick iteration: `-- @name` selects every suite whose

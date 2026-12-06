@@ -44,7 +44,7 @@ class FakeShootout:
 	var actors = {}
 	var rodeoManager = FakeRodeoManager.new()
 	var effectManager = FakeEffectManager.new()
-	# Combat RNG seam (commit 13): null keeps the global-RNG fallback paths hot.
+	# Combat RNG seam: null keeps the global-RNG fallback paths hot.
 	var combatRng = null
 	func getActor(actorName):
 		return actors.get(actorName, null)

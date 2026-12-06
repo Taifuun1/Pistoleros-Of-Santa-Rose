@@ -1,8 +1,7 @@
 extends SceneTree
 
 ## Headless validation for canonical class/equipment Move grants and the active
-## loadout (Docs/System Design/First Steps Implementation Plan.md, commit 11):
-## grant origins, the four-Move cap, activation commands, equipment-swap gating,
+## loadout: grant origins, the four-Move cap, activation commands, swap gating,
 ## generation passthrough and snapshot round trips.
 ## Run with: godot --headless --script res://Tests/TestMoveGrants.gd
 

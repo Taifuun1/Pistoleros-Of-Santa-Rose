@@ -1,7 +1,7 @@
 extends Node
 
 
-# Cassidy Hills showdown (commit 20): the hill crew's core — tank, rider and
+# Cassidy Hills showdown: the hill crew's core — tank, rider and
 # support — against three Pistoleros of Santa Rose. The support and tank
 # archetypes play their per-family weights in a real fight.
 var data = {

@@ -1,7 +1,7 @@
 extends Area2D
 
 ## Proximity interaction target for Locations and vendor rooms
-## (Docs/System Design/Location Vendors Implementation.md, patch 3). The target
+## (Docs/System Design/Location Vendors Implementation.md). The target
 ## only tracks whether the grouped location player is overlapping; the scene's
 ## LocationInteractionDirector decides which target is closest and activates it.
 

@@ -1,7 +1,7 @@
 extends SceneTree
 
-## Production content lint (Docs/System Design/First Steps Implementation Plan.md,
-## commit 6; System Coherence.md section 10). Fails closed on silent content
+## Production content lint (Docs/System Design/System Coherence.md section 10).
+## Fails closed on silent content
 ## defects: duplicate `data.name` values that would overwrite each other, unknown
 ## Move/item/effect/class/actor references, non-canonical Zone ids, and reward or
 ## Location-access producers that are not behind the authoritative Trail gate.
@@ -115,7 +115,7 @@ func _run() -> void:
 ## Class, weapon and equipment Move grants must resolve to authored Moves, and
 ## no combat actor may lose its only offensive option to a grant union.
 
-## Commit 12: every rollable or sellable affix has a registry decision, and no
+## Every rollable or sellable affix has a registry decision, and no
 ## generation pool or authored legendary references an excluded stat.
 func _testAffixSupport() -> void:
 	print("\n--- Affix support registry ---")
@@ -178,7 +178,7 @@ func _affixSupportErrors(decisions: Dictionary, poolEntries: Array, legendarySta
 	return errors
 
 
-## Commit 13: authored `ai` profiles are validated — known archetypes, positive
+## Authored `ai` profiles are validated — known archetypes, positive
 ## selection counts, positive action-family weights, and scripts that resolve to
 ## real AI data with known Moves and targets. Unprofiled actors stay legal.
 func _testAiProfiles() -> void:
@@ -265,7 +265,7 @@ func _aiProfileErrors(profile: Dictionary, scriptNames: Dictionary, moveNames: D
 	return errors
 
 
-## Pure per-script checker for boss priority data (commit 21): the loader keys
+## Pure per-script checker for boss priority data: the loader keys
 ## scripts by `data.name`, so that must match the file id the actor references;
 ## every rule must key off HP fractions and name a real Move/item and a known
 ## target selector.
@@ -314,7 +314,7 @@ func _aiScriptErrors(scriptId: String, data: Dictionary, moveNames: Dictionary, 
 	return errors
 
 
-## Commit 17a: the animation registry is data, so the lint validates it like
+## The animation registry is data, so the lint validates it like
 ## content — sheets must exist, states must be playable, and the idle
 ## selections must point at authored states.
 func _testActorAnimationRegistry() -> void:
@@ -485,9 +485,9 @@ func _recordNamed(records: Array, dataName: String) -> Dictionary:
 	return {}
 
 
-## Commit 24 step 5: all authored cutscene schemas and gameplay references, then
-## scene wiring only for the playable prologue. Future arcs keep schema checks but
-## are not forced to ship their placeholder setting scenes or assets yet.
+## Validates every authored cutscene schema and gameplay reference, then scene
+## wiring for the playable prologue. Future arcs keep schema checks but are not
+## forced to ship placeholder setting scenes or assets.
 func _testNarrativeContent() -> void:
 	print("\n--- Narrative content lint ---")
 	var catalog = load(QUEST_CATALOG_PATH)
@@ -1229,7 +1229,7 @@ func _validateEffectList(label: String, effects, allowedOps: Array, effectTypes:
 		_check(effectTypes.has(effectType), "%s: known effect type '%s'" % [label, effectType])
 
 
-## Pure positioning-disruption checker (commit 22): direction and amount are the
+## Pure positioning-disruption checker: direction and amount are the
 ## only knobs, and an unknown direction would silently shove backward.
 func _disruptPositionErrors(effect: Dictionary) -> Array:
 	if str(effect.get("op", "")) != "disrupt_position":

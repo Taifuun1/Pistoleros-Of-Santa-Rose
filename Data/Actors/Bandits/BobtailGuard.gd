@@ -1,8 +1,8 @@
 extends Node
 
 
-# Kipley Wilds bandit (commit 17): the anti-Style rifle guard.
-# Afflicts from the back columns; animations resolve through the commit-17a
+# Kipley Wilds bandit: the anti-Style rifle guard.
+# Afflicts from the back columns; animations resolve through the shared
 # registry (Docs/System Design/Actor Animations.md).
 var data = {
 	"actorName": "Bobtail Guard",

@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Headless validation for the persisted user settings (Docs/System Design/Next
-## Steps Implementation Plan.md, commit 15): defaults, clamped writes, malformed
+## Steps Implementation Plan.md): defaults, clamped writes, malformed
 ## payload rejection, atomic persistence, the Master-bus audio application and
 ## the real Settings tab wiring. Run with: godot --headless --script
 ## res://Tests/TestUserSettings.gd

@@ -1,6 +1,6 @@
 extends JournalTab
 
-## Journal Quests tab (Docs/System Design/Journal/Quests.md, stage 2): a
+## Journal Quests tab (Docs/System Design/Journal/Quests.md): a
 ## read-only Active/Completed master list and quest detail view. Quest state is
 ## read through an injectable provider (the Quests autoload by default) on
 ## activation and on its change signal; this tab never mutates quest state and

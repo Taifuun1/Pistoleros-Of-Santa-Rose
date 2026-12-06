@@ -4,8 +4,8 @@ const AnimationServiceScript = preload("res://Globals/ActorAnimationService.gd")
 const ShadowScript = preload("res://Nodes/Actor Shadow/ActorShadow.gd")
 
 var _previous_position: Vector2 = Vector2.ZERO
-# Commit 19: the wagon's directional animation set resolves through the
-# shared registry; the per-view shadow coverage below is unchanged.
+# The wagon's directional animation set resolves through the shared registry;
+# each directional view supplies its own shadow coverage below.
 var animations: Node = null
 
 ## Each wagon view has its own ground footprint: diagonal moves use DIAGONAL
@@ -68,9 +68,8 @@ func get_input():
 		_playAnimation("Move Side")
 		_setFlip(velocity.x < 0)
 
-## Plays a registry state without restarting it every physics frame (the
-## legacy AnimationPlayer.play() kept playing; a forced restart would pin
-## the wagon on its first frame).
+## Plays a registry state without restarting it every physics frame.
+## Restarting it every frame would pin the wagon on its first frame.
 func _playAnimation(animationName: String) -> void:
 	if animations == null:
 		return

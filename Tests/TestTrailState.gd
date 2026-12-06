@@ -1,7 +1,6 @@
 extends SceneTree
 
-## Headless validation for the authoritative On/Off Trail lifecycle
-## (Docs/System Design/First Steps Implementation Plan.md, commit 1).
+## Headless validation for the authoritative On/Off Trail lifecycle.
 ## Run with: godot --headless --script res://Tests/TestTrailState.gd
 
 const LocationsScript = preload("res://Globals/Locations.gd")

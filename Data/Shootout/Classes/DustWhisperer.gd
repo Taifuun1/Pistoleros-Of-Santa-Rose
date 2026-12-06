@@ -1,9 +1,9 @@
 extends Node
 
 
-# Dust Whisperer (Docs/Combat.md classes): support/affliction class. The
-# cleanse/affliction/mark prose is executable now (commit 17); offense comes
-# from the actor's own authored Moves because the class list is utility-only.
+# Dust Whisperer (Docs/Combat.md classes): support/affliction class. Cleanse,
+# affliction and mark abilities live in canonical `moves`; offense comes from
+# the actor's own authored Moves because the class list is utility-only.
 var data = {
 	"name": "Dust Whisperer",
 	"magazine": [-1, 0, 1, 0],

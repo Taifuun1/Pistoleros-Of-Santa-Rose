@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Headless validation for deterministic vendor stock generation (Docs/System
-## Design/Location Vendors Implementation.md, patch 2).
+## Design/Location Vendors Implementation.md).
 ## Run with: godot --headless --script res://Tests/TestVendorStock.gd
 
 const VendorCatalogScript = preload("res://Data/Vendors/VendorCatalog.gd")

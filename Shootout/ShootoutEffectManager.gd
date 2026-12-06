@@ -23,7 +23,7 @@ const BENEFICIALS = ["heal", "heal_over_time", "stat_modifier"]
 
 var shootout
 
-# actorName -> { effectType: [effectInstance, ...] }
+# actorName -> { effectType: [effectInstance,...] }
 var effects = {}
 
 
@@ -66,7 +66,7 @@ func applyEffect(targetName: String, effect: Dictionary, sourceName := "") -> vo
 			push_warning("ShootoutEffectManager: unknown effect op '{op}'".format({ "op": effect.get("op", "") }))
 
 
-## Positioning disruption (commit 22, Docs/Combat.md "Effects can disrupt
+## Positioning disruption (Docs/Combat.md "Effects can disrupt
 ## positioning"): a Move can force its target one or more columns along the
 ## row. The shove reuses the occupancy-aware squeeze move, is clamped to the
 ## row (a shove past the front or back edge is a no-op) and refuses actors
@@ -115,7 +115,7 @@ func disruptDestination(targetName: String, effect: Dictionary) -> int:
 	return -1 if destination == column else destination
 
 
-## Class-identity immunity (commit 22): the Bottle Courage Bulldozer's
+## Class-identity immunity: the Bottle Courage Bulldozer's
 ## "Position can't be disrupted" trait. Read from the class data the fight
 ## already loaded, so no new per-actor field is needed.
 func hasPositionImmunity(actor) -> bool:
@@ -137,7 +137,7 @@ func hasPositionImmunity(actor) -> bool:
 func applyAffliction(targetName: String, effect: Dictionary, sourceName: String) -> void:
 	var effectType = effect.get("effect", "")
 	if effectType == "silence" and hasSilenceImmunity(targetName):
-		# Equipment silenceImmunity affix (commit 12): the silence is refused
+		# Equipment silenceImmunity affix: the silence is refused
 		# before it is stored; other effects still apply normally.
 		return
 	if effectType == "heal":
@@ -279,7 +279,7 @@ func randomAfflictionType(list: Dictionary) -> String:
 			present.append(effectType)
 	if present.is_empty():
 		return ""
-	# Combat RNG seam (commit 13): seeded shootouts make random cleanses
+	# Combat RNG seam: seeded shootouts make random cleanses
 	# reproducible; the global RNG keeps unseeded runs working.
 	var rng = shootout.get("combatRng") if shootout != null else null
 	if rng is RandomNumberGenerator:
@@ -296,7 +296,7 @@ func isSilenced(actorName: String) -> bool:
 func onTurnStart(actorName: String) -> void:
 	# Taunt's authored defensive upkeep heals the caster at the start of its
 	# turn while the taunt is active (before HoT/bleed resolution). The
-	# equipment mxHpHealTauntingPerTurn affix (commit 12) adds to the same
+	# equipment mxHpHealTauntingPerTurn affix adds to the same
 	# heal while the actor is taunting.
 	var tauntHeal = tauntHealPerTurn(actorName) + equipmentTauntingHeal(actorName)
 	if tauntHeal > 0:
@@ -418,7 +418,7 @@ func tauntHealPerTurn(actorName: String) -> int:
 	return int(taunt.get("mxHpHealPerTurn", 0)) if !taunt.is_empty() else 0
 
 
-## Equipment affix reads (commit 12) — the shared actor.stats projection the
+## Equipment affix reads — the shared actor.stats projection the
 ## calculator aggregates; fakes without a stats Dictionary read as zero.
 func _equipmentStat(actor, statKey: String) -> int:
 	if actor == null:
@@ -460,7 +460,7 @@ func hasSilenceImmunity(targetName: String) -> bool:
 
 ## Outgoing damage hook: damage piercing adds back up to the amount actually
 ## blocked by defense (never more), damage decrease subtracts flat. The
-## equipment damagePiercing affix (commit 12) joins the same capped pool.
+## equipment damagePiercing affix joins the same capped pool.
 func applyOutgoingModifiers(actingActor, damage: float, blocked := 0.0) -> float:
 	var pierce = 0
 	for piercing in getEffects(actingActor.name, "piercing"):
@@ -474,7 +474,7 @@ func applyOutgoingModifiers(actingActor, damage: float, blocked := 0.0) -> float
 
 ## Incoming damage hook: active marks deal extra damage and apply their effects,
 ## consuming the mark; damage-type marks add extra damage for matching attacks
-## and last the Round. The equipment damageVsMarked affix (commit 12) adds flat
+## and last the Round. The equipment damageVsMarked affix adds flat
 ## damage against a marked target and the damageTakenReduction /
 ## damageTakenReductionTaunting affixes reduce incoming damage through the same
 ## clamped percent lane as the taunt's authored buff.

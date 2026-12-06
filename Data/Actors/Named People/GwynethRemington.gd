@@ -1,7 +1,7 @@
 extends Node
 
 
-# Main party member (commit 17): the Rifle of the gang.
+# Main party member: the Rifle of the gang.
 var data = {
 	"actorName": "Gwyneth Remington",
 	"hp": 11,

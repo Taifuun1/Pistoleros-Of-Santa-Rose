@@ -18,7 +18,7 @@ const NO_STOCK_KINDS = ["bank", "newspaper"]
 const ROLLED_ITEM_TYPE = { "gun": "weapon", "equipment": "equipment" }
 
 ## Production vendors: the Lazysprings resupply street. Each kind maps to its
-## authored interior (patch 4); later towns add their own entries.
+## authored interior; later towns add their own entries.
 var vendors = {
 	"lazysprings_general": {
 		"vendorId": "lazysprings_general",

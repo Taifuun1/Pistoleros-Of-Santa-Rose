@@ -1,7 +1,7 @@
 extends Node
 
 
-# Cassidy Hills regular encounter (commit 20): a claim-jumping patrol on the
+# Cassidy Hills regular encounter: a claim-jumping patrol on the
 # switchbacks above Twin Creek. Same rout win condition and shared background
 # as the other Zone encounters, so the newspaper projection matches real
 # content.

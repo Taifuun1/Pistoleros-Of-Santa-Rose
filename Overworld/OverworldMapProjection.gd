@@ -8,11 +8,11 @@ class_name OverworldMapProjection
 ## filtering. Two orientations exist:
 ##
 ## - ORIENTATION_ISOMETRIC: the classic diamond, working (u - v, u + v),
-##   halved vertically afterwards (image x = u - v, y = (u + v) / 2).
+## halved vertically afterwards (image x = u - v, y = (u + v) / 2).
 ## - ORIENTATION_ALIGNED: the gameplay axes, working (4u, v) (image x = u,
-##   y = v / 4). +u is screen right and +v is screen down in the Overworld,
-##   and 4:1 is the Overworld's own chunk spacing (1536x384), so the map keeps
-##   the world's on-screen silhouette instead of rotating it 45 degrees.
+## y = v / 4). +u is screen right and +v is screen down in the Overworld,
+## and 4:1 is the Overworld's own chunk spacing (1536x384), so the map keeps
+## the world's on-screen silhouette instead of rotating it 45 degrees.
 ##
 ## The generated manifest records the orientation, so the runtime follows the
 ## data instead of guessing. All values are continuous in image space; markers
@@ -109,7 +109,7 @@ static func orientationFromName(name: String) -> int:
 ## missing chunks, so a missing edge chunk appearing never shifts the image.
 ## Base cells are affine in the chunk coordinates, so per-axis extremes sit
 ## on grid corners; local tile keys run 0..chunkTiles-1 and the decode's
-## -Vector2i.ONE makes each chunk cover base + [-1 .. chunkTiles-2].
+## -Vector2i.ONE makes each chunk cover base + [-1.. chunkTiles-2].
 static func cellForGrid(coordinates: OverworldCoordinates, chunkGrid: Rect2i, chunkTiles: Vector2i, mapOrientation: int = SHIPPED_ORIENTATION) -> OverworldMapProjection:
 	var minBase := Vector2i()
 	var maxBase := Vector2i()

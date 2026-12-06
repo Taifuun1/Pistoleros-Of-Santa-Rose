@@ -1,7 +1,7 @@
 extends Node
 
 
-# Cassidy Hills bandit (commit 20): the Bottle Courage Bulldozer tank of the
+# Cassidy Hills bandit: the Bottle Courage Bulldozer tank of the
 # hill crew. Holds the mine road at the front and buffs itself; the authored
 # rifle sheet decides the carried weapon.
 var data = {

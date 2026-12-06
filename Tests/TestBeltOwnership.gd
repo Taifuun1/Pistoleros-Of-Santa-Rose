@@ -1,8 +1,7 @@
 extends SceneTree
 
-## Headless validation for shared belt ownership and consumption (Docs/System
-## Design/First Steps Implementation Plan.md, commit 3; System Coherence belt
-## transaction boundaries). Run with:
+## Headless validation for shared belt ownership and consumption, including the
+## reservation transaction boundaries. Run with:
 ## godot --headless --script res://Tests/TestBeltOwnership.gd
 
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")

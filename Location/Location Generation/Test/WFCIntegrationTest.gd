@@ -1,15 +1,15 @@
 extends Node
 
-## Headless integration test for the real WFC pipeline (Phase 0 / Phase 2 safety net).
+## Headless integration test for the real WFC pipeline.
 ##
 ## Reads a real location's TileMap inputs through WFCInputCreation (main thread),
 ## builds a WFCModel via WFCModelBuilder, then runs WFCSolver on many chunks and
 ## asserts:
-##   - every cell in the 24x48 grid has a value,
-##   - values are within a sane tileset id range,
-##   - the precomputed propagator is symmetric across opposite directions,
-##   - deterministic output for a fixed seed,
-##   - no exceptions.
+## - every cell in the 24x48 grid has a value,
+## - values are within a sane tileset id range,
+## - the precomputed propagator is symmetric across opposite directions,
+## - deterministic output for a fixed seed,
+## - no exceptions.
 ## Prints PASS/FAIL lines plus a per-chunk timing baseline and quits.
 
 const LOCATION := "Clearwater Grove"

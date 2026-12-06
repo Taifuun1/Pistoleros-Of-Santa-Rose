@@ -1,7 +1,7 @@
 extends Node
 
 ## One interaction director per Location/vendor room (Docs/System Design/
-## Location Vendors Implementation.md, patch 3). It selects the closest
+## Location Vendors Implementation.md). It selects the closest
 ## eligible proximity target and activates only that target on INTERACT. A
 ## target with an empty interactionPrompt stays interactive without a
 ## world-space label.

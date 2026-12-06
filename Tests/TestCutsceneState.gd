@@ -1,7 +1,6 @@
 extends SceneTree
 
-## Headless validation for the cutscene snapshot contract (Docs/System Design/
-## First Steps Implementation Plan.md, save-service commit): versioned
+## Headless validation for the cutscene snapshot contract: versioned
 ## export/import/reset, the played-flag projection and malformed rollback.
 ## Run with: godot --headless --script res://Tests/TestCutsceneState.gd
 

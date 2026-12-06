@@ -2,10 +2,10 @@ extends RefCounted
 class_name ActorAnimationService
 
 ## Builds actor animation nodes from the data registry (Docs/System Design/
-## Actor Animations.md, commit 17a). One `SpriteFrames` + one `Animation`
-## library per actor id, built once and shared by every instance. States missing
-## from the registry are merged from the actor's legacy `*Animations.tscn`, so
-## conversion is incremental and unregistered actors keep working unchanged.
+## Actor Animations.md). One `SpriteFrames` + one `Animation` library per actor
+## id is built once and shared by every instance. Registered states take
+## precedence; missing states may be merged from the actor's legacy
+## `*Animations.tscn`, so unregistered actors keep working.
 
 const RegistryScript = preload("res://Data/Actors/ActorAnimationRegistry.gd")
 const AnimationsScript = preload("res://Animations/Animations.gd")
@@ -27,7 +27,7 @@ func forActor(actorType: String, actorName: String, options := {}) -> Node:
 	var actorId := _actorId(actorName)
 	# "runtime": "overworld" entries build the OverworldAnimations runtime:
 	# one Sprite2D per state carrying the CanvasTexture (diffuse + normal
-	# map), looping frame tracks and the autoplay idle (commit 19).
+	# map), looping frame tracks and the autoplay idle.
 	if registry.hasActor(actorId) and str(registry.getActor(actorId).get("runtime", "")) == "overworld":
 		return _buildOverworldRuntime(actorId)
 	var frames := _spriteFramesFor(actorId)
@@ -260,7 +260,7 @@ func _mergeLegacy(actorId: String, actorType: String, options: Dictionary, frame
 
 
 ## The legacy scene path for an actor: the Shootout layout by default, the
-## Overworld layout with `options.overworld` (commit 17a migration seam).
+## Overworld layout with `options.overworld`.
 func _legacyScenePath(actorId: String, actorType: String, options: Dictionary) -> String:
 	if bool(options.get("overworld", false)):
 		return "res://Animations/Overworld/%s/%sAnimations.tscn" % [actorType, actorId]

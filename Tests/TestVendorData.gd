@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Headless validation for the Location vendor data foundations (Docs/System
-## Design/Location Vendors Implementation.md, patch 1): item/map/Zone/vendor
+## Design/Location Vendors Implementation.md): item/map/Zone/vendor
 ## schemas, cross-data references and the pricing value model.
 ## Run with: godot --headless --script res://Tests/TestVendorData.gd
 

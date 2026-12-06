@@ -5,8 +5,8 @@ const ShadowScript = preload("res://Nodes/Actor Shadow/ActorShadow.gd")
 
 
 func initOverworldActor(actorName, actorType, actorPosition) -> bool:
-	# Commit 19: overworld wanderers resolve through the shared registry
-	# (normal maps included); the per-actor scenes are deleted. Unregistered
+	# Overworld wanderers resolve through the shared animation registry.
+	# Normal maps are included. Unregistered
 	# actors still fall back to a legacy scene inside the service, and
 	# unresolvable actors skip the spawn with a warning instead of crashing.
 	var animations = AnimationServiceScript.new().forActor(actorType, actorName, { "overworld": true })

@@ -30,10 +30,10 @@ const OVERVIEW_MAX_FIT_MULTIPLE := 2.5
 ## Margin of the overlaid shortcut buttons from the tab's top-left corner.
 const CONTROL_MARGIN := 3
 
-## Position provider contract: () -> { "valid": bool, "world_position":
+## Position provider contract: -> { "valid": bool, "world_position":
 ## Vector2 (shared Overworld/MergedTiles frame), "is_live": bool }.
 var positionProvider: Callable = Callable()
-## Quest marker provider contract: () -> Array[Dictionary] with
+## Quest marker provider contract: -> Array[Dictionary] with
 ## { "quest_id": String, "objective_id": String, "target_id": String
 ## (stable Location/key-point id), "icon": "quest_current" }.
 var questMarkerProvider: Callable = Callable()

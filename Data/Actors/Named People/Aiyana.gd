@@ -1,9 +1,9 @@
 extends Node
 
 
-# Main party member (commit 17): the Pistoleros' tracker. Animations resolve
-# through the commit-17a registry; the production party is still initialized
-# in Globals/Party.gd, so encounters reference this data file directly.
+# Main party member: the Pistoleros' tracker. Animations resolve through the
+# shared registry. Party membership comes from Globals/Party.gd; encounters can
+# reference this actor data directly.
 var data = {
 	"actorName": "Aiyana",
 	"hp": 10,

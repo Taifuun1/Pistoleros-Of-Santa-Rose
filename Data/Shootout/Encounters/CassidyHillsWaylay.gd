@@ -1,10 +1,9 @@
 extends Node
 
 
-# Cassidy Hills regular encounter (commit 20): a waylay where the hill guard
-# anchors the back column behind two Pistoleros. Aiyana and Gwyneth fight from
-# their authored Data/Actors files (the live Party still only carries Walker
-# Langley).
+# Cassidy Hills regular encounter: a waylay where the hill guard anchors the
+# back column behind two Pistoleros. Aiyana and Gwyneth use live Party data when
+# recruited, otherwise their authored Data/Actors files.
 var data = {
 	"name": "Cassidy Hills Waylay",
 	"kind": "dustup",

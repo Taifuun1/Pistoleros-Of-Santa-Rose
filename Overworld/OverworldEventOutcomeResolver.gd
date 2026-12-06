@@ -1,8 +1,7 @@
 class_name OverworldEventOutcomeResolver
 extends RefCounted
 
-## Pure event-choice outcome mapping (Docs/System Design/First Steps
-## Implementation Plan.md, commit 2). A choice must carry an explicit `outcome`
+## Pure event-choice outcome mapping. A choice must carry an explicit `outcome`
 ## Dictionary; legacy choices with only a `result` string remain unavailable
 ## instead of executing an accidental no-op.
 

@@ -1,8 +1,8 @@
 extends Node
 
-## Vendor domain service (Docs/System Design/Location Vendors Implementation.md,
-## patch 2): deterministic rolled stock, atomic shop commands, the shared Bank,
-## and validated save snapshots. It never renders or edits Party internals; all
+## Vendor domain service (Docs/System Design/Location Vendors Implementation.md):
+## deterministic rolled stock, atomic shop commands, the shared Bank, and
+## validated save snapshots. It never renders or edits Party internals; all
 ## money/inventory changes go through Party commands.
 
 signal vendorChanged(vendorId: String)
@@ -562,8 +562,8 @@ func _bankHasInstance(instanceId: String) -> bool:
 	return _bankIndex(instanceId) >= 0
 
 
-## Newspaper reports arrive in patch 6. The service exposes the call now and
-## fails closed until real Zone pools/editorial exist.
+## Builds the newspaper report for a newspaper vendor. It resolves only the
+## vendor's authored Zone and fails closed when the required data is unavailable.
 func getNewspaperReport(vendorId: String) -> Dictionary:
 	if !_isConfigured():
 		return _failure("data_unavailable")

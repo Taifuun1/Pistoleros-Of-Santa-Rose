@@ -1,10 +1,10 @@
 extends Node
 
-## Scene-run validation of the Journal Quests tab (Docs/System Design/Journal/
-## Quests.md, stage 2): sections, selection, detail/Next/completed rendering,
-## malformed-provider handling, live updates, focus, navigation signal, and
-## long-content scrolling at 640x360. Uses a fake provider Node, matching the
-## tab's injectable-provider contract.
+## Scene-run validation of the Journal Quests tab
+## (Docs/System Design/Journal/Quests.md): sections, selection,
+## detail/Next/completed rendering, malformed-provider handling, live updates,
+## focus, navigation signal, and long-content scrolling at 640x360. Uses a fake
+## provider Node, matching the tab's injectable-provider contract.
 
 const QuestsTabScene = preload("res://UI/Journal/Tabs/QuestsTab.tscn")
 

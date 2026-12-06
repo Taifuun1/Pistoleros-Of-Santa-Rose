@@ -150,7 +150,7 @@ func _affixValue(item: Dictionary) -> Dictionary:
 		var statKey = str(affix.get("stat", ""))
 		if !affixData.stats.has(statKey):
 			return _failure("unknown_affix")
-		# Kind comes from the shared registry decision record (commit 12) so
+		# Kind comes from the shared registry decision record so
 		# pricing cannot value a stat the combat/generation record disagrees
 		# about; legacy excluded affixes keep their record and stay sellable.
 		var kind = CombatStatRegistryScript.affixKind(statKey)

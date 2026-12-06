@@ -25,13 +25,13 @@ func _process(_delta: float) -> void:
 		return
 	if frames > MAX_FRAMES:
 		print("FLOW TEST STUCK: turnState=%s currentPlayer=%s" % [poker.playersTurnState, poker.currentPlayer.name])
-		get_tree().quit()
+		get_tree().quit(1)
 		return
 	for playerName in poker.players:
 		if poker.players[playerName].money < 0:
 			print("FLOW TEST FAIL: negative money for %s: %d" % [playerName, poker.players[playerName].money])
 			failed = true
-			get_tree().quit()
+			get_tree().quit(1)
 			return
 	if poker.gameActive:
 		if poker.currentPlayer.name == "player1" and not poker.uIDisabled:
@@ -50,15 +50,15 @@ func _process(_delta: float) -> void:
 		if sum != totalMoney:
 			print("FLOW TEST FAIL: money not conserved")
 			failed = true
-			get_tree().quit()
+			get_tree().quit(1)
 			return
 		if gamesPlayed >= MAX_GAMES:
 			print("FLOW TEST DONE: %d games played, money conserved in all" % gamesPlayed)
-			get_tree().quit()
+			get_tree().quit(0)
 			return
 		if not poker.players.has("player1"):
 			print("FLOW TEST DONE: player1 busted after %d games (game over flow reached)" % gamesPlayed)
-			get_tree().quit()
+			get_tree().quit(0)
 			return
 		poker.startGame()
 		wasGameActive = true

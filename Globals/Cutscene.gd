@@ -125,8 +125,8 @@ func canPlayCutscene(cutsceneName: String) -> bool:
 	return true
 
 
-## Pure payload audit for committed narrative state. SaveGame will call this
-## before importing any domain; it never reads or mutates the live services.
+## Pure payload audit for committed narrative state. SaveGame calls this before
+## importing any domain; it never reads or mutates the live services.
 ## `arc` defaults to the live arc; a save audit passes its own arc value.
 func narrativeErrors(played: Dictionary, questStates: Dictionary, memberKeys: Dictionary, arc := "") -> Array[String]:
 	var errors: Array[String] = []

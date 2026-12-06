@@ -1,7 +1,7 @@
 extends Node
 
 
-# Main party member (commit 17): the gang's guard.
+# Main party member: the gang's guard.
 var data = {
 	"actorName": "Morrison Branson",
 	"hp": 11,

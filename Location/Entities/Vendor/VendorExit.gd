@@ -1,8 +1,8 @@
 extends "res://Nodes/Interaction/LocationInteractable.gd"
 
-## Vendor room exit (Docs/System Design/Location Vendors Implementation.md,
-## patch 3). SceneManager restores the captured parent Location and safe door
-## spawn position.
+## Vendor room exit (Docs/System Design/Location Vendors Implementation.md).
+## SceneManager restores the captured parent Location and safe door spawn
+## position.
 
 func activate() -> void:
 	if !canActivate():

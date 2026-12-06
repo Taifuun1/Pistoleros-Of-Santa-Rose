@@ -1,6 +1,6 @@
-# Narrative and session coherence — commit 24 design
+# Narrative and session coherence
 
-**Status: steps 0–6 implemented.** This is the code-level design for commit 24 of the [Next Steps Implementation Plan](Next%20Steps%20Implementation%20Plan.md). It addresses the failure class found by the first prologue playtest: domain state was correct in tests while production scene wiring could consume story progress out of order. Implemented: placeholder removal, transactional cutscene progress/idempotence, visible locked-gate feedback, typed Location resume, the narrative save audit, production narrative/scene lint, and the real prologue scene/restart proof.
+**Status: implemented.** This document defines how supported Location selection, cutscene progress, quest completion and party recruitment remain consistent across scene changes, saves and restarts. It covers transactional cutscene progress, silent story gates, typed Location resume, the cross-domain narrative save audit, production narrative/scene lint, and the real prologue scene/restart proof.
 
 ## Scope and invariants
 
@@ -11,26 +11,24 @@
 - No active cutscene shot, fade, actor node, pending encounter, combat state or animation state is serialized.
 - The prologue ends before the canonical Bank Robbery quest. No synthetic “next quest” is invented to keep the Journal non-empty.
 
-## 0. ✅ Remove the non-canonical follow-up
+## 0. Canonical post-prologue state
 
-`road_to_lazysprings` was added during the tutorial commit as a placeholder travel quest. It is not canonical and was removed rather than extended:
+There is no travel quest between the prologue and Bank Robbery. The production quest catalog contains the playable `pistoleros_regroup` tutorial and the data-only `bank_robbery` fork/join definition:
 
-- `Data/Quests/Definitions/RoadToLazysprings.tres` is deleted.
-- Its `ext_resource` and catalog entry are removed from `Data/Quests/QuestCatalog.tres`.
-- The final `start` quest shot is removed from `Data/Cutscenes/Pistoleros Regroup/LittlehillGrove.gd`; the cutscene still recruits Morrison and completes the tutorial.
-- At commit 24, `Tests/TestQuests.gd` asserted the single-definition production catalog and the absence of the placeholder. The current suite expects the tutorial plus the data-only Bank Robbery definition added by B1.
-- `Tests/TestQuestTriggers.gd` no longer defines `NEXT_QUEST_ID`; the expected progression is tutorial start + five objective completions, with no follow-up entry, marker or signal.
-- At commit 24, the post-prologue Journal legitimately showed only the completed tutorial and Bank Robbery's definition did not exist yet. B1 has since authored `bank_robbery` as data only; it still has no production entry trigger, so normal play does not start it automatically.
+- `LittlehillGrove.gd` recruits Morrison, completes the tutorial and does not start a follow-up quest.
+- `Tests/TestQuests.gd` expects both production definitions and the absence of a post-prologue travel quest.
+- `Tests/TestQuestTriggers.gd` expects tutorial start plus five objective completions, with no fabricated follow-up entry, marker or signal.
+- `bank_robbery` has no production entry trigger, so normal play does not start it automatically.
 
 Do not add a replacement travel quest. Bank Robbery's own opening scene begins in Lazysprings.
 
 ## 1. ✅ Transactional cutscene progress
 
-### Current defect
+### Current behavior
 
-`BaseLocation.playCutscene()` sets `Cutscene.playedCutscenes[name]` before the cutscene scene loads. Quest and party shots execute later. The flag therefore describes “triggered”, not “completed”, and can disagree with the actual quest/member state.
+`BaseLocation.playCutscene()` checks the story gate and arms playback without writing the played flag. `Cutscenes/Cutscene.gd` commits the flag only after the terminating shot, and only when no required quest or party shot failed. The flag therefore represents completed narrative state rather than merely triggered playback.
 
-### Required changes
+### Implementation contract
 
 **`Globals/Cutscene.gd`**
 
@@ -192,7 +190,7 @@ The verify scene deliberately has no `Test` prefix, so `RunAll` cannot execute i
 ### Existing suites to extend
 
 - `TestQuestTriggers`: played flag is absent immediately after `playCutscene()` and present only after the terminating shot; an inert cutscene trigger renders no world-space label; rejected quest/party shots never commit; idempotent replay does not duplicate progress; the final cutscene has no follow-up `start` shot and emits only the tutorial completion signal.
-- `TestQuests`: at commit 24, the production catalog contained exactly the canonical tutorial (no `road_to_lazysprings`), and completing the tutorial left no fabricated active quest or marker. The current catalog also includes data-only Bank Robbery, which has no automatic start trigger.
+- `TestQuests`: the production catalog contains the canonical tutorial and the data-only Bank Robbery definition. Completing the tutorial leaves no fabricated active quest or marker, and Bank Robbery has no automatic start trigger.
 - `TestCutsceneState`: played-flag snapshots and reset preserve committed flags; the in-flight cutscene transaction itself is never serialized.
 - `TestSaveGame`: v3→v4 migration defaults to Overworld, v2→v3 still runs before v4, malformed resume shapes fail, and contradictory played/quest/member payloads return `narrative_inconsistent` with rollback.
 - `TestNewGameReset`: the initial New Game checkpoint is written before the opening cutscene when no valid save exists, and the first safe Location boundary updates it.
@@ -213,6 +211,6 @@ No `.tscn` layout changes are required for the five prologue Locations. New scri
 
 ## Acceptance and non-goals
 
-Commit 24 is complete: the non-canonical follow-up is removed (✅), transactional progress and visible gates are implemented (✅), contradictory narrative saves are rejected before mutation (✅), safe Location checkpoint/Continue works in-process and in a fresh process (✅), production narrative/scene lint rejects the authored broken fixtures (✅), and `TestPrologueFlow` drives the full prologue through real triggers, exits and the acknowledged Shootout with no out-of-order/duplicate commits or fabricated follow-up quest (✅).
+The implemented contract covers: no post-prologue travel quest; transactional progress and silent story gates; contradictory narrative saves rejected before mutation; safe Location checkpoint/Continue in-process and in a fresh process; production narrative/scene lint with broken-fixture proof; and `TestPrologueFlow` driving the full prologue through real triggers, exits and the acknowledged Shootout without out-of-order or duplicate commits.
 
 Explicitly out of scope: quest rewards/level projection, the canonical main quests themselves (the next is Bank Robbery), canonical recruitment/actor-roster unification, new Zones/bosses, mid-cutscene or mid-combat saving, full asset lint for unwired future arcs, and additional backtracking scenes. Legacy `get_tree().current_scene` player-lookup migration was completed separately in post-Issues Phase A through `Globals/SceneReferences.gd`.

@@ -194,9 +194,9 @@ func _onMoveShotFinished() -> void:
 # ── Quest shot ────────────────────────────────────────────────────────────────
 
 ## Non-blocking quest progression boundary (Docs/System Design/Journal/Quests.md):
-## { "object": "quest", "data": { "action": "start", "quest_id": ... } } or
-## { "object": "quest", "data": { "action": "complete_objective", "quest_id": ...,
-## "objective_id": ... } }. The shot changes only quest state; it never blocks,
+## { "object": "quest", "data": { "action": "start", "quest_id":... } } or
+## { "object": "quest", "data": { "action": "complete_objective", "quest_id":...,
+## "objective_id":... } }. The shot changes only quest state; it never blocks,
 ## and the existing _process loop advances on the next tick.
 func _playQuestShot(data: Dictionary) -> void:
 	var action := str(data.get("action", ""))
@@ -219,7 +219,7 @@ func _playQuestShot(data: Dictionary) -> void:
 
 # ── Party shot ────────────────────────────────────────────────────────────────
 
-## Non-blocking party membership boundary (commit 23):
+## Non-blocking party membership boundary:
 ## { "object": "party", "data": { "action": "recruit", "member": "<key>" } }.
 ## The shot changes only membership; it never blocks the cutscene.
 func _playPartyShot(data: Dictionary) -> void:

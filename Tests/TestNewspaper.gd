@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Headless validation for newspaper reports (Docs/System Design/Location
-## Vendors Implementation.md, patch 6): exact-Zone resolution, composition
+## Vendors Implementation.md): exact-Zone resolution, composition
 ## aggregation, damage/mechanics/tips projection, quest exclusion, empty and
 ## malformed data, and the production pool/copy lint.
 ## Run with: godot --headless --script res://Tests/TestNewspaper.gd

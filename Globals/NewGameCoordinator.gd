@@ -1,10 +1,9 @@
 extends RefCounted
 class_name NewGameCoordinator
 
-## New Game domain reset coordinator (Docs/System Design/First Steps
-## Implementation Plan.md, commit 5). SceneManager owns modal/context/music
-## cleanup and the Overworld transition; this resets each domain to its
-## canonical initial state through the service's own resetForNewGame().
+## New Game domain reset coordinator. SceneManager owns modal/context/music
+## cleanup and the tutorial transition; this resets each domain to its canonical
+## initial state through the service's own resetForNewGame().
 ##
 ## Order matters: Party first (the baseline the world and quests are consistent
 ## with), then the world/quest services, then Vendors and Discovery, then the

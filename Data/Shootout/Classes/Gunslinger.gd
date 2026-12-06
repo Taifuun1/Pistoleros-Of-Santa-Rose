@@ -1,11 +1,9 @@
 extends Node
 
 
-# Class data (decided: dedicated Data/Shootout/Classes folder).
-# Magazine/moves/beltSpace are placeholders for balancing. `moves` grants real
-# canonical Move ids; `futureAbilities` keeps the unimplemented design prose out
-# of the runtime loadout (Docs/System Design/First Steps Implementation Plan.md,
-# commit 11).
+# Class data (Docs/Combat.md classes). Magazine/moves/beltSpace are balance
+# placeholders. `moves` grants canonical Move ids; `futureAbilities` keeps
+# unimplemented design prose out of the runtime loadout.
 var data = {
 	"name": "Gunslinger",
 	"magazine": [1, 0, 1, -1],

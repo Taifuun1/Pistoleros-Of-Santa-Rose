@@ -50,14 +50,14 @@ func createTurnOrder() -> void:
 				highTailin = shootout.getModifiedStat(actor, "highTailin", actor.stats.highTailin)
 			else:
 				highTailin = shootout.rodeoManager.getStatModifier(actor, "highTailin", actor.stats.highTailin)
-			# Equipment initiative affix (commit 12): the one authored initiative
+			# Equipment initiative affix: the one authored initiative
 			# effect; it shares High Tailin's turn-order contract instead of
 			# inventing a separate turnOrder mechanic.
 			var equipmentInitiative = 0
 			var actorStats = actor.get("stats")
 			if actorStats is Dictionary:
 				equipmentInitiative = int((actorStats as Dictionary).get("initiative", 0))
-			# Combat RNG seam (commit 13): the shootout's seeded generator drives
+			# Combat RNG seam: the shootout's seeded generator drives
 			# the initiative roll and tiebreak when present.
 			var rng = shootout.get("combatRng") if shootout != null else null
 			var roll = rng.randi_range(0, RANDOM_ROLL_MAX) if rng is RandomNumberGenerator else randi_range(0, RANDOM_ROLL_MAX)

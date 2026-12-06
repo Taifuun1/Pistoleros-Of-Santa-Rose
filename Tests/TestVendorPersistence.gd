@@ -1,10 +1,9 @@
 extends SceneTree
 
 ## Headless audit of the vendor-domain save seams (Docs/System Design/Location
-## Vendors Implementation.md, patch 7): the ordered coordinator contract, a full
+## Vendors Implementation.md): the ordered coordinator contract, a full
 ## cross-service round-trip, cycle stability, whole-payload rollback and the New
-## Game resets. The real save service does not exist yet, so this pins the
-## harness contract the future coordinator must satisfy.
+## Game resets. The suite pins the contract SaveGame validates and restores.
 ## Run with: godot --headless --script res://Tests/TestVendorPersistence.gd
 
 const VendorsScript = preload("res://Globals/Vendors.gd")

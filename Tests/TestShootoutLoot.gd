@@ -1,7 +1,7 @@
 extends Node
 
 ## Scene-run end-to-end check for capacity overflow acknowledgment (Docs/System
-## Design/Journal/Inventory and Equipment.md, patch 2). Uses the real Party
+## Design/Journal/Inventory and Equipment.md). Uses the real Party
 ## autoload, but isolated fake UI/turn/Rodeo/loot managers so the test never
 ## starts a live shootout. Run as TestShootoutLoot.tscn.
 

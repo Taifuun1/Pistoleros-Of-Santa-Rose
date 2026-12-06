@@ -71,13 +71,13 @@ var flavorName = ""
 var fled = false
 var lootTableName = ""
 var encounterLootEnabled = true
-## Validated launch request consumed from the Shootout autoload (commit 2).
+## Validated launch request consumed from the Shootout autoload.
 var encounterRequest = null
 var encounterZoneId := ""
 var encounterSource := ""
 var encounterSourceId := ""
 var encounterTrailState: Dictionary = {}
-## Combat RNG (commit 13): one explicit generator consumed by AI picks,
+## Combat RNG: one explicit generator consumed by AI picks,
 ## initiative rolls, random cleanses and flavor names. Seeded from the
 ## validated EncounterRequest when provided; explicit random fallback keeps
 ## production behavior. Camera shake never consumes it.
@@ -163,7 +163,7 @@ func _ready() -> void:
 		init(encounterData)
 
 
-## Measurement drivers (commit 13) clear this before the scene enters the tree
+## Measurement drivers clear this before the scene enters the tree
 ## so _ready skips the debug encounter and they can init their own.
 var autoInit := true
 
@@ -207,7 +207,7 @@ func _applyEncounterRequest(request) -> void:
 	encounterTrailState = request.trailState.duplicate(true)
 
 
-## Combat randomness (commit 13): a seeded request makes AI picks, initiative
+## Combat randomness: a seeded request makes AI picks, initiative
 ## rolls, random cleanses and flavor names reproducible. The seed stays inside
 ## the encounter context (never persisted as session state), and any seeded
 ## fight logs the seed with its request so results are traceable.
@@ -258,7 +258,7 @@ func init(encounterData: Dictionary, autostart := true) -> void:
 	rodeoManager.trigger(Shootout.RODEO_TRIGGER_FIGHT_START)
 	turnManager.createTurnOrder()
 	rodeoManager.trigger(Shootout.RODEO_TRIGGER_ROUND_START)
-	# Measurement drivers (commit 13) drive the production turn loop themselves
+	# Measurement drivers drive the production turn loop themselves
 	# and skip only the presentation hand-off.
 	if autostart:
 		startCurrentTurn()
@@ -324,7 +324,7 @@ func spawnActor(actorSide: String, actorType: String, actorName: String, actorPo
 		newShootoutActor.applyLoadoutLimits(-1)
 	else:
 		# Direct enemy content keeps its authored Move order and gains any class
-		# or equipment grants through the same projector (commit 11).
+		# or equipment grants through the same projector.
 		newShootoutActor.moves = CombatLoadoutProjectorScript.resolvedDirectMoves(actorData, classData)
 		newShootoutActor.applyLoadoutLimits(int(classData.get("beltSpace", -1)))
 	newShootoutActor.actorSelected.connect(selectActor.bind(actorNameIndexed))
@@ -390,9 +390,9 @@ func startCurrentTurn() -> void:
 	# populated; enemy turns therefore never show the player's Attack/Item acts.
 	ui.hideActsPanel()
 	rodeoManager.trigger(Shootout.RODEO_TRIGGER_TURN_START, { "actor": actor })
-	# Only the current actor carries the turn highlight: the old toggle left
-	# previous actors highlighted and hid it on an actor's second turn (the
-	# "highlight doesn't always show" bug; Docs/System Design/Shootout/Shootout UI.md).
+	# Only the current actor carries the turn highlight. Clear
+	# every marker before highlighting the new actor so prior actors stay clear
+	# and later turns still receive a marker (Docs/System Design/Shootout/Shootout UI.md).
 	# get_node_or_null: Actors children are assumed to be fighters, but the
 	# loop must survive a non-fighter node slipping in.
 	for otherActor in actorsRoot.get_children():
@@ -723,7 +723,7 @@ func generateLootForFight(rodeoLoot, winningSide: String) -> Dictionary:
 	return lootGenerator.generateLoot(table, _fightLootModifiers(rodeoLoot), null, encounterZoneId)
 
 
-## Supported equipment loot affixes (commit 12) merge into the fight's loot
+## Supported equipment loot affixes merge into the fight's loot
 ## modifiers. Off-Trail fights returned empty above, so the reward gate is
 ## never bypassed; rodeo multipliers still compose on top.
 func _fightLootModifiers(rodeoLoot: Dictionary) -> Dictionary:

@@ -2,7 +2,7 @@ extends Node
 
 
 # Loot table (Docs/System Design/Shootout/Rewards.md), keyed by enemy party:
-# the Cassidy Hills claim-jumper parties (commit 20). Values are balance
+# the Cassidy Hills claim-jumper parties. Values are balance
 # placeholders like the other early-band tables; the gold nugget is the hills'
 # mining-flavored resource drop.
 var data = {

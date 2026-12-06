@@ -1,7 +1,7 @@
 extends Node
 
 
-# Cassidy Hills bandit (commit 20): the anti-Style rifle guard that holds the
+# Cassidy Hills bandit: the anti-Style rifle guard that holds the
 # high ground over the silver claims. Afflicts from the back columns;
 # animations resolve through the registry.
 var data = {

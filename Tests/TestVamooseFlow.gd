@@ -1,8 +1,7 @@
 extends Node
 
-## Scene-run validation for Vamoose routing/loss and the Party snapshot
-## (Docs/System Design/First Steps Implementation Plan.md, commit 5): the
-## 15%-of-occupied-stacks rule, deterministic/atomic removal, checkpoint versus
+## Scene-run validation for Vamoose routing/loss and the Party snapshot:
+## the 15%-of-occupied-stacks rule, deterministic/atomic removal, checkpoint versus
 ## last-Town destination, no stock reroll, one end-of-Trail/recovery pass and
 ## the versioned Party snapshot. Run as TestVamooseFlow.tscn.
 

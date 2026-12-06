@@ -6,16 +6,16 @@ extends Node
 ##
 ## Items are plain dictionaries (project convention), e.g. a rolled weapon:
 ## {
-##   "name": "Well-Kept Deadeye's Cattleman of the Quickdraw",
-##   "definitionId": "cattleman", "quantity": 1,
-##   "itemType": "weapon", "family": "revolver"
-##   "baseName": "Cattleman", "baseDamage": 7,
-##   "rarity": "rare", "rarityName": "Well-Kept",
-##   "prefix": { "name": "Deadeye's", "stat": "cylinderIncrease", "value": 2 },
-##   "suffix": { "name": "of the Quickdraw", "stat": "highTailin", "value": 3 },
-##   "stats": { "cylinderIncrease": 2, "highTailin": 3 },
-##   "sprite": "res://Assets/Weapons/CattlemanRevolver.png",
-##   "zone": "anywhere",
+## "name": "Well-Kept Deadeye's Cattleman of the Quickdraw",
+## "definitionId": "cattleman", "quantity": 1,
+## "itemType": "weapon", "family": "revolver"
+## "baseName": "Cattleman", "baseDamage": 7,
+## "rarity": "rare", "rarityName": "Well-Kept",
+## "prefix": { "name": "Deadeye's", "stat": "cylinderIncrease", "value": 2 },
+## "suffix": { "name": "of the Quickdraw", "stat": "highTailin", "value": 3 },
+## "stats": { "cylinderIncrease": 2, "highTailin": 3 },
+## "sprite": "res://Assets/Weapons/CattlemanRevolver.png",
+## "zone": "anywhere",
 ## }
 
 const AffixDataScript = preload("res://Data/Items/AffixData.gd")
@@ -111,7 +111,7 @@ func _findWeaponBase(weaponBases: Array, definitionId: String) -> Dictionary:
 
 
 ## Item-granted Moves are authored on the base definition and copied to the
-## instance (Docs/System Design/First Steps Implementation Plan.md, commit 11):
+## instance (Docs/System Design/Journal/Inventory and Equipment.md):
 ## a rolled item keeps its grants through purchase, loot, Bank and equipment.
 func _applyGrantedMoves(item: Dictionary, base: Dictionary) -> void:
 	var granted = base.get("grantedMoves", null)
@@ -242,7 +242,7 @@ func _rollAffix(affix: String, rarityKey: String, rng: RandomNumberGenerator = n
 	else:
 		pool = affixData.suffixes
 	# Defense in depth: the content lint rejects non-eligible pool entries; this
-	# filter keeps a reintroduced one out of the rolls anyway (commit 12).
+	# filter keeps a reintroduced one out of the rolls anyway.
 	for affixName in pool.keys():
 		if not CombatStatRegistryScript.isGenerationEligible(str(pool[affixName])):
 			pool.erase(affixName)
@@ -259,7 +259,7 @@ func _rollAffixValue(statKey: String, rarityKey: String, rng: RandomNumberGenera
 	var stat = affixData.stats[statKey]
 	if stat["kind"] == "flag":
 		return 1
-	# Roll bounds are either per-rarity ({ "common": {...}, ... }) or a flat
+	# Roll bounds are either per-rarity ({ "common": {...},... }) or a flat
 	# { "min", "max" } dict.
 	var bounds = stat["value"]
 	if bounds.has(rarityKey):
@@ -316,7 +316,7 @@ func _randomIntRange(rng: RandomNumberGenerator, from: int, to: int) -> int:
 	return rng.randi_range(from, to) if rng != null else randi_range(from, to)
 
 
-## Equipment loot bonuses (commit 12): sums the supported percent loot affixes
+## Equipment loot bonuses: sums the supported percent loot affixes
 ## across the party's equipped item stats. Pure; no autoloads or member writes.
 ## Returns { "lootGold", "lootItems" } as integer percents.
 static func equipmentLootStats(itemStatsList: Array) -> Dictionary:
@@ -369,7 +369,7 @@ func generateLoot(table: Dictionary, modifiers := {}, rng: RandomNumberGenerator
 	else:
 		loot.money = maxi(0, int(round(int(amounts.get("money", 0)) * float(multipliers.get("money", 1.0)))))
 	var rolls = int(table.get("rolls", 0))
-	# Equipment loot affixes (commit 12): whole extra weighted rolls only.
+	# Equipment loot affixes: whole extra weighted rolls only.
 	var rollsPercent = maxi(0, int(modifiers.get("rollsPercent", 0)))
 	if rolls > 0 and rollsPercent > 0:
 		rolls += int(floor(float(rolls) * float(rollsPercent) / 100.0))

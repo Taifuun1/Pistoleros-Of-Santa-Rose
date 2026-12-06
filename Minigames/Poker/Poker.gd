@@ -392,7 +392,7 @@ func calculateWinningHands() -> Array:
 			winners.append(playerName)
 	return winners
 
-## Compares two hand scores of [rank, tiebreak1, tiebreak2, ...].
+## Compares two hand scores of [rank, tiebreak1, tiebreak2,...].
 ## Returns a negative number when a wins, positive when b wins, 0 on a tie.
 func compareHands(a: Array, b: Array) -> int:
 	if a[0] != b[0]:

@@ -8,7 +8,7 @@ func _ready() -> void:
 	poker = load("res://Minigames/Poker/Poker.gd").new()
 	runTests()
 	print("POKER HAND TESTS: %d passed, %d failed" % [passed, failed])
-	get_tree().quit()
+	get_tree().quit(failed)
 
 func cards(spec: Array) -> Array:
 	var result := []
@@ -34,7 +34,7 @@ func runTests() -> void:
 	var straightFlush: Dictionary = poker.calculateHand(cards([[5, 1], [6, 1], [7, 1], [8, 1], [2, 0], [9, 2], [13, 3]]))
 	check("Straight flush rank", straightFlush.rank, 1)
 	check("Straight flush high card", straightFlush.tiebreak[0], 8)
-	# Regression: 5-6-8-J suited was falsely a straight flush (accumulation bug)
+	# A straight flush needs consecutive ranks; 5-6-8-J suited is only a flush.
 	var gappedSuited: Dictionary = poker.calculateHand(cards([[5, 1], [6, 1], [8, 1], [11, 1], [2, 0], [9, 2], [13, 3]]))
 	check("Gapped suited cards not straight flush", gappedSuited.rank, 4)
 
@@ -47,7 +47,7 @@ func runTests() -> void:
 	var fullHouse: Dictionary = poker.calculateHand(cards([[7, 0], [7, 1], [7, 2], [4, 0], [4, 1], [9, 2], [11, 3]]))
 	check("Full house rank", fullHouse.rank, 3)
 	check("Full house tiebreak", fullHouse.tiebreak, [7, 4])
-	# Regression: three of a kind alone was falsely a full house
+	# Three of a kind without a pair is a triple, not a full house.
 	var threeOnly: Dictionary = poker.calculateHand(cards([[7, 0], [7, 1], [7, 2], [4, 0], [9, 1], [11, 2], [13, 3]]))
 	check("Three of a kind is not full house", threeOnly.rank, 6)
 	var twoTriples: Dictionary = poker.calculateHand(cards([[7, 0], [7, 1], [7, 2], [4, 0], [4, 1], [4, 2], [13, 3]]))
@@ -64,7 +64,7 @@ func runTests() -> void:
 	var straight: Dictionary = poker.calculateHand(cards([[2, 0], [3, 1], [4, 2], [5, 3], [6, 0], [9, 1], [13, 2]]))
 	check("Straight rank", straight.rank, 5)
 	check("Straight high card", straight.tiebreak[0], 6)
-	# Regression: 2-3-5-8-Q was falsely a straight (accumulation bug)
+	# A straight needs five consecutive ranks; 2-3-5-8-Q is not one.
 	var gapped: Dictionary = poker.calculateHand(cards([[2, 0], [3, 1], [5, 2], [8, 3], [12, 0], [9, 1], [7, 2]]))
 	check("Gapped cards not straight", gapped.rank != 5, true)
 	var wheel: Dictionary = poker.calculateHand(cards([[14, 0], [2, 1], [3, 2], [4, 3], [5, 0], [9, 1], [13, 2]]))
@@ -81,7 +81,7 @@ func runTests() -> void:
 	check("Pair rank", pair.rank, 8)
 	check("Pair tiebreak", pair.tiebreak, [5, 13, 11, 9])
 
-	# High card (regression: pairless hands errored in the old Two pairs branch)
+	# Pairless hands resolve to high card.
 	var highCard: Dictionary = poker.calculateHand(cards([[2, 0], [5, 1], [9, 2], [11, 3], [13, 0], [4, 1], [7, 2]]))
 	check("High card rank", highCard.rank, 9)
 	check("High card tiebreak", highCard.tiebreak, [13, 11, 9, 7, 5])

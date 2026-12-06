@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Headless validation for the shared actor animation service (Docs/System
-## Design/Actor Animations.md, commit 17a): registry-built SpriteFrames, the
+## Design/Actor Animations.md): registry-built SpriteFrames, the
 ## generated playback library, weapon-idle selection, unknown-actor/state
 ## degradation and the legacy-scene merge. Run with: godot --headless --script
 ## res://Tests/TestActorAnimations.gd
@@ -31,8 +31,8 @@ func _run() -> void:
 	_check(walker != null, "Walker Langley resolves through the registry")
 	if walker != null:
 		var frames: SpriteFrames = walker.get_node("AnimationSprite").sprite_frames
-		# Commit 19: the full hand-authored state set is converted to data, so
-		# the legacy Walker scene could be deleted.
+		# Walker's full state set comes from the registry data.
+		# No per-actor Walker animation scene is required.
 		for state in ["Idle", "Idle Look", "Idle Revolver", "Idle Rifle", "Run", "Walk", "Ponder", "Push Hat", "Tip", "Throw", "Shoot Revolver", "Shoot Rifle", "Snap", "Draw Revolver Cool", "Draw Revolver Super Cool"]:
 			_check(frames.has_animation(state), "the registry builds '%s'" % state)
 		_check(frames.get_frame_count("Idle") == 8 and !frames.get_animation_loop("Idle"), "Idle keeps its frame count and non-looping flag")
@@ -44,7 +44,7 @@ func _run() -> void:
 		_check(player.has_animation("Idle"), "the generated playback library drives the states")
 		var idleAnimation: Animation = player.get_animation("Idle")
 		_check(int(idleAnimation.track_get_key_value(0, 0)) == 0, "the playback track keys frame indices")
-		# Recovered legacy timings (commit 19^ history): uniform states play at
+		# Uniform states play at
 		# their authored step, non-uniform states keep the hand-held key times.
 		_check(is_equal_approx(player.get_animation("Ponder").length, 18 * 0.2), "SpriteFrames-only states keep the legacy 5fps step")
 		var shootRevolver: Animation = player.get_animation("Shoot Revolver")
@@ -84,7 +84,7 @@ func _run() -> void:
 		var aiyanaFrames: SpriteFrames = aiyana.get_node("AnimationSprite").sprite_frames
 		for state in ["Idle", "Idle Revolver", "Idle Rifle", "Run", "Walk", "Shoot Revolver", "Shoot Rifle", "Throw"]:
 			_check(aiyanaFrames.has_animation(state), "Aiyana builds '%s'" % state)
-		# The draw timings are the recovered legacy data, shared by every
+		# The draw timings are shared authored data for every
 		# actor whose draw sheets slice the same frame counts.
 		var aiyanaRevolver: Animation = aiyana.get_node("AnimationPlayer").get_animation("Shoot Revolver")
 		_check(is_equal_approx(aiyanaRevolver.track_get_key_time(0, 1), 0.5) and is_equal_approx(aiyanaRevolver.length, 1.65), "Aiyana's Shoot Revolver carries the shared legacy timing")
@@ -125,8 +125,8 @@ func _run() -> void:
 	print("\n--- Legacy fallback keeps unregistered actors working ---")
 	var legacy = service.forActor("Named People", "Some Gunslinger")
 	_check(legacy == null, "an actor with neither registry nor legacy scene resolves to null")
-	# The migrated Overworld rabbit now resolves through the overworld
-	# registry runtime instead of its deleted scene (commit 19).
+	# The Overworld rabbit resolves through the
+	# registry runtime.
 	var overworldRabbit = service.forActor("Animals", "FluffyRabbit", { "overworld": true })
 	_check(overworldRabbit != null, "the Overworld rabbit resolves through the overworld registry runtime")
 	if overworldRabbit != null:

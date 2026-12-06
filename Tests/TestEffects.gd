@@ -55,7 +55,7 @@ class FakeShootout:
 	var turnManager = FakeTurnManager.new()
 	var cylinderManager = FakeCylinderManager.new()
 	var damageNumbers = []
-	# Combat RNG seam (commit 13): null keeps the global-RNG fallback paths hot.
+	# Combat RNG seam: null keeps the global-RNG fallback paths hot.
 	var combatRng = null
 	func _init():
 		actors = {}

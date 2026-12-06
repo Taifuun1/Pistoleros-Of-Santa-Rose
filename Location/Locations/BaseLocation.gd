@@ -2,8 +2,8 @@ extends Node2D
 
 
 var playCutsceneNext = false
-## Set when the authored exit leaves the Location row for the Overworld
-## (commit 23); the fade completion then loads the Overworld scene.
+## Set when the authored exit leaves the Location row for the Overworld;
+## the fade completion then loads the Overworld scene.
 var overworldExitNext = false
 
 func initLocation() -> void:

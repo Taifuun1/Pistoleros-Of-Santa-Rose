@@ -2,7 +2,7 @@ class_name CombatStatRegistry
 extends RefCounted
 
 ## Supported combat stat paths and equipment affix names (Docs/System Design/
-## Shootout/Effects.md, commit 9). One source so content lint, the effect manager
+## Shootout/Effects.md). One source so content lint, the effect manager
 ## and CharacterStatCalculator cannot disagree about which modifiers are real.
 
 const SUPPORT_FULL := "fully_supported"
@@ -38,7 +38,7 @@ const STAT_PATHS := {
 ## their nested defense entries; these are the flat core stats.
 const FLAT_EQUIPMENT_AFFIXES := ["sixShootin", "highTailin", "taffyin", "mxHp"]
 
-## Per-affix decision record (commit 12): one entry per `Data/Items/AffixData.gd`
+## Per-affix decision record: one entry per `Data/Items/AffixData.gd`
 ## stat key, so generation, vendor pricing, the Journal previews and the content
 ## lint cannot disagree about which affixes are real. `generation` marks whether
 ## the affix may roll or be sold; `consumer` names the production mechanic that

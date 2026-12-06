@@ -1,7 +1,7 @@
 extends Node
 
 ## Scene-run validation of the persistent VendorMenu (Docs/System Design/Location
-## Vendors Implementation.md, patches 3-4): layer ownership, open policy,
+## Vendors Implementation.md): layer ownership, open policy,
 ## pause/music balancing, Journal exclusion, cancel/close, scene-change cleanup,
 ## and the shop/Bank/newspaper views driven by an injected vendor service.
 ## Run as TestVendorUI.tscn.

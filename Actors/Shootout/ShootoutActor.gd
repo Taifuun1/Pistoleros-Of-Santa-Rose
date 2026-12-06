@@ -16,7 +16,7 @@ var characterUIHidden = false
 
 
 func initShootoutActor(actorType, actorNameInit, actorPosition, actorSide) -> void:
-	# Commit 17a: animation states resolve through the shared registry/service;
+	# Animation states resolve through the shared registry/service;
 	# the legacy per-actor scene merges in anything the registry does not cover.
 	var actorId := str(actorNameInit).capitalize().replace(" ", "")
 	var animationService = AnimationServiceScript.new()
@@ -72,9 +72,9 @@ func _minColumnSpacing(actorSide: String) -> float:
 			spacing = minf(spacing, abs(xs[i] - xs[j]))
 	return spacing
 
-## The turn highlight shows only (Shootout hides every other actor's marker
-## before the current actor's turn starts; the old toggle left previous actors
-## highlighted and hid the marker on an actor's second turn).
+## The turn highlight shows only for the current actor. Shootout clears every
+## marker before the current actor's turn starts, so prior actors are not left
+## highlighted and the marker still appears on a later turn.
 func showActorTurn() -> void:
 	if characterUIHidden:
 		return

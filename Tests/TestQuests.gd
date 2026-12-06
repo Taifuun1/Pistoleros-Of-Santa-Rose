@@ -96,14 +96,13 @@ func testProductionCatalog() -> void:
 	_check(catalog is QuestCatalog, "the production catalog resource loads as QuestCatalog")
 	if !(catalog is QuestCatalog):
 		return
-	_check(catalog.definitions.size() == 2, "the production catalog contains the tutorial and Bank Robbery")
+	_check(catalog.definitions.size() == 2, "the production catalog contains exactly the tutorial and Bank Robbery")
 	_check(catalog.validate().is_empty(), "the production catalog is valid")
 	_check(service.loadCatalog(catalog), "the production catalog loads through the service")
 	_check(service.isQuestDataAvailable(), "the production catalog is available")
 	_check(service.getQuestJournalEntries().is_empty(), "the production catalog has no known quests before start")
 	_check(service.getCurrentMapMarkers().is_empty(), "the production catalog has no markers before start")
 
-	_check(catalog.definitions.size() == 2, "the production catalog contains exactly the tutorial and Bank Robbery")
 	var definition: QuestDefinition = _definitionById(catalog, "pistoleros_regroup")
 	_check(definition != null, "the tutorial quest definition exists")
 	_check(_definitionById(catalog, "road_to_lazysprings") == null, "the non-canonical follow-up is absent")
@@ -174,8 +173,6 @@ func testProductionCatalog() -> void:
 	_check(service.getCurrentObjectiveText("pistoleros_regroup") == "Find Aiyana.", "the current objective text advances")
 	_check(service.getCurrentMapMarkers().is_empty(), "the tutorial has no map markers while all its targets are empty")
 
-	var followUp: QuestDefinition = _definitionById(catalog, "road_to_lazysprings")
-	_check(followUp == null, "the production catalog has no non-canonical follow-up")
 
 
 func testInvalidCatalogClearsState() -> void:

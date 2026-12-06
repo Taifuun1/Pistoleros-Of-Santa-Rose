@@ -1,7 +1,7 @@
 extends Node
 
 
-# Wyatt Garrett, the sheriff and the first authored boss (commit 21): a
+# Wyatt Garrett, the sheriff and the first authored boss: a
 # high-HP revolver Gunslinger with a unique Rodeo and a priority script. His
 # animations resolve through the registry; the encounter authors the non-rout
 # win condition (he breaks off the fight at half HP).

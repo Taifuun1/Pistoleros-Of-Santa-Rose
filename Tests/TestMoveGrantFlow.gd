@@ -1,8 +1,7 @@
 extends Node
 
-## Scene-run validation for the class/equipment Move grant path (Docs/System
-## Design/First Steps Implementation Plan.md, commit 11): the real Journal
-## Character tab activates a granted Move through Party, the real Shootout
+## Scene-run validation for the class/equipment Move grant path: the real
+## Journal Character tab activates a granted Move through Party, the real Shootout
 ## receives that resolved loadout, an equipment-granted Move is usable, and a
 ## swap that would remove an active grant is refused atomically.
 ## Run as TestMoveGrantFlow.tscn.

@@ -40,10 +40,9 @@ const SCENES := {
 @export var fadeDuration := 0.3
 ## How long a load may take before the loading screen is shown, in seconds.
 @export var loadingScreenDelay := 0.2
-## Overworld-boundary save checkpoints (Docs/System Design/First Steps
-## Implementation Plan.md, save-service commit). Scene-run tests instantiate this
-## manager instead of being the live session, so they turn it off and save
-## explicitly through the SaveGame service.
+## Overworld-boundary save checkpoints. Scene-run tests instantiate this manager
+## instead of being the live session, so they turn it off and save explicitly
+## through the SaveGame service.
 @export var autosaveEnabled := true
 
 var currentSceneKey := ""
@@ -136,13 +135,11 @@ func hasPendingShootout() -> bool:
 	return !_shootoutContext.is_empty()
 
 
-## Main Menu New Game entry point: resets every domain to its canonical initial
-## state, closes modals and clears transient contexts, then loads the Overworld.
-## Continue stays disabled until a full save service exists.
-## Main Menu New Game entry point. The first quest is a tutorial confined to the
-## premade Pistoleros Regroup Locations (commit 23), so a new game opens inside
-## Finch Pond instead of the Overworld; the tutorial's final exit hands the party
-## back to the Overworld.
+## Main Menu New Game entry point. Resets every domain to its canonical initial
+## state, closes modals and clears transient contexts. The first quest is a
+## tutorial confined to the premade Pistoleros Regroup Locations, so a new game
+## opens inside Finch Pond; the tutorial's final exit hands the party back to the
+## Overworld.
 const TUTORIAL_START_LOCATION := "Finch Pond"
 const TUTORIAL_START_POSITION := Vector2i(275, 475)
 

@@ -6,10 +6,9 @@ class_name MapTileStyles
 ## the map representation, not the source texture; walkability and terrain rules
 ## are never inferred from these colors (or vice versa).
 ##
-## The table is authored from deliberate art direction instead of sampled
-## texture colors: the old bottom-band sampling put each isometric tile's dirt
-## front face on the map, which made Grasslands read as canyon orange. Every
-## tile that exists in the tileset is classified by, in order:
+## The table uses deliberate art direction rather than sampled texture colors,
+## so map colors represent semantic terrain instead of a particular isometric
+## tile face. Every tile that exists in the tileset is classified by, in order:
 ##   1. an explicit per-key override,
 ##   2. the tileset's own terrain authoring (water / train tracks / powerlines / fences),
 ##   3. the audited per-source atlas-row table (rock, vegetation, water, structure bands),

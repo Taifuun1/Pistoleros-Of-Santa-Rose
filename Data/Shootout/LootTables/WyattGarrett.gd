@@ -1,7 +1,7 @@
 extends Node
 
 
-# Boss loot table (commit 21) for the sheriff's Showdown. Values are balance
+# Boss loot table for the sheriff's Showdown. Values are balance
 # placeholders like the other tables: better money and two rolls, plus the
 # mining resource the boss carries out of the hills.
 var data = {

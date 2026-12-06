@@ -7,8 +7,8 @@ var actorName
 
 
 func initCutsceneActor(actorType, actorNameInit, actorPosition, actorFlip, actorIdleAnimation):
-	# Commit 19: cutscene performers resolve through the shared registry
-	# service; the per-actor legacy scenes are deleted.
+	# Cutscene performers resolve through the shared animation registry/service.
+	# The service builds and wires the actor's animation nodes.
 	var animations = AnimationServiceScript.new().forActor(actorType, actorNameInit)
 	if animations == null:
 		push_warning("CutsceneActor: no animations for '{actorName}' ({actorType})".format({ "actorName": actorNameInit, "actorType": actorType }))

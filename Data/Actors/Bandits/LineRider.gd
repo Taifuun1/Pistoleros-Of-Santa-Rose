@@ -1,7 +1,7 @@
 extends Node
 
 
-# Kipley Wilds bandit (commit 17): the anti-Sand rider. Hits hard
+# Kipley Wilds bandit: the anti-Sand rider. Hits hard
 # from the mid columns and keeps its own shots piercing.
 var data = {
 	"actorName": "Line Rider",

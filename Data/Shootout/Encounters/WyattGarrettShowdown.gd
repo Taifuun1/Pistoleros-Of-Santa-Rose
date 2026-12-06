@@ -1,7 +1,7 @@
 extends Node
 
 
-# First authored boss Showdown (commit 21): the sheriff and his deputy against
+# First authored boss Showdown: the sheriff and his deputy against
 # three Pistoleros of Santa Rose. The fight is not a rout — Wyatt breaks off at
 # half HP and is still standing when the party takes the field, so the deputy
 # can be left alive on the winning side.

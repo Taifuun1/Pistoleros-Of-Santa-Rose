@@ -1,11 +1,10 @@
 extends Node
 
-## Scene-run validation for the New Game reset coordinator (Docs/System Design/
-## First Steps Implementation Plan.md, commit 5): after a dirty run (purchases,
-## reveals, quest progress, a started Trail, minigame/poker session state and an
-## open modal) startNewGame() returns every domain to its canonical initial
-## state and opens the tutorial's first Location (commit 23). Run as
-## TestNewGameReset.tscn.
+## Scene-run validation for the New Game reset coordinator: after a dirty run
+## (purchases, reveals, quest progress, a started Trail, minigame/poker session
+## state and an open modal), startNewGame() returns every domain to its canonical
+## initial state, opens the tutorial's cutscene and finishes in its first
+## Location. Run as TestNewGameReset.tscn.
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 

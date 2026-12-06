@@ -1,14 +1,14 @@
 extends RefCounted
 class_name ActorAnimationRegistry
 
-## Data-driven animation states per actor id (Docs/System Design/Actor
-## Animations.md, commit 17a). One registry entry replaces a hand-authored
-## `*Animations.tscn`: every state slices consecutive frames from a sprite
-## sheet (`wholeSheet` states use the sheet as a single full-size frame) and
-## plays at `step` seconds per frame through the shared `Animations.gd`
-## runtime. `defaultIdle`/`idleByWeapon` replace the hardcoded idle selection.
-## States missing from the registry fall back to the actor's legacy scene
-## through the service's merge, so conversion can happen incrementally.
+## Data-driven animation states per actor id
+## (Docs/System Design/Actor Animations.md). Each state slices consecutive
+## frames from a sprite sheet (`wholeSheet` states use the sheet as a single
+## full-size frame) and plays at `step` seconds per frame through the shared
+## `Animations.gd` runtime. `defaultIdle`/`idleByWeapon` select the idle without
+## per-actor hardcoded logic. States missing from the registry fall back to the
+## actor's legacy scene through the service's merge, so unregistered actors keep
+## working.
 
 const DEFAULT_FRAME_SIZE := Vector2i(40, 40)
 const DEFAULT_STEP := 0.15
@@ -20,10 +20,8 @@ var actors = {
 		"spriteOffset": Vector2(0, -15),
 		"states": {
 			"Idle": { "sheet": "res://Assets/Characters/Named People/Walker Langley/WalkerLangleyIdle.png", "frames": 8, "loop": false },
-			# Timings recovered from the deleted legacy scene's git history
-			# (commit 19^): the AnimationPlayer library keyed Idle/Idle
-			# Revolver/Idle Rifle at uniform 0.15s steps; the SpriteFrames-only
-			# states played at 5fps (0.2s per frame).
+			# Uniform timing: Idle/Idle Revolver/Idle Rifle use 0.15s steps;
+			# SpriteFrames-only states use 0.2s per frame.
 			"Idle Look": { "sheet": "res://Assets/Characters/Named People/Walker Langley/WalkerLangleyIdle.png", "frames": 8, "step": 0.2 },
 			"Idle Revolver": { "sheet": "res://Assets/Characters/Named People/Walker Langley/WalkerLangleyIdleRevolver.png", "frames": 8 },
 			"Idle Rifle": { "sheet": "res://Assets/Characters/Named People/Walker Langley/WalkerLangleyIdleRifle.png", "frames": 8 },
@@ -33,17 +31,13 @@ var actors = {
 			"Push Hat": { "sheet": "res://Assets/Characters/Named People/Walker Langley/WalkerLangleyPushHat.png", "frames": 16, "step": 0.2 },
 			"Tip": { "sheet": "res://Assets/Characters/Named People/Walker Langley/WalkerLangleyTip.png", "frames": 14, "step": 0.2 },
 			"Throw": { "sheet": "res://Assets/Characters/Named People/Walker Langley/WalkerLangleyThrow.png", "frames": 7, "step": 0.2 },
-			# Non-uniform legacy AnimationPlayer keys, authored as per-frame
-			# durations (recovered from the deleted scene's git history and
-			# shared by every actor whose draw sheets slice the same frame
-			# counts). Shoot Revolver: 0.5s draw anticipation on frame 0,
-			# 0.45s recoil hold on frame 7; the legacy 0.05s tail flash of
-			# frame 0 folds into the final frame (total 1.65s). Shoot Rifle:
-			# six quick 0.05s windup keys, the 0.35s hold on frame 6, then
-			# the legacy tenth SpriteFrames entry — a repeat of frame 0 held
-			# 0.25s as return-to-ready — plays explicitly via `sequence`
-			# (total 1.0s). Snap: holds after the snap (0.2s) and the
-			# reaction (0.3s).
+			# Authored per-frame timings, shared by actors whose draw sheets slice
+			# the same frame counts. Shoot Revolver: 0.5s draw anticipation on
+			# frame 0, 0.45s recoil hold on frame 7; the 0.05s tail flash folds
+			# into the final frame (total 1.65s). Shoot Rifle: six 0.05s windup
+			# keys, a 0.35s hold on frame 6, then frame 0 repeated for 0.25s as
+			# return-to-ready via `sequence` (total 1.0s). Snap: 0.2s after the
+			# snap and 0.3s reaction.
 			"Shoot Revolver": { "sheet": "res://Assets/Characters/Named People/Walker Langley/WalkerLangleyDrawRevolver.png", "frames": 11, "frameTimes": [0.5, 0.05, 0.15, 0.05, 0.05, 0.05, 0.05, 0.45, 0.05, 0.15, 0.1] },
 			"Shoot Rifle": { "sheet": "res://Assets/Characters/Named People/Walker Langley/WalkerLangleyDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
 			"Snap": { "sheet": "res://Assets/Characters/Named People/Walker Langley/WalkerLangleySnap.png", "frames": 13, "frameTimes": [0.1, 0.1, 0.1, 0.1, 0.2, 0.1, 0.1, 0.1, 0.3, 0.1, 0.1, 0.1, 0.1] },
@@ -51,7 +45,7 @@ var actors = {
 			"Draw Revolver Super Cool": { "sheet": "res://Assets/Characters/Named People/Walker Langley/WalkerLangleyDrawRevolverSuperCool.png", "frames": 30, "step": 0.2 },
 		},
 	},
-	# Main party (commit 17): the full authored template sets. "Shoot Revolver"/
+	# Main party: the full authored template sets. "Shoot Revolver"/
 	# "Shoot Rifle" feed the sequencer's weapon-to-state mapping; "Throw" and
 	# "Walk" stay available for later consumers.
 	"Aiyana": {
@@ -114,7 +108,7 @@ var actors = {
 			"Throw": { "sheet": "res://Assets/Characters/Named People/Morrison Branson/MorrisonBransonAnimationThrow.png", "frames": 7 },
 		},
 	},
-	# Kipley Wilds bandits (commit 17): rifle fighters carry the two
+	# Kipley Wilds bandits: rifle fighters carry the two
 	# authored rifle states; the revolver-carrying Pistolero carries the revolver
 	# pair. defaultIdle matches the carried weapon.
 	"BobtailGuard": {
@@ -162,7 +156,7 @@ var actors = {
 			"Shoot Revolver": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/PistoleroAnimationKipleyWildsDrawRevolver.png", "frames": 11, "frameTimes": [0.5, 0.05, 0.15, 0.05, 0.05, 0.05, 0.05, 0.45, 0.05, 0.15, 0.1] },
 		},
 	},
-	# Cassidy Hills bandits (commit 20): the same five bandit templates drawn
+	# Cassidy Hills bandits: the same five bandit templates drawn
 	# for the hill Zone, authored as data only. The rifle fighters carry the
 	# rifle pair, the revolver-carrying Pistolero the revolver pair; draw
 	# timings match every actor whose sheets slice the same frame counts.
@@ -211,7 +205,7 @@ var actors = {
 			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/WhiskeyBulldozerAnimationCassidyHillsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
 		},
 	},
-	# Boss and supporting cast (commit 21). Wyatt Garrett's authored set is
+	# Boss and supporting cast. Wyatt Garrett's authored set is
 	# converted from his sheets with the same recovered draw timings; the
 	# Deputy reuses the Kipley Wilds rifle guard sheets, so the first boss
 	# fight needed no new art.
@@ -240,7 +234,7 @@ var actors = {
 			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/BobtailGuardAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
 		},
 	},
-	# Location player (commit 19): the embedded Idle/Run set of
+	# Location player: the embedded Idle/Run set of
 	# PlayerLocationActor.tscn converted to data. It plays Walker Langley's
 	# authored idle and run sheets as the player's location art.
 	"PlayerLocation": {
@@ -251,7 +245,7 @@ var actors = {
 			"Run": { "sheet": "res://Assets/Characters/Named People/Walker Langley/WalkerLangleyRun.png", "frames": 8, "step": 0.15, "loop": true },
 		},
 	},
-	# Overworld wagon player (commit 19): the directional Move set of
+	# Overworld wagon player: the directional Move set of
 	# PlayerOverworldActor.tscn. The wagon's slow steps (0.5s/1.0s per frame)
 	# are authored data; the per-view shadow coverage stays in the actor
 	# script (shadow geometry itself unchanged).
@@ -277,7 +271,7 @@ var actors = {
 			"Idle": { "sheet": "res://Assets/Characters/NPCs/Vendors/GeneralStoreShopkeeper.png", "frames": 8 },
 		},
 	},
-	# Overworld wanderer (commit 19): the first "runtime": "overworld" entry.
+	# Overworld wanderer: the first "runtime": "overworld" entry.
 	# The service builds the OverworldAnimations runtime with per-state
 	# Sprite2D nodes, so CanvasTexture normal maps survive the migration.
 	"FluffyRabbit": {

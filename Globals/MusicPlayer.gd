@@ -9,7 +9,7 @@ extends Node
 ## silent state begins the new song at full volume instead of fading in), and
 ## each song fades out shortly before its end, blending into the next song of
 ## the playlist or back to the beginning of the loop. Playback runs on the
-## Master bus; the user's volume lives in Globals/UserSettings.gd (commit 15)
+## Master bus; the user's volume lives in Globals/UserSettings.gd
 ## and is applied to that bus, not here.
 
 signal track_changed(trackId)
@@ -159,7 +159,7 @@ func init_music(data: Dictionary, trackRegistry: Dictionary, zoneData: Dictionar
 
 # ── Registry ─────────────────────────────────────────────────────────────────
 
-## Every .ogg under Assets/Music becomes a track id: relative path without
+## Every.ogg under Assets/Music becomes a track id: relative path without
 ## extension ("Shootout/Dusty Showdown", "Thematic/Chill/Chill1").
 func _scanMusicFolder(folderPath: String, prefix: String) -> void:
 	for fileName in DirAccess.get_files_at(folderPath):

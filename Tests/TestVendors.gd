@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Headless validation for vendor transactions, Bank and save snapshots
-## (Docs/System Design/Location Vendors Implementation.md, patch 2).
+## (Docs/System Design/Location Vendors Implementation.md).
 ## Run with: godot --headless --script res://Tests/TestVendors.gd
 
 const VendorsScript = preload("res://Globals/Vendors.gd")

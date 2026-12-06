@@ -1,9 +1,9 @@
 extends Node
 
-## Commit 24 step 6: drives the playable prologue through the production
-## SceneManager, Location scenes, cutscene triggers, exits and the Littlehill
-## Shootout. Presentation waits are stepped explicitly; quest/party commands are
-## never called to fake story progress. Run as TestPrologueFlow.tscn.
+## Drives the playable prologue through the production SceneManager, Location
+## scenes, cutscene triggers, exits and the Littlehill Shootout. Presentation
+## waits are stepped explicitly; quest/party commands are never called to fake
+## story progress. Run as TestPrologueFlow.tscn.
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const VERIFY_SCENE := "res://Tests/PrologueResumeVerify.tscn"

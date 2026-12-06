@@ -1,7 +1,7 @@
 extends Node
 
 ## Scene-run validation of vendor interaction and navigation (Docs/System
-## Design/Location Vendors Implementation.md, patch 3): closest-target
+## Design/Location Vendors Implementation.md): closest-target
 ## activation, door → room → vendor modal → exit → same-door return for both
 ## pregenerated and generic Dictionary Locations, and safe failed entries.
 ## Run as TestVendorNavigation.tscn.

@@ -3,8 +3,7 @@ extends SceneTree
 ## Headless lint for authored Location entrances (Docs/System Design/Journal/
 ## Overworld Map.md): every Location anchor must be inside its chunk, land on a
 ## walkable cell, sit on (or one cell from) the town entrance prop, and match the
-## committed map manifest. Guards the drift that put Lazysprings' entrance two
-## tiles up-left of the drawn town.
+## committed map manifest. Lazysprings' entrance must align with the drawn town.
 ## Run with: godot --headless --script res://Tests/TestOverworldLocations.gd
 
 const HelperVariablesScript := preload("res://Globals/HelperVariables.gd")

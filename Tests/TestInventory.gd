@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Headless validation for the inventory rules and Party commands
-## (Docs/System Design/Journal/Inventory and Equipment.md, patch 2).
+## (Docs/System Design/Journal/Inventory and Equipment.md).
 ## Run with: godot --headless --script res://Tests/TestInventory.gd
 
 const InventoryRulesScript = preload("res://Globals/InventoryRules.gd")

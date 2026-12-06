@@ -4,16 +4,22 @@ The Journal's Quests tab tells the player which quests are active or completed, 
 
 The canonical story sequence and dialogue sources for the prologue and five main quests are documented in [Canonical quests](../../Quests.md). This document describes the runtime quest model and Journal UI, not the full story outline.
 
-**Status: stages 1–4 and the production quest-encounter integration are implemented; stage 5 automated validation is complete, while visual/controller reconfirmation remains.** Typed definitions/catalog live in `Data/Quests/`, and `Globals/Quests.gd` owns validated catalog loading, runtime state, journal projections, current-objective queries, the marker API and a versioned save snapshot, covered by `Tests/TestQuests.gd`. `UI/Journal/Tabs/QuestsTab.*` renders the read-only Active/Completed master/detail view against an injectable provider (`Tests/TestQuestsTab.gd`/`.tscn`). The shell wires `showOnMapRequested` to `Journal.showOnMap()`, and MapTab uses the real `Quests.getCurrentMapMarkers()` provider with quest/objective marker identity and exact `focusQuestTarget()` selection (`Tests/TestJournal.gd`, `Tests/TestOverworldMapTab.gd`). `Pistoleros Regroup` is authored in `Data/Quests/Definitions/PistolerosRegroup.tres` and advanced by four end-of-cutscene quest shots plus Littlehill Grove's real `QuestEncounterTrigger`, covered by `Tests/TestQuestTriggers.gd`/`.tscn`, `Tests/TestEncounterFlow.tscn` and `Tests/TestQuests.gd`. All five prologue Location scenes exist and are chained Finch Pond → Pine Meadows → Great Fall Ridge → Blackberry Retreat → Littlehill Grove; commit 23 starts a new game inside Finch Pond, keeps every tutorial objective targetless, recruits the four main-party members through `party` cutscene shots, has the final cutscene complete the quest, and exits Littlehill Grove onto the Overworld in chunk #8#18. Commit 24 removed the non-canonical `road_to_lazysprings` placeholder, so the completed prologue shows only the tutorial; Bank Robbery is the next canonical quest. Bank Robbery B1 (2026-12-05) landed the objective dependency model: objectives carry `prerequisite_objective_ids`, availability is derived from the completed ids, several objectives may be current at once (fork/join), any available objective may complete, the snapshot is format version 2 with version-1 migration, and `Data/Quests/Definitions/BankRobbery.tres` authors the quest as data (no triggers or content wired yet). The Quests tab still renders the first available objective per quest — rendering every available row is the Bank Robbery B2 step — while `getCurrentMapMarkers()` already publishes one marker per targeted available objective. `Globals/Locations.gd::currentQuest` still selects location content.
+## Current status
 
-## First-iteration decisions
+Typed quest definitions live in `Data/Quests/`, and `Globals/Quests.gd` owns validated catalog loading, runtime state, Journal projections, current-objective queries, Map markers and a versioned save snapshot. `UI/Journal/Tabs/QuestsTab.*` renders the read-only Active/Completed master/detail view against an injectable provider. The shell routes **Show on map** through `Journal.showOnMap()`, and `MapTab.focusQuestTarget()` selects the exact quest/objective marker.
 
-- Support multiple known active quests and completed quests. The domain may expose several available objectives per active quest; an objective is available while it is incomplete and all its authored prerequisites are complete. The current Journal projection/tab deliberately selects only the first available objective until Bank Robbery B2 adds multiple Next rows.
-- Treat every available objective of every active quest as current for Map purposes: each targeted available objective publishes its own marker. There is no separate tracked-quest setting in this iteration.
-- Build progress history from completed objectives in completion order. Do not add a second narrative-event feed yet.
+`pistoleros_regroup` is the playable tutorial: New Game starts in Finch Pond, five premade Locations form the chain, four party members are recruited through cutscene shots, the Littlehill Approach Shootout owns `find_morrison`, and the final cutscene completes the quest. All tutorial objectives are intentionally targetless. The production catalog also contains `bank_robbery` as an authored, data-only fork/join definition; it has no production trigger or content wiring yet. There is no separate post-prologue travel quest.
+
+Automated coverage lives in `Tests/TestQuests.gd`, `TestQuestsTab.gd`/`.tscn`, `TestQuestTriggers.gd`/`.tscn`, `TestPrologueFlow.gd`/`.tscn`, `TestEncounterFlow.gd`/`.tscn`, `TestJournal.gd`, `TestOverworldMapTab.gd` and `TestSaveGame.gd`/`TestSaveRestart.gd`. Final visual and controller sign-off remains manual.
+
+## Current design decisions
+
+- Support multiple known active and completed quests. The domain exposes every available objective: an objective is available while incomplete and all authored prerequisites are complete. The Journal currently shows only the first available objective; multiple Next rows remain planned UI work.
+- Treat every targeted available objective as current for Map purposes: each publishes its own marker. There is no separate tracked-quest setting.
+- Build progress history from completed objectives in completion order. Do not add a second narrative-event feed.
 - Keep the tab read-only. Gameplay advances quests through domain commands; the Journal never starts, completes, abandons, or resets them.
 - Use a two-pane Active/Completed master list and quest detail view, with scrolling and keyboard/controller focus at 640×360.
-- Keep runtime state in the `Quests` autoload across scene changes, with a versioned `exportState()`/`importState()`/`resetForNewGame()` snapshot. Quest progress persists through the disk save service (`Globals/SaveGame.gd`) and is restored exactly after an application restart; the tab itself still owns no save representation.
+- Keep runtime state in the `Quests` autoload across scene changes, with a versioned `exportState()`/`importState()`/`resetForNewGame()` snapshot. Quest progress persists through `Globals/SaveGame.gd` and restores after an application restart; the tab owns no save representation.
 
 ## Scope and requirements
 
@@ -27,7 +33,7 @@ The canonical story sequence and dialogue sources for the prologue and five main
 
 2. **Quest details and progress**
    - Show the selected quest's title, active/completed state, and short summary.
-   - For an active quest, prominently show **Next** with the first available objective's text. Other available objectives remain accessible through domain and Map APIs but are not additional Journal rows until B2.
+   - For an active quest, prominently show **Next** with the first available objective's text. Other available objectives remain accessible through domain and Map APIs but are not additional Journal rows yet.
    - Show **Progress** as completed objective entries in completion order, oldest first, so the player can reconstruct what happened.
    - For a completed quest, retain the full progress history, show a completed state instead of a next objective, and provide no current-target action.
    - Do not show upcoming objective text, hidden conditions, cutscene scripts, rewards, level/rarity, or implementation ids as quest progress.
@@ -50,16 +56,16 @@ The canonical story sequence and dialogue sources for the prologue and five main
    - Distinguish active, current, and completed states with icons plus text/shape, not color alone. Hover tooltips may supplement but cannot replace visible labels or focus behavior.
    - Show **No quests yet** when the valid journal is empty, and **Quest data unavailable** when state cannot be read. Neither state may contain sample quests or placeholder objectives presented as live data.
 
-### Out of scope for this iteration
+### Out of scope
 
 - Accepting, abandoning, restarting, or manually tracking quests.
 - Quest filters, categories, search, main/side-quest presentation, or a separate tracked-quest HUD.
-- Optimal objective ordering hints, counters, optional objectives, failure/retry states, or timed objectives. Parallel branches and a prerequisite join are supported since the Bank Robbery B1 dependency model; arbitrary branching trees and a second quest engine are not.
+- Optimal objective ordering hints, counters, optional objectives, failure/retry states, or timed objectives. Parallel branches and prerequisite joins are supported by the current dependency model; arbitrary branching trees and a second quest engine are not.
 - Narrative-only log entries unrelated to completed objectives. The model can be extended later without making the UI parse dialogue.
 - Reward display/claiming and links to Inventory or Character.
 - Location/dungeon maps, routes, moving-actor targets, fast travel, or quest-target tracking on foot.
 - Save/load format and migration of existing cutscene flags: the quest snapshot participates in the disk save service, but the tab owns no file format, slot management, or migration UI.
-- Bulk conversion of existing cutscene data into quests. Initial live content should be a small, explicitly wired vertical slice.
+- Bulk conversion of existing cutscene data into quests. Production quest content should be introduced as small, explicitly wired vertical slices.
 
 ## User experience and layout
 
@@ -187,13 +193,13 @@ func validate() -> Array[String]
 
 Validation returns all human-readable errors, not only the first. Require at least one objective per quest; non-empty trimmed text; unique `quest_id` values across the catalog; unique `objective_id` values within a quest; and `quest_id`/`objective_id` values accepted by `String.is_valid_identifier()`. Use snake_case by convention. `sort_order` need not be unique. Map-target existence is checked against `OverworldMapData` in the production-data test, keeping the Resources independent of map generation.
 
-Prerequisites are validated as a dependency DAG: every `prerequisite_objective_ids` entry must name an authored objective in the same quest, an objective cannot require itself, a list cannot repeat an id, at least one objective must have no prerequisites (the entry objective), and the graph must be acyclic. Authored objective order still drives projection, marker and "first available" order; it no longer implies availability, so the prologue authors its linear chain explicitly and Bank Robbery authors its fork/join explicitly.
+Prerequisites are validated as a dependency DAG: every `prerequisite_objective_ids` entry must name an authored objective in the same quest, an objective cannot require itself, a list cannot repeat an id, at least one objective must have no prerequisites (the entry objective), and the graph must be acyclic. Authored objective order drives projection, marker and "first available" order; availability comes only from prerequisites. The prologue authors a linear prerequisite chain, while Bank Robbery authors a fork/join.
 
-Initial quest Resources live in `Data/Quests/Definitions/`: the five-objective `PistolerosRegroup.tres` (explicit linear prerequisites since B1) and the data-only `BankRobbery.tres` fork/join definition. Test quests are built in memory and are not added to the production catalog.
+Production quest Resources live in `Data/Quests/Definitions/`: the five-objective linear `PistolerosRegroup.tres` and the data-only `BankRobbery.tres` fork/join definition. Test quests are built in memory and are not added to the production catalog.
 
 ### Runtime ownership and commands
 
-`Globals/Quests.gd` remains an autoloaded `Node` and gains:
+`Globals/Quests.gd` is the autoloaded `Node` that exposes:
 
 ```gdscript
 signal questStateChanged(questId: String)
@@ -212,11 +218,21 @@ func isQuestDataAvailable() -> bool
 func startQuest(questId: String) -> bool
 func completeObjective(questId: String, objectiveId: String) -> bool
 func completeCurrentObjective(questId: String, objectiveId: String) -> bool # Compatibility first-available wrapper.
+func getQuestJournalEntries() -> Array[Dictionary]
+func getCurrentMapMarkers() -> Array[Dictionary]
+func hasActiveQuest() -> bool
 func getAvailableObjectiveIds(questId: String) -> Array[String]
 func getAvailableObjectives(questId: String) -> Array[QuestObjectiveDefinition]
 func isObjectiveAvailable(questId: String, objectiveId: String) -> bool
 func getCurrentObjectiveId(questId: String) -> String # First available.
 func isCurrentObjective(questId: String, objectiveId: String) -> bool # Deprecated alias of isObjectiveAvailable().
+func isQuestKnown(questId: String) -> bool
+func isObjectiveCompleted(questId: String, objectiveId: String) -> bool
+func getCurrentObjectiveText(questId: String) -> String
+func getCurrentObjectiveTarget() -> String
+func exportState() -> Dictionary
+func importState(state) -> Dictionary
+func resetForNewGame() -> void
 ```
 
 `_ready()` loads `CATALOG_PATH` once. `loadCatalog()` is the initialization/test seam: validate the complete catalog before exposing it. On success, populate definitions, clear runtime state, and set `_dataAvailable = true`; on failure, clear both and set it to `false`. A missing, wrongly typed, or invalid catalog is unavailable; do not run with a partially loaded story. An empty valid catalog is available and produces the **No quests yet** UI. Tests instantiate `Quests.gd` without adding it to the tree, then call `loadCatalog()` with an in-memory catalog, avoiding production autoload state.
@@ -242,7 +258,7 @@ A state entry has exactly this shape:
 
 ### Gameplay trigger boundary
 
-For the initial cutscene-driven slice, extend the existing shot interpreter in `Cutscenes/Cutscene.gd` rather than scanning played-cutscene flags. Add shot object `"quest"`, dispatched to `_playQuestShot(data: Dictionary)`, with these payloads:
+The shot interpreter in `Cutscenes/Cutscene.gd` owns cutscene-driven progression; gameplay does not infer completion by scanning played-cutscene flags. It supports the `"quest"` shot object, dispatched to `_playQuestShot(data: Dictionary)`, with these payloads:
 
 ```gdscript
 { "object": "quest", "data": {
@@ -257,13 +273,13 @@ For the initial cutscene-driven slice, extend the existing shot interpreter in `
 }}
 ```
 
-The handler validates the action/required ids and calls only `Quests.startQuest()` or `Quests.completeObjective()`. A rejected command logs a content warning with its ids; it does not retry, mutate other state, or block the cutscene. Like the existing camera/music shots, the quest shot leaves `wait` and `playerAction` unchanged and returns without calling `advanceScene()` itself; the existing `_process` loop advances exactly once on the next tick after either success or rejection. It does not load scenes or change `Locations.currentQuest`. Other gameplay systems may call the same commands directly later; the Journal never emits these shots itself.
+The handler validates the action/required ids and calls only `Quests.startQuest()` or `Quests.completeObjective()`. A rejected command logs a content warning with its ids; it does not retry, mutate other state, or block the cutscene. Like the existing camera/music shots, the quest shot leaves `wait` and `playerAction` unchanged and returns without calling `advanceScene()` itself; the existing `_process` loop advances exactly once on the next tick after either success or rejection. It does not load scenes or change `Locations.currentQuest`. Other gameplay systems call the same commands directly when they own progression; the Journal never emits these shots itself.
 
 Shootout-owned objectives use `Location/Entities/Quest/QuestEncounterTrigger.*` rather than a cutscene shot. The authored trigger carries stable quest/objective ids plus encounter path and canonical Zone, and remains activatable only while `Quests.isObjectiveAvailable()` reports that objective available. It carries an empty `interactionPrompt`, so it shows no world-space quest label (the Journal owns objective text) while its floating arrow stays. Activation asks `SceneManager.launchShootout()` to validate one `source: "quest"` request whose `progression` carries `questId` and `objectiveId`. SceneManager owns the result lifecycle: after Party/belt results have committed exactly once and the player acknowledges victory, its stored request calls `Quests.completeObjective()` once. Fleeing, defeat, Vamoose and invalid requests do not complete the objective. The trigger never edits quest state and the Journal never launches it.
 
 Littlehill Grove currently uses that boundary for `pistoleros_regroup:find_morrison`. Its final cutscene retains only the subsequent `regroup_pistoleros_of_santa_rose` shot, giving each objective one authoritative completion owner.
 
-Cutscene triggers are story-gated (`Globals/Cutscene.gd::canPlayCutscene()`): the first `complete_objective` shot per quest must target an available objective. `BaseLocation.playCutscene()` refuses otherwise and does not mark the cutscene played, so a beat cannot be consumed before its owning gameplay (for Littlehill Grove, the Littlehill Approach Shootout) has advanced the quest. Tutorial Location exits additionally carry `requiresCutscene` (`Nodes/Exit/Exit.gd`): a locked exit stays inert until that Location's cutscene has played, and Littlehill Grove's Overworld exit waits for the final cutscene. This prevents both skipping a beat and the earlier failure where a premature final cutscene ran its rejected completion and still started the placeholder follow-up, leaving the tutorial active beside it.
+Cutscene triggers are story-gated (`Globals/Cutscene.gd::canPlayCutscene()`): the first `complete_objective` shot per quest must target an available objective. `BaseLocation.playCutscene()` refuses otherwise and does not mark the cutscene played, so a beat cannot be consumed before its owning gameplay (for Littlehill Grove, the Littlehill Approach Shootout) has advanced the quest. Tutorial Location exits additionally carry `requiresCutscene` (`Nodes/Exit/Exit.gd`): a locked exit stays inert until that Location's cutscene has played, and Littlehill Grove's Overworld exit waits for the final cutscene. This prevents a beat from being consumed by walking past its trigger or by a cutscene whose required completion is not yet available.
 
 ### Read APIs and projections
 
@@ -290,7 +306,7 @@ func getCurrentMapMarkers() -> Array[Dictionary]
 }
 ```
 
-History text comes from each completed objective's `history_text`; current text comes from the first available objective's `objective_text`. This single-value projection is intentional until B2 replaces it with `current_objectives`; it does not limit the domain availability queries or Map markers. Upcoming objectives whose prerequisites are incomplete are absent. Sort quests by `(sort_order, quest_id)` before returning, and sort each history by `completed_objective_ids`, not definition order alone. Build new Dictionaries/Arrays for every result so mutating a returned projection cannot alter service state.
+History text comes from each completed objective's `history_text`; current text comes from the first available objective's `objective_text`. This single-value projection remains until multi-row Journal presentation replaces it with a `current_objectives` array; it does not limit the domain availability queries or Map markers. Upcoming objectives whose prerequisites are incomplete are absent. Sort quests by `(sort_order, quest_id)` before returning, and sort each history by `completed_objective_ids`, not definition order alone. Build new Dictionaries/Arrays for every result so mutating a returned projection cannot alter service state.
 
 `getCurrentMapMarkers()` implements the existing [Overworld Map](Overworld%20Map.md) contract:
 
@@ -370,7 +386,7 @@ The navigation action is ephemeral: it does not track a quest, persist selection
 - A missing provider or unreadable journal shows **Quest data unavailable**. A valid empty array shows **No quests yet**.
 - Invalid individual quest data logs its stable id and must not expose stale, partial, or invented details. Valid other quests may remain available; an invalid selected entry uses the unavailable detail state.
 - An active quest with no resolvable current objective shows a data warning rather than a misleading next step. A current objective without any map target is still valid and simply has no Show on map button.
-- `canCloseTab()` remains true: this iteration has no modal editing or confirmation flow.
+- `canCloseTab()` remains true: the tab has no modal editing or confirmation flow.
 
 ## Visual and asset direction
 
@@ -379,133 +395,9 @@ Reuse `Assets/UI/UI.tres`, the Journal panel language, and `Assets/Journal/Quest
 - `Assets/Journal/CurrentQuestIcon.png` — the Next objective badge and Map's `QUEST_CURRENT_ICON`.
 - `Assets/Journal/CompletedQuestIcon.png` — completed quest rows and completed history entries.
 
-Use the existing `ActiveQuestIcon.png` for active quest-list rows. `InactiveQuestIcon.png` has no first-iteration role because inactive/undiscovered quests are not shown. Do not ship Active/Inactive as substitutes for the decided Current/Completed states. Icons supplement visible state text and must remain legible at the reference viewport.
+Use the existing `ActiveQuestIcon.png` for active quest-list rows. `InactiveQuestIcon.png` has no current role because inactive/undiscovered quests are not shown. Do not ship Active/Inactive as substitutes for the decided Current/Completed states. Icons supplement visible state text and must remain legible at the reference viewport.
 
 Use normal Button/Control focus indicators on quest rows and Show on map. Focused rows scroll into view. Tooltips can show a full long title, but controller users must be able to read the title in the detail panel without hover. No new global input actions are required beyond the shell's existing navigation and accept/cancel conventions.
-
-## Implementation plan
-
-Implement as five reviewable patches. Stages 1–3 deliver the complete system against an empty production catalog and fake test data; stage 4 adds real progression only after its content trigger points are approved. No stage presents fixture quests as live state.
-
-### Stage 1 — Quest definitions and authoritative state ✅
-
-**Status: implemented.** `Tests/TestQuests.gd` passes directly and through `Tests/RunAll.gd`, including the production catalog availability check.
-
-**Create**
-
-- `Data/Quests/QuestObjectiveDefinition.gd`
-- `Data/Quests/QuestDefinition.gd`
-- `Data/Quests/QuestCatalog.gd`
-- `Data/Quests/QuestCatalog.tres` — initially valid and empty.
-- `Tests/TestQuests.gd`
-
-**Modify**
-
-- `Globals/Quests.gd`
-
-**Work**
-
-1. Implement typed Resource validation and objective lookup. Keep test fixtures in the test script.
-2. Implement catalog loading/availability, state ownership, `startQuest()`, `completeObjective()`, deterministic journal projections, current markers, and `questStateChanged`. Retain `completeCurrentObjective()` only as the first-available compatibility wrapper.
-3. Preserve `currentMainQuestLevel`; do not change `Locations.currentQuest`, cutscene playback, scene selection, or save behavior.
-
-**Tests / done criteria**
-
-- Run `godot --headless --path . --script res://Tests/TestQuests.gd`.
-- Cover all validation failures, empty/invalid catalog availability, start rejection, every linear transition, final completion, duplicate/out-of-order calls with unchanged state/no signal, deterministic ordering, history text, targetless objectives, multiple active quests, and deep-copy isolation.
-- The production catalog loads as available and empty; no live quest starts implicitly.
-
-### Stage 2 — Required icons and read-only Quests tab ✅
-
-**Status: implemented.** `Tests/TestQuestsTab.tscn` passes, the production catalog renders **No quests yet**, and the updated `TestJournal` real-tab checks pass.
-
-**Create**
-
-- `Assets/Journal/CurrentQuestIcon.png`
-- `Assets/Journal/CompletedQuestIcon.png`
-- `Tests/TestQuestsTab.gd` and `Tests/TestQuestsTab.tscn`
-
-**Replace / modify**
-
-- `UI/Journal/Tabs/QuestsTab.tscn`
-- `UI/Journal/Tabs/QuestsTab.gd`
-
-**Work**
-
-1. Build the static ContentView/StateView layout in the scene with shared theme, wrapping labels, and scrolling detail/list regions that fit the existing 560×280 Journal panel at the 640×360 viewport.
-2. Implement provider resolution, active-only signal connection, defensive entry validation, dynamic row/history creation, selection/defaulting, Next/completed states, and the navigation signal.
-3. Implement focus handoff, row/detail focus neighbours, focus/scroll restoration, and clean deactivation/destruction. Use the three decided icon roles; do not use sample data outside tests.
-
-**Tests / done criteria**
-
-- Run `godot --headless --path . res://Tests/TestQuestsTab.tscn`.
-- Use a fake `Node` provider to cover Active/Completed grouping, selection, long content, no history, targetless Next, completed quests, valid empty versus unavailable, malformed entries, live updates, and repeated activation without duplicate connections.
-- Verify mouse and keyboard/controller operation, focus return/cancel behavior through a real Journal smoke case, and readable layout at 640×360. With the empty production catalog, the real tab shows **No quests yet**.
-
-### Stage 3 — Journal navigation and live Map markers ✅
-
-**Status: implemented.** `TestOverworldMapTab` (120 checks) and `TestJournal` (109 checks) pass, including the real-shell Quests → Journal → Map flow.
-
-**Modify**
-
-- `UI/Journal/Journal.gd`
-- `UI/Journal/Tabs/MapTab.gd`
-- `Tests/TestJournal.gd`
-- `Tests/TestOverworldMapTab.gd`
-
-**Work**
-
-1. Connect `showOnMapRequested` during tab instantiation and implement Dictionary-based `Journal.showOnMap()`. Preserve lazy tab creation and existing close/focus behavior.
-2. Add quest/objective marker keys and metadata, `focusQuestTarget()`, strict provider-entry validation, the real autoload provider, and active-only `questStateChanged` listening. Keep Location `focusTarget()` and all terrain/player behavior intact.
-3. Point `QUEST_CURRENT_ICON` at the new Current icon. Update every existing fake marker fixture to include unique `quest_id`/`objective_id` values and change target-based assertions to identity-based assertions.
-4. Extend POI/marker overlap handling so focusing a quest badge does not select its same-anchor Location. Keep marker image coordinates anchored to the manifest target.
-
-**Tests / done criteria**
-
-- Run `godot --headless --path . res://Tests/TestOverworldMapTab.tscn` and `godot --headless --path . res://Tests/TestJournal.tscn`.
-- Cover two quests at one target, two objectives at one anchor across refresh, same-anchor Location/quest selection, malformed/duplicate entries, unknown targets, focus failure without map movement, provider replacement, active signal refresh, and listener cleanup.
-- Add one real-shell Quests → Journal → Map test with injected providers: pressing the button selects Map and focuses the exact marker without changing quest state. Existing Journal and Map regression checks must still pass.
-
-### Stage 4 — Cutscene command shot and approved real quest slice ✅
-
-**Status: implemented, with Shootout-owned progression added by the first-slice integration pass.** Confirmed mapping: Finch Pond starts the quest; Pine Meadows → `find_gwyneth`; Great Fall Ridge → `find_aiyana`; Blackberry Retreat → `find_manuel`; Littlehill Grove's encounter trigger → `find_morrison`, then its cutscene → `regroup_pistoleros_of_santa_rose`. The other four progression boundaries remain end shots, while `find_morrison` is completed only by the acknowledged Shootout result. The catalog, prologue Location chain and `Tests/TestQuestTriggers.tscn` cover the resulting lifecycle.
-
-**Create / modify**
-
-- `Data/Quests/Definitions/PistolerosRegroup.tres` and `Data/Quests/QuestCatalog.tres`
-- `Cutscenes/Cutscene.gd` for the generic quest-shot dispatcher/handler
-- Only the approved `Data/Cutscenes/Pistoleros Regroup/*.gd` files containing trigger shots
-- `Tests/TestQuestTriggers.gd` and a scene runner for the interpreter/autoload path
-- `Tests/TestQuests.gd` for production catalog/map-target validation
-
-**Work**
-
-1. Implement and test the non-blocking quest shot independently of the new content. Invalid actions/ids warn and advance exactly once; valid shots call only the domain commands.
-2. Author the approved quest Resource, register it in the catalog, and insert explicit start/complete shots at the reviewed story boundaries.
-3. Validate every production `map_target_id` against the committed `OverworldMapData.tres`; use no coordinates in quest Resources.
-
-**Tests / done criteria**
-
-- Run the quest, trigger, Journal, and Map suites. Exercise start, each advancement, repeated shot delivery, final completion, and a cutscene continuing after an invalid shot.
-- In a live playthrough, the Journal shows real history/Next at each approved boundary, all current objectives appear on Map, and completion removes the current target without removing history.
-
-### Stage 5 — Integration review and full validation
-
-**Status: automated validation complete; manual visual/controller review pending.** Full `RunAll` finished 32/33: every Quest, Journal, Map, trigger, and scene-chain suite passed; the only failure is the pre-existing, unrelated `TestActorShadow` VERTICAL padding/offset check, which reproduces standalone and touches no files changed by this feature. The stage-5 progression test replays all five production cutscene shots and asserts the completed quest, ordered five-entry history, six change signals, empty current markers, and no duplicate history on a repeated final shot.
-
-1. ✅ Run all focused suites, then `godot --headless --path . --script res://Tests/RunAll.gd` (32/33; unrelated `TestActorShadow` baseline failure).
-2. ⏳ Perform the manual 640×360 mouse/keyboard/controller review, including long text, empty/unavailable states, current/completed icons, repeated Journal opens, scene changes, Show on map, and final quest completion.
-3. ✅ Automated checks confirm no save persistence is claimed, no gameplay input leaks while the Journal is open, and hidden tabs retain no active listeners/periodic work.
-4. ✅ Status lines updated; content/save follow-ups recorded below.
-
-### Manual prologue playthrough
-
-Two practical ways to exercise the slice:
-
-1. **Cutscene-only route (fastest, no SceneManager):** open `Cutscenes/Cutscene.tscn` and run the current scene. The Cutscene autoload defaults to arc `Pistoleros Regroup`, name `Finch Pond`, so the intro cutscene plays and then falls back to the Finch Pond Location. Walk north through the exits to trigger Pine Meadows, Great Fall Ridge, Blackberry Retreat, and Littlehill Grove in order. Journal/SceneManager transitions are not active on this route.
-2. **Full-shell route:** open `Nodes/Scene Manager/SceneManager.tscn`, temporarily set the root's `initial_scene` to `cutscene`, and run the current scene. This keeps the Journal, fade transitions, and SceneManager policy active. Set it back to `main_menu` afterwards.
-
-Quest state starts only when the Finch Pond cutscene's final shot runs. Starting at a later Location (or skipping that cutscene) leaves `find_gwyneth` current, so later `complete_objective` shots warn and reject. `Cutscene.playedCutscenes` is in-memory only and resets each run, so all five cutscenes replay.
 
 ## Testing and acceptance
 
@@ -534,17 +426,16 @@ Quest state starts only when the Finch Pond cutscene's final shot runs. Starting
 
 ### Manual review
 
-Inspect a real active quest before and after several objective transitions, then a completed quest. Review text wrapping, history length, icons, focus visibility, and Show on map at actual 640×360 scale. Confirm that application restart behavior is not presented as saved persistence until save integration exists.
+Inspect a real active quest before and after several objective transitions, then a completed quest. Review text wrapping, history length, icons, focus visibility, and Show on map at actual 640×360 scale. Save and restore at safe Location boundaries to confirm progress and markers remain consistent after Continue.
 
-## Remaining decisions and follow-ups
+## Remaining work and follow-ups
 
-- **Manual visual/controller sign-off:** stage 5 automated validation is complete, but the real 640×360 mouse/keyboard/controller pass (long text, icons, repeated Journal opens, scene changes, Show on map, final completion) still needs a human review.
-- **Historical baseline results:** older stage-5 snapshots mention a `TestActorShadow` failure that has since been resolved. Use [Testing](../Testing.md) for the latest recorded validation rather than treating those snapshots as current failures.
-- **Resolved — tutorial has no map markers and no onward walk:** the owner decided the first quest is a tutorial that plays out only inside the five premade Pistoleros Regroup Locations. All five objectives therefore keep an empty `map_target_id` on purpose (Pine Meadows/Finch Pond are not manifest ids; no quest marker appears for the tutorial), and markers remain reserved for later non-tutorial quests. Implemented in commit 23: New Game opens inside Finch Pond, the chain recruits the four main-party members through `party` cutscene shots, and the final Littlehill Grove cutscene completes the quest. Commit 24 removed the non-canonical placeholder, so no follow-up quest starts; Littlehill Grove then exits to the Overworld in chunk #8#18.
-- **Resolved — current versus tracked:** all active current objectives appear on Map. If clutter later becomes a problem, design tracking separately rather than overloading list selection.
-- **Resolved — icons:** create distinct Current and Completed icons; use Active for active list rows as specified above.
-- **Future history granularity:** completed objectives are the only first-iteration entries. Narrative-only events require a later design and must not be inferred from played cutscenes.
-- **Parallel objectives:** the Bank Robbery dependency fork/join, any-available completion, parallel Map markers and version-2 save migration are implemented. Multiple Next rows, the quest fund and Trail Return remain B2 work in [Bank Robbery Implementation Plan](../Bank%20Robbery%20Implementation%20Plan.md); the current Journal projection remains the first-available `current_objective`.
-- **Future persistence growth:** quest progress already has versioned save/reset/migration. New fund, expedition or Trail Return state must extend the appropriate versioned domain snapshots with validation and migration rather than bypassing `SaveGame`.
+- **Manual visual/controller sign-off:** the real 640×360 mouse/keyboard/controller pass still needs a human review covering long text, icons, repeated Journal opens, scene changes, Show on map and final completion.
+- **Journal parallel rows:** domain and Map APIs expose every available objective, but the Journal shows only the first. A future change may project multiple Next rows without changing quest ownership.
+- **Tutorial markers:** all five tutorial objectives intentionally keep an empty `map_target_id` because the quest is confined to premade Locations. Markers remain available to later quests with manifest targets.
+- **Tracking:** all targeted available objectives appear on Map. If marker clutter becomes a problem, design quest tracking separately rather than overloading list selection.
+- **History granularity:** completed objectives are the only history entries. Narrative-only events require a later design and must not be inferred from played cutscenes.
+- **Bank Robbery continuation:** the data-only fork/join definition is authored. Multiple Next rows, the quest fund, Trail Return, production triggers and gameplay content remain future work in [Bank Robbery Implementation Plan](../Bank%20Robbery%20Implementation%20Plan.md).
+- **Persistence growth:** quest progress has versioned save/reset/migration. New fund, expedition or Trail Return state must extend the appropriate versioned domain snapshots with validation and migration rather than bypassing `SaveGame`.
 
 

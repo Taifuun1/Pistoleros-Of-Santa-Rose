@@ -1,7 +1,7 @@
 extends Node
 
 
-# Wyatt Garrett's unique Rodeo (commit 21): once per fight, when bloodied he
+# Wyatt Garrett's unique Rodeo: once per fight, when bloodied he
 # plants his feet and holds +2 Sand for the rest of the Shootout. The stat is
 # read through the shared Rodeo modifier pipeline, so it stacks with effects.
 var data = {

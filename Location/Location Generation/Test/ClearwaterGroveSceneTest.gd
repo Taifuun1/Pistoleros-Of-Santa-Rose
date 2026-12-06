@@ -22,8 +22,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
 	# Use monotonic wall time rather than accumulated frame deltas. Godot clamps
-	# delta after a long blocked frame, which previously let the exact startup
-	# freeze this test covers appear to complete in a fraction of a second.
+	# delta after a long blocked frame, so frame-summed timing can hide the
+	# startup freeze this test covers.
 	var elapsed := (now - _startedAtUsec) / 1_000_000.0
 	if _initialChunkAtUsec == 0 and elapsed >= INITIAL_CHUNK_TIMEOUT_SECONDS:
 		_fail("timed out; generated=%d, empty=%d, idle=%s, models=%s" % [

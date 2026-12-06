@@ -1,10 +1,9 @@
 extends Node
 
-## Scene-run validation for the encounter request/launch/return router
-## (Docs/System Design/First Steps Implementation Plan.md, commit 2): typed
+## Scene-run validation for the encounter request/launch/return router: typed
 ## requests, deterministic pool selection, canonical Zone event dispatch, real
-## Overworld → canyon Shootout → same-position return, and one-shot cleanup.
-## Phase A adds failed-origin cleanup/retry and a Location-ambush return.
+## Overworld → Shootout → same-position return, one-shot cleanup, failed-origin
+## retry and a Location-ambush return.
 ## Run as TestEncounterFlow.tscn.
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
@@ -296,9 +295,9 @@ func _testEventOutcomeDispatch() -> void:
 	hillEvents.free()
 
 
-## Commit 18 exit gate: a seeded encounter from the new Zone runs the real
-## launch/return route, and its fight loot rolls through the production
-## generator with the Zone propagated into equipment selection.
+## A seeded Kipley Wilds encounter runs the real launch/return route, and its
+## fight loot rolls through the production generator with the Zone propagated
+## into equipment selection.
 func _testKipleyWildsRoute() -> void:
 	print("\n--- Whispering Pines Reach launch, loot and return ---")
 	var catalog = ZoneCatalogScript.new()
@@ -389,8 +388,8 @@ func _testKipleyWildsRoute() -> void:
 	_check(!sceneManager.hasPendingShootout(), "the pines return context is consumed once")
 
 
-## Commit 20 exit gate: the same proven route for the third authored Zone on
-## the canonical boundaries.
+## Cassidy Hills runs the same proven launch/return route on its canonical
+## Zone boundaries.
 func _testCassidyHillsRoute() -> void:
 	print("\n--- Cassidy Hills launch, loot and return ---")
 	var catalog = ZoneCatalogScript.new()
@@ -479,8 +478,8 @@ func _testCassidyHillsRoute() -> void:
 	_check(!sceneManager.hasPendingShootout(), "the hills return context is consumed once")
 
 
-## Commit 21 exit gate: the first boss fight runs through the same real
-## launch/return route, keeps its non-rout condition and rolls its own loot.
+## The boss fight runs through the real launch/return route, keeps its non-rout
+## condition and rolls its own loot.
 func _testBossRoute() -> void:
 	print("\n--- Boss showdown launch, loot and return ---")
 	var catalog = ZoneCatalogScript.new()

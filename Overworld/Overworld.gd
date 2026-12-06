@@ -61,8 +61,8 @@ func init() -> void:
 	var newCurrentlyLoadedChunks = getAdjacentChunks()
 	setAdjacentChunks(newCurrentlyLoadedChunks)
 	currentlyLoadedChunks = newCurrentlyLoadedChunks
-	# Canonical shared-coordinate placement (the map's chunkTileToWorld); the
-	# old inline offset formula sat one tile off this pipeline.
+	# Use canonical shared-coordinate placement so map projection, actor spawn
+	# and coordinate conversion agree.
 	$Actors/PlayerOverworldActor.position = _getCoordinates().chunkTileToWorld(Overworld.spawnChunk, Overworld.spawnTile)
 	# Live player state for the Journal map; the placement also initializes
 	# the autoload's last-known position (see Globals/Overworld.gd).
@@ -130,8 +130,8 @@ func setChunk(chunkLocation: Vector2i = currentChunk) -> bool:
 			createSpawnPoint(
 				actorName,
 				spawnPoints[actorName].type,
-				# Canonical shared-coordinate placement (the old inline offset
-				# formula sat one tile off this pipeline).
+				# Use canonical shared-coordinate placement so map projection, actor spawn
+				# and coordinate conversion agree.
 				_getCoordinates().chunkTileToWorld(chunkLocation, spawnPoints[actorName].tiles[0]),
 				spawnPoints[actorName].chance,
 				spawnPoints[actorName].maximum
@@ -160,14 +160,12 @@ func getAdjacentChunks() -> Array:
 		adjacentChunks.append(adjacentChunkLocation)
 	return adjacentChunks
 
-# The chunk's first cell on the shared template grid (the old setTiles()
-# formula's base offset for the chunk's local keys).
+# The chunk's first cell on the shared template grid.
 func getChunkBaseCell(chunkLocation: Vector2i) -> Vector2i:
 	return _getCoordinates().chunkToBaseCell(chunkLocation)
 
-# The chunk's tiles as shared template-grid cells (exactly the cells the
-# old setTiles() copy used to write), decoded once from the scene's baked
-# tile_data and cached. Chunks without a scene decode to an empty array.
+# The chunk's tiles as shared template-grid cells, decoded once from the
+# scene's baked tile_data and cached. Chunks without a scene decode empty.
 func getChunkCellData(chunkLocation: Vector2i) -> PackedInt32Array:
 	if streamCache.chunkCellDataCache.has(chunkLocation):
 		return streamCache.chunkCellDataCache[chunkLocation]
@@ -267,7 +265,7 @@ func unloadChunk(chunk: Vector2i) -> void:
 func enterLocation(body: Node2D, locationName: String, pregenerated: bool, isTown: bool, secretId := ""):
 	if body.name != "PlayerOverworldActor":
 		return
-	# Trail eligibility first (commit 16): Off-Trail secrets cannot be entered
+	# Trail eligibility first: Off-Trail secrets cannot be entered
 	# or claimed. The player stays on the Overworld; leaving and re-entering
 	# the Location area retries after a Trail starts.
 	if !Locations.canAccessLocation(isTown):
@@ -286,7 +284,7 @@ func enterLocation(body: Node2D, locationName: String, pregenerated: bool, isTow
 		HelperFunctions.changeScene("wfc_location", { "location": locationName })
 
 
-## A revealed secret cache is claimed in place (commit 16): the Discovery
+## A revealed secret cache is claimed in place: the Discovery
 ## service validates the one-shot claim and grants its authored reward through
 ## the Party inventory; the player stays on the Overworld. An unrevealed cache
 ## is hidden — walking onto it does nothing until its map reveals it.

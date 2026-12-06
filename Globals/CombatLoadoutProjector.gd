@@ -1,8 +1,7 @@
 extends RefCounted
 class_name CombatLoadoutProjector
 
-## Single Move grant source -> active loadout projection (Docs/System Design/
-## First Steps Implementation Plan.md, commit 11). Grants come from directly
+## Single Move grant source -> active loadout projection. Grants come from directly
 ## authored character moves, the class definition and equipped items; the active
 ## list is the member's selection filtered to available canonical ids and capped
 ## at four. Party owns the persistent selection; the Shootout only receives the

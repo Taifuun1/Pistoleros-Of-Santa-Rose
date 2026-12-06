@@ -2,9 +2,9 @@ extends Node
 
 const SceneReferences = preload("res://Globals/SceneReferences.gd")
 
-## Overworld event cadence, canonical Zone pools and choice dispatch (Docs/System
-## Design/First Steps Implementation Plan.md, commit 2). Events resolve through
-## the shared Zone catalog; no private biome rectangles exist.
+## Overworld event cadence, canonical Zone pools and choice dispatch. Events
+## resolve through the shared Zone catalog; event content never owns Zone
+## geometry.
 
 signal event_triggered(event_name: String, event_data: Dictionary)
 signal event_resolved(event_name: String, choice: Dictionary, resolution: Dictionary)

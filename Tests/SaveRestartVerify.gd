@@ -32,7 +32,7 @@ func _ready() -> void:
 	_check(Quests.getCurrentObjectiveId(QUEST_ID) == _expectString("objective", ""), "the current quest objective is restored")
 	_check(Discovery.isRevealed(_expectString("reveal", "")), "the map reveal is restored")
 	_check(bool(Cutscene.playedCutscenes.get("Finch Pond", false)), "the played cutscene flag is restored")
-	# Commit 16: the one-shot secret claim and its granted reward survive.
+	# The one-shot secret claim and its granted reward survive the restart.
 	var claimedTarget := _expectString("claimed", "")
 	_check(claimedTarget != "" and Discovery.isClaimed(claimedTarget), "the claimed target id is restored")
 	_check(Discovery.isRevealed(claimedTarget), "the claimed target stays revealed")

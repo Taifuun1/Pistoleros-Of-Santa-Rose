@@ -13,11 +13,11 @@ const PICK_FROM_TOP = 2
 const SHOWDOWN_PICK_FROM_TOP = 1
 # Score bonus for an act that kills its target.
 const KILL_BONUS = 50.0
-# Score for a positioning shove that actually moves its target (commit 22).
+# Score for a positioning shove that actually moves its target.
 # It outweighs a fresh affliction (4.0) because it can strip a column of its
 # firing position; a no-op shove scores nothing.
 const DISRUPTION_SCORE = 6.0
-# Validated profile values (commit 13, Docs/System Design/Shootout/Enemy AI.md).
+# Validated profile values (Docs/System Design/Shootout/Enemy AI.md).
 const ARCHETYPES = ["damage", "support", "tank"]
 const ACTION_FAMILIES = ["offense", "support", "defense", "reposition"]
 
@@ -172,7 +172,7 @@ func scoreAct(act: Dictionary, actingActor) -> float:
 	var score = 0.0
 	match act.type:
 		"Moves":
-			# Offensive/support weighting is per action family (commit 13): a
+			# Offensive/support weighting is per action family: a
 			# defensive Move (Duck) no longer shares the offense multiplier.
 			var family = "defense" if moveIsDefensive(act, actingActor) else "offense"
 			return scoreMove(act, actingActor) * actionWeight(actingActor, family)
@@ -214,7 +214,7 @@ func itemIsSupport(act: Dictionary, actingActor) -> bool:
 			return true
 	return false
 
-## Candidate width for the random pick (commit 13): an authored `ai.pickFromTop`
+## Candidate width for the random pick: an authored `ai.pickFromTop`
 ## narrows or widens the encounter default; a Showdown selects only the
 ## highest-scored act; a Dust-up keeps today's width for unprofiled actors.
 func effectivePickFromTop(actingActor) -> int:
@@ -226,7 +226,7 @@ func effectivePickFromTop(actingActor) -> int:
 	var kind = str(turnManager.get("encounterKind")) if turnManager != null else ""
 	return SHOWDOWN_PICK_FROM_TOP if kind == "showdown" else PICK_FROM_TOP
 
-## The one combat RNG seam (commit 13): AI picks consume the shootout's seeded
+## The one combat RNG seam: AI picks consume the shootout's seeded
 ## generator when present; the global RNG keeps unseeded runs working.
 func _pickIndex(top: int) -> int:
 	var rng = shootout.get("combatRng") if shootout != null else null
@@ -304,7 +304,7 @@ func effectScore(effect: Dictionary, actingActor, target) -> float:
 				"taunt":
 					return 3.0 + woundedAllies(ownSide(actingActor.name))
 		"disrupt_position":
-			# Positioning disruption (commit 22): only scores when the shove
+			# Positioning disruption: only scores when the shove
 			# would really move an enemy — row edges and position immunity
 			# score zero, so the chooser does not waste the turn.
 			if isAllied(actingActor.name, str(target.name)):

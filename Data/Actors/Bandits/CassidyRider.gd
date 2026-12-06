@@ -1,7 +1,7 @@
 extends Node
 
 
-# Cassidy Hills bandit (commit 20): the anti-Sand rider. Hits hard from the
+# Cassidy Hills bandit: the anti-Sand rider. Hits hard from the
 # mid columns, keeps its own shots piercing and patrols the switchbacks.
 var data = {
 	"actorName": "Cassidy Rider",

@@ -1,8 +1,8 @@
 extends Node2D
 
 ## Generic vendor room shell (Docs/System Design/Location Vendors
-## Implementation.md, patch 3). It owns the persistent player/director/exit and
-## loads the authored interior from VendorCatalog for the requested vendorId.
+## Implementation.md). It owns the persistent player/director/exit and loads the
+## authored interior from VendorCatalog for the requested vendorId.
 ## The exit moves onto the interior's `ExitMarker`, so each room places its own
 ## way out; the shell's authored position is the fallback when none exists.
 ## A failed interior load leaves a readable fallback and the exit usable.
