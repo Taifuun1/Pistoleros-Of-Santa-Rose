@@ -374,11 +374,12 @@ func testQuestShowOnMap() -> void:
 		"summary": "Navigate to the map.",
 		"status": "active",
 		"history": [],
-		"current_objective": {
+		"current_objectives": [{
 			"objective_id": "journal_objective",
 			"text": "Go to Lazysprings",
 			"target_id": "Lazysprings",
-		},
+		}],
+		"fund_target": 0,
 	})
 
 	journal.setTabDefinitions(Journal.DEFAULT_TABS.duplicate(true))
@@ -398,7 +399,7 @@ func testQuestShowOnMap() -> void:
 	questsTab.refreshTab()
 	await get_tree().process_frame
 	await get_tree().process_frame
-	check(questsTab.showOnMapButton.visible, "the injected current objective offers Show on map")
+	check(questsTab._nextRows.size() == 1 and questsTab._nextRows[0]["button"] != null, "the injected current objective offers Show on map")
 
 	var mapTab = journal._tabInstances.get("map")
 	check(mapTab != null, "the real Map tab is available")
@@ -412,7 +413,7 @@ func testQuestShowOnMap() -> void:
 	await get_tree().process_frame
 	var stateBefore := questProvider.entries.duplicate(true)
 
-	questsTab.showOnMapButton.pressed.emit()
+	questsTab._nextRows[0]["button"].pressed.emit()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(journal.selectedTabId == "map", "Show on map selects the Map tab")

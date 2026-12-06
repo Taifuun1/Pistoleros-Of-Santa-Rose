@@ -31,6 +31,7 @@ func _run() -> void:
 	testPrerequisiteValidation()
 	testParallelAvailability()
 	testCompatibilityAPI()
+	testRewardCompletion()
 	testNoUpcomingObjectives()
 	testTargetlessObjective()
 	testDeterministicOrdering()
@@ -67,6 +68,13 @@ func testValidation() -> void:
 	var nullObjectiveDefinition := _makeDefinition("quest_three", "Quest Three", "Summary.", 0, [])
 	nullObjectiveDefinition.objectives.append(null)
 	_check(_hasError(nullObjectiveDefinition.validate(), "is null"), "null objectives are rejected")
+
+	var negativeFund := _makeDefinition("quest_fund", "Q", "S", 0, [_makeObjective("entry", "E", "E", "")])
+	negativeFund.fund_target = -1
+	_check(_hasError(negativeFund.validate(), "negative fund_target"), "a negative quest fund target is rejected")
+	var negativeReward := _makeDefinition("quest_reward", "Q", "S", 0, [_makeObjective("entry", "E", "E", "")])
+	negativeReward.objectives[0].reward_money = -5
+	_check(_hasError(negativeReward.validate(), "negative reward_money"), "a negative objective reward is rejected")
 
 	var duplicateQuestCatalog := _makeCatalog([validDefinition, validDefinition])
 	_check(_hasError(duplicateQuestCatalog.validate(), "duplicate quest_id"), "duplicate quest ids are rejected")
@@ -151,6 +159,18 @@ func testProductionCatalog() -> void:
 		_check(bankRobbery.prerequisitesMet("prepare_for_snakeflats", afterPlan + ["raise_robbery_funds", "get_horses_from_texas_freedom"]), "the join opens when both branches complete")
 		var herbObjective := bankRobbery.objectiveById("raise_robbery_funds")
 		_check(herbObjective != null and herbObjective.map_target_id.is_empty(), "the generated herb trail carries no map target")
+		_check(bankRobbery.fund_target == 200, "Bank Robbery authors the 200-unit quest fund target")
+		_check(service.getQuestFundTarget("bank_robbery") == 200, "the service exposes the authored fund target read-only")
+		_check(service.getQuestFundTarget("pistoleros_regroup") == 0, "a quest without an authored fund reports a zero target")
+		_check(service.getQuestFundTarget("missing_quest") == 0, "an unknown quest reports a zero fund target")
+		_check(service.getObjectiveRewardMoney("bank_robbery", "rob_the_snakeflats_bank") == 500, "the bank robbery pays the authored 500")
+		_check(service.getObjectiveRewardMoney("bank_robbery", "escape_snakeflats") == 0, "no other Bank Robbery objective pays money")
+		_check(service.getObjectiveRewardMoney("bank_robbery", "missing_objective") == 0, "an unknown objective pays nothing")
+		var paidObjectives := []
+		for objective in bankRobbery.objectives:
+			if int(objective.reward_money) != 0:
+				paidObjectives.append([objective.objective_id, int(objective.reward_money)])
+		_check(paidObjectives == [["rob_the_snakeflats_bank", 500]], "exactly one Bank Robbery objective carries a money reward, got %s" % [paidObjectives])
 		for objective in bankRobbery.objectives:
 			if objective.map_target_id.is_empty():
 				continue
@@ -158,7 +178,7 @@ func testProductionCatalog() -> void:
 
 	_check(service.startQuest("pistoleros_regroup"), "the production quest starts")
 	var entry := _entryById(service.getQuestJournalEntries(), "pistoleros_regroup")
-	_check(entry["current_objective"]["objective_id"] == "find_gwyneth", "the production quest starts at find_gwyneth")
+	_check(entry["current_objectives"][0]["objective_id"] == "find_gwyneth", "the production quest starts at find_gwyneth")
 	_check(service.getCurrentObjectiveId("pistoleros_regroup") == "find_gwyneth", "the service reports the first available objective")
 	_check(service.isObjectiveAvailable("pistoleros_regroup", "find_gwyneth"), "the service confirms the current objective")
 	_check(!service.isObjectiveAvailable("pistoleros_regroup", "find_aiyana"), "the service rejects the next objective")
@@ -208,7 +228,7 @@ func testLinearProgress() -> void:
 	_check(service.startQuest("pistoleros_regroup"), "the three-objective quest starts")
 	var entry := _entryById(service.getQuestJournalEntries(), "pistoleros_regroup")
 	_check(entry["status"] == "active", "a started quest is active")
-	_check(entry["current_objective"]["objective_id"] == "find_gwyneth", "the first objective is current")
+	_check(entry["current_objectives"][0]["objective_id"] == "find_gwyneth", "the first objective is current")
 	_check(entry["history"].is_empty(), "a started quest has no history")
 	var markers: Array[Dictionary] = service.getCurrentMapMarkers()
 	_check(markers.size() == 1 and markers[0]["objective_id"] == "find_gwyneth" and markers[0]["target_id"] == "Finch Pond", "the current objective produces its map marker")
@@ -220,7 +240,7 @@ func testLinearProgress() -> void:
 
 	_check(service.completeObjective("pistoleros_regroup", "find_gwyneth"), "the current objective completes")
 	entry = _entryById(service.getQuestJournalEntries(), "pistoleros_regroup")
-	_check(entry["current_objective"]["objective_id"] == "regroup_camp", "the next objective becomes current")
+	_check(entry["current_objectives"][0]["objective_id"] == "regroup_camp", "the next objective becomes current")
 	_check(entry["history"].size() == 1 and entry["history"][0]["objective_id"] == "find_gwyneth", "completed history records the objective")
 	_check(entry["history"][0]["text"] == "Found Gwyneth's trail", "history uses history_text")
 	_check(service.getCurrentMapMarkers().is_empty(), "a targetless current objective produces no marker")
@@ -228,7 +248,7 @@ func testLinearProgress() -> void:
 	_check(!service.completeObjective("pistoleros_regroup", "find_gwyneth"), "a completed objective cannot complete again")
 	_check(!service.completeObjective("pistoleros_regroup", "reach_lazysprings"), "an out-of-order objective cannot complete")
 	entry = _entryById(service.getQuestJournalEntries(), "pistoleros_regroup")
-	_check(entry["current_objective"]["objective_id"] == "regroup_camp" and entry["history"].size() == 1, "rejected completions leave state unchanged")
+	_check(entry["current_objectives"][0]["objective_id"] == "regroup_camp" and entry["history"].size() == 1, "rejected completions leave state unchanged")
 
 	_check(service.completeObjective("pistoleros_regroup", "regroup_camp"), "the second objective completes")
 	markers = service.getCurrentMapMarkers()
@@ -237,7 +257,7 @@ func testLinearProgress() -> void:
 	_check(service.completeObjective("pistoleros_regroup", "reach_lazysprings"), "the final objective completes")
 	entry = _entryById(service.getQuestJournalEntries(), "pistoleros_regroup")
 	_check(entry["status"] == "completed", "the final objective completes the quest")
-	_check(entry["current_objective"].is_empty(), "a completed quest has no current objective")
+	_check(entry["current_objectives"].is_empty(), "a completed quest has no current objectives")
 	_check(entry["history"].size() == 3, "all completed objectives remain in history")
 	_check(entry["history"][2]["objective_id"] == "reach_lazysprings", "history preserves completion order")
 	_check(service.getCurrentMapMarkers().is_empty(), "a completed quest produces no marker")
@@ -266,7 +286,8 @@ func testTargetlessObjective() -> void:
 	_check(service.loadCatalog(_makeCatalog([definition])), "the targetless catalog loads")
 	service.startQuest("targetless_quest")
 	var entry := _entryById(service.getQuestJournalEntries(), "targetless_quest")
-	_check(entry["current_objective"]["target_id"] == "", "a targetless objective exposes an empty target id")
+	_check(entry["current_objectives"][0]["target_id"] == "", "a targetless objective exposes an empty target id")
+	_check(int(entry["fund_target"]) == 0, "a quest without an authored fund projects a zero target")
 	_check(service.getCurrentMapMarkers().is_empty(), "a targetless objective produces no marker")
 
 
@@ -295,8 +316,8 @@ func testProjectionIsolation() -> void:
 	entries[0]["title"] = "Mutated"
 	entries[0]["status"] = "completed"
 	entries[0]["history"].append({ "objective_id": "fake", "text": "Fake" })
-	entries[0]["current_objective"]["objective_id"] = "fake"
-	entries[0]["current_objective"]["target_id"] = "Fake"
+	entries[0]["current_objectives"][0]["objective_id"] = "fake"
+	entries[0]["current_objectives"][0]["target_id"] = "Fake"
 	var markers: Array[Dictionary] = service.getCurrentMapMarkers()
 	markers[0]["target_id"] = "Fake"
 
@@ -304,7 +325,7 @@ func testProjectionIsolation() -> void:
 	_check(freshEntry["title"] == "Pistoleros Regroup", "mutating an entry does not change the title")
 	_check(freshEntry["status"] == "active", "mutating an entry does not change the status")
 	_check(freshEntry["history"].is_empty(), "mutating an entry's history does not change state")
-	_check(freshEntry["current_objective"]["objective_id"] == "find_gwyneth", "mutating the current objective does not change state")
+	_check(freshEntry["current_objectives"][0]["objective_id"] == "find_gwyneth", "mutating the current objectives does not change state")
 	var freshMarkers: Array[Dictionary] = service.getCurrentMapMarkers()
 	_check(freshMarkers[0]["target_id"] == "Finch Pond", "mutating a marker does not change the target")
 
@@ -453,7 +474,11 @@ func testParallelAvailability() -> void:
 	_check(!service.isObjectiveAvailable("bank_fork", "brewery"), "the join stays unavailable while either branch is open")
 	_check(service.getCurrentObjectiveId("bank_fork") == "herbs", "the compatibility query returns the first available objective")
 	var parallelEntry := _entryById(service.getQuestJournalEntries(), "bank_fork")
-	_check(parallelEntry["current_objective"]["objective_id"] == "herbs", "the single-row Journal projection uses the first available objective")
+	var parallelObjectives: Array = parallelEntry["current_objectives"]
+	_check(parallelObjectives.size() == 2, "the Journal projection carries both available objectives, got %d" % parallelObjectives.size())
+	if parallelObjectives.size() == 2:
+		_check(parallelObjectives[0]["objective_id"] == "herbs" and parallelObjectives[0]["target_id"] == "", "the herb branch keeps its authored order and has no map target")
+		_check(parallelObjectives[1]["objective_id"] == "horses" and parallelObjectives[1]["target_id"] == "Clearwater Grove", "the ranch branch carries its authored target")
 	var markers: Array[Dictionary] = service.getCurrentMapMarkers()
 	_check(markers.size() == 1 and markers[0]["objective_id"] == "horses" and markers[0]["target_id"] == "Clearwater Grove", "only the targeted branch publishes a marker, got %s" % [markers])
 	_check(service.completeObjective("bank_fork", "horses"), "the second branch completes first")
@@ -506,6 +531,24 @@ func testCompatibilityAPI() -> void:
 	_check(service.completeCurrentObjective("bank_fork", "herbs"), "the compatibility command completes the first available objective")
 	_check(service.getCurrentObjectiveId("bank_fork") == "horses", "the next available objective becomes the compatibility target")
 	_check(service.completeCurrentObjective("bank_fork", "horses"), "the compatibility command follows the remaining branch")
+
+
+## Authored money rewards are part of completion: without a live Party service a
+## paid objective stays incomplete instead of recording a payout that never
+## happened.
+func testRewardCompletion() -> void:
+	print("\n--- Authored objective rewards ---")
+	var definition := _makeDefinition("reward_quest", "Reward", "Reward fixture.", 0, [
+		_makeObjective("entry", "Enter", "Entered", ""),
+	])
+	definition.objectives[0].reward_money = 100
+	_check(service.loadCatalog(_makeCatalog([definition])), "the reward catalog loads")
+	_check(service.startQuest("reward_quest"), "the reward quest starts")
+	_check(service.getObjectiveRewardMoney("reward_quest", "entry") == 100, "the authored reward is exposed read-only")
+	_check(!service.completeObjective("reward_quest", "entry"), "a money reward cannot complete without the live Party service")
+	_check(!service.isObjectiveCompleted("reward_quest", "entry"), "a rejected reward leaves the objective incomplete")
+	var entry := _entryById(service.getQuestJournalEntries(), "reward_quest")
+	_check(entry["current_objectives"].size() == 1, "the rejected completion keeps the objective available")
 
 
 func _forkJoinDefinition() -> QuestDefinition:

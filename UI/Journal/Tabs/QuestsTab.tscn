@@ -104,15 +104,18 @@ mouse_filter = 2
 layout_mode = 2
 text = "Next"
 
-[node name="NextLabel" type="Label" parent="ContentView/QuestDetailPanel/DetailLayout/NextPanel/NextLayout"]
+[node name="NextEntries" type="VBoxContainer" parent="ContentView/QuestDetailPanel/DetailLayout/NextPanel/NextLayout"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="FundPanel" type="PanelContainer" parent="ContentView/QuestDetailPanel/DetailLayout"]
+visible = false
+layout_mode = 2
+
+[node name="FundLabel" type="Label" parent="ContentView/QuestDetailPanel/DetailLayout/FundPanel"]
 layout_mode = 2
 size_flags_horizontal = 3
 autowrap_mode = 3
-
-[node name="ShowOnMapButton" type="Button" parent="ContentView/QuestDetailPanel/DetailLayout/NextPanel/NextLayout"]
-visible = false
-layout_mode = 2
-text = "Show on map"
 
 [node name="ProgressScroll" type="ScrollContainer" parent="ContentView/QuestDetailPanel/DetailLayout"]
 layout_mode = 2

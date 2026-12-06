@@ -10,6 +10,7 @@ const QuestsTabScene = preload("res://UI/Journal/Tabs/QuestsTab.tscn")
 
 var failures := 0
 var provider: FakeProvider
+var fundProvider: FakeFundProvider
 var tab
 
 
@@ -38,17 +39,37 @@ class FakeProvider:
 		questStateChanged.emit(questId)
 
 
+class FakeFundProvider:
+	extends Node
+
+	signal fundChanged(questId: String)
+
+	var funds := {}
+
+	func getFund(questId: String) -> int:
+		return int(funds.get(questId, 0))
+
+	func setFund(questId: String, amount: int) -> void:
+		funds[questId] = amount
+		fundChanged.emit(questId)
+
+
 func _ready() -> void:
 	provider = FakeProvider.new()
+	fundProvider = FakeFundProvider.new()
 	tab = QuestsTabScene.instantiate()
 	tab.set_anchors_preset(Control.PRESET_FULL_RECT)
 	tab.questProvider = provider
+	tab.fundProvider = fundProvider
+	add_child(fundProvider)
 	add_child(tab)
 	await get_tree().process_frame
 
 	await testUnavailableAndEmptyStates()
 	await testSectionsAndSelection()
 	await testDetailStates()
+	await testParallelNextRows()
+	await testFundRow()
 	await testMalformedEntries()
 	await testLiveUpdatesAndConnections()
 	await testFocusAndRestoration()
@@ -57,6 +78,7 @@ func _ready() -> void:
 
 	tab.free()
 	provider.free()
+	fundProvider.free()
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
 	else:
@@ -78,12 +100,29 @@ func activeEntry(questId: String, title: String, summary: String, nextText: Stri
 		"summary": summary,
 		"status": "active",
 		"history": history,
-		"current_objective": {
+		"current_objectives": [{
 			"objective_id": questId + "_objective",
 			"text": nextText,
 			"target_id": targetId,
-		},
+		}],
+		"fund_target": 0,
 	}
+
+
+func multiEntry(questId: String, title: String, summary: String, objectives: Array, fundTarget := 0) -> Dictionary:
+	return {
+		"quest_id": questId,
+		"title": title,
+		"summary": summary,
+		"status": "active",
+		"history": [],
+		"current_objectives": objectives,
+		"fund_target": fundTarget,
+	}
+
+
+func nextObjective(objectiveId: String, text: String, targetId: String) -> Dictionary:
+	return { "objective_id": objectiveId, "text": text, "target_id": targetId }
 
 
 func completedEntry(questId: String, title: String, summary: String, history: Array = []) -> Dictionary:
@@ -93,7 +132,8 @@ func completedEntry(questId: String, title: String, summary: String, history: Ar
 		"summary": summary,
 		"status": "completed",
 		"history": history,
-		"current_objective": {},
+		"current_objectives": [],
+		"fund_target": 0,
 	}
 
 
@@ -108,7 +148,8 @@ func malformedActiveEntry(questId: String) -> Dictionary:
 		"summary": "Broken.",
 		"status": "active",
 		"history": [],
-		"current_objective": {},
+		"current_objectives": [],
+		"fund_target": 0,
 	}
 
 
@@ -160,8 +201,8 @@ func testSectionsAndSelection() -> void:
 	check(tab._selectedQuestId == "q_a", "the first active quest is selected by default")
 	check(tab.titleLabel.text == "Quest A" and tab.questStateLabel.text == "Active", "the selected active quest renders title and state")
 	check(tab.summaryLabel.text == "Summary A.", "the summary renders")
-	check(tab.nextPanel.visible and tab.nextLabel.text == "Next A", "the active quest shows its Next objective")
-	check(tab.showOnMapButton.visible, "a targeted current objective shows Show on map")
+	check(tab.nextPanel.visible and tab._nextRows.size() == 1 and tab._nextRows[0]["label"].text == "Next A", "the active quest shows its Next objective")
+	check(tab._nextRows[0]["button"] != null, "a targeted current objective shows Show on map")
 	check(tab.progressEntries.get_child_count() == 1, "empty history renders the no-history message")
 	check(tab.getFocusTarget() == tab._questRows["q_a"], "the selected row is the focus target")
 
@@ -169,12 +210,13 @@ func testSectionsAndSelection() -> void:
 	check(tab._selectedQuestId == "q_done", "selecting a completed row updates selection")
 	check(tab.titleLabel.text == "Done Quest" and tab.questStateLabel.text == "Completed", "the completed quest renders title and state")
 	check(!tab.nextPanel.visible, "a completed quest hides Next")
-	check(!tab.showOnMapButton.visible, "a completed quest hides Show on map")
+	check(tab._nextRows.is_empty(), "a completed quest builds no Next rows")
+	check(!tab.fundPanel.visible, "a completed quest hides the fund row")
 	check(tab.progressEntries.get_child_count() == 1, "completed history renders one progress row")
 	check(tab._questRows["q_done"].button_pressed, "the completed row shows selection")
 
 	tab._onQuestRowPressed("q_b")
-	check(tab.nextPanel.visible and !tab.showOnMapButton.visible, "a targetless active quest shows Next without Show on map")
+	check(tab.nextPanel.visible and tab._nextRows.size() == 1 and tab._nextRows[0]["button"] == null, "a targetless active quest shows Next without Show on map")
 	check(tab.getFocusTarget() == tab._questRows["q_b"], "focus target follows the selected row")
 
 
@@ -183,13 +225,76 @@ func testDetailStates() -> void:
 	provider.setEntries([completedEntry("q_done", "Done Quest", "Finished.", [historyItem("done", "Did the thing")])])
 	await refreshTab()
 	check(tab._selectedQuestId == "q_done", "with no active quest the first completed quest is selected")
-	check(!tab.nextPanel.visible and !tab.showOnMapButton.visible, "a completed-only journal shows no current objective")
+	check(!tab.nextPanel.visible and tab._nextRows.is_empty(), "a completed-only journal shows no current objective")
 
 	provider.setEntries([activeEntry("q_a", "Quest A", "Summary A.", "Next A", "")])
 	await refreshTab()
 	check(tab.activeHeader.visible and !tab.completedHeader.visible, "an active-only journal hides the Completed header")
 	check(tab.progressEntries.get_child_count() == 1 and tab.progressEntries.get_child(0) is Label, "no-history is a readable message")
 	check(tab.progressEntries.get_child(0).text == "No progress recorded yet.", "the no-history message is explicit")
+
+
+## Parallel objectives render one Next row each, in authored order, with a map
+## action only on targeted rows.
+func testParallelNextRows() -> void:
+	print("\n--- Parallel Next rows ---")
+	provider.setEntries([multiEntry("q_bank", "Bank Robbery", "Fork/join.", [
+		nextObjective("herbs", "Gather herbs", ""),
+		nextObjective("horses", "Get horses", "Texas Freedom Ranch"),
+	])])
+	await refreshTab()
+	check(tab._nextRows.size() == 2, "both available objectives render a row")
+	if tab._nextRows.size() != 2:
+		return
+	check(tab._nextRows[0]["objective_id"] == "herbs" and tab._nextRows[0]["label"].text == "Gather herbs", "the first row keeps authored order")
+	check(tab._nextRows[0]["button"] == null, "the targetless herb row has no map action")
+	check(tab._nextRows[1]["objective_id"] == "horses" and tab._nextRows[1]["button"] != null, "the targeted ranch row has a map action")
+	check(tab.nextEntries.get_child_count() == 2, "both rows are laid out in the Next section")
+	var questRow: Button = tab._questRows["q_bank"]
+	check(questRow.get_node(questRow.focus_neighbor_right) == tab._nextRows[1]["button"], "row-right focus reaches the first Next action")
+	check(tab._nextRows[1]["button"].get_node(tab._nextRows[1]["button"].focus_neighbor_bottom) == tab.progressScroll, "the last Next action's down focus reaches Progress")
+
+	var received: Array = []
+	tab.showOnMapRequested.connect(func(request: Dictionary) -> void: received.append(request))
+	tab._nextRows[1]["button"].pressed.emit()
+	check(received.size() == 1, "the per-row action emits its own request")
+	if received.size() == 1:
+		check(received[0]["objective_id"] == "horses" and received[0]["target_id"] == "Texas Freedom Ranch", "the request uses that row's ids, got %s" % [received[0]])
+
+	tab._onQuestRowPressed("q_bank")
+	check(tab._nextRows.size() == 2, "re-rendering the same quest rebuilds both rows without duplicating them")
+
+
+## A quest with an authored fund target shows its live balance through the fund
+## provider; quests without one and completed quests show no fund row.
+func testFundRow() -> void:
+	print("\n--- Quest fund row ---")
+	fundProvider.setFund("q_bank", 120)
+	provider.setEntries([multiEntry("q_bank", "Bank Robbery", "Fork/join.", [nextObjective("herbs", "Gather herbs", "")], 200)])
+	await refreshTab()
+	check(tab.fundPanel.visible, "a quest fund target shows the fund row")
+	check(tab.fundLabel.text == "Bank Robbery Fund: 120 / 200", "the fund row renders the live balance and target, got '%s'" % tab.fundLabel.text)
+
+	fundProvider.setFund("q_bank", 200)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(tab.fundLabel.text == "Bank Robbery Fund: 200 / 200", "a fund change refreshes the balance while the tab is active")
+
+	provider.setEntries([multiEntry("q_bank", "Bank Robbery", "Fork/join.", [nextObjective("herbs", "Gather herbs", "")], 0)])
+	await refreshTab()
+	check(!tab.fundPanel.visible, "a quest without a fund target hides the fund row")
+
+	provider.setEntries([{
+		"quest_id": "q_bank",
+		"title": "Bank Robbery",
+		"summary": "Fork/join.",
+		"status": "completed",
+		"history": [historyItem("herbs", "Gathered herbs")],
+		"current_objectives": [],
+		"fund_target": 200,
+	}])
+	await refreshTab()
+	check(!tab.fundPanel.visible, "a completed quest hides the fund row")
 
 
 func testMalformedEntries() -> void:
@@ -205,7 +310,7 @@ func testMalformedEntries() -> void:
 	await refreshTab()
 	check(tab._selectedQuestId == "q_a", "a selected malformed entry keeps its selection")
 	check(tab.titleLabel.text == "Quest data unavailable", "a selected malformed entry shows the unavailable detail")
-	check(!tab.nextPanel.visible and !tab.showOnMapButton.visible, "malformed detail hides current-objective actions")
+	check(!tab.nextPanel.visible and tab._nextRows.is_empty(), "malformed detail hides current-objective actions")
 	check(!tab._questRows.has("q_a") and tab._questRows.has("q_b"), "malformed entries create no row")
 	check(tab.getFocusTarget() == tab._questRows["q_b"], "focus falls back to the first valid row")
 
@@ -220,14 +325,14 @@ func testLiveUpdatesAndConnections() -> void:
 	provider.setEntries([activeEntry("q_a", "Quest A", "Summary A.", "First", "Finch Pond")])
 	await refreshTab()
 	check(provider.get_signal_connection_list("questStateChanged").size() == 1, "an active tab connects to the provider once")
-	check(tab.nextLabel.text == "First", "the initial objective renders")
+	check(tab._nextRows[0]["label"].text == "First", "the initial objective renders")
 
 	provider.setEntries([activeEntry("q_a", "Quest A", "Summary A.", "Second", "Lazysprings", [historyItem("find", "Found the trail")])])
 	provider.emitQuestState("q_a")
 	await get_tree().process_frame
-	check(tab.nextLabel.text == "Second", "a provider signal refreshes the current objective")
+	check(tab._nextRows[0]["label"].text == "Second", "a provider signal refreshes the current objective")
 	check(tab.progressEntries.get_child_count() == 1, "a provider signal refreshes progress history")
-	check(tab.showOnMapButton.visible, "the refreshed objective keeps its map action")
+	check(tab._nextRows[0]["button"] != null, "the refreshed objective keeps its map action")
 
 	tab.setTabActive(false)
 	check(provider.get_signal_connection_list("questStateChanged").is_empty(), "deactivation disconnects the provider")
@@ -251,8 +356,9 @@ func testFocusAndRestoration() -> void:
 	rowA.grab_focus()
 	await get_tree().process_frame
 	check(get_viewport().gui_get_focus_owner() == rowA, "a quest row can take focus")
-	check(rowA.get_node(rowA.focus_neighbor_right) == tab.showOnMapButton, "row-right focus reaches Show on map when visible")
-	check(tab.showOnMapButton.get_node(tab.showOnMapButton.focus_neighbor_left) == rowA, "Show on map's left focus returns to the selected row")
+	var actionA: Button = tab._nextRows[0]["button"]
+	check(rowA.get_node(rowA.focus_neighbor_right) == actionA, "row-right focus reaches the first Next action when visible")
+	check(actionA.get_node(actionA.focus_neighbor_left) == rowA, "a Next action's left focus returns to the selected row")
 
 	tab._onQuestRowPressed("q_b")
 	var rowB: Button = tab._questRows["q_b"]
@@ -274,7 +380,7 @@ func testNavigationSignal() -> void:
 	await refreshTab()
 	var received: Array = []
 	tab.showOnMapRequested.connect(func(request: Dictionary) -> void: received.append(request))
-	tab.showOnMapButton.pressed.emit()
+	tab._nextRows[0]["button"].pressed.emit()
 	check(received.size() == 1, "pressing Show on map emits one navigation request")
 	if received.size() == 1:
 		check(received[0]["quest_id"] == "q_a", "the request carries quest_id")

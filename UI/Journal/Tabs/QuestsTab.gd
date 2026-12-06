@@ -2,9 +2,10 @@ extends JournalTab
 
 ## Journal Quests tab (Docs/System Design/Journal/Quests.md): a
 ## read-only Active/Completed master list and quest detail view. Quest state is
-## read through an injectable provider (the Quests autoload by default) on
-## activation and on its change signal; this tab never mutates quest state and
-## never reaches into Journal/Map nodes.
+## read through an injectable provider (the Quests autoload by default) and the
+## separate fund balance through an injectable fund provider (the QuestFund
+## autoload by default). This tab never mutates quest or fund state and never
+## reaches into Journal/Map nodes.
 
 signal showOnMapRequested(request: Dictionary)
 
@@ -23,14 +24,21 @@ const COMPLETED_ICON := preload("res://Assets/Journal/CompletedQuestIcon.png")
 ## getQuestJournalEntries() -> Array[Dictionary], and
 ## signal questStateChanged(questId: String). Null resolves /root/Quests.
 var questProvider: Node = null
+## Fund provider Node contract: getFund(questId: String) -> int and an optional
+## signal fundChanged(questId: String). Null resolves /root/QuestFund.
+var fundProvider: Node = null
 
 var _entriesById: Dictionary = {}
 var _invalidEntryIds: Dictionary = {}
 var _orderedEntries: Array[Dictionary] = []
 var _questRows: Dictionary = {}
 var _focusOrder: Array[String] = []
+## Built Next rows: { objective_id, target_id, label, button }. `button` is null
+## for a targetless objective, so its row has no map action.
+var _nextRows: Array[Dictionary] = []
 var _selectedQuestId := ""
 var _connectedProvider: Node = null
+var _connectedFundProvider: Node = null
 var _pendingListScroll := 0
 var _pendingDetailScroll := 0
 var _restoreFocusQuestId := ""
@@ -45,8 +53,9 @@ var _restoreFocusQuestId := ""
 @onready var questStateLabel: Label = $ContentView/QuestDetailPanel/DetailLayout/QuestStateLabel
 @onready var summaryLabel: Label = $ContentView/QuestDetailPanel/DetailLayout/SummaryLabel
 @onready var nextPanel: Control = $ContentView/QuestDetailPanel/DetailLayout/NextPanel
-@onready var nextLabel: Label = $ContentView/QuestDetailPanel/DetailLayout/NextPanel/NextLayout/NextLabel
-@onready var showOnMapButton: Button = $ContentView/QuestDetailPanel/DetailLayout/NextPanel/NextLayout/ShowOnMapButton
+@onready var nextEntries: Control = $ContentView/QuestDetailPanel/DetailLayout/NextPanel/NextLayout/NextEntries
+@onready var fundPanel: Control = $ContentView/QuestDetailPanel/DetailLayout/FundPanel
+@onready var fundLabel: Label = $ContentView/QuestDetailPanel/DetailLayout/FundPanel/FundLabel
 @onready var progressScroll: ScrollContainer = $ContentView/QuestDetailPanel/DetailLayout/ProgressScroll
 @onready var progressEntries: Control = $ContentView/QuestDetailPanel/DetailLayout/ProgressScroll/ProgressLayout/ProgressEntries
 @onready var stateView: Control = $StateView
@@ -56,7 +65,6 @@ var _restoreFocusQuestId := ""
 
 func _ready() -> void:
 	stateTabSprite.tabIcon = tabIcon
-	showOnMapButton.pressed.connect(_onShowOnMapPressed)
 	_showStateMessage(STATE_UNAVAILABLE)
 
 
@@ -69,8 +77,10 @@ func refreshTab() -> void:
 	var provider := _resolveQuestProvider()
 	if active:
 		_connectProvider(provider)
+		_connectFundProvider(_resolveFundProvider())
 	else:
 		_disconnectProvider()
+		_disconnectFundProvider()
 	if !_providerCanRead(provider):
 		_clearView()
 		_showStateMessage(STATE_UNAVAILABLE)
@@ -114,8 +124,10 @@ func setTabActive(tabActive: bool) -> void:
 	super.setTabActive(tabActive)
 	if tabActive:
 		_connectProvider(_resolveQuestProvider())
+		_connectFundProvider(_resolveFundProvider())
 	else:
 		_disconnectProvider()
+		_disconnectFundProvider()
 
 
 ## Shell focus handoff contract: the selected row (or the first row).
@@ -128,6 +140,7 @@ func getFocusTarget() -> Control:
 
 func _exit_tree() -> void:
 	_disconnectProvider()
+	_disconnectFundProvider()
 
 
 func _resolveQuestProvider() -> Node:
@@ -168,6 +181,42 @@ func _onQuestStateChanged(_questId: String) -> void:
 		refreshTab()
 
 
+func _resolveFundProvider() -> Node:
+	if fundProvider != null:
+		return fundProvider
+	if !is_inside_tree():
+		return null
+	return get_tree().root.get_node_or_null("QuestFund")
+
+
+## The fund balance is optional presentation: a missing or read-only provider
+## simply renders 0 / target instead of failing the whole quest list.
+func _connectFundProvider(provider: Node) -> void:
+	if _connectedFundProvider == provider:
+		return
+	_disconnectFundProvider()
+	if provider == null or !provider.has_signal("fundChanged"):
+		return
+	var callback := Callable(self, "_onFundChanged")
+	if !provider.is_connected("fundChanged", callback):
+		provider.connect("fundChanged", callback)
+	_connectedFundProvider = provider
+
+
+func _disconnectFundProvider() -> void:
+	if _connectedFundProvider == null:
+		return
+	var callback := Callable(self, "_onFundChanged")
+	if is_instance_valid(_connectedFundProvider) and _connectedFundProvider.is_connected("fundChanged", callback):
+		_connectedFundProvider.disconnect("fundChanged", callback)
+	_connectedFundProvider = null
+
+
+func _onFundChanged(_questId: String) -> void:
+	if active:
+		refreshTab()
+
+
 func _captureViewState() -> void:
 	_pendingListScroll = 0
 	_pendingDetailScroll = 0
@@ -186,8 +235,13 @@ func _captureViewState() -> void:
 		if row == focusOwner or row.is_ancestor_of(focusOwner):
 			_restoreFocusQuestId = questId
 			return
-	if focusOwner == showOnMapButton or focusOwner == progressScroll:
+	if focusOwner == progressScroll:
 		_restoreFocusQuestId = _selectedQuestId
+		return
+	for row in _nextRows:
+		if row.get("button") == focusOwner:
+			_restoreFocusQuestId = _selectedQuestId
+			return
 
 
 func _restoreViewState() -> void:
@@ -234,12 +288,13 @@ func _showContent() -> void:
 func _clearView() -> void:
 	_clearRows()
 	_clearProgress()
+	_clearNextRows()
 	titleLabel.text = ""
 	questStateLabel.text = ""
 	summaryLabel.text = ""
-	nextLabel.text = ""
+	fundLabel.text = ""
+	fundPanel.visible = false
 	nextPanel.visible = false
-	showOnMapButton.visible = false
 
 
 ## Defensive provider-entry normalization: malformed entries are skipped rather
@@ -275,25 +330,38 @@ func _normalizeEntry(rawEntry: Dictionary) -> Dictionary:
 			return {}
 		history.append({ "objective_id": objectiveId, "text": text })
 
-	var currentValue = rawEntry.get("current_objective", {})
-	if !(currentValue is Dictionary):
-		push_warning("Quests tab: entry '%s' has a non-Dictionary current_objective." % questId)
+	var currentValue = rawEntry.get("current_objectives", [])
+	if !(currentValue is Array):
+		push_warning("Quests tab: entry '%s' has a non-Array current_objectives." % questId)
 		return {}
-	var currentRaw := currentValue as Dictionary
-	var current: Dictionary = {}
-	if status == STATUS_ACTIVE:
+	var currentObjectives: Array[Dictionary] = []
+	var seenObjectiveIds := {}
+	for currentValueItem in currentValue:
+		if !(currentValueItem is Dictionary):
+			push_warning("Quests tab: entry '%s' has a malformed current objective." % questId)
+			return {}
+		var currentRaw := currentValueItem as Dictionary
 		var objectiveId := str(currentRaw.get("objective_id", ""))
 		var text := str(currentRaw.get("text", ""))
-		if objectiveId.is_empty() or text.strip_edges().is_empty():
-			push_warning("Quests tab: active entry '%s' has no valid current objective." % questId)
+		if objectiveId.is_empty() or text.strip_edges().is_empty() or seenObjectiveIds.has(objectiveId):
+			push_warning("Quests tab: entry '%s' has an incomplete current objective." % questId)
 			return {}
-		current = {
+		seenObjectiveIds[objectiveId] = true
+		currentObjectives.append({
 			"objective_id": objectiveId,
 			"text": text,
 			"target_id": str(currentRaw.get("target_id", "")),
-		}
-	elif !currentRaw.is_empty():
-		push_warning("Quests tab: completed entry '%s' has a current objective." % questId)
+		})
+	if status == STATUS_ACTIVE and currentObjectives.is_empty():
+		push_warning("Quests tab: active entry '%s' has no valid current objective." % questId)
+		return {}
+	if status == STATUS_COMPLETED and !currentObjectives.is_empty():
+		push_warning("Quests tab: completed entry '%s' has current objectives." % questId)
+		return {}
+
+	var fundTargetValue = rawEntry.get("fund_target", 0)
+	if typeof(fundTargetValue) != TYPE_INT or int(fundTargetValue) < 0:
+		push_warning("Quests tab: entry '%s' has an invalid fund target." % questId)
 		return {}
 
 	return {
@@ -302,7 +370,8 @@ func _normalizeEntry(rawEntry: Dictionary) -> Dictionary:
 		"summary": str(rawEntry.get("summary", "")),
 		"status": status,
 		"history": history,
-		"current_objective": current,
+		"current_objectives": currentObjectives,
+		"fund_target": int(fundTargetValue),
 	}
 
 
@@ -390,18 +459,26 @@ func _onQuestRowPressed(questId: String) -> void:
 	_renderSelectedQuest()
 
 
-func _onShowOnMapPressed() -> void:
+## Emits one navigation request built from the pressed Next row, or from the
+## first Next row that has a target when called without an objective id.
+func _onShowOnMapPressed(objectiveId := "") -> void:
 	var entry: Dictionary = _entriesById.get(_selectedQuestId, {})
 	if entry.is_empty():
 		return
-	var current: Dictionary = entry.get("current_objective", {})
-	var targetId := str(current.get("target_id", ""))
-	if targetId.is_empty():
+	var chosen: Dictionary = {}
+	for row in _nextRows:
+		if !objectiveId.is_empty() and str(row["objective_id"]) != objectiveId:
+			continue
+		if str(row["target_id"]).is_empty():
+			continue
+		chosen = row
+		break
+	if chosen.is_empty():
 		return
 	showOnMapRequested.emit({
 		"quest_id": _selectedQuestId,
-		"objective_id": str(current.get("objective_id", "")),
-		"target_id": targetId,
+		"objective_id": str(chosen["objective_id"]),
+		"target_id": str(chosen["target_id"]),
 	})
 
 
@@ -422,29 +499,91 @@ func _renderSelectedQuest() -> void:
 	titleLabel.text = str(entry["title"])
 	questStateLabel.text = "Active" if status == STATUS_ACTIVE else "Completed"
 	summaryLabel.text = str(entry["summary"])
-	var current: Dictionary = entry.get("current_objective", {})
-	var hasCurrent := status == STATUS_ACTIVE and !current.is_empty()
-	nextPanel.visible = hasCurrent
-	if hasCurrent:
-		nextLabel.text = str(current["text"])
-		var targetId := str(current.get("target_id", ""))
-		showOnMapButton.visible = !targetId.is_empty()
-	else:
-		nextLabel.text = ""
-		showOnMapButton.visible = false
+	_clearNextRows()
+	var currentObjectives: Array = entry.get("current_objectives", [])
+	nextPanel.visible = status == STATUS_ACTIVE and !currentObjectives.is_empty()
+	if nextPanel.visible:
+		for objective in currentObjectives:
+			_addNextRow(objective)
+	_renderFund(entry, status)
 	var history: Array[Dictionary] = entry.get("history", [])
 	_buildProgress(history)
 	_updateRowSelection()
 	_wireFocusNeighbours()
 
 
+## One Next row per available objective, in authored order. Only objectives with
+## an authored target get a map action; a targetless branch still shows its text.
+func _addNextRow(objective: Dictionary) -> void:
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 4)
+	var label := Label.new()
+	label.text = str(objective.get("text", ""))
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	var objectiveId := str(objective.get("objective_id", ""))
+	var targetId := str(objective.get("target_id", ""))
+	var button: Button = null
+	if !targetId.is_empty():
+		button = Button.new()
+		button.text = "Show on map"
+		button.tooltip_text = label.text
+		button.set_meta("quest_id", _selectedQuestId)
+		button.set_meta("objective_id", objectiveId)
+		button.set_meta("target_id", targetId)
+		button.pressed.connect(_onShowOnMapPressed.bind(objectiveId))
+		row.add_child(button)
+	nextEntries.add_child(row)
+	_nextRows.append({
+		"objective_id": objectiveId,
+		"target_id": targetId,
+		"label": label,
+		"button": button,
+	})
+
+
+## The separate quest fund row: authored target plus the live balance read from
+## the fund provider. Quests without a fund target show no row.
+func _renderFund(entry: Dictionary, status: String) -> void:
+	fundPanel.visible = false
+	fundLabel.text = ""
+	var fundTarget := int(entry.get("fund_target", 0))
+	if status != STATUS_ACTIVE or fundTarget <= 0:
+		return
+	var amount := 0
+	var fund := _resolveFundProvider()
+	if fund != null and fund.has_method("getFund"):
+		amount = maxi(0, int(fund.getFund(str(entry.get("quest_id", "")))))
+	fundLabel.text = "%s Fund: %d / %d" % [str(entry.get("title", "")), amount, fundTarget]
+	fundPanel.visible = true
+
+
+func _clearNextRows() -> void:
+	for child in nextEntries.get_children():
+		nextEntries.remove_child(child)
+		child.free()
+	_nextRows = []
+
+
+func _nextActionButtons() -> Array[Button]:
+	var buttons: Array[Button] = []
+	for row in _nextRows:
+		var button = row.get("button")
+		if button is Button:
+			buttons.append(button as Button)
+	return buttons
+
+
 func _renderUnavailableDetail() -> void:
 	titleLabel.text = STATE_UNAVAILABLE
 	questStateLabel.text = ""
 	summaryLabel.text = ""
-	nextLabel.text = ""
+	_clearNextRows()
 	nextPanel.visible = false
-	showOnMapButton.visible = false
+	fundLabel.text = ""
+	fundPanel.visible = false
 	_clearProgress()
 
 
@@ -452,9 +591,10 @@ func _renderEmptyDetail() -> void:
 	titleLabel.text = STATE_SELECT_PROMPT
 	questStateLabel.text = ""
 	summaryLabel.text = ""
-	nextLabel.text = ""
+	_clearNextRows()
 	nextPanel.visible = false
-	showOnMapButton.visible = false
+	fundLabel.text = ""
+	fundPanel.visible = false
 	_clearProgress()
 
 
@@ -498,7 +638,8 @@ func _wireFocusNeighbours() -> void:
 	var selectedRow := _selectedRow()
 	if selectedRow == null and !_focusOrder.is_empty():
 		selectedRow = _questRows.get(_focusOrder[0]) as Button
-	var rightTarget: Control = showOnMapButton if showOnMapButton.visible else progressScroll
+	var buttons := _nextActionButtons()
+	var rightTarget: Control = buttons[0] if !buttons.is_empty() else progressScroll
 	for index in _focusOrder.size():
 		var row: Button = _questRows[_focusOrder[index]]
 		row.focus_neighbor_right = row.get_path_to(rightTarget)
@@ -506,8 +647,15 @@ func _wireFocusNeighbours() -> void:
 			row.focus_neighbor_top = row.get_path_to(_questRows[_focusOrder[index - 1]] as Node)
 		if index + 1 < _focusOrder.size():
 			row.focus_neighbor_bottom = row.get_path_to(_questRows[_focusOrder[index + 1]] as Node)
+	for index in buttons.size():
+		var button: Button = buttons[index]
+		if selectedRow != null:
+			button.focus_neighbor_left = button.get_path_to(selectedRow)
+		var topTarget: Control = buttons[index - 1] if index > 0 else selectedRow
+		if topTarget != null:
+			button.focus_neighbor_top = button.get_path_to(topTarget)
+		var bottomTarget: Control = buttons[index + 1] if index + 1 < buttons.size() else progressScroll
+		button.focus_neighbor_bottom = button.get_path_to(bottomTarget)
 	if selectedRow == null:
 		return
-	if showOnMapButton.visible:
-		showOnMapButton.focus_neighbor_left = showOnMapButton.get_path_to(selectedRow)
 	progressScroll.focus_neighbor_left = progressScroll.get_path_to(selectedRow)
