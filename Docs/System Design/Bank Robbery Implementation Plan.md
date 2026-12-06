@@ -1,6 +1,6 @@
 # Bank Robbery Implementation Plan
 
-**Status: active implementation plan (revised 2026-12-06). The core quest dependency model, B2 economy/Journal and B3 content runtime are implemented.** The runtime now includes the cutscene trigger contract (speaker labels, `nextCutscene` chains, scene-key `nextLocation` hand-offs, per-Location arc selection, authored trigger gates, Overworld chunk triggers), the repaired 12 cutscene scripts (canonical actor names/positions, staged action shots, quest ownership, `????` Wyatt labels), the 12 setting scenes, the saloon/ranch/Snakeflats/bank Locations with their triggers and encounters, the Trail Return screen, the new Overworld anchors (Texas Freedom Ranch, Snakeflats) with a regenerated map manifest and wired map targets, and the authored Texas Freedom/Snakeflats Sheriff/Bank Assistant animation-registry entries. **B3.5a (generated-Location sessions and correctness) and B3.5b (the production herb-trail slice) remain open:** the three WFC herb-trail Locations, their production expedition seeding at the Trail departure and the persistent herb interactables/Clean Cut minigame are not authored, so the herb loop is exercised only through the domain and prototype tests. B4 art (horse, explosion polish) is still open, and the stage blockout art is intentionally placeholder.
+**Status: active implementation plan (revised 2026-12-07). The core quest dependency model, B2 economy/Journal and B3 content runtime are implemented.** The runtime now includes the cutscene trigger contract (speaker labels, `nextCutscene` chains, scene-key `nextLocation` hand-offs, per-Location arc selection, authored trigger gates, Overworld chunk triggers), the repaired 12 cutscene scripts (canonical actor names/positions, staged action shots, quest ownership, `????` Wyatt labels), the 12 setting scenes, the saloon/ranch/Snakeflats/bank Locations with their triggers and encounters, the Trail Return screen, the new Overworld anchors (Texas Freedom Ranch, Snakeflats) with a regenerated map manifest and wired map targets, and the authored Texas Freedom/Snakeflats Sheriff/Bank Assistant animation-registry entries. **B3.5a (generated-Location sessions and correctness) and B3.5b (the production herb-trail slice) remain open:** the three WFC herb-trail Locations, their production expedition seeding at the Trail departure and the persistent herb interactables/Clean Cut minigame are not authored, so the herb loop is exercised only through the domain and prototype tests. B4 art (horse, explosion polish) is still open, and the stage blockout art is intentionally placeholder. **Current content gap (2026-12-07):** the Lazysprings saloon building still has the placeholder General Store vendor door at its doorway; converting it to the `Lazysprings Saloon` entrance and removing the temporary spawn-edge door is B3 item 11.
 
 This document turns the Phase B review into an implementation contract for the first main quest, **Bank Robbery**. It covers the quest steps, parallel objectives, the separate quest fund, the herb-trail loop, dialogue-data repair and the missing content/assets. [Canonical quests](../Quests.md) remains the story reference; this document is the implementation plan.
 
@@ -257,7 +257,7 @@ The 12 stages live under `res://Location/Locations/Bank Robbery/<canonical name>
 | # | Canonical name (trigger, folder, data file) | Trigger |
 |---|---|---|
 | 1 | `Arrival to Lazysprings` | Overworld chunk `#8#17` arrival trigger |
-| 2 | `Talk at Saloon` | Saloon door entry |
+| 2 | `Talk at Saloon` | Saloon building door entry |
 | 3 | `Texas Freedom Ranch` | Ranch yard entry |
 | 4 | `Texas Freedom Fight End` | Ranch encounter marker, on Shootout return |
 | 5 | `Texas Freedom Escape` | chained from 4 |
@@ -267,13 +267,13 @@ The 12 stages live under `res://Location/Locations/Bank Robbery/<canonical name>
 | 9 | `Outside Bank` | chained from 8 |
 | 10 | `After Fight` | Snakeflats encounter marker, on Shootout return |
 | 11 | `W G Leaves With Gwyneth` | chained from 10 |
-| 12 | `After Robbery Saloon` | Saloon door entry after the escape |
+| 12 | `After Robbery Saloon` | Saloon building door entry after the escape |
 
 Each stage contains a blockout floor, a `Fade` (the loader requires `Fade/CanvasLayer/ColorRect`), the Bank Robbery arc on its root, and — for `In the Bank` — the safe sprite and the `SafeExplosion` particle node the action shot targets. Placeholder blockout art is intentional; the art pass is B4.
 
 ### Gameplay Locations
 
-- **Lazysprings** exists and now has a saloon door (to `Lazysprings Saloon`) and the Bank Robbery join trigger at the player spawn. The vendor doors and bank interior are unchanged.
+- **Lazysprings** exists. The Bank Robbery join trigger is at the player spawn. Saloon access is currently split across two placeholders: `Entities/SaloonEntrance`, a `SceneDoor` to `Lazysprings Saloon` at `(150, 43)` beside the spawn, and `Entities/Vendors/SaloonDoor`, a General Store `VendorDoor` (`vendorId = "lazysprings_general"`, prompt "Enter General Store") at the actual saloon doorway `(294, 266)`. The production plan is one saloon entrance at the saloon building: replace the vendor placeholder with the `SceneDoor` to `Lazysprings Saloon` and remove the temporary spawn-edge door (B3 item 11). The other vendor doors and bank interior are unchanged.
 - **Lazysprings Saloon** is authored as a pre-generated interior; it hosts `Talk at Saloon` and the objective-gated `After Robbery Saloon`, and its street door returns to the Town.
 - **Texas Freedom Ranch** is authored as a pre-generated Location with an Overworld anchor (chunk `#8#16`), the ranch confrontation cutscene, the 12-round `TexasFreedomStandoff` marker, the victory-gated after-fight beat and a trail exit.
 - **Snakeflats** is authored as a pre-generated Location (chunk `#9#17`) with the arrival beat, a bank door, the Sheriff ambush marker, the victory-gated after-fight beat and a trail exit.
@@ -392,12 +392,12 @@ Capacity overflow is not reachable yet because every authored Bank Robbery rewar
 
 ### B3 — Bank Robbery content
 
-**Status: partially implemented (2026-12-06).** Items 1–4 and 6–10 are implemented; item 5 is split into the open B3.5a foundation and B3.5b production herb slice.
+**Status: partially implemented (2026-12-07).** Items 1–4 and 6–10 are implemented, but item 11 (the Lazysprings saloon entrance repair) is open; item 5 is split into the open B3.5a foundation and B3.5b production herb slice.
 
 1. ✅ Canonical actor names/positions and `????` speaker labels are authored across the 12 scripts; the Law Keeper is merged into Wyatt Garrett.
 2. ✅ Prose actions became `animation`/`move`/`particles` shots (safe explosion, lawgivers walking in, Gwyneth's draw, Wyatt's draw/hat beat, the grab, Walker walking out).
 3. ✅ The 12 setting scenes exist under `Location/Locations/Bank Robbery/<canonical name>/` with `Fade`, the Bank Robbery arc and the bank's safe/explosion nodes; art is a deliberate blockout until B4.
-4. ✅ `Lazysprings Saloon`, `Texas Freedom Ranch`, `Snakeflats` and `Snakeflats Bank` are authored as pre-generated Locations with their doors, triggers and encounter markers; Lazysprings gained the saloon door and the join trigger.
+4. ✅ `Lazysprings Saloon`, `Texas Freedom Ranch`, `Snakeflats` and `Snakeflats Bank` are authored as pre-generated Locations with their doors, triggers and encounter markers; Lazysprings gained the join trigger and temporary saloon access. The production saloon entrance remains item 11.
 5. ⬜ **Open, delivered in two stages:**
    - **B3.5a — generated-Location foundation:** implement Generated Location Polish Phases 0–1. Characterize the current 24×48 pipeline; add deterministic generated sessions/local RNG, static session persistence and safe generated resume; defer initialization until context application and gate checkpoints on readiness; implement transition locking, safe arrival, camera limits and explicit Overworld exits; remove debug actor/navigation content. Static and expedition session ownership stay disjoint.
    - **B3.5b — production herb vertical slice:** author three small 24×48 herb-generation definitions sharing Clearwater Grove's three existing input scenes/WFC model. Add saved expedition descriptors and deterministic Overworld anchors, Trail-departure preflight/seeding, stream-safe dynamic Location spawn/despawn and exact return. Replace the `HerbGathering` prototype with Clean Cut and persistent herb interactables; commit result loot and source depletion atomically. Prove cancellation, duplicates, Off-Trail refusal, restart, reseeding and the full Trail Return/join flow. Ordinary herb resources remain Phase D.
@@ -406,6 +406,7 @@ Capacity overflow is not reachable yet because every authored Bank Robbery rewar
 8. ✅ The Overworld arrival trigger, the Lazysprings join trigger and the sequential/victory/entry gates are authored per the trigger contract.
 9. ✅ Quest shots are authored with the completion ownership in that contract (beats 1, 2, 6, 7, 8, 12 complete; the ranch and Sheriff objectives complete through their Shootouts).
 10. ✅ The Overworld chunks carry the new anchors and entrance props, the map manifest/PNG are regenerated, and `Texas Freedom Ranch`/`Snakeflats` map targets are wired.
+11. ⬜ **Lazysprings saloon entrance:** replace the placeholder `Entities/Vendors/SaloonDoor` at `(294, 266)` — currently a `VendorDoor` with `vendorId = "lazysprings_general"` and `interactionPrompt = "Enter General Store"` — with the `SceneDoor` to `Lazysprings Saloon` (`targetPosition = Vector2i(320, 330)`), and remove the temporary `Entities/SaloonEntrance` at `(150, 43)`. The town must end with exactly one saloon entrance, at the saloon building, and no saloon interaction may route to the General Store vendor. Extend `TestBankRobberyContent` to assert the rebuilt door targets `Lazysprings Saloon` and that the spawn-edge placeholder is absent.
 
 ### B4 — Art/content pass
 
@@ -435,6 +436,7 @@ Capacity overflow is not reachable yet because every authored Bank Robbery rewar
 - ✅ Save/restart mid-quest, New Game reset and legacy save migration (`TestSaveGame`, `TestNewGameReset`, `TestSaveRestart`, `TestPrologueFlow`).
 - Cutscene setting, actor-name, actor-position, action-shot, speaker-label and map-target lint; a herb-trail objective that carries a map target fails.
 - Cutscene trigger contract: `nextCutscene` chains play in order with no overlap triggers, after-fight beats stay inert on defeat/flee, and the Lazysprings-entry join only fires once the join objective is available.
+- ⬜ Lazysprings has one saloon entrance at the saloon building; its `SceneDoor` targets `Lazysprings Saloon`, the placeholder General Store vendor door is gone, and the temporary `(150, 43)` entrance is removed (`TestBankRobberyContent`).
 - Full Lazysprings → parallel fork → herb trail → Lazysprings return join → Snakeflats → Lazysprings Bank Robbery flow.
 - ✅ `Docs/Quests.md`, `Testing.md`, this plan, `Next Steps Implementation Plan.md`, `Implementation Gaps.md` and the Journal/Quests design doc updated for B1/B2.
 
@@ -450,6 +452,7 @@ Capacity overflow is not reachable yet because every authored Bank Robbery rewar
 - The Texas Freedom fight ends after surviving 12 full rounds and advances the ranch objective.
 - The quest is idempotent: replaying a cutscene or duplicate result cannot double-complete an objective, double-pay 500, or duplicate Trail Return loot.
 - Rewards, minigame payouts and Trail Return conversions are blocked Off Trail.
+- Lazysprings has exactly one saloon entrance, at the saloon building; it opens `Lazysprings Saloon` through `SceneDoor`, and no door at that location routes to the General Store vendor.
 - Generated herb-trail Locations exist only while their expedition is active and disappear when the Trail is finished; a later expedition never reuses them.
 - The three herb Locations share Clearwater Grove's existing input scenes/WFC model, use separate small authored 24×48 layouts and save deterministic Overworld anchors plus expedition-owned sessions. Chunk streaming, save/Continue and Trail end cannot duplicate or strand their areas.
 - Clean Cut emits bounded 4–12-unit results without mutating economy state. Cancelling or failing to launch leaves the plant available; one accepted result appends pending quest loot and depletes its stable source atomically, and a duplicate result grants nothing.
@@ -480,3 +483,4 @@ Capacity overflow is not reachable yet because every authored Bank Robbery rewar
 17. **Generated Location scope:** B3.5a implements Generated Location Polish Phases 0–1; B3.5b implements Phase 2 and the production expedition content. Larger chunks/worker isolation, full paths/vegetation and the overview map are Phase E, not hidden B3.5 acceptance work. B4 starts after both B3.5 stages.
 18. **Herb WFC inputs:** all three herb Locations reuse the existing Clearwater Grove input scenes and WFC model without cloning them. Their generation definitions, runtime ids, session ids and Overworld anchors remain separate. They use small authored layouts at 24×48 for the first playable pass.
 19. **Herb minigame replacement:** Clean Cut supersedes the `HerbGathering` payout prototype. Persistent source ids, cancellation without depletion and one atomic harvest-plus-depletion command are required; the prototype is retired after its tests/references migrate.
+20. **Lazysprings saloon entrance:** the `SaloonDoor` at the saloon building `(294, 266)` is a placeholder copy of the General Store vendor door. It becomes the `SceneDoor` to `Lazysprings Saloon`; the temporary `Entities/SaloonEntrance` at `(150, 43)` is removed, leaving one saloon entrance at the building.

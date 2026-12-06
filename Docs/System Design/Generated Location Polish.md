@@ -1,6 +1,6 @@
 # Generated Location polish — high- and code-level design
 
-**Status: scheduled implementation contract (revised 2026-12-06). Phases 0–1 are Bank Robbery B3.5a, Phase 2 plus the production expedition authoring is B3.5b, and Phases 3–5 remain Phase E work. No implementation in this document is complete merely by being described here.**
+**Status: scheduled implementation contract (revised 2026-12-07). Phases 0–1 are Bank Robbery B3.5a, Phase 2 plus the production expedition authoring is B3.5b, and Phases 3–5 remain Phase E work. No implementation in this document is complete merely by being described here.** The B3.5b Trail Return/join flow assumes the Lazysprings saloon building entrance repair from the [Bank Robbery Implementation Plan](Bank%20Robbery%20Implementation%20Plan.md) B3 item 11; the temporary spawn-edge saloon door is not production.
 
 This document turns the Generated Location polish backlog into an implementation contract for WFC-generated Locations. It covers larger chunks, generation and revisit state, transition and camera fixes, an explicit Overworld exit, explored-chunk mapping, vegetation, passability and herb-picking minigames.
 
@@ -206,6 +206,8 @@ Do not clone these inputs and do not author a second biome input set for B3.5b. 
 The herb slice initially stays at **24×48** chunks. It neither copies Clearwater Grove's 75-chunk layout nor waits for the Phase E 32×64 conversion.
 
 Author a validated candidate set of nearby Overworld anchors. A Lazysprings departure while `raise_robbery_funds` is available deterministically samples three anchors without replacement and saves the selected descriptors. Departure preflight must validate all three definitions/sessions before starting the Trail or changing scenes; a failure cannot leave a half-started expedition. The Overworld creates and removes areas from expedition state, including after save/Continue and chunk streaming. The generated Locations never enter `OverworldMapData.tres` or receive Journal markers.
+
+**Lazysprings saloon access:** the B3.5b Trail Return/join flow enters the saloon through the saloon-building door at `(294, 266)`. The Bank Robbery plan's B3 item 11 replaces the placeholder General Store vendor door there with the `SceneDoor` to `Lazysprings Saloon` and removes the temporary `Entities/SaloonEntrance` at `(150, 43)`. Do not build the join flow around the spawn-edge placeholder.
 
 ## 6. Larger chunks and generation budgeting
 
@@ -725,13 +727,14 @@ A repeated result for the same `sourceId` returns `already_harvested` and grants
 - Author three small 24×48 herb-generation definitions sharing Clearwater Grove's three existing inputs/WFC model; do not clone the inputs or its 75-chunk layout.
 - Extend expedition state with saved descriptors/sessions/anchors and versioned migration. Preflight and seed three Locations from the eligible Lazysprings Trail departure.
 - Reconcile dynamic Overworld areas across chunk streaming, save/Continue and expedition end; enter with explicit definition/session context and return to the exact entrance. Never add Journal/map-manifest entries.
+- Enter the repaired Lazysprings saloon building door for the post-Trail join; the temporary spawn-edge saloon door is not part of the production flow.
 - Add persistent herb interactables and Clean Cut. Migrate the existing payout-prototype tests, then retire `HerbGathering` rather than maintaining two games.
 - Route one bounded result through the expedition's synchronous pending-loot/depletion command. Cancellation/failed launch leaves the plant available; duplicates pay nothing. Mark cleared only when all authored sources are depleted.
 - Validate initial/resume spawn and every herb's reachability with the current route pipeline. Full two-cell clearance and decorative vegetation variety remain Phase E.
 - Test duplicate completion, cancellation, restart, Off-Trail refusal, stream-safe lifecycle, reseeding and the complete Trail Return/join flow.
 - Do not add an ordinary herb economy before Phase D.
 
-**Exit gate:** Lazysprings departure → three explorable herb Locations → Clean Cut → save/restart → exact Overworld return → Trail Return → fund completion/join works in production with no duplicate payout, stranded area or carried-over cleared state. B4 starts after B3.5a and B3.5b.
+**Exit gate:** Lazysprings departure → three explorable herb Locations → Clean Cut → save/restart → exact Overworld return → Trail Return → fund completion and join through the repaired Lazysprings saloon building entrance works in production with no duplicate payout, stranded area or carried-over cleared state. B4 starts after B3.5a and B3.5b.
 
 ### Phase E — Larger chunks and worker isolation (Polish Phase 3)
 
