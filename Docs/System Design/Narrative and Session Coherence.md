@@ -127,7 +127,7 @@ For `pregenerated_location`/`wfc_location`, `location` is the stable String id a
 
 ### Save version and migration
 
-Bump `SaveGame.SAVE_FORMAT_VERSION` to **4** and add migration step `3: "migrateLocationResume"`.
+Bump `SaveGame.SAVE_FORMAT_VERSION` to **4** and add migration step `3: "migrateLocationResume"`. (History: the current format is **5**; the later `4: "migrateQuestEconomy"` step adds the quest-fund and Trail-expedition domains described in the [Bank Robbery Implementation Plan](Bank%20Robbery%20Implementation%20Plan.md).)
 
 - `migrateLocationResume()` sets `locations.formatVersion = 2`, installs `resume = { "sceneKey": "overworld" }`, and advances the payload to 4. It invents no quest, cutscene or Party progress.
 - **Required existing-code fix:** `migrateMoveLoadouts()` currently writes `SAVE_FORMAT_VERSION`; pin that v2→v3 step to `3`, or it would skip the new v4 migration.

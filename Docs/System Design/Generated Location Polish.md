@@ -1,6 +1,6 @@
 # Generated Location polish — high- and code-level design
 
-**Status: proposal for review (2026-11-25). No implementation in this document is complete merely by being described here.**
+**Status: scheduled implementation contract (revised 2026-12-06). Phases 0–1 are Bank Robbery B3.5a, Phase 2 plus the production expedition authoring is B3.5b, and Phases 3–5 remain Phase E work. No implementation in this document is complete merely by being described here.**
 
 This document turns the Generated Location polish backlog into an implementation contract for WFC-generated Locations. It covers larger chunks, generation and revisit state, transition and camera fixes, an explicit Overworld exit, explored-chunk mapping, vegetation, passability and herb-picking minigames.
 
@@ -34,7 +34,7 @@ Related documents: [Bank Robbery Implementation Plan](Bank%20Robbery%20Implement
 | Chunk dimensions | `WaveFunctionCollapse.gridSize` and `HelperVariables.locationChunkSize` both say `24×48`; `ChunkProcessor` also hardcodes `23`, `46`, `47`, `24` and `48` | Use one per-Location dimension source and shared geometry helpers |
 | Determinism | WFC is seeded, but layout, post-processing, interactables and vegetation still use global `randomize()`/`randi()` | Seed the complete session, not only the solver |
 | Scheduling | All 75 Clearwater Grove chunks are eventually generated | Generate the current chunk and nearby chunks on demand |
-| Post-processing | Scene-node processing follows the worker solve | Move pure generation work into the worker task |
+| Post-processing | The WFC solve already runs through `WorkerThreadPool`; command processing then reads generator/layout scene nodes and uses global RNG | Keep the solver contract and extract pure generation work into a worker-safe task |
 | Chunk transitions | The player is placed directly on the destination border while new exit areas are active | Use inward validated arrival and a transition lock |
 | Camera | `PlayerLocationActor.tscn` has a zoom-2 `Camera2D` but no limits | Recalculate limits after every chunk display |
 | Overworld exit | The origin-chunk top border automatically loads the Overworld at hardcoded chunk `#8#18`, tile `(26,62)` | Use an interactable and existing Overworld return state |
@@ -42,7 +42,7 @@ Related documents: [Bank Robbery Implementation Plan](Bank%20Robbery%20Implement
 | Vegetation | `DynamicSprite.init()` picks a random sprite whenever a chunk is displayed | Record sprite identity in chunk state |
 | Interactables | They are freed on use, but source data can respawn them on revisit | Assign stable ids and commit depletion |
 | Paths | Border connections carve one-cell paths; weighted A* makes trees and grass equally cheap | Prefer existing ground and apply an explicit clearance pass |
-| Minigames | Existing overlays are 240×240 and write directly to `Locations.minigamePoints` | Herb picking emits a result; an external owner commits it |
+| Herb minigame | `Minigames/Herb Trail/HerbGathering.*` is a 30-second click-target payout prototype: it uses global RNG, writes expedition loot/session points directly and has no persistent source/result contract | Replace the prototype with Clean Cut; an external owner commits one persistent plant's result |
 
 `SceneManager` adds a scene before calling `initScene(context)`. Generated-location startup must therefore defer generation until after context application. A generated Location is checkpoint-ready only after its chunk, player and camera are initialized.
 
@@ -96,15 +96,17 @@ class_name GeneratedLocationSession
 extends RefCounted
 
 var formatVersion: int
-var locationId: String
+var locationId: String                 # Static or expedition-runtime Location id.
+var definitionId: String               # Authored generation data, not the runtime id.
+var inputSetId: String                 # Shared WFC model/input set.
 var instanceId: String
 var sessionSeed: int
 var chunkSize: Vector2i
 var layoutChunks: Array[Vector2i]
 var currentChunk: Vector2i
-var discoveredChunks: Dictionary        # Vector2i -> true, runtime
-var harvestedInteractableIds: Dictionary # String -> true, runtime
-var chunks: Dictionary                  # Vector2i -> chunk state, runtime cache
+var discoveredChunks: Dictionary        # Vector2i -> true, persisted.
+var harvestedInteractableIds: Dictionary # String -> true, persisted.
+var chunks: Dictionary                  # Vector2i -> chunk state, runtime cache.
 ```
 
 A runtime chunk record becomes:
@@ -140,20 +142,23 @@ A runtime chunk record becomes:
 
 - Add `Globals/GeneratedLocations.gd` for ordinary static generated Locations.
 - Static sessions use stable ids derived from the canonical Location id.
-- Bank Robbery expedition sessions remain owned by the future expedition service. That service supplies them to the Location scene and serializes them with expedition state.
+- Bank Robbery expedition sessions are owned by the existing `TrailExpedition` service. It supplies them to the Location scene and serializes them with expedition state.
 - Never save the same expedition session through both the static generated-Location owner and the expedition owner.
-- `Locations.currentLocation` remains compatible with existing String-based WFC scene resolution; generated session identity is additive context, not a replacement Location value type.
+- `Locations.currentLocation` remains compatible with existing String-based WFC scene resolution; generated session identity is additive context, not a replacement Location value type. Runtime Location ids are not generation-data or WFC-input paths.
+- An expedition Location descriptor saves its runtime `locationId`, authored `definitionId`, shared `inputSetId`, generated session and Overworld chunk/tile anchor. The Overworld reconciles these descriptors after initialization, chunk streaming and expedition changes without adding permanent manifest entries or duplicating areas.
+- `SceneManager` receives the generation definition/session as explicit `wfc_location` context. A unique expedition id must never be interpolated into a resource path to infer its definition or input set.
 
 ### 5.3 Saved and derived state
 
 Save only:
 
-- Session/instance id and Location id.
+- Session/instance id, runtime Location id, generation definition id and shared input-set id.
 - Session seed and chunk dimensions.
 - Generated logical layout, or a layout version from which it can be rebuilt.
 - Current and discovered chunks.
 - Harvested interactable ids.
 - Resume position and resume chunk.
+- For expedition descriptors only, the deterministic Overworld chunk/tile anchor and the parent expedition identity.
 
 Do **not** save full WFC tile dictionaries, scene nodes, textures, RNG objects, resources, border sensors, cached vegetation or active minigame state.
 
@@ -188,6 +193,20 @@ A chunk is checkpoint-ready only after:
 
 `SceneManager` must not capture a generated Location while it is still waiting for its first chunk.
 
+### 5.5 Bank Robbery inputs, layouts and departure
+
+The three Bank Robbery herb Locations **reuse Clearwater Grove's existing input scenes and WFC model**:
+
+- `Location/Location Generation/Clearwater Grove/Inputs/ClearwaterGroveInput1.tscn`
+- `Location/Location Generation/Clearwater Grove/Inputs/ClearwaterGroveInput2.tscn`
+- `Location/Location Generation/Clearwater Grove/Inputs/ClearwaterGroveInput3.tscn`
+
+Do not clone these inputs and do not author a second biome input set for B3.5b. Three herb-generation definitions reference the shared input set while supplying their own small logical layouts, herb tables and session seeds. Runtime Location id, generation definition id, input-set id, session/instance id and Overworld anchor are separate data; none is inferred by formatting another id into a resource path.
+
+The herb slice initially stays at **24×48** chunks. It neither copies Clearwater Grove's 75-chunk layout nor waits for the Phase E 32×64 conversion.
+
+Author a validated candidate set of nearby Overworld anchors. A Lazysprings departure while `raise_robbery_funds` is available deterministically samples three anchors without replacement and saves the selected descriptors. Departure preflight must validate all three definitions/sessions before starting the Trail or changing scenes; a failure cannot leave a half-started expedition. The Overworld creates and removes areas from expedition state, including after save/Continue and chunk streaming. The generated Locations never enter `OverworldMapData.tres` or receive Journal markers.
+
 ## 6. Larger chunks and generation budgeting
 
 ### 6.1 Initial dimensions
@@ -198,7 +217,7 @@ Use **32×64 tiles** for the first larger-chunk pass:
 - Approximately **1.78×** the current 1,152-cell area.
 - Large enough to be noticeable without jumping directly to four times the solver and rendering workload.
 
-Keep Clearwater Grove's existing 75-chunk logical layout initially. This isolates size/performance changes from a separate map-size redesign. New Bank Robbery herb Locations should use much smaller authored layouts.
+Keep Clearwater Grove's existing 75-chunk logical layout initially. This isolates size/performance changes from a separate map-size redesign. New Bank Robbery herb Locations use much smaller authored layouts and remain at 24×48 during B3.5b; the 32×64 pass is Phase E and requires the characterization/benchmark gates below.
 
 ### 6.2 Single dimension source
 
@@ -569,7 +588,7 @@ Each round displays a target leaf/flower silhouette and six plants. The player s
 
 ### 12.5 Recommendation
 
-Implement **Clean Cut** for Bank Robbery, keeping the result contract generic enough to add Root Trace or Right Plant later as alternate herb definitions. Do not implement all three in the first pass.
+Implement **Clean Cut** for Bank Robbery, keeping the result contract generic enough to add Root Trace or Right Plant later as alternate herb definitions. Do not implement all three in the first pass. B3.5b replaces `Minigames/Herb Trail/HerbGathering.*`: migrate its domain tests/references, then retire the prototype rather than maintaining two herb games or retaining its direct expedition/session-point writes.
 
 ## 13. Herb minigame and reward contract
 
@@ -642,11 +661,13 @@ A repeated result for the same `sourceId` returns `already_harvested` and grants
 | `Location/Entities/Interactable/HerbInteractable.*` | Persistent proximity herb interaction |
 | `Minigames/Herb Picking/HerbPicking.*` | Clean Cut minigame |
 | `Data/Herbs/HerbData.gd` | Herb presentation and yield definitions |
+| `Data/Location Generation/BankRobberyHerb*.gd` | Three small herb layouts referencing the Clearwater Grove input set and authored herb tables |
 | `UI/Locations/LocationOverviewMap.*` | Overview overlay |
 | `UI/Locations/LocationOverviewProjection.gd` | Deterministic graph layout/projection |
 | `Tests/TestGeneratedLocationSession.gd` | Seeds, snapshots, discovery, depletion |
 | `Tests/TestChunkPostProcessor.gd` | Geometry, paths, vegetation, validation |
 | `Tests/TestGeneratedLocationFlow.tscn` | Crossing, camera, exit, resume |
+| `Tests/TestExpeditionLocations.tscn` | Departure descriptors, dynamic Overworld lifecycle, generated entry/return and reseeding |
 | `Tests/TestLocationOverviewMap.tscn` | Reveal, rendering, input and layout |
 | `Tests/TestHerbPicking.tscn` | Timing, results, cancellation, idempotent commit |
 
@@ -661,8 +682,13 @@ A repeated result for the same `sourceId` returns `already_harvested` and grants
 - All three `Data/Location Generation/*.gd` files: dimensions, archetype vegetation and herb data.
 - All three generated `.tscn` scenes: remove debug actor/navigation; add interaction, minigame and map layers.
 - `Globals/Locations.gd`: generated resume metadata.
-- `Nodes/Scene Manager/SceneManager.gd`: wait for generated `resumeReady` before checkpointing.
-- `Globals/SaveGame.gd`, `NewGameCoordinator.gd` and `project.godot`: static session save/reset registration.
+- `Nodes/Scene Manager/SceneManager.gd`: explicit generated definition/session context and waiting for generated `resumeReady` before checkpointing.
+- `Globals/SaveGame.gd`, `NewGameCoordinator.gd` and `project.godot`: static session save/reset registration, save migrations and expedition/resume cross-reference audits.
+- `Globals/TrailExpedition.gd`: saved Location descriptors/sessions/anchors, deterministic departure construction and one atomic harvest-plus-depletion command; no duplicate static session save.
+- `Location/Entities/Trail/TrailDeparture.gd`: preflight and seed the Bank Robbery expedition only for the eligible Lazysprings objective without leaving a partial departure on failure.
+- `Overworld/Overworld.gd`: reconcile dynamic expedition Location areas across initialization, chunk streaming and expedition end; enter/return with explicit session context and no manifest entries.
+- `Minigames/Herb Trail/HerbGathering.*`: migrate references/tests to Clean Cut and retire the prototype; do not preserve its direct economy writes as a second path.
+- `Tests/TestTrailExpedition`, `TestSaveGame`, `TestSaveRestart`, `TestLocationResume`, `TestNewGameReset`, `TestContentLint` and `TestBankRobberyContent`: extend for the new session, expedition and production-content contracts.
 - `Actors/Location/PlayerLocationActor.tscn`: only if camera configuration is moved into the scene rather than applied entirely by the map.
 
 ### 14.3 Documentation updates as implementation lands
@@ -676,48 +702,54 @@ A repeated result for the same `sourceId` returns `already_harvested` and grants
 
 ## 15. Implementation order
 
-### Phase 0 — Characterization
+### B3.5a — Generated Location foundation (Polish Phases 0–1)
 
-- Add tests at the current 24×48 size.
-- Capture deterministic WFC output, border shapes, current transition behavior and generation timings.
-- Preserve the existing WFC solver contract.
+**Phase 0 — Characterization**
 
-### Phase 1 — Correctness and session foundation
+- Extend the existing WFC integration and Clearwater Grove scene tests at the current 24×48 size; do not create a parallel solver harness.
+- Capture deterministic WFC output, post-processing/border shapes, vegetation/interactable placement, current transition behavior and generation timings.
+- Preserve the existing WFC solver and worker-pool contract.
 
-- Remove apple-pie actors.
-- Add generated sessions and local RNG ownership.
-- Fix deferred scene initialization.
-- Implement safe chunk transitions, camera limits and explicit Overworld exit.
-- Add static session save/resume support.
+**Phase 1 — Correctness and session foundation**
 
-This is the prerequisite for reliable Bank Robbery expeditions.
+- Remove apple-pie actors and obsolete production navigation glue from all three generated Locations; retain the standalone A* sandbox.
+- Add generated sessions, explicit definition/input-set identity and local RNG ownership. Record current vegetation/interactable selections even before Phase E adds decorative variety.
+- Add static session ownership, versioned persistence/migrations and New Game reset. Expedition sessions remain exclusively expedition-owned.
+- Fix deferred scene initialization and block checkpoints until terrain, player, camera and discovery are ready.
+- Implement the transition state machine, inward validated arrival, camera limits and explicit Overworld exit using the recorded return position.
 
-### Phase 2 — Bank Robbery herb vertical slice
+**Exit gate:** deterministic regeneration, safe repeated crossings, correct camera/Overworld return, persisted discovery/depletion and a real-restart Continue that never captures an uninitialized generated Location.
 
-- Add Clean Cut.
-- Add persistent herb interactables.
-- Route results through the expedition's pending-loot/depletion command.
-- Test duplicate completion, cancellation, restart and Off-Trail refusal.
+### B3.5b — Bank Robbery herb vertical slice (Polish Phase 2)
+
+- Author three small 24×48 herb-generation definitions sharing Clearwater Grove's three existing inputs/WFC model; do not clone the inputs or its 75-chunk layout.
+- Extend expedition state with saved descriptors/sessions/anchors and versioned migration. Preflight and seed three Locations from the eligible Lazysprings Trail departure.
+- Reconcile dynamic Overworld areas across chunk streaming, save/Continue and expedition end; enter with explicit definition/session context and return to the exact entrance. Never add Journal/map-manifest entries.
+- Add persistent herb interactables and Clean Cut. Migrate the existing payout-prototype tests, then retire `HerbGathering` rather than maintaining two games.
+- Route one bounded result through the expedition's synchronous pending-loot/depletion command. Cancellation/failed launch leaves the plant available; duplicates pay nothing. Mark cleared only when all authored sources are depleted.
+- Validate initial/resume spawn and every herb's reachability with the current route pipeline. Full two-cell clearance and decorative vegetation variety remain Phase E.
+- Test duplicate completion, cancellation, restart, Off-Trail refusal, stream-safe lifecycle, reseeding and the complete Trail Return/join flow.
 - Do not add an ordinary herb economy before Phase D.
 
-### Phase 3 — Larger chunks and worker isolation
+**Exit gate:** Lazysprings departure → three explorable herb Locations → Clean Cut → save/restart → exact Overworld return → Trail Return → fund completion/join works in production with no duplicate payout, stranded area or carried-over cleared state. B4 starts after B3.5a and B3.5b.
+
+### Phase E — Larger chunks and worker isolation (Polish Phase 3)
 
 - Parameterize dimensions while still testing 24×48.
-- Move pure post-processing into the worker task.
-- Switch to demand-based generation.
-- Move to 32×64 and compare startup/frame-gap benchmarks.
+- Move pure post-processing into the worker task with task-local RNG/noise and no scene-node reads.
+- Switch to demand-based current/neighbor generation.
+- Move to 32×64 and compare startup/frame-gap benchmarks. This is not a B3.5b prerequisite.
 
-### Phase 4 — Paths and vegetation
+### Phase E — Paths and vegetation (Polish Phase 4)
 
-- Add weighted routes and clearance.
-- Add reachability validation.
-- Add deterministic trees/bushes/clearings/flowers.
-- Verify exact vegetation reproduction after revisits and restart.
+- Add weighted routes, two-cell clearance and deterministic reachability retries.
+- Add deterministic trees/bushes/clearings/flowers through data-driven archetypes.
+- Verify exact vegetation reproduction after revisits and restart, and update PlayerReveal authoring/documentation.
 
-### Phase 5 — Overview map and visual pass
+### Phase E — Overview map and visual pass (Polish Phase 5)
 
-- Add discovery projection and overlay.
-- Add seeded free-flow offsets and decorative grassland/tree background.
+- Add discovery-only projection and overlay.
+- Add seeded free-flow offsets and decorative grassland/tree background without exposing undiscovered topology.
 - Complete 640×360 mouse/keyboard checks; physical-controller acceptance remains subject to the existing deferred QA policy.
 
 ## 16. Acceptance and verification
@@ -732,6 +764,8 @@ This is the prerequisite for reliable Bank Robbery expeditions.
 - Camera limits update correctly at zoom 2 on every border.
 - Overworld exit activates only through `INTERACT`, returns to the actual entrance and does not immediately re-enter.
 - Vegetation and harvested state survive chunk changes, Location re-entry and a real process restart.
+- All three herb definitions resolve the existing Clearwater Grove input set, their small layouts stay in bounds, and no copied input set or permanent manifest/Journal entry is authored.
+- Departure seeds exactly three saved descriptors; Overworld initialization, chunk streaming and save/Continue never duplicate them, and Trail completion removes them before a fresh expedition reseeds.
 - Overview reveals only entered chunks and never leaks undiscovered topology.
 - Clean Cut produces bounded deterministic results, emits once and never directly changes money, points, inventory or quest funds.
 - Cancelled/failed herb interactions do not deplete the plant; duplicate results cannot pay twice.
@@ -740,11 +774,15 @@ This is the prerequisite for reliable Bank Robbery expeditions.
 ### 16.2 Commands after implementation
 
 ```bash
-godot --headless --script res://Tests/RunAll.gd -- GeneratedLocation Herb Chunk
-godot --headless --script res://Tests/RunAll.gd -- LocationOverview
-godot --headless res://Location/Location%20Generation/Test/ClearwaterGroveSceneTest.tscn
-godot --headless --script res://Tests/RunAll.gd
+godot --headless --path . --script res://Tests/RunAll.gd -- GeneratedLocation
+godot --headless --path . --script res://Tests/RunAll.gd -- Herb
+godot --headless --path . --script res://Tests/RunAll.gd -- Expedition
+godot --headless --path . --script res://Tests/RunAll.gd -- Chunk
+godot --headless --path . --script res://Tests/RunAll.gd -- LocationOverview
+godot --headless --path . "res://Location/Location Generation/Test/ClearwaterGroveSceneTest.tscn"
 ```
+
+Run only the suites affected by the current stage; plain runner fragments are ANDed, so the focused commands are deliberately separate. The unfiltered `RunAll` remains the CI/merge gate.
 
 ### 16.3 Manual 640×360 pass
 
@@ -781,3 +819,7 @@ godot --headless --script res://Tests/RunAll.gd
 5. Herb results are economy-agnostic and committed by the active expedition/resource owner.
 6. Path improvements happen after WFC through weighted routing and clearance, not through a second solver constraint system.
 7. Overview free-flow positioning is visual only and cannot alter logical connectivity.
+8. Bank Robbery B3.5a implements Polish Phases 0–1; B3.5b implements Phase 2 plus production expedition authoring. Phases 3–5 remain Phase E and do not block the first playable herb loop or B4.
+9. All three herb Locations reuse Clearwater Grove's existing three input scenes and WFC model. Their small generation definitions, runtime Location ids, session ids and saved Overworld anchors are distinct; inputs are not cloned.
+10. The first herb slice uses small 24×48 layouts. The 32×64 conversion happens only in Phase E after compatibility characterization and benchmark comparison.
+11. Clean Cut replaces the existing `HerbGathering` payout prototype. The production plant persists until one external owner atomically accepts loot and depletes its stable source; ordinary herb resources remain Phase D.

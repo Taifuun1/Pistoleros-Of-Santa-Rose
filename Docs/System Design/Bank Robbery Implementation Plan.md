@@ -1,6 +1,6 @@
 # Bank Robbery Implementation Plan
 
-**Status: active implementation plan (revised 2026-12-05). The core quest dependency model is implemented: `prerequisite_objective_ids`, availability derived from completed ids, fork/join completion, quest save format version 2 with version-1 migration, one marker per targeted available objective, and the authored data-only `bank_robbery` definition in `Data/Quests/Definitions/BankRobbery.tres`. The fund, trail expedition, Trail Return UI, production content wiring and gameplay Locations are not implemented, and the existing Bank Robbery cutscene data is unrepaired; the character art, herb art and bank safe are authored (see [Required content and assets](#required-content-and-assets)).**
+**Status: active implementation plan (revised 2026-12-06). The core quest dependency model, B2 economy/Journal and B3 content runtime are implemented.** The runtime now includes the cutscene trigger contract (speaker labels, `nextCutscene` chains, scene-key `nextLocation` hand-offs, per-Location arc selection, authored trigger gates, Overworld chunk triggers), the repaired 12 cutscene scripts (canonical actor names/positions, staged action shots, quest ownership, `????` Wyatt labels), the 12 setting scenes, the saloon/ranch/Snakeflats/bank Locations with their triggers and encounters, the Trail Return screen, the new Overworld anchors (Texas Freedom Ranch, Snakeflats) with a regenerated map manifest and wired map targets, and the authored Texas Freedom/Snakeflats Sheriff/Bank Assistant animation-registry entries. **B3.5a (generated-Location sessions and correctness) and B3.5b (the production herb-trail slice) remain open:** the three WFC herb-trail Locations, their production expedition seeding at the Trail departure and the persistent herb interactables/Clean Cut minigame are not authored, so the herb loop is exercised only through the domain and prototype tests. B4 art (horse, explosion polish) is still open, and the stage blockout art is intentionally placeholder.
 
 This document turns the Phase B review into an implementation contract for the first main quest, **Bank Robbery**. It covers the quest steps, parallel objectives, the separate quest fund, the herb-trail loop, dialogue-data repair and the missing content/assets. [Canonical quests](../Quests.md) remains the story reference; this document is the implementation plan.
 
@@ -8,7 +8,7 @@ This document turns the Phase B review into an implementation contract for the f
 
 ### Can multiple steps be available at once?
 
-**Yes in the domain and Map APIs; the single-row Journal projection remains until multiple Next rows are implemented.** `Globals/Quests.gd` stores completed objective ids and derives every available objective from the prerequisite graph. `completeObjective()` accepts any available objective, `getAvailableObjectives()` and `isObjectiveAvailable()` expose the full set, and `getCurrentMapMarkers()` emits one marker per targeted available objective. The Quests tab still consumes the first-available `current_objective` projection.
+**Yes in the domain, Map and Journal APIs.** `Globals/Quests.gd` stores completed objective ids and derives every available objective from the prerequisite graph. `completeObjective()` accepts any available objective, `getAvailableObjectives()` and `isObjectiveAvailable()` expose the full set, `getCurrentMapMarkers()` emits one marker per targeted available objective, and the Journal projects every available objective as its own Next row. The Quests tab consumes `current_objectives`, so a fork renders as two rows.
 
 Supporting herb gathering and horse acquisition in parallel is a **medium-sized core change**, not a Bank Robbery data flag. The recommended model is a small dependency graph:
 
@@ -35,6 +35,7 @@ This is deliberately a dependency DAG, not arbitrary branching, optional objecti
 | Parallel objective dependency model | Medium | Core quest state, save validation, cutscene/trigger queries and map markers change |
 | Separate quest fund | Medium | New persistent owner and trail/minigame payout routing; Party money must not be used as the fund |
 | Herb trail expedition and Trail Return screen | Large | Temporary WFC-generated Locations that disappear when the Trail ends, deterministic visit/loot state, return UI and conversion |
+| Generated-Location foundation and production herb slice | Extra large, split into B3.5a/B3.5b | Deterministic sessions and safe resume/transitions are prerequisites; production anchors/lifecycle, persistent herbs and Clean Cut form the second playable slice |
 | Reward/progression integration | Medium | One-time rewards, overflow, Off-Trail blocking and progression projection |
 | Dialogue data repair | Medium | Every Bank Robbery actor needs canonical names, positions and speaker labels (`????` before the Wyatt Garrett reveal); prose actions need executable staging |
 | Bank Robbery locations, cutscene settings, encounters and art | Large | Only Lazysprings exists; 12 cutscene settings, Snakeflats and the ranch are absent, and the authored NPC/herb art still needs actor data, registry entries and gameplay wiring plus action staging |
@@ -47,7 +48,7 @@ This is deliberately a dependency DAG, not arbitrary branching, optional objecti
 **Quest id:** `bank_robbery`
 **Title:** Bank Robbery
 **Sort order:** 1
-**Entry:** Start after `pistoleros_regroup` is complete when the player enters Lazysprings.
+**Entry:** Start after `pistoleros_regroup` is complete when the player approaches Lazysprings on the Overworld, through the arrival trigger just outside the town (see [Cutscene trigger contract](#cutscene-trigger-contract)).
 **Completion:** End at the Lazysprings saloon after the Snakeflats escape. Do not start Jailbreak automatically.
 
 | # | Objective id | Journal text | Prerequisites | Completion |
@@ -55,14 +56,14 @@ This is deliberately a dependency DAG, not arbitrary branching, optional objecti
 | 1 | `arrive_in_lazysprings` | Arrive in Lazysprings. | `pistoleros_regroup` completed | Play `ArrivalToLazysprings` |
 | 2 | `plan_the_continental_robbery` | Meet the gang at the Lazysprings saloon. | `arrive_in_lazysprings` | Play `TalkAtSaloon` |
 | 3 | `raise_robbery_funds` | Gather herbs on the trail and return them to Lazysprings. | `plan_the_continental_robbery` | Complete the herb-trail expedition and confirm the Trail Return; quest fund reaches 200 |
-| 4 | `get_horses_from_texas_freedom` | Get horses from Texas Freedom’s ranch. | `plan_the_continental_robbery` | `TexasFreedomRanch` → survive 12 full rounds → `TexasFreedomFightEnd` → `TexasFreedomEscape`; objective completion is the Journal record |
-| 5 | `prepare_for_snakeflats` | Meet the gang at the brewery. | `raise_robbery_funds` **and** `get_horses_from_texas_freedom` | Play `BreweryAfterMoney` |
+| 4 | `get_horses_from_texas_freedom` | Get horses from Texas Freedom’s ranch. | `plan_the_continental_robbery` | `TexasFreedomRanch` → ranch Shootout survives 12 full rounds (objective owner) → `TexasFreedomFightEnd` → `TexasFreedomEscape` (narrative chain) |
+| 5 | `prepare_for_snakeflats` | Meet the gang back in Lazysprings. | `raise_robbery_funds` **and** `get_horses_from_texas_freedom` | Play `BreweryAfterMoney` on entering Lazysprings after the confirmed Trail Return loot screen (no brewery Location) |
 | 6 | `travel_to_snakeflats` | Travel to Snakeflats. | `prepare_for_snakeflats` | Play `ArrivalAtSnakeflats` |
-| 7 | `rob_the_snakeflats_bank` | Rob the Snakeflats bank. | `travel_to_snakeflats` | Play `InTheBank`; open the safe and take the haul |
-| 8 | `escape_snakeflats` | Fight your way out and escape with the money. | `rob_the_snakeflats_bank` | `OutsideBank` → Sheriff encounter → `AfterFight` → `WGLeavesWithGwyneth` |
+| 7 | `rob_the_snakeflats_bank` | Rob the Snakeflats bank. | `travel_to_snakeflats` | Play `InTheBank` with the safe explosion and haul staged inside the cutscene; the 500 Party money reward lands through the completion command |
+| 8 | `escape_snakeflats` | Fight your way out and escape with the money. | `rob_the_snakeflats_bank` | `OutsideBank` → Sheriff encounter victory → `AfterFight` → `WGLeavesWithGwyneth` |
 | 9 | `return_to_lazysprings` | Return to the Lazysprings saloon. | `escape_snakeflats` | Play `AfterRobberySaloon`; complete the quest |
 
-Objectives 3 and 4 are the parallel fork. Objective 5 is the join. The player may complete the herb fund first, the ranch first, or interleave them. The domain and Map APIs expose both while they are available; the current single-row Journal shows the first and must add multiple Next rows before this quest ships.
+Objectives 3 and 4 are the parallel fork. Objective 5 is the join. The player may complete the herb fund first, the ranch first, or interleave them. The domain, Journal and Map APIs expose both while they are available, and the Quests tab renders one Next row per available objective. The exact placements and gates for every cutscene are defined in [Cutscene trigger contract](#cutscene-trigger-contract).
 
 ### Quest target map
 
@@ -92,7 +93,7 @@ Runtime state becomes:
 - completed objective ids;
 - available objective ids derived from definitions and completed ids;
 - quest status;
-- optional quest-fund balance.
+- the separate quest-fund balance, owned by `Globals/QuestFund.gd` rather than the quest state.
 
 Completion is now “an available, incomplete objective” rather than “the one current objective.” `completeCurrentObjective()` remains as a compatibility wrapper for callers that only have one available objective; new content uses `completeObjective(questId, objectiveId)`.
 
@@ -109,7 +110,7 @@ Save validation must accept any subset of objectives that respects prerequisites
 
 ### Quests tab
 
-**B2 planned change:** `current_objective` becomes `current_objectives: Array[Dictionary]`. The Next section renders one row per available objective, in authored order, with the existing map action per target. The herb-trail objective has no authored target, so its row shows no map action. The progress/history section stays completed-objective history. Until then, `current_objective` contains the first available objective and the tab renders one Next row.
+**Implemented (B2, 2026-12-06):** the Journal projection carries `current_objectives: Array[Dictionary]`. The Next section renders one row per available objective, in authored order, with its own map action per target. The herb-trail objective has no authored target, so its row shows no map action. The progress/history section stays completed-objective history. `fund_target` is projected from the quest definition and the balance is read from the fund provider.
 
 The Quests tab also gains a **Quest fund** row for Bank Robbery (`Bank Robbery Fund: X / 200`). Completed objectives and objective history remain the sole progression display. Hidden/future objectives must not be exposed, and the tab remains read-only.
 
@@ -119,6 +120,7 @@ The Quests tab also gains a **Quest fund** row for Bank Robbery (`Bank Robbery F
 - `QuestEncounterTrigger` uses `isObjectiveAvailable()`; the ranch and herb content can both be live while either branch is incomplete.
 - The join objective is unavailable until both branch objectives are complete.
 - No trigger may infer availability from a local flag or from `Party.money`.
+- Placement, gating and hand-off of the twelve Bank Robbery cutscenes are specified in [Cutscene trigger contract](#cutscene-trigger-contract); sequential beats use `nextCutscene` rather than overlapping triggers, and after-fight beats are victory-gated.
 
 ## Economy: Party money, quest fund and rewards
 
@@ -128,16 +130,16 @@ The Quests tab also gains a **Quest fund** row for Bank Robbery (`Bank Robbery F
 
 ### Separate Bank Robbery fund
 
-Add a dedicated persistent owner such as `Globals/QuestFund.gd`; do not store the fund in `Party.money`, `PokerMoney`, or an ad-hoc scene node.
+**Implemented as `Globals/QuestFund.gd` (autoload `QuestFund`); never store the fund in `Party.money`, `PokerMoney`, or an ad-hoc scene node.**
 
-Suggested API:
+API:
 
 - `getFund(questId) -> int`
-- `addFromTrailLoot(questId, amount, sourceId) -> Dictionary`
+- `addFromTrailLoot(questId, amount, sourceId) -> Dictionary` (Trail-gated)
 - `spend(questId, amount) -> Dictionary`
 - `exportState()` / `importState()` / `resetForNewGame()`
 
-The fund is saved with the session and reset by New Game. It is not carried inventory and cannot be spent through the vendor UI.
+The fund is saved with the session (`fund` save domain) and reset by New Game. It is not carried inventory and cannot be spent through the vendor UI.
 
 ### Herb trail loop
 
@@ -145,17 +147,19 @@ This is the Bank Robbery implementation of `raise_robbery_funds`:
 
 1. From Lazysprings, the player uses the Trail departure while `raise_robbery_funds` is available.
 2. A Trail expedition seeds a small set of herb Locations in nearby Overworld chunks around Lazysprings. First pass: three Locations. They are expedition-scoped: they exist only while that Trail is active and disappear when it is finished.
-3. Those Locations use the same WFC generation pipeline and Location construction pattern as Clearwater Grove (`LocationMap`, `LocationGeneration`, `WFCChunkGenerator`, shared WFC inputs), with Bank Robbery-specific herb content and seeds. They are not marked on the Journal's Map tab (no quest badge, no Quests-tab map action); the player finds them by exploring the trail.
+3. Those Locations use the same WFC generation pipeline and Location construction pattern as Clearwater Grove (`LocationMap`, `LocationGeneration`, `WFCChunkGenerator`). **They share the existing `ClearwaterGroveInput1.tscn`, `ClearwaterGroveInput2.tscn` and `ClearwaterGroveInput3.tscn` input set and its WFC model; the inputs are not cloned.** Three herb-generation definitions supply separate small authored layouts, Bank Robbery-specific herb content and session seeds. Runtime Location ids, generation definition ids, the shared input-set id, generated-session ids and saved Overworld anchors are distinct values. The initial herb slice stays at 24×48 chunks and does not copy Clearwater Grove's 75-chunk layout. The Locations are not marked on the Journal's Map tab (no quest badge, no Quests-tab map action); the player finds them by exploring the trail.
 4. The player chooses which Locations to enter and how much to explore. There is no forced order and no requirement to clear every seeded Location.
-5. Herb content produces **quest-specific loot** through the new Bank Robbery herb minigame. Bear Hunt and Gold Rush are later-quest minigames and are not part of this fund.
-6. The player returns to Lazysprings. A new **Trail Return** screen shows the expedition loot.
+5. Herb content produces **quest-specific loot** through the **Clean Cut** herb-picking minigame and the result/commit contract in [Generated Location Polish](Generated%20Location%20Polish.md#13-herb-minigame-and-reward-contract). Four timing cuts produce 4–12 units; the minigame emits a result but never writes expedition, Party, score or fund state. Bear Hunt and Gold Rush are later-quest minigames and are not part of this fund.
+6. The player returns to Lazysprings. A new **Trail Return** screen shows the expedition loot; the confirmed conversion feeds the Lazysprings-entry join trigger, which plays `BreweryAfterMoney` when the join objective is available.
 7. Quest-specific loot is converted to Bank Robbery fund currency. Normal loot remains Party loot. The conversion is applied only when the player confirms the return screen.
    - First-pass conversion: one herb/quest-loot unit = one fund unit.
    - Quest loot carries its `quest_id`; Trail Return routes tagged loot to that quest fund and everything else to Party.
 8. If the fund is still below 200, the player can leave on another expedition. The previous expedition's Locations disappeared with its finished Trail, so each new expedition seeds a fresh set of three Locations from the deterministic next seed; visited/cleared state never carries over between expeditions.
 9. `raise_robbery_funds` completes after the confirmed Trail Return when the fund reaches 200. Further Bank Robbery quest-specific loot continues to the quest fund unless a later cap is authored.
 
-The active expedition's seed, generated Location ids, visited/cleared state and pending Trail Return loot must be saved. A restart must not reroll the same expedition or duplicate its payout. Ending the Trail finishes the expedition: its generated Locations are removed from the world, their recorded ids and cleared state are discarded, and the next expedition reseeds from the next deterministic seed. The Trail Return screen must apply its result exactly once and must not be reopenable as a second payout. Trigger it on Lazysprings return while this quest expedition has pending loot; do not show it for unrelated Towns or ordinary Trails.
+**Production status (2026-12-06):** B3.5a (generated-Location characterization, deterministic sessions, persistence, safe transitions/camera/exit) and B3.5b (the three production Locations, departure seeding, persistent herbs and Clean Cut) are open. The `TrailExpedition` domain, the older `HerbGathering` payout prototype, the Trail Return screen and conversion are implemented and tested; the prototype is replaced rather than shipped alongside Clean Cut. Nothing seeds an expedition from the Town's Trail departure yet.
+
+The active expedition's seed, generated Location descriptors (runtime id, generation definition, Overworld chunk/tile anchor and session), visited/cleared state and pending Trail Return loot must be saved. Static generated sessions belong to `GeneratedLocations`; expedition sessions belong only to `TrailExpedition`. A restart must not reroll the same expedition or duplicate its payout. Ending the Trail finishes the expedition: its generated Locations are removed from the world, their recorded descriptors, sessions and cleared state are discarded, and the next expedition reseeds from the next deterministic seed. The Trail Return screen must apply its result exactly once and must not be reopenable as a second payout. Trigger it on Lazysprings return while this quest expedition has pending loot; do not show it for unrelated Towns or ordinary Trails.
 
 ### Fund target and sources
 
@@ -248,36 +252,102 @@ Do not keep an `action` shot that only contains a description if the intent is v
 
 ### Cutscene setting scenes
 
-All 12 Bank Robbery data scripts reference settings under:
+The 12 stages live under `res://Location/Locations/Bank Robbery/<canonical name>/<PascalCase>.tscn`. The trigger name, the setting folder, the scene file and the data file all derive from one **canonical name** (Godot's `String.capitalize()` with spaces removed), so a beat's name must satisfy that derivation — for example "W G Leaves With Gwyneth" yields `WGLeavesWithGwyneth`.
 
-```text
-res://Location/Locations/Bank Robbery/<location>/<PascalCase>.tscn
-```
+| # | Canonical name (trigger, folder, data file) | Trigger |
+|---|---|---|
+| 1 | `Arrival to Lazysprings` | Overworld chunk `#8#17` arrival trigger |
+| 2 | `Talk at Saloon` | Saloon door entry |
+| 3 | `Texas Freedom Ranch` | Ranch yard entry |
+| 4 | `Texas Freedom Fight End` | Ranch encounter marker, on Shootout return |
+| 5 | `Texas Freedom Escape` | chained from 4 |
+| 6 | `Brewery After Money` | Lazysprings entry after the Trail Return (no brewery Location) |
+| 7 | `Arrival at Snakeflats` | Snakeflats entry |
+| 8 | `In the Bank` | Bank interior entry |
+| 9 | `Outside Bank` | chained from 8 |
+| 10 | `After Fight` | Snakeflats encounter marker, on Shootout return |
+| 11 | `W G Leaves With Gwyneth` | chained from 10 |
+| 12 | `After Robbery Saloon` | Saloon door entry after the escape |
 
-No `Location/Locations/Bank Robbery/` content folder exists, and there are no matching cutscene settings. The 12 requested locations are:
-
-1. Arrival to Lazysprings
-2. Talk at the saloon for next steps
-3. Talk at Texas Freedoms ranch
-4. End of fight with Texas Freedom
-5. After escaping Texas Freedoms ranch
-6. Talk at the brewery once the money is gathered
-7. Arrival at Snakeflats
-8. In the bank
-9. Outside the bank
-10. After the fight
-11. WG leaves with Gwyneth
-12. Talk at Lazysprings saloon after the robbery
+Each stage contains a blockout floor, a `Fade` (the loader requires `Fade/CanvasLayer/ColorRect`), the Bank Robbery arc on its root, and — for `In the Bank` — the safe sprite and the `SafeExplosion` particle node the action shot targets. Placeholder blockout art is intentional; the art pass is B4.
 
 ### Gameplay Locations
 
-- **Lazysprings** exists and has a saloon, vendor doors and a bank interior.
-- **Snakeflats** does not exist as a Location or map manifest entry.
-- **Texas Freedom Ranch** does not exist as a Location or map manifest entry.
-- **Brewery / herb area** is not authored as a gameplay Location.
-- The Overworld manifest currently contains only Lazysprings, Clearsprings, Clearwater Grove, Twin Creek Mines, Donnafolk Caves, Gold Run and Bandit Camp.
-- New static Location ids need chunk scripts, map manifest regeneration, `pregenerated`/`isTown` flags and resume/vendor ownership decisions.
-- The herb trail's WFC Locations are expedition-scoped and temporary: they exist only while their Trail is active and disappear when it is finished. Only the active expedition's ids, seeds and cleared state need a save contract, independent of the static map manifest; nothing about them is added to `OverworldMapData.tres`.
+- **Lazysprings** exists and now has a saloon door (to `Lazysprings Saloon`) and the Bank Robbery join trigger at the player spawn. The vendor doors and bank interior are unchanged.
+- **Lazysprings Saloon** is authored as a pre-generated interior; it hosts `Talk at Saloon` and the objective-gated `After Robbery Saloon`, and its street door returns to the Town.
+- **Texas Freedom Ranch** is authored as a pre-generated Location with an Overworld anchor (chunk `#8#16`), the ranch confrontation cutscene, the 12-round `TexasFreedomStandoff` marker, the victory-gated after-fight beat and a trail exit.
+- **Snakeflats** is authored as a pre-generated Location (chunk `#9#17`) with the arrival beat, a bank door, the Sheriff ambush marker, the victory-gated after-fight beat and a trail exit.
+- **Snakeflats Bank** is authored as a pre-generated interior hosting `In the Bank`, with the safe prop and a street door.
+- The Overworld manifest lists nine Locations (the previous seven plus Texas Freedom Ranch and Snakeflats); the regenerated PNG/manifest include their entrance props and map anchors.
+- New static Location ids need chunk scripts, map manifest regeneration, `pregenerated`/`isTown` flags and resume/vendor ownership decisions; both new Locations are non-town, so the Snakeflats bank reward stays On Trail as the contract requires.
+- The herb trail's WFC Locations are expedition-scoped and temporary: they exist only while their Trail is active and disappear when it is finished. Only the active expedition's descriptors, sessions, deterministic Overworld anchors and cleared state need a save contract, independent of the static map manifest; nothing about them is added to `OverworldMapData.tres`. **This production authoring remains open as B3.5b and depends on the B3.5a generated-session foundation.**
+
+
+
+## Cutscene trigger contract
+
+This is the authoritative placement/gate/hand-off contract for the 12 Bank Robbery cutscenes. It supersedes any earlier assumption that beats fire from arbitrary interaction points or from overlapping trigger areas.
+
+### Firing rules every trigger follows
+
+- A **cutscene trigger** is a `Nodes/Cutscene/Cutscene.tscn` `Area2D` under `Cutscenes/<cutscene name>/Cutscene`; its `body_entered` calls `playCutscene()` on the Location root (`Nodes/Cutscene/Cutscene.gd`). It fires automatically on overlap, with no INTERACT step.
+- **Encounter triggers are separate.** `Location/Entities/Quest/QuestEncounterTrigger.gd` is proximity + INTERACT, so a fight is never started by walking through its marker.
+- The gate is `Cutscene.canPlayCutscene()` (`Globals/Cutscene.gd`): unplayed **and** the cutscene's first `complete_objective` objective is currently available. The Bank Robbery scripts carry no quest shots today, so these gates only become real when B3.9 adds them.
+- A played flag commits once, after the terminating shot (`Cutscenes/Cutscene.gd::_commitNarrative()`); `BaseLocation.initLocation()` disables already-played areas. Replays are inert and a failed gameplay shot leaves the trigger armed.
+- A Shootout return restores the **launch** scene at the **exact launch player position** (`SceneManager._restoreShootoutOrigin()`). An after-fight trigger placed on the encounter marker therefore fires on return, and must be gated on victory, not on the objective still being available.
+- **"After previous cutscene" is sequential data, not a second trigger.** Beats 5, 9 and 11 have no `Area2D` trigger at all: they play through `nextCutscene` chaining (below), so there is no overlap chain to place, no duplicate body-entered race and no player control between linked beats.
+
+### Required runtime additions
+
+1. **Arc selection per Location.** `BaseLocation.playCutscene()` sets `Cutscene.cutsceneName` but never `cutsceneArc`, and only New Game sets `"Pistoleros Regroup"`. Every Bank Robbery Location carries an authored arc (`cutsceneArc = "Bank Robbery"`) applied before `canPlayCutscene()`, so gating, data loading and the setting path all resolve under `Location/Locations/Bank Robbery/`.
+2. **`nextLocation` gains a scene key.** Supported destinations: the current arc `location` behavior; `{ "sceneKey": "pregenerated_location", "location": "Lazysprings", "playerPosition": ... }` for town hand-offs; `{ "overworld": true, "chunk": ..., "tile": ... }` for Overworld exits. The interpreter currently always calls `changeScene("location")` with `cutscene.nextLocation`, which cannot reach a Town or the Overworld.
+3. **`nextCutscene` for sequential beats.** Cutscene data may declare `nextCutscene = { "arc": "Bank Robbery", "name": "<next name>" }`. On the terminating shot the interpreter commits the current cutscene, then loads the named cutscene's data and setting and plays it in the same cutscene scene instead of landing in a Location. Only the last cutscene of a chain lands through `nextLocation`. Chains are `TexasFreedomFightEnd` → `TexasFreedomEscape`, `InTheBank` → `OutsideBank` and `AfterFight` → `WGLeavesWithGwyneth`.
+4. **An Overworld arrival trigger.** Nothing in `Overworld` can start a cutscene today (`OverworldEvents` outcomes are only `none`/`encounter`). The chunk script gains an authored `triggers` entry (tiles + cutscene name + gate) and `Overworld` creates an `Area2D` for it, mirroring `createLocation()`.
+5. **Town cutscene support or interiors.** `Lazysprings` is a `PregeneratedLocation` with no `Fade`/`Cutscenes`, and `SceneManager._applyContext()` only calls `initScene()`, so it cannot play cutscenes as-is. Saloon and town-entry beats therefore live in `BaseLocation` interiors that double as the cutscene settings; a beat that must fire inside the town scene itself requires the town root to gain `playCutscene()`, `Fade` and played-area disarming.
+6. **Authored trigger gates.** Besides the availability gate, triggers may declare `requiresQuestCompleted` (quest entry), `requiresCutscene` (follow-up beats) and `requiresObjectiveCompleted` (victory-gated after-fight beats). Without these, an after-fight beat would also fire on defeat or flee, because its objective would still be available.
+
+### The 12 triggers
+
+| # | Cutscene | Trigger scene and moment | Gate | Hand-off |
+|---|---|---|---|---|
+| 1 | `ArrivalToLazysprings` | Overworld chunk `#8#17`, arrival `Area2D` a few tiles before the Lazysprings entrance tile `(22,38)`; fires when the player walks into the approach | `pistoleros_regroup` complete **and** `bank_robbery` unknown | Lazysprings town (`pregenerated_location`), entrance position |
+| 2 | `TalkAtSaloon` | Lazysprings saloon interior (BaseLocation), trigger at the door entry tile; fires when the player walks in through the saloon door | `plan_the_continental_robbery` available | Same interior, a step past the trigger |
+| 3 | `TexasFreedomRanch` | Texas Freedom Ranch Location, trigger on the yard approach; fires on entering the yard | `get_horses_from_texas_freedom` available | Yard just past the trigger, **outside** the encounter marker's area |
+| 4 | `TexasFreedomFightEnd` | Same ranch, trigger **on the encounter marker**; fires on returning from the Shootout because the player respawns at the launch position | `get_horses_from_texas_freedom` **completed** (Shootout victory) | `nextCutscene: TexasFreedomEscape` |
+| 5 | `TexasFreedomEscape` | **No trigger** — played as `nextCutscene` of `TexasFreedomFightEnd` | 4 played (implied by the chain) | Overworld (leave the ranch) |
+| 6 | `BreweryAfterMoney` | **On entering Lazysprings**, immediately after the confirmed Trail Return loot screen. No brewery Location or interaction exists; the trigger is the Lazysprings entry point, not a brewery door | `prepare_for_snakeflats` available — the domain already requires fund 200 after the confirmed Trail Return **and** `get_horses_from_texas_freedom` completed | Lazysprings town center |
+| 7 | `ArrivalAtSnakeflats` | Snakeflats entry Location, trigger at the spawn/approach tile; fires on entering Snakeflats | `travel_to_snakeflats` available | Snakeflats, past the trigger |
+| 8 | `InTheBank` | Snakeflats bank interior, trigger at the entrance tile; fires on entering the bank | `rob_the_snakeflats_bank` available | `nextCutscene: OutsideBank` |
+| 9 | `OutsideBank` | **No trigger** — played as `nextCutscene` of `InTheBank` | 8 played | Outside the bank, before the street; the player then walks to the Sheriff marker |
+| 10 | `AfterFight` | Snakeflats street, trigger **on the Sheriff encounter marker**; fires on returning from the Sheriff Shootout | `escape_snakeflats` **completed** (Sheriff victory) | `nextCutscene: WGLeavesWithGwyneth` |
+| 11 | `WGLeavesWithGwyneth` | **No trigger** — played as `nextCutscene` of `AfterFight` | 10 played | Overworld (leave Snakeflats) |
+| 12 | `AfterRobberySaloon` | Lazysprings saloon interior, trigger at the door entry tile; fires when the player re-enters the saloon after the escape | `return_to_lazysprings` available (`escape_snakeflats` completed) | Lazysprings town; the quest completes |
+
+Entering Lazysprings with a full fund but an unfinished ranch plays nothing at step 6; the trigger fires on the next Lazysprings entry after the ranch is complete, because `prepare_for_snakeflats` only becomes available once both branches are done. Nothing about that check reads a local flag or `Party.money`.
+
+### Completion ownership
+
+One owner per objective, so `canPlayCutscene()` and the Shootout result never complete the same objective twice.
+
+| Objective | Completed by | Consequence for the cutscenes |
+|---|---|---|
+| `arrive_in_lazysprings` | Cutscene 1 (`start` + `complete_objective`) | Completion shot in data |
+| `plan_the_continental_robbery` | Cutscene 2 | Completion shot |
+| `raise_robbery_funds` | Trail Return confirmation (B3.6) | No cutscene |
+| `get_horses_from_texas_freedom` | Ranch Shootout victory (`survive_rounds: 12`) | Beats 4 and 5 are narrative only |
+| `prepare_for_snakeflats` | Cutscene 6 | Completion shot |
+| `travel_to_snakeflats` | Cutscene 7 | Completion shot |
+| `rob_the_snakeflats_bank` | Cutscene 8 (safe explosion and haul staged inside the cutscene) | Completion shot; the 500 Party money reward lands On Trail through the same command |
+| `escape_snakeflats` | Sheriff Shootout victory | Beats 9, 10 and 11 are narrative only |
+| `return_to_lazysprings` | Cutscene 12 | Completion shot; the quest completes |
+
+### Failure, retry and persistence
+
+- **Fight lost, fled or Vamoose:** the encounter re-arms on the reloaded scene; after-fight beats 4 and 10 stay inert because their victory gate fails, and nothing is marked played.
+- **Leaving mid-chain:** unplayed beats stay armed; returning disarms only played areas, so the chain resumes at the first unplayed beat.
+- **Save/restart:** played flags persist through the cutscene domain snapshot, so the gates survive a restart with no new save state.
+- **Duplicate delivery:** the played flag commits once per terminating shot, and an already-played or objective-unavailable trigger is a no-op, so overlapping triggers cannot double-complete an objective or double-pay.
+- **B3 ownership:** B3.3/B3.4 author the trigger scenes; B3.8 owns the Overworld arrival trigger, arc/`nextLocation`/`nextCutscene` plumbing, trigger gates and town/interior support; B3.9 owns the completion shots (beats 1, 2, 6, 7, 8, 12) and the Shootout-owned objectives.
 
 
 ## Implementation sequence
@@ -296,7 +366,7 @@ No `Location/Locations/Bank Robbery/` content folder exists, and there are no ma
 
 #### B1 documentation, comments, and test alignment plan
 
-Scope this maintenance pass to the implemented B1 dependency model and its directly related docs/tests. The runtime exposes every available objective to domain queries and Map markers, while the Journal projection and Quests tab intentionally still show only the first available objective until B2. Do not implement B2–B4 features or fix unrelated vendor-content failures in this pass.
+Scope this maintenance pass to the implemented B1 dependency model and its directly related docs/tests. (History: that pass predates B2, which has since replaced the first-available Journal projection with multi-row Next rendering.) The runtime exposes every available objective to domain queries and Map markers, while the Journal projection and Quests tab intentionally still show only the first available objective until B2. Do not implement B2–B4 features or fix unrelated vendor-content failures in this pass.
 
 1. **Documentation:** update `Docs/Quests.md`, `Journal/Quests.md`, `Content and Balance Catalog.md`, `Narrative and Session Coherence.md`, `System Coherence.md`, `Implementation Gaps.md`, `Next Steps Implementation Plan.md`, `First Steps Implementation Plan.md`, and `Testing.md`. Describe the data-only Bank Robbery definition, prerequisite DAG, primary completion/availability APIs, version-2 persistence, and first-available Journal projection accurately. Keep historical implementation stages labeled as history rather than presenting their old state as current.
 2. **Comments:** in touched source and test files, explain durable behavior and non-obvious invariants. Move phase/commit chronology out of code comments and retain parameter structure notes for untyped collection parameters.
@@ -307,29 +377,39 @@ Scope this maintenance pass to the implemented B1 dependency model and its direc
 
 ### B2 — Economy, fund and Journal
 
-1. Set the Party starting money baseline to 25.
-2. Add the dedicated quest-fund owner and save/reset integration.
-3. Add the active Trail expedition state (seed, generated Location ids, visited/cleared state and pending Trail Return loot), and discard it when the Trail ends so the generated Locations disappear.
-4. Add the Trail Return confirmation path; apply quest loot to the fund and normal loot to Party exactly once.
-5. Add the new Bank Robbery herb minigame and quest-specific loot conversion.
-6. Add 500 Party money as the only Bank Robbery objective money reward.
-7. Add Journal Quests-tab rendering for multiple Next objectives and the fund balance.
-8. Cover Off-Trail blocking, capacity overflow, duplicate completion, fund persistence and New Game reset.
+**Status: ✅ implemented (2026-12-06).**
+
+1. ✅ `Party.money` starts at 25; the New Game reset restores the same canonical baseline.
+2. ✅ `Globals/QuestFund.gd` (autoload `QuestFund`) owns `getFund`, `addFromTrailLoot`, `spend`, `exportState`/`importState`/`resetForNewGame`. It is a save domain (`fund`, snapshot format 1) and resets with New Game.
+3. ✅ `Globals/TrailExpedition.gd` (autoload `TrailExpedition`) owns the active expedition (quest id, return Town, seed, generated Location ids, visited/cleared flags and pending loot). It binds `Locations.trailStateChanged`, so ending the Trail discards the expedition, and it is a save domain (`expedition`, snapshot format 1) audited against `locations.onTrail`.
+4. ✅ `confirmTrailReturn({ townId })` converts quest-tagged loot to the fund (1 unit = 1 fund unit) and untagged loot to Party money exactly once, only while the Trail reward gate is open, and rolls the fund back when the Party grant is refused.
+5. ✅ `Minigames/Herb Trail/HerbGathering.*` is the current herb payout prototype. It records quest loot into the active expedition instead of paying money directly and proves the domain route. B3.5b replaces it with the persistent-source Clean Cut/result-owner contract; it is not the final production minigame.
+6. ✅ `rob_the_snakeflats_bank` authors `reward_money = 500`; `Quests.completeObjective()` grants it once and refuses the completion when the Trail gate (or the Party service) rejects it. No other objective carries a reward.
+7. ✅ The Quests tab renders one Next row per available objective with per-row map actions, plus a `Bank Robbery Fund: X / 200` row for an active quest with an authored `fund_target`.
+8. ✅ `Tests/TestTrailExpedition.tscn` covers Off-Trail blocking, the exactly-once Trail Return conversion, a rejected Party grant rollback, duplicate completion, the 500 reward and New Game reset; `TestSaveGame` covers fund/expedition persistence (save format 5 with a version-4 migration) and `TestQuests`/`TestQuestsTab` cover the projection, multi-row rendering and fund row.
+
+Capacity overflow is not reachable yet because every authored Bank Robbery reward and Trail Return payload is money; item rewards must adopt the `Party.addItems` capacity/overflow contract before they can be authored.
 
 ### B3 — Bank Robbery content
 
-1. Repair names, positions and speaker labels across the 12 cutscene scripts (`????` for Wyatt Garrett before his introduction).
-2. Convert prose actions into move/animation/particles shots.
-3. Author the 12 cutscene setting scenes.
-4. Author Lazysprings herb/brewery interactions and the separate Texas Freedom Ranch and Snakeflats Locations.
-5. Author three nearby WFC herb Locations using the Clearwater Grove generation pipeline, with a deterministic expedition seed and clear/visited state, and remove them from the world when the Trail is finished.
-6. Add the Trail Return screen and Lazysprings return trigger.
-7. Add the Texas Freedom mini-boss encounter with a `survive_rounds: 12` win condition and the Sheriff encounter, using the existing full-round condition.
-8. Add the quest-entry trigger, sequential/parallel triggers and join checks.
-9. Add quest shots to the cutscenes.
-10. Regenerate the Overworld map manifest and wire the new map targets; the herb-trail objective deliberately carries no map target, so the Journal's Map tab shows no badge for it.
+**Status: partially implemented (2026-12-06).** Items 1–4 and 6–10 are implemented; item 5 is split into the open B3.5a foundation and B3.5b production herb slice.
+
+1. ✅ Canonical actor names/positions and `????` speaker labels are authored across the 12 scripts; the Law Keeper is merged into Wyatt Garrett.
+2. ✅ Prose actions became `animation`/`move`/`particles` shots (safe explosion, lawgivers walking in, Gwyneth's draw, Wyatt's draw/hat beat, the grab, Walker walking out).
+3. ✅ The 12 setting scenes exist under `Location/Locations/Bank Robbery/<canonical name>/` with `Fade`, the Bank Robbery arc and the bank's safe/explosion nodes; art is a deliberate blockout until B4.
+4. ✅ `Lazysprings Saloon`, `Texas Freedom Ranch`, `Snakeflats` and `Snakeflats Bank` are authored as pre-generated Locations with their doors, triggers and encounter markers; Lazysprings gained the saloon door and the join trigger.
+5. ⬜ **Open, delivered in two stages:**
+   - **B3.5a — generated-Location foundation:** implement Generated Location Polish Phases 0–1. Characterize the current 24×48 pipeline; add deterministic generated sessions/local RNG, static session persistence and safe generated resume; defer initialization until context application and gate checkpoints on readiness; implement transition locking, safe arrival, camera limits and explicit Overworld exits; remove debug actor/navigation content. Static and expedition session ownership stay disjoint.
+   - **B3.5b — production herb vertical slice:** author three small 24×48 herb-generation definitions sharing Clearwater Grove's three existing input scenes/WFC model. Add saved expedition descriptors and deterministic Overworld anchors, Trail-departure preflight/seeding, stream-safe dynamic Location spawn/despawn and exact return. Replace the `HerbGathering` prototype with Clean Cut and persistent herb interactables; commit result loot and source depletion atomically. Prove cancellation, duplicates, Off-Trail refusal, restart, reseeding and the full Trail Return/join flow. Ordinary herb resources remain Phase D.
+6. ✅ The Trail Return screen (`UI/Trail Return/`) opens when entering the expedition's return Town while loot is pending, and applies the conversion exactly once.
+7. ✅ `TexasFreedomStandoff` (survive 12 rounds) and `SnakeflatsSheriffAmbush` (rout) are authored; both are quest encounters with no combat loot, and the ranch/Sheriff Shootouts own their objective completions.
+8. ✅ The Overworld arrival trigger, the Lazysprings join trigger and the sequential/victory/entry gates are authored per the trigger contract.
+9. ✅ Quest shots are authored with the completion ownership in that contract (beats 1, 2, 6, 7, 8, 12 complete; the ranch and Sheriff objectives complete through their Shootouts).
+10. ✅ The Overworld chunks carry the new anchors and entrance props, the map manifest/PNG are regenerated, and `Texas Freedom Ranch`/`Snakeflats` map targets are wired.
 
 ### B4 — Art/content pass
+
+**Prerequisite:** B3.5a and B3.5b are complete, so the art pass does not overlap the generated-Location and production herb-loop restructuring.
 
 1. Wire the authored Texas Freedom, Snakeflats Sheriff and Bank Assistant sprites: add `Data/Actors` files and animation-registry entries (the sheets already exist). The Law Keeper needs no art: he is Wyatt Garrett and uses Wyatt's existing sprite.
 2. Add the missing horse art and explosion/staging effects. Herb art (`Assets/Interactables/` plus the 24×24 `Assets/Quests/` variants) and the bank safe (`Assets/Indoor Objects/Safe.png`) are authored; no brewery prop art is required.
@@ -338,20 +418,25 @@ Scope this maintenance pass to the implemented B1 dependency model and its direc
 
 ### B5 — Tests and documentation
 
-- Quest definition/order/prerequisite tests.
-- Parallel completion in both orders and join gating.
-- Quest fund only from the Bank Robbery herb trail/minigame; normal loot to Party; Off-Trail blocking.
-- Trail Return applies loot exactly once; restart mid-expedition does not reroll or duplicate.
-- Ending the Trail removes the generated herb Locations, discards their ids/cleared state, and the next expedition reseeds without reusing them.
+**Partially covered by B1/B2 (2026-12-06):** the bullets marked ✅ have focused suites today; the rest stay open until B3/B4 content exists.
+
+- ✅ Quest definition/order/prerequisite tests (`TestQuests`).
+- ✅ Parallel completion in both orders and join gating (`TestQuests`).
+- ✅ Quest fund only from the Bank Robbery herb trail/minigame; normal loot to Party; Off-Trail blocking (`TestTrailExpedition`).
+- ✅ Trail Return applies loot exactly once; a rejected Party grant leaves no partial payout (`TestTrailExpedition`); save/restart persistence (`TestSaveGame`).
+- ✅ Ending the Trail discards the expedition domain's generated Location ids/cleared state and pending loot; a later domain expedition does not reuse them (`TestTrailExpedition`). Production Overworld area removal, saved descriptors/sessions and fresh world reseeding remain B3.5b coverage.
+- ⬜ B3.5a: `TestGeneratedLocationSession` and `TestGeneratedLocationFlow` prove deterministic reconstruction independent of generation order, persisted discovery/depletion, deferred initialization/checkpoint readiness, repeated safe crossings, camera limits and explicit Overworld return; save/restart suites prove static generated-session resume.
+- ⬜ B3.5b: `TestHerbPicking` and `TestExpeditionLocations` prove Clean Cut results/cancellation, persistent sources, atomic duplicate-safe harvests, three shared-input Locations, departure seeding, stream-safe spawn/despawn, exact return, fresh expeditions and the production fund/Trail Return/join flow.
 - Every Bank Robbery cutscene declares Wyatt Garrett once; no cutscene carries a separate Law Keeper actor.
 - Wyatt Garrett's pre-reveal dialog is labelled `????` and switches to his name at the introduction line; the `Law Keeper` label never renders.
-- `rob_the_snakeflats_bank` pays 500 once; no other objective pays money.
-- Journal shows multiple Next objectives and the 200 fund balance; objective history is the progression display.
-- The Journal's Map tab renders no quest badge for the herb-trail objective, and its Quests row has no map action.
-- Save/restart mid-quest, New Game reset and legacy save migration.
+- ✅ `rob_the_snakeflats_bank` pays 500 once; no other objective pays money (`TestQuests`, `TestTrailExpedition`).
+- ✅ Journal shows multiple Next objectives and the fund balance; objective history is the progression display (`TestQuests`, `TestQuestsTab`).
+- The Journal's Map tab renders no quest badge for the herb-trail objective, and its Quests row has no map action (domain + tab paths covered by `TestQuests`/`TestQuestsTab`; the authored trail itself is B3).
+- ✅ Save/restart mid-quest, New Game reset and legacy save migration (`TestSaveGame`, `TestNewGameReset`, `TestSaveRestart`, `TestPrologueFlow`).
 - Cutscene setting, actor-name, actor-position, action-shot, speaker-label and map-target lint; a herb-trail objective that carries a map target fails.
-- Full Lazysprings → parallel fork → herb trail → brewery → Snakeflats → Lazysprings Bank Robbery flow.
-- Update `Docs/Quests.md`, `Testing.md`, this plan, `Next Steps Implementation Plan.md`, `Implementation Gaps.md` and the Journal/Quests design doc.
+- Cutscene trigger contract: `nextCutscene` chains play in order with no overlap triggers, after-fight beats stay inert on defeat/flee, and the Lazysprings-entry join only fires once the join objective is available.
+- Full Lazysprings → parallel fork → herb trail → Lazysprings return join → Snakeflats → Lazysprings Bank Robbery flow.
+- ✅ `Docs/Quests.md`, `Testing.md`, this plan, `Next Steps Implementation Plan.md`, `Implementation Gaps.md` and the Journal/Quests design doc updated for B1/B2.
 
 ## Acceptance criteria for the first playable pass
 
@@ -366,6 +451,8 @@ Scope this maintenance pass to the implemented B1 dependency model and its direc
 - The quest is idempotent: replaying a cutscene or duplicate result cannot double-complete an objective, double-pay 500, or duplicate Trail Return loot.
 - Rewards, minigame payouts and Trail Return conversions are blocked Off Trail.
 - Generated herb-trail Locations exist only while their expedition is active and disappear when the Trail is finished; a later expedition never reuses them.
+- The three herb Locations share Clearwater Grove's existing input scenes/WFC model, use separate small authored 24×48 layouts and save deterministic Overworld anchors plus expedition-owned sessions. Chunk streaming, save/Continue and Trail end cannot duplicate or strand their areas.
+- Clean Cut emits bounded 4–12-unit results without mutating economy state. Cancelling or failing to launch leaves the plant available; one accepted result appends pending quest loot and depletes its stable source atomically, and a duplicate result grants nothing.
 - Generated herb-trail Locations exist out on the Overworld but carry no badge on the Journal's Map tab: `raise_robbery_funds` has no map target or marker, and its Quests row has no map action.
 - The Law Keeper is Wyatt Garrett — the same actor data and sprite — and no cutscene declares a separate Law Keeper character.
 - Wyatt Garrett's dialog is labelled `????` until he introduces himself as Deputy Marshal, then by name; the Law Keeper label never appears.
@@ -385,3 +472,11 @@ Scope this maintenance pass to the implemented B1 dependency model and its direc
 9. **Wyatt Garrett's speaker label:** dialog shows `????` for Wyatt Garrett until his introduction line, then `Wyatt Garrett`. The actor is always Wyatt Garrett and the label is authored per shot; the Law Keeper label never reaches the screen.
 10. **No herb-trail Journal marker:** the generated herb Locations are never marked on the Journal's Map tab. `raise_robbery_funds` has no map target, so `getCurrentMapMarkers()` publishes nothing for it (no quest badge, no "Show on map" navigation) and its Quests row has no map action, even though the Locations themselves exist out on the trail.
 11. **Herb art:** Golden Alexander, Bee Balm, St John's Wort and Yarrow are authored — 12×12 world sprites in `Assets/Interactables/` and 24×24 variants in `Assets/Quests/`. Only item data, the herb minigame and the loot/fund wiring remain.
+12. **Trail Return timing:** the conversion runs at the Trail boundary while the Trail reward gate is still open. `TrailExpedition.confirmTrailReturn()` therefore requires an active expedition, pending loot and `Locations.canGrantLoot()`, and records the expedition's return Town so a mismatched Town is refused. The B3 return trigger shows the screen before the Town entry ends the Trail; if the Trail ends unconfirmed, the expedition and its loot are discarded exactly like the generated Locations.
+13. **No brewery Location:** `BreweryAfterMoney` plays on entering Lazysprings immediately after the confirmed Trail Return loot screen, gated on `prepare_for_snakeflats` availability (fund 200 **and** the ranch branch). There is no brewery Location, door, interaction or prop art to author; the trigger is the Lazysprings entry point.
+14. **Sequential chaining:** "after previous cutscene" beats (`TexasFreedomEscape`, `OutsideBank`, `WGLeavesWithGwyneth`) are `nextCutscene` data links, not `Area2D` triggers. The interpreter commits the current cutscene and plays the linked one in the same cutscene scene; only the last beat of a chain lands through `nextLocation`.
+15. **Shootout-owned objectives:** the ranch (`get_horses_from_texas_freedom`) and Sheriff (`escape_snakeflats`) objectives complete through their Shootout results, not through cutscene shots. After-fight cutscenes are narrative-only and victory-gated (`requiresObjectiveCompleted`), so defeat, flee or Vamoose cannot advance the story or replay a payout.
+16. **Bank reward inside `InTheBank`:** the safe explosion and haul are staged inside `InTheBank`, which completes `rob_the_snakeflats_bank` and chains into `OutsideBank`. The authored 500 Party money reward therefore lands once through the completion command while On Trail, with no separate safe interaction to gate.
+17. **Generated Location scope:** B3.5a implements Generated Location Polish Phases 0–1; B3.5b implements Phase 2 and the production expedition content. Larger chunks/worker isolation, full paths/vegetation and the overview map are Phase E, not hidden B3.5 acceptance work. B4 starts after both B3.5 stages.
+18. **Herb WFC inputs:** all three herb Locations reuse the existing Clearwater Grove input scenes and WFC model without cloning them. Their generation definitions, runtime ids, session ids and Overworld anchors remain separate. They use small authored layouts at 24×48 for the first playable pass.
+19. **Herb minigame replacement:** Clean Cut supersedes the `HerbGathering` payout prototype. Persistent source ids, cancellation without depletion and one atomic harvest-plus-depletion command are required; the prototype is retired after its tests/references migrate.

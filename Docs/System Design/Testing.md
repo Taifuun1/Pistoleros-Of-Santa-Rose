@@ -50,7 +50,7 @@ Automated in-tree tests return nonzero when they fail. The unregistered scenes l
 
 ## Coverage by subsystem
 
-The central suite contains 70 `Test*.gd` files. This table is the quick ownership map; suite names are listed rather than duplicating their assertion details.
+The central suite contains 72 `Test*.gd` files. This table is the quick ownership map; suite names are listed rather than duplicating their assertion details.
 
 | Subsystem | Suites | Primary coverage |
 |---|---|---|
@@ -58,7 +58,7 @@ The central suite contains 70 `Test*.gd` files. This table is the quick ownershi
 | Combat scenes | `TestEncounterFlow`, `TestEncounterMetrics`, `TestShootoutTurnTiming`, `TestShootoutLoot`, `TestMultiTargetFlow`, `TestShootoutUI`, `TestShootoutFocus`, `TestAnimationSequencer`, `TestMoveGrantFlow` | Launch/return routing, seeded measurement, turn timing, loot acknowledgment, target sets, act UI, focus motion and animation sequencing. |
 | Party, inventory and equipment | `TestInjury`, `TestLoot`, `TestInventory`, `TestBeltOwnership`, `TestEquipmentStats`, `TestItemGeneration`, `TestCharacterSheet`, `TestTrailState`, `TestVamooseFlow` | Injury lifecycle, loot, inventory atomicity, belt reservations, stat projection, item generation, character data, Trail gates and retreat routing. |
 | Economy, vendors and secrets | `TestVendors`, `TestVendorStock`, `TestVendorData`, `TestVendorContent`, `TestVendorUI`, `TestVendorNavigation`, `TestVendorPersistence`, `TestNewspaper`, `TestDiscovery`, `TestSecretClaims` | Transactions, deterministic stock, authored content, vendor UI/navigation, save coordination, newspaper reports, map reveals and secret claims. |
-| Quests, narrative and persistence | `TestQuests`, `TestQuestsTab`, `TestQuestTriggers`, `TestPrologueFlow`, `TestCutsceneState`, `TestSaveGame`, `TestSaveRestart`, `TestSaveSlots`, `TestLocationResume`, `TestNewGameReset` | Quest definitions/progress, Journal projection, cutscene triggers, the production prologue, cutscene state, save audit/migration, restart/slots/resume and New Game reset. |
+| Quests, narrative and persistence | `TestQuests`, `TestQuestsTab`, `TestQuestTriggers`, `TestTrailExpedition`, `TestBankRobberyContent`, `TestPrologueFlow`, `TestCutsceneState`, `TestSaveGame`, `TestSaveRestart`, `TestSaveSlots`, `TestLocationResume`, `TestNewGameReset` | Quest definitions/progress, Journal projection and multi-row Next rendering, the quest fund and Trail Return, authored rewards, the Bank Robbery cutscene/Location/encounter content contract, cutscene triggers, the production prologue, cutscene state, save audit/migration, restart/slots/resume and New Game reset. |
 | Overworld and Locations | `TestZoneCatalog`, `TestOverworldEvents`, `TestOverworldLocations`, `TestOverworldChunkStream`, `TestOverworldMapCli`, `TestOverworldMapGeneration`, `TestOverworldMapProjection`, `TestTownExit`, `TestHouse`, `TestOutdoorObject` | Zone data, event dispatch, Location placement, chunk-stream bookkeeping, map generation/projection, town exits and shared world-object behavior. |
 | Journal, UI, input and audio | `TestJournal`, `TestInventoryTab`, `TestCharacterTab`, `TestOverworldMapTab`, `TestUserSettings`, `TestInputMap`, `TestMusicPlayer` | Shell/tab lifecycle, focus and controller flows, item/character/map presentation, settings, bindings and music decisions. |
 | Animation and small presentation nodes | `TestActorAnimations`, `TestActorShadow`, `TestDamageNumber`, `TestHPIndicator` | Registry-built animations, shadows, damage popups and world-space HP bars. |
@@ -89,11 +89,35 @@ These are coverage gaps, not product requirements. Confirm a gap is still open b
 2. **Remaining event behavior.** `TestOverworldEvents` covers injected-RNG cadence, the active-event lock, Zone-pool mapping and enabled outcome execution; `TestEncounterFlow` covers production encounter dispatch. Distance/cooldown gating through event closure and the unimplemented outcome kinds still need coverage when they become supported.
 3. **Cutscene interpreter breadth.** Quest/party shots and the production prologue have focused coverage through `TestQuestTriggers`, `TestContentLint` and `TestPrologueFlow`. General waits, music hooks, fade handshakes and full asset existence checks remain partial or manual.
 4. **Bear Hunt.** `Minigames/Bear Hunt/` has no automated scoring or completion suite. `RobbingTest` is the closest existing pattern for a headless minigame simulation.
-5. **Location-generation glue.** WFC and one production Location are covered, but layout/processor ordering, chunk hand-off and all authored generation definitions do not have a data-driven suite.
+5. **Location-generation glue and production herb flow.** WFC and one production Location are covered, but layout/processor ordering, chunk hand-off and all authored generation definitions do not have a data-driven suite. Generated sessions, safe transitions/camera/exit, generated resume readiness, persistent herbs, Clean Cut and production expedition Overworld lifecycle remain unimplemented; their planned suites and phase ownership are listed below rather than counted as current coverage.
 6. **Shootout scene seams.** Rule-level combat is well covered. Act-step selection, reposition bookkeeping, outcome mapping, flavor-name uniqueness and stale hover-state guards remain candidates for focused scene tests.
 7. **Small UI and node behavior.** Dialog, popup, tooltip and rich-text wrappers, item-number display and several small nodes have limited or no smoke coverage. Prefer small instantiate/setup checks over visual assertions.
-8. **Progression and economy.** Quest rewards, level/rarity projection, loot-band selection and unified minigame wealth are not implemented, so their eventual contracts have no behavioral tests yet.
+8. **Progression and economy.** Quest rewards, the separate quest fund and the Trail expedition/Trail Return conversion are implemented and covered. Level/rarity projection, loot-band selection and unified minigame wealth remain unimplemented, so their eventual contracts have no behavioral tests yet.
 9. **Asset-reference lint.** Content lint covers content schemas and references, but not every `MusicData` track, animation path and hit-frame index.
+
+## Planned generated-Location and herb-trail coverage
+
+These suites belong to the scheduled work in [Generated Location Polish](Generated%20Location%20Polish.md); their names here do not claim that the suites or features already exist.
+
+| Workstream | Planned suites | Required proof |
+|---|---|---|
+| B3.5a — generated-Location foundation | `TestGeneratedLocationSession`, `TestGeneratedLocationFlow`, extensions to `TestSaveGame`, `TestSaveRestart`, `TestLocationResume` and `ClearwaterGroveSceneTest` | Deterministic session/chunk reconstruction independent of generation order, persisted discovery/depletion, deferred initialization, checkpoint readiness, repeated safe crossings, camera limits, explicit Overworld return and real-restart resume. |
+| B3.5b — production herb trail | `TestHerbPicking`, `TestExpeditionLocations`, extensions to `TestTrailExpedition`, `TestBankRobberyContent`, `TestContentLint` and the restart suites | Clean Cut timing/results/cancellation, persistent source depletion, atomic duplicate-safe harvest commits, three shared-input expedition Locations, departure seeding, stream-safe Overworld spawn/despawn, exact return, fresh expeditions and the complete fund/Trail Return/join flow. |
+| Phase E — generation scaling and content | `TestChunkPostProcessor`, further WFC integration/scene benchmarks | Explicit-dimension bounds at 24×48 and 32×64, worker-safe post-processing, demand scheduling, route clearance/reachability, deterministic vegetation and reviewed timing baselines. |
+| Phase E — overview map | `TestLocationOverviewMap`, `TestInputMap` extensions | Discovery-only topology, deterministic projection, fit/center behavior, modal input blocking and 640×360 smoke coverage. |
+
+Run only the affected suites during each implementation stage. Useful focused selections once those suites exist are:
+
+```sh
+godot --headless --path . --script res://Tests/RunAll.gd -- GeneratedLocation
+godot --headless --path . --script res://Tests/RunAll.gd -- Herb
+godot --headless --path . --script res://Tests/RunAll.gd -- Expedition
+godot --headless --path . --script res://Tests/RunAll.gd -- Chunk
+godot --headless --path . --script res://Tests/RunAll.gd -- LocationOverview
+godot --headless --path . "res://Location/Location Generation/Test/ClearwaterGroveSceneTest.tscn"
+```
+
+The unfiltered `RunAll` remains the CI/merge gate rather than a required redundant run for every focused change.
 
 ## Manual and intentionally untested areas
 
