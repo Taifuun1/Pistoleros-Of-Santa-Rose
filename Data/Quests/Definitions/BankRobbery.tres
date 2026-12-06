@@ -31,14 +31,14 @@ script = ExtResource("2_objective")
 objective_id = "get_horses_from_texas_freedom"
 objective_text = "Get horses from Texas Freedom's ranch."
 history_text = "Got horses from Texas Freedom's ranch."
-map_target_id = ""
+map_target_id = "Texas Freedom Ranch"
 prerequisite_objective_ids = Array[String](["plan_the_continental_robbery"])
 
 [sub_resource type="Resource" id="Resource_prepare_for_snakeflats"]
 script = ExtResource("2_objective")
 objective_id = "prepare_for_snakeflats"
-objective_text = "Meet the gang at the brewery."
-history_text = "Agreed on the Snakeflats plan at the brewery."
+objective_text = "Meet the gang back in Lazysprings."
+history_text = "Agreed on the Snakeflats plan back in Lazysprings."
 map_target_id = "Lazysprings"
 prerequisite_objective_ids = Array[String](["raise_robbery_funds", "get_horses_from_texas_freedom"])
 
@@ -47,7 +47,7 @@ script = ExtResource("2_objective")
 objective_id = "travel_to_snakeflats"
 objective_text = "Travel to Snakeflats."
 history_text = "Travelled to Snakeflats."
-map_target_id = ""
+map_target_id = "Snakeflats"
 prerequisite_objective_ids = Array[String](["prepare_for_snakeflats"])
 
 [sub_resource type="Resource" id="Resource_rob_the_snakeflats_bank"]
@@ -55,15 +55,16 @@ script = ExtResource("2_objective")
 objective_id = "rob_the_snakeflats_bank"
 objective_text = "Rob the Snakeflats bank."
 history_text = "Robbed the Snakeflats bank."
-map_target_id = ""
+map_target_id = "Snakeflats"
 prerequisite_objective_ids = Array[String](["travel_to_snakeflats"])
+reward_money = 500
 
 [sub_resource type="Resource" id="Resource_escape_snakeflats"]
 script = ExtResource("2_objective")
 objective_id = "escape_snakeflats"
 objective_text = "Fight your way out and escape with the money."
 history_text = "Escaped Snakeflats with the bank money."
-map_target_id = ""
+map_target_id = "Snakeflats"
 prerequisite_objective_ids = Array[String](["rob_the_snakeflats_bank"])
 
 [sub_resource type="Resource" id="Resource_return_to_lazysprings"]
@@ -80,4 +81,5 @@ quest_id = "bank_robbery"
 title = "Bank Robbery"
 summary = "Raise the robbery money, get horses and rob the Snakeflats bank."
 sort_order = 1
+fund_target = 200
 objectives = Array[Resource]([SubResource("Resource_arrive_in_lazysprings"), SubResource("Resource_plan_the_continental_robbery"), SubResource("Resource_raise_robbery_funds"), SubResource("Resource_get_horses"), SubResource("Resource_prepare_for_snakeflats"), SubResource("Resource_travel_to_snakeflats"), SubResource("Resource_rob_the_snakeflats_bank"), SubResource("Resource_escape_snakeflats"), SubResource("Resource_return_to_lazysprings")])

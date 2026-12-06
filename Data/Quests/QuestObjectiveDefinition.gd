@@ -17,3 +17,8 @@ class_name QuestObjectiveDefinition
 ## and marker order.
 ## param: Array[String]
 @export var prerequisite_objective_ids: Array[String] = []
+## Party money granted exactly once when this objective completes (Docs/System
+## Design/Bank Robbery Implementation Plan.md, quest rewards). Zero means no
+## payout. The grant is part of the completion command and stays blocked while
+## the world is Off Trail.
+@export var reward_money: int = 0

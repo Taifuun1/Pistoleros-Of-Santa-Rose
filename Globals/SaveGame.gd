@@ -19,6 +19,8 @@ const PartyScript = preload("res://Globals/Party.gd")
 const QuestsScript = preload("res://Globals/Quests.gd")
 const CutsceneScript = preload("res://Globals/Cutscene.gd")
 const LocationsScript = preload("res://Globals/Locations.gd")
+const QuestFundScript = preload("res://Globals/QuestFund.gd")
+const TrailExpeditionScript = preload("res://Globals/TrailExpedition.gd")
 const InventoryRulesScript = preload("res://Globals/InventoryRules.gd")
 const ItemGenerationScript = preload("res://Globals/ItemGeneration.gd")
 const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProjector.gd")
@@ -27,8 +29,9 @@ const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProject
 ## persistence audit pinned (Party money/inventory, vendor and discovery states
 ## and one scalar departure id); version 2 is the coordinated save; version 3
 ## adds the per-member active Move loadout; version 4 adds the typed Location
-## resume context.
-const SAVE_FORMAT_VERSION := 4
+## resume context; version 5 adds the separate quest-fund and Trail-expedition
+## domains.
+const SAVE_FORMAT_VERSION := 5
 const LEGACY_FORMAT_VERSION := 1
 ## Migration steps by source version. Every step returns the next full payload
 ## (or an empty Dictionary when the payload cannot be migrated).
@@ -36,6 +39,7 @@ const MIGRATION_STEPS := {
 	LEGACY_FORMAT_VERSION: "migrateLegacyVendorAudit",
 	2: "migrateMoveLoadouts",
 	3: "migrateLocationResume",
+	4: "migrateQuestEconomy",
 }
 const DEFAULT_SAVE_PATH := "user://savegame.json"
 const TEMP_SUFFIX := ".tmp"
@@ -47,12 +51,15 @@ const BACKUP_SUFFIX := ".bak"
 const SLOT_DIRECTORY := "user://saves"
 const SLOT_INDEX_PATH := "user://saves/index.json"
 ## Required domain keys; also the commit order. Party commits first because the
-## vendor Bank validation reads the restored carried ids.
-const COMMIT_ORDER := ["party", "quests", "locations", "cutscene", "vendors", "discovery", "overworld"]
+## vendor Bank validation reads the restored carried ids, and the Trail state
+## commits before the expedition that is bound to it.
+const COMMIT_ORDER := ["party", "quests", "locations", "expedition", "fund", "cutscene", "vendors", "discovery", "overworld"]
 const DOMAIN_NODES := {
 	"party": "Party",
 	"quests": "Quests",
 	"locations": "Locations",
+	"expedition": "TrailExpedition",
+	"fund": "QuestFund",
 	"cutscene": "Cutscene",
 	"vendors": "Vendors",
 	"discovery": "Discovery",
@@ -398,6 +405,12 @@ func validatePayload(payload) -> Dictionary:
 	var locationAudit := _auditLocations(payload.locations, payload.vendors)
 	if !bool(locationAudit.get("success", false)):
 		return locationAudit
+	var expeditionAudit := _auditExpedition(payload.expedition, payload.locations)
+	if !bool(expeditionAudit.get("success", false)):
+		return expeditionAudit
+	var fundAudit := _auditFund(payload.fund)
+	if !bool(fundAudit.get("success", false)):
+		return fundAudit
 	var cutsceneAudit := _auditCutscene(payload.cutscene)
 	if !bool(cutsceneAudit.get("success", false)):
 		return cutsceneAudit
@@ -650,6 +663,102 @@ func _isPosition(value) -> bool:
 	return typeof(xValue) in [TYPE_INT, TYPE_FLOAT] and typeof(yValue) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(xValue)) and is_finite(float(yValue))
 
 
+## An active expedition exists only On Trail, and its generated ids, flags and
+## pending Trail Return loot must stay internally consistent, or a restored
+## expedition could pay out against Locations that no longer exist.
+func _auditExpedition(expeditionState: Dictionary, locationsState: Dictionary) -> Dictionary:
+	if int(expeditionState.get("formatVersion", -1)) != int(TrailExpeditionScript.STATE_FORMAT_VERSION):
+		return _fail("invalid_state")
+	if !expeditionState.has("expedition"):
+		return _fail("invalid_state")
+	var value = expeditionState.get("expedition")
+	if value == null:
+		return { "success": true, "reason": "" }
+	if !(value is Dictionary):
+		return _fail("invalid_state")
+	if typeof(locationsState.get("onTrail", null)) != TYPE_BOOL or !bool(locationsState.onTrail):
+		return _fail("invalid_state")
+	var entry: Dictionary = value
+	var expectedKeys := ["cleared", "location_ids", "loot", "quest_id", "return_town_id", "seed", "visited"]
+	if entry.size() != expectedKeys.size():
+		return _fail("invalid_state")
+	for key in expectedKeys:
+		if !entry.has(key):
+			return _fail("invalid_state")
+	if !str(entry.quest_id).is_valid_identifier():
+		return _fail("invalid_state")
+	if typeof(entry.return_town_id) != TYPE_STRING or str(entry.return_town_id).strip_edges().is_empty():
+		return _fail("invalid_state")
+	if typeof(entry.seed) != TYPE_INT or int(entry.seed) < 0:
+		return _fail("invalid_state")
+	var locationIds = entry.location_ids
+	if !(locationIds is Array) or (locationIds as Array).is_empty() or (locationIds as Array).size() > int(TrailExpeditionScript.MAX_LOCATION_IDS):
+		return _fail("invalid_state")
+	var knownIds := {}
+	for idValue in locationIds:
+		if typeof(idValue) != TYPE_STRING:
+			return _fail("invalid_state")
+		var id := str(idValue)
+		if id.strip_edges().is_empty() or knownIds.has(id):
+			return _fail("invalid_state")
+		knownIds[id] = true
+	var visited = _auditedIdSubset(entry.visited, knownIds)
+	var cleared = _auditedIdSubset(entry.cleared, knownIds)
+	if visited == null or cleared == null:
+		return _fail("invalid_state")
+	for clearedId in cleared:
+		if !(visited as Array).has(clearedId):
+			return _fail("invalid_state")
+	if !(entry.loot is Array):
+		return _fail("invalid_state")
+	for lootValue in entry.loot:
+		if !(lootValue is Dictionary):
+			return _fail("invalid_state")
+		var lootEntry: Dictionary = lootValue
+		if lootEntry.size() != 3 or !lootEntry.has("quest_id") or !lootEntry.has("amount") or !lootEntry.has("source_id"):
+			return _fail("invalid_state")
+		var lootQuestId := str(lootEntry.quest_id)
+		if !lootQuestId.is_empty() and (!lootQuestId.is_valid_identifier() or lootQuestId != str(entry.quest_id)):
+			return _fail("invalid_state")
+		if typeof(lootEntry.amount) != TYPE_INT or int(lootEntry.amount) <= 0:
+			return _fail("invalid_state")
+		if typeof(lootEntry.source_id) != TYPE_STRING or str(lootEntry.source_id).strip_edges().is_empty():
+			return _fail("invalid_state")
+	return { "success": true, "reason": "" }
+
+
+## Fund ids and balances: quest funds are keyed by authored quest ids and can
+## never be negative.
+func _auditFund(fundState: Dictionary) -> Dictionary:
+	if int(fundState.get("formatVersion", -1)) != int(QuestFundScript.STATE_FORMAT_VERSION):
+		return _fail("invalid_state")
+	var fundsValue = fundState.get("funds", null)
+	if !(fundsValue is Dictionary):
+		return _fail("invalid_state")
+	for questIdValue in fundsValue:
+		if !str(questIdValue).is_valid_identifier():
+			return _fail("invalid_state")
+		var amountValue = fundsValue[questIdValue]
+		if typeof(amountValue) != TYPE_INT or int(amountValue) < 0:
+			return _fail("invalid_state")
+	return { "success": true, "reason": "" }
+
+
+## Unique ids drawn from the expedition's generated set, or null when malformed.
+func _auditedIdSubset(value, knownIds: Dictionary):
+	if !(value is Array):
+		return null
+	var subset := []
+	for idValue in value:
+		if typeof(idValue) != TYPE_STRING:
+			return null
+		var id := str(idValue)
+		if !knownIds.has(id) or subset.has(id):
+			return null
+		subset.append(id)
+	return subset
+
+
 ## Cross-domain story audit: every effect of a played cutscene must be present in
 ## the saved quest/party state. This runs before any domain import, so a
 ## contradictory save is rejected instead of being partially restored.
@@ -862,6 +971,19 @@ func migrateLocationResume(payload: Dictionary) -> Dictionary:
 	return migrated
 
 
+## Version 4 -> 5. Version 4 had no quest-fund or Trail-expedition domains, so
+## both start from their canonical New Game snapshots: no fund balance and no
+## active expedition are invented for an older session.
+func migrateQuestEconomy(payload: Dictionary) -> Dictionary:
+	if !(payload.get("party", null) is Dictionary) or !(payload.get("locations", null) is Dictionary):
+		return {}
+	var migrated: Dictionary = payload.duplicate(true)
+	migrated["expedition"] = _canonicalExpeditionSnapshot()
+	migrated["fund"] = _canonicalFundSnapshot()
+	migrated["formatVersion"] = 5
+	return migrated
+
+
 ## Version 1 (the pre-service vendor-audit payload) -> version 3. It carried
 ## Party money/inventory, vendor and discovery states and one scalar departure
 ## id, and no quest, cutscene, Trail or position data. Missing domains come from
@@ -949,6 +1071,20 @@ func _canonicalQuestsSnapshot() -> Dictionary:
 
 func _canonicalCutsceneSnapshot() -> Dictionary:
 	var canonical = CutsceneScript.new()
+	var snapshot: Dictionary = canonical.exportState()
+	canonical.free()
+	return snapshot
+
+
+func _canonicalFundSnapshot() -> Dictionary:
+	var canonical = QuestFundScript.new()
+	var snapshot: Dictionary = canonical.exportState()
+	canonical.free()
+	return snapshot
+
+
+func _canonicalExpeditionSnapshot() -> Dictionary:
+	var canonical = TrailExpeditionScript.new()
 	var snapshot: Dictionary = canonical.exportState()
 	canonical.free()
 	return snapshot

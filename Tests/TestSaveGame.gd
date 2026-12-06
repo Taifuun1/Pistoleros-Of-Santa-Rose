@@ -10,6 +10,8 @@ const PartyScript = preload("res://Globals/Party.gd")
 const QuestsScript = preload("res://Globals/Quests.gd")
 const CutsceneScript = preload("res://Globals/Cutscene.gd")
 const LocationsScript = preload("res://Globals/Locations.gd")
+const QuestFundScript = preload("res://Globals/QuestFund.gd")
+const TrailExpeditionScript = preload("res://Globals/TrailExpedition.gd")
 const VendorsScript = preload("res://Globals/Vendors.gd")
 const DiscoveryScript = preload("res://Globals/Discovery.gd")
 const OverworldScript = preload("res://Globals/Overworld.gd")
@@ -55,7 +57,7 @@ func testPayloadAssembly() -> void:
 	var context := _makeContext()
 	var payload: Dictionary = context.saveGame.exportPayload()
 	_check(context.saveGame.validatePayload(payload).success, "a clean session exports a valid payload")
-	var expectedKeys := ["cutscene", "discovery", "formatVersion", "locations", "overworld", "party", "quests", "savedAt", "vendors"]
+	var expectedKeys := ["cutscene", "discovery", "expedition", "formatVersion", "fund", "locations", "overworld", "party", "quests", "savedAt", "vendors"]
 	var actualKeys: Array = payload.keys()
 	actualKeys.sort()
 	_check(actualKeys == expectedKeys, "the payload carries exactly the domain and metadata keys, got %s" % str(actualKeys))
@@ -122,6 +124,27 @@ func testPayloadAssembly() -> void:
 	staleStock.vendors.stock = { "test_gunsmith": { "departureId": 9, "stockSeed": 1, "offers": [] } }
 	_check(context.saveGame.validatePayload(staleStock).reason == "invalid_state", "rolled stock from another departure cycle is rejected")
 
+	var negativeFund := payload.duplicate(true)
+	negativeFund.fund.funds = { "bank_robbery": -5 }
+	_check(context.saveGame.validatePayload(negativeFund).reason == "invalid_state", "a negative quest fund is rejected")
+	var unknownFundText := payload.duplicate(true)
+	unknownFundText.fund.funds = { "not an id": 5 }
+	_check(context.saveGame.validatePayload(unknownFundText).reason == "invalid_state", "a malformed fund quest id is rejected")
+	var offTrailExpedition := payload.duplicate(true)
+	offTrailExpedition.expedition.expedition = {
+		"quest_id": "bank_robbery", "return_town_id": "Lazysprings", "seed": 7,
+		"location_ids": ["Herb Trail 1"], "visited": [], "cleared": [], "loot": [],
+	}
+	_check(context.saveGame.validatePayload(offTrailExpedition).reason == "invalid_state", "an active expedition Off Trail is rejected")
+	var badLootExpedition := payload.duplicate(true)
+	badLootExpedition.locations.onTrail = true
+	badLootExpedition.expedition.expedition = {
+		"quest_id": "bank_robbery", "return_town_id": "Lazysprings", "seed": 7,
+		"location_ids": ["Herb Trail 1"], "visited": ["Herb Trail 1"], "cleared": [],
+		"loot": [{ "quest_id": "bank_robbery", "amount": 0, "source_id": "herb_gathering" }],
+	}
+	_check(context.saveGame.validatePayload(badLootExpedition).reason == "invalid_state", "a non-positive pending loot amount is rejected")
+
 	var unknownRarity := payload.duplicate(true)
 	unknownRarity.quests.currentMainQuestLevel = { "level": 2, "rarity": "mythic" }
 	_check(context.saveGame.validatePayload(unknownRarity).reason == "invalid_state", "an unknown progression rarity is rejected")
@@ -162,6 +185,10 @@ func testRoundTrip() -> void:
 	_check(restored.success, "the stored payload restores: %s" % str(restored))
 	_check(int(restored.get("migratedFrom", -1)) == context.saveGame.SAVE_FORMAT_VERSION, "a current-format file reports no migration")
 	_check(_capture(context) == savedCapture, "every saved domain value survives the restart-shaped round trip")
+	_check(int(context.fund.getFund("bank_robbery")) == 25, "the quest fund balance survives the restart-shaped round trip")
+	_check(context.expedition.getExpeditionSeed() == 2468, "the active expedition seed survives the restart-shaped round trip")
+	_check(context.expedition.getPendingLootTotal("bank_robbery") == 7, "pending quest loot survives the restart-shaped round trip")
+	_check(context.expedition.isLocationCleared("Herb Trail 1-01"), "the cleared generated Location survives the restart-shaped round trip")
 	_check(JSON.stringify(_withoutSavedAt(context.saveGame.exportPayload())) == JSON.stringify(_withoutSavedAt(savedPayload)), "export/import/export is byte-stable")
 	_release(context)
 
@@ -291,6 +318,22 @@ func testMigration() -> void:
 	_check(context.party.party["Walker Langley"].moves == ["Sharp Shot", "Hold Steady"], "the migrated loadout defaults to the canonical selection")
 	_check(context.party.getMoveLoadoutSnapshot("Walker Langley").active == ["Sharp Shot", "Hold Steady"], "the migrated selection resolves through the loadout projection")
 	_check(int(context.saveGame.readPayload().payload.party.formatVersion) == context.party.STATE_FORMAT_VERSION, "the migrated Party payload carries the current domain version")
+
+	print("")
+	print("--- Pre-fund payload migration ---")
+	_dirtySession(context)
+	var preFund: Dictionary = context.saveGame.exportPayload()
+	preFund.formatVersion = 4
+	preFund.erase("fund")
+	preFund.erase("expedition")
+	_writeRaw(JSON.stringify(preFund))
+	_resetToNewGame(context)
+	var migratedEconomy: Dictionary = context.saveGame.loadSave()
+	_check(migratedEconomy.success, "a pre-fund payload migrates: %s" % str(migratedEconomy))
+	_check(int(migratedEconomy.get("migratedFrom", -1)) == 4, "the load reports the pre-fund source version")
+	_check(int(context.fund.exportState().formatVersion) == QuestFundScript.STATE_FORMAT_VERSION, "the migrated fund carries the current domain version")
+	_check(context.fund.getFund("bank_robbery") == 0, "a pre-fund save restores no fund balance")
+	_check(!context.expedition.hasExpedition(), "a pre-fund save restores no expedition")
 	_release(context)
 
 
@@ -455,6 +498,12 @@ func _makeContext() -> Dictionary:
 	quests.loadCatalog(load(QUEST_CATALOG_PATH))
 	var cutscene = CutsceneScript.new()
 	var locations = LocationsScript.new()
+	var fund = QuestFundScript.new()
+	fund.locationsProvider = locations
+	var expedition = TrailExpeditionScript.new()
+	expedition.locationsProvider = locations
+	expedition.fundProvider = fund
+	expedition.partyProvider = party
 	var coordinates := OverworldCoordinates.makeHeadless()
 	var discovery = DiscoveryScript.new()
 	discovery.configure(party, SecretMapDataScript.new(), itemCatalog, load(MAP_MANIFEST), coordinates)
@@ -470,6 +519,8 @@ func _makeContext() -> Dictionary:
 		"quests": quests,
 		"cutscene": cutscene,
 		"locations": locations,
+		"expedition": expedition,
+		"fund": fund,
 		"vendors": vendors,
 		"discovery": discovery,
 		"overworld": overworld,
@@ -479,6 +530,8 @@ func _makeContext() -> Dictionary:
 		"quests": quests,
 		"cutscene": cutscene,
 		"locations": locations,
+		"expedition": expedition,
+		"fund": fund,
 		"vendors": vendors,
 		"discovery": discovery,
 		"overworld": overworld,
@@ -541,6 +594,17 @@ func _dirtySession(context: Dictionary) -> void:
 	var locations = context.locations
 	locations.enterTown("Lazysprings")
 	locations.startTrail()
+	# The active expedition, its generated ids and the pending Trail Return loot
+	# are session state and must survive the round trip untouched.
+	var started: Dictionary = context.expedition.startExpedition(
+		"bank_robbery", 2468, ["Herb Trail 1-01", "Herb Trail 1-02", "Herb Trail 1-03"])
+	if !bool(started.get("success", false)):
+		push_warning("TestSaveGame: could not start the expedition: %s" % str(started))
+	context.expedition.markLocationVisited("Herb Trail 1-01")
+	context.expedition.markLocationCleared("Herb Trail 1-01")
+	context.expedition.recordLoot("bank_robbery", 7, "herb_gathering")
+	context.expedition.recordLoot("", 3, "trail_loot")
+	context.fund.addFromTrailLoot("bank_robbery", 25, "herb_gathering")
 	var purchase: Dictionary = context.vendors.buy("test_general", "paregoric", 2)
 	if bool(purchase.get("success", false)):
 		var stackId := str(context.party.inventory[0].instanceId)
@@ -567,6 +631,8 @@ func _resetToNewGame(context: Dictionary) -> void:
 	context.party.resetForNewGame()
 	context.quests.resetForNewGame()
 	context.locations.resetForNewGame()
+	context.expedition.resetForNewGame()
+	context.fund.resetForNewGame()
 	context.cutscene.resetForNewGame()
 	context.discovery.resetForNewGame()
 	context.overworld.resetForNewGame()
@@ -603,6 +669,8 @@ func _capture(context: Dictionary) -> Dictionary:
 		"quests": context.quests.exportState(),
 		"cutscene": context.cutscene.exportState(),
 		"locations": context.locations.exportState(),
+		"expedition": context.expedition.exportState(),
+		"fund": context.fund.exportState(),
 		"vendors": context.vendors.exportState(),
 		"discovery": context.discovery.exportState(),
 		"overworld": context.overworld.exportState(),
@@ -633,7 +701,7 @@ func _release(context: Dictionary) -> void:
 	if overworld != null and is_instance_valid(overworld) and overworld._coordinates != null:
 		overworld._coordinates.dispose()
 		overworld._coordinates = null
-	for keyValue in ["party", "quests", "cutscene", "locations", "vendors", "discovery", "overworld", "saveGame", "itemGenerator"]:
+	for keyValue in ["party", "quests", "cutscene", "locations", "expedition", "fund", "vendors", "discovery", "overworld", "saveGame", "itemGenerator"]:
 		var node = context.get(keyValue, null)
 		if node != null and is_instance_valid(node):
 			node.free()

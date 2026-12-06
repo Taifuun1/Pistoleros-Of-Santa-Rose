@@ -81,9 +81,11 @@ func startQuest(questId: String) -> bool:
 
 
 ## Completes any available objective once: the quest is active, the objective is
-## authored and incomplete, and every prerequisite is completed. Completing the
-## last objective marks the quest completed. Unknown, duplicate and unavailable
-## calls do not change state. Parallel objectives may complete in any order.
+## authored and incomplete, and every prerequisite is completed. The authored
+## money reward is granted in the same command, so a completion and its payout
+## can never disagree. Completing the last objective marks the quest completed.
+## Unknown, duplicate, unavailable and reward-rejected calls do not change state.
+## Parallel objectives may complete in any order.
 func completeObjective(questId: String, objectiveId: String) -> bool:
 	if !_dataAvailable or !_states.has(questId):
 		return false
@@ -91,12 +93,17 @@ func completeObjective(questId: String, objectiveId: String) -> bool:
 	if str(state.get("status", "")) != STATUS_ACTIVE:
 		return false
 	var definition: QuestDefinition = _definitions.get(questId, null)
-	if definition == null or definition.objectiveById(objectiveId) == null:
+	if definition == null:
+		return false
+	var objective := definition.objectiveById(objectiveId)
+	if objective == null:
 		return false
 	var completedObjectives: Array = state.get("completed_objective_ids", [])
 	if completedObjectives.has(objectiveId):
 		return false
 	if !definition.prerequisitesMet(objectiveId, completedObjectives):
+		return false
+	if !bool(_grantObjectiveReward(objective).get("success", false)):
 		return false
 
 	completedObjectives.append(objectiveId)
@@ -220,6 +227,14 @@ func isQuestKnown(questId: String) -> bool:
 	return _dataAvailable and _states.has(questId)
 
 
+## True when a known quest's status is completed. Quest-entry triggers gate on
+## this (for example Bank Robbery starts only after Pistoleros Regroup).
+func isQuestCompleted(questId: String) -> bool:
+	if !_states.has(questId):
+		return false
+	return str(_states[questId].get("status", "")) == STATUS_COMPLETED
+
+
 ## True when the exact objective appears in a known quest's completion history.
 ## Used by cutscene shots to make a completion idempotent during replay/recovery.
 func isObjectiveCompleted(questId: String, objectiveId: String) -> bool:
@@ -257,7 +272,54 @@ func getCurrentObjectiveTarget() -> String:
 	return ""
 
 
-## Versioned save snapshot: the progression inputs plus every known quest's
+## The authored separate-fund target for a known quest, or 0 when the quest owns
+## no fund (Docs/System Design/Bank Robbery Implementation Plan.md). The target
+## lives in the quest definition; the balance lives in the QuestFund service.
+func getQuestFundTarget(questId: String) -> int:
+	if !_dataAvailable or !_definitions.has(questId):
+		return 0
+	var definition: QuestDefinition = _definitions[questId]
+	return maxi(0, int(definition.fund_target))
+
+
+## The authored Party money reward of one objective, or 0 when the quest or
+## objective is unknown. Read-only: the reward is applied by completeObjective().
+func getObjectiveRewardMoney(questId: String, objectiveId: String) -> int:
+	if !_dataAvailable or !_definitions.has(questId):
+		return 0
+	var definition: QuestDefinition = _definitions[questId]
+	var objective := definition.objectiveById(objectiveId)
+	return maxi(0, int(objective.reward_money)) if objective != null else 0
+
+
+## Authored reward boundary shared by completion: money rewards are granted once,
+## inside the completion command, and stay blocked while the world is Off Trail.
+## A missing Party service leaves the objective incomplete so a payout is never
+## silently skipped in production.
+func _grantObjectiveReward(objective: QuestObjectiveDefinition) -> Dictionary:
+	var amount := maxi(0, int(objective.reward_money))
+	if amount == 0:
+		return { "success": true, "reason": "", "money": 0 }
+	var partyService := _serviceNode("Party")
+	if partyService == null or !partyService.has_method("applyLoot"):
+		return { "success": false, "reason": "party_unavailable" }
+	var locationsService := _serviceNode("Locations")
+	if locationsService != null and locationsService.has_method("canGrantLoot") and !bool(locationsService.canGrantLoot()):
+		return { "success": false, "reason": "off_trail" }
+	var applied = partyService.applyLoot({ "money": amount })
+	if applied is Dictionary and !bool(applied.get("success", true)):
+		return { "success": false, "reason": str(applied.get("reason", "party_rejected")) }
+	return { "success": true, "reason": "", "money": amount }
+
+
+## Autoload lookup used only for the authored reward boundary. A service that is
+## not in the tree (isolated domain fixtures) resolves to null.
+func _serviceNode(nodeName: String) -> Node:
+	if !is_inside_tree():
+		return null
+	return get_tree().root.get_node_or_null(nodeName)
+
+
 ## status and completed-objective order. Availability is derived from those ids
 ## and the authored prerequisites, so it is never persisted. Definitions stay in
 ## the authored catalog; only runtime progress is written.
@@ -428,6 +490,9 @@ func _stateFailure(reason: String) -> Dictionary:
 	return { "success": false, "reason": reason }
 
 
+## Journal projection of one known quest: completed history plus every available
+## objective in authored order, so parallel branches become several Next rows.
+## `fund_target` is authored and read-only; the balance is read from QuestFund.
 func _projectQuest(definition: QuestDefinition, state: Dictionary) -> Dictionary:
 	var history: Array[Dictionary] = []
 	var completedObjectiveIds: Array = state.get("completed_objective_ids", [])
@@ -441,15 +506,13 @@ func _projectQuest(definition: QuestDefinition, state: Dictionary) -> Dictionary
 			"text": completedObjective.history_text,
 		})
 
-	var currentObjective: Dictionary = {}
-	var available := _availableObjectives(definition, state)
-	if !available.is_empty():
-		var objective := available[0]
-		currentObjective = {
+	var currentObjectives: Array[Dictionary] = []
+	for objective in _availableObjectives(definition, state):
+		currentObjectives.append({
 			"objective_id": objective.objective_id,
 			"text": objective.objective_text,
 			"target_id": objective.map_target_id,
-		}
+		})
 
 	return {
 		"quest_id": definition.quest_id,
@@ -458,7 +521,8 @@ func _projectQuest(definition: QuestDefinition, state: Dictionary) -> Dictionary
 		"status": str(state.get("status", STATUS_ACTIVE)),
 		"sort_order": definition.sort_order,
 		"history": history,
-		"current_objective": currentObjective,
+		"current_objectives": currentObjectives,
+		"fund_target": definition.fund_target,
 	}
 
 

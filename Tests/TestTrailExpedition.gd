@@ -1,0 +1,249 @@
+extends Node
+
+## Scene-run validation for the Bank Robbery quest economy (Docs/System Design/
+## Bank Robbery Implementation Plan.md): the separate quest fund, the Trail
+## expedition lifecycle, the Trail Return conversion, the herb minigame payout,
+## the single authored money reward and Off-Trail blocking. Run as
+## TestTrailExpedition.tscn because these services are autoloads.
+
+const HerbGatheringScene = preload("res://Minigames/Herb Trail/HerbGathering.tscn")
+const QUEST_ID := "bank_robbery"
+const CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
+const EXPEDITION_IDS := ["Herb Trail 1-01", "Herb Trail 1-02", "Herb Trail 1-03"]
+
+var failures := 0
+
+
+## A Party stand-in that rejects the grant, so the Trail Return rollback path can
+## be verified without filling the real inventory.
+class FailingParty:
+	extends Node
+
+	var calls := 0
+
+	func applyLoot(_loot) -> Dictionary:
+		calls += 1
+		return { "success": false, "reason": "invalid_item" }
+
+
+func _ready() -> void:
+	await _run()
+	if failures == 0:
+		print("\nALL CHECKS PASSED")
+	else:
+		print("\n%d CHECK(S) FAILED" % failures)
+	get_tree().quit(failures)
+
+
+func _run() -> void:
+	_testOffTrailBlocking()
+	_testFundCommands()
+	await _testExpeditionLifecycle()
+	await _testTrailEndDiscardsExpedition()
+	await _testRejectedPartyGrantRollsBack()
+	await _testHerbMinigamePayout()
+	await _testBankReward()
+	await _testOffTrailRewardBlocked()
+	print("\n--- Final cleanup ---")
+	_resetSession()
+	TrailExpedition.partyProvider = null
+	TrailExpedition.fundProvider = null
+	TrailExpedition.locationsProvider = null
+
+
+func _resetSession() -> bool:
+	Party.resetForNewGame()
+	Quests.resetForNewGame()
+	Locations.resetForNewGame()
+	TrailExpedition.resetForNewGame()
+	QuestFund.resetForNewGame()
+	return Quests.loadCatalog(load(CATALOG_PATH))
+
+
+func _startTrail() -> void:
+	Locations.enterTown("Lazysprings")
+	Locations.startTrail()
+
+
+func _check(condition: bool, message: String) -> void:
+	if condition:
+		print("PASS: ", message)
+	else:
+		failures += 1
+		printerr("FAIL: ", message)
+
+
+func _testOffTrailBlocking() -> void:
+	print("--- Off-Trail blocking ---")
+	_check(_resetSession(), "the production catalog loads")
+	_check(!bool(QuestFund.addFromTrailLoot(QUEST_ID, 50, "herb_gathering").success), "a quest fund cannot be raised Off Trail")
+	var recorded: Dictionary = TrailExpedition.recordLoot(QUEST_ID, 5, "herb_gathering")
+	_check(!bool(recorded.get("success", true)) and str(recorded.get("reason", "")) == "no_expedition", "no loot can be recorded without an expedition")
+	var started: Dictionary = TrailExpedition.startExpedition(QUEST_ID, 7, EXPEDITION_IDS)
+	_check(!bool(started.get("success", true)) and str(started.get("reason", "")) == "off_trail", "an expedition cannot seed Off Trail")
+	var confirmed: Dictionary = TrailExpedition.confirmTrailReturn()
+	_check(!bool(confirmed.get("success", true)) and str(confirmed.get("reason", "")) == "no_expedition", "there is no Trail Return to confirm Off Trail")
+	_check(QuestFund.getFund(QUEST_ID) == 0, "a blocked Off-Trail payout leaves the fund empty")
+
+
+func _testFundCommands() -> void:
+	print("\n--- Quest fund commands ---")
+	_check(_resetSession(), "the catalog reloads")
+	_startTrail()
+	_check(int(QuestFund.getFund(QUEST_ID)) == 0, "a new session starts with an empty fund")
+	var added: Dictionary = QuestFund.addFromTrailLoot(QUEST_ID, 40, "herb_gathering")
+	_check(bool(added.get("success", false)) and int(QuestFund.getFund(QUEST_ID)) == 40, "On-Trail trail loot raises the fund")
+	_check(!bool(QuestFund.addFromTrailLoot(QUEST_ID, 0, "herb_gathering").success), "a zero amount is rejected")
+	_check(!bool(QuestFund.addFromTrailLoot("not an id", 5, "herb_gathering").success), "an invalid quest id is rejected")
+	_check(!bool(QuestFund.addFromTrailLoot(QUEST_ID, 5, "  ").success), "an empty loot source is rejected")
+	var spent: Dictionary = QuestFund.spend(QUEST_ID, 15)
+	_check(bool(spent.get("success", false)) and QuestFund.getFund(QUEST_ID) == 25, "spending debits the fund")
+	_check(!bool(QuestFund.spend(QUEST_ID, 1000).success), "an overspend is rejected")
+	_check(QuestFund.getFund(QUEST_ID) == 25, "a rejected spend leaves the balance untouched")
+	Locations.enterTown("Lazysprings")
+	_check(!bool(QuestFund.addFromTrailLoot(QUEST_ID, 5, "herb_gathering").success), "the fund stops accepting trail loot once the Trail ends")
+
+
+func _testExpeditionLifecycle() -> void:
+	print("\n--- Expedition lifecycle and the Trail Return ---")
+	_check(_resetSession(), "the catalog reloads")
+	_startTrail()
+	var started: Dictionary = TrailExpedition.startExpedition(QUEST_ID, 4242, EXPEDITION_IDS)
+	_check(bool(started.get("success", false)), "a Trail departure seeds an expedition: %s" % str(started))
+	_check(TrailExpedition.getExpeditionSeed() == 4242, "the expedition keeps its deterministic seed")
+	_check(TrailExpedition.getReturnTownId() == "Lazysprings", "the expedition records its return Town")
+	_check(TrailExpedition.getExpeditionLocationIds() == EXPEDITION_IDS, "the generated Location ids are kept in order")
+	_check(str(TrailExpedition.startExpedition(QUEST_ID, 4243, EXPEDITION_IDS).get("reason", "")) == "already_active", "a second expedition cannot replace the active one")
+	_check(str(TrailExpedition.startExpedition(QUEST_ID, -1, EXPEDITION_IDS).get("reason", "")) == "invalid_seed", "a negative seed is rejected")
+	_check(str(TrailExpedition.startExpedition(QUEST_ID, 1, []).get("reason", "")) == "invalid_locations", "an empty Location set is rejected")
+	_check(str(TrailExpedition.startExpedition(QUEST_ID, 1, ["A", "A"]).get("reason", "")) == "invalid_locations", "duplicate Location ids are rejected")
+
+	var firstId := str(EXPEDITION_IDS[0])
+	var visited: Dictionary = TrailExpedition.markLocationVisited(firstId)
+	_check(bool(visited.get("success", false)) and bool(visited.get("changed", false)), "a generated Location can be marked visited")
+	_check(!bool(TrailExpedition.markLocationVisited(firstId).get("changed", true)), "marking it visited again is idempotent")
+	var cleared: Dictionary = TrailExpedition.markLocationCleared(firstId)
+	_check(bool(cleared.get("success", false)) and TrailExpedition.isLocationCleared(firstId), "a generated Location can be cleared")
+	_check(TrailExpedition.isLocationVisited(firstId), "clearing a Location also marks it visited")
+	_check(str(TrailExpedition.markLocationVisited("Unknown Trail").get("reason", "")) == "unknown_location", "an unknown Location is rejected")
+
+	_check(bool(TrailExpedition.recordLoot(QUEST_ID, 30, "herb_gathering").success), "quest loot is recorded for the Trail Return")
+	_check(bool(TrailExpedition.recordLoot("", 4, "trail_loot").success), "normal loot is recorded for the Party")
+	_check(str(TrailExpedition.recordLoot("pistoleros_regroup", 5, "herb_gathering").get("reason", "")) == "wrong_quest", "loot cannot be tagged with another quest")
+	_check(TrailExpedition.getPendingLootTotal(QUEST_ID) == 30 and TrailExpedition.getPendingLootTotal("") == 4, "pending loot is grouped per bucket")
+
+	_check(str(TrailExpedition.confirmTrailReturn({ "townId": "Snakeflats" }).get("reason", "")) == "wrong_town", "another Town cannot confirm this Trail Return")
+	_check(QuestFund.getFund(QUEST_ID) == 0, "a rejected Trail Return pays nothing")
+	var moneyBefore: int = int(Party.money)
+	var confirmed: Dictionary = TrailExpedition.confirmTrailReturn({ "townId": "Lazysprings" })
+	_check(bool(confirmed.get("success", false)), "the Trail Return confirms: %s" % str(confirmed))
+	_check(QuestFund.getFund(QUEST_ID) == 30, "quest loot converted one-to-one into fund units")
+	_check(int(Party.money) == moneyBefore + 4, "normal loot became Party money")
+	_check(!TrailExpedition.hasExpedition(), "a confirmed Trail Return ends the expedition")
+	_check(str(TrailExpedition.confirmTrailReturn().get("reason", "")) == "no_expedition", "a confirmed Trail Return cannot pay out twice")
+	_check(QuestFund.getFund(QUEST_ID) == 30 and int(Party.money) == moneyBefore + 4, "the duplicate confirmation changed nothing")
+	_check(Locations.isOnTrail(), "the confirmation itself does not end the Trail")
+	Locations.enterTown("Lazysprings")
+	_check(!Locations.isOnTrail(), "entering the return Town ends the Trail")
+
+
+func _testTrailEndDiscardsExpedition() -> void:
+	print("\n--- Ending the Trail discards the expedition ---")
+	_check(_resetSession(), "the catalog reloads")
+	_startTrail()
+	TrailExpedition.startExpedition(QUEST_ID, 555, EXPEDITION_IDS)
+	TrailExpedition.markLocationCleared(str(EXPEDITION_IDS[1]))
+	TrailExpedition.recordLoot(QUEST_ID, 9, "herb_gathering")
+	Locations.enterTown("Lazysprings")
+	_check(!TrailExpedition.hasExpedition(), "ending the Trail removes the generated expedition")
+	_check(QuestFund.getFund(QUEST_ID) == 0, "an unconfirmed expedition pays nothing when the Trail ends")
+	_startTrail()
+	var next: Dictionary = TrailExpedition.startExpedition(QUEST_ID, 556, ["Herb Trail 2-01", "Herb Trail 2-02", "Herb Trail 2-03"])
+	_check(bool(next.get("success", false)), "the next expedition seeds from the next deterministic seed")
+	_check(!TrailExpedition.isLocationCleared(str(EXPEDITION_IDS[1])), "a new expedition never carries a cleared Location forward")
+	_check(TrailExpedition.getPendingLoot().is_empty(), "a new expedition starts with no pending Trail Return loot")
+	Locations.enterTown("Lazysprings")
+
+
+func _testRejectedPartyGrantRollsBack() -> void:
+	print("\n--- A rejected Party grant rolls the conversion back ---")
+	_check(_resetSession(), "the catalog reloads")
+	_startTrail()
+	TrailExpedition.startExpedition(QUEST_ID, 606, EXPEDITION_IDS)
+	TrailExpedition.recordLoot(QUEST_ID, 20, "herb_gathering")
+	TrailExpedition.recordLoot("", 6, "trail_loot")
+	var failing := FailingParty.new()
+	add_child(failing)
+	TrailExpedition.partyProvider = failing
+	var confirmed: Dictionary = TrailExpedition.confirmTrailReturn()
+	_check(!bool(confirmed.get("success", true)) and str(confirmed.get("reason", "")) == "invalid_item", "the rejected Party grant fails the conversion")
+	_check(failing.calls == 1, "the Party grant was attempted once")
+	_check(QuestFund.getFund(QUEST_ID) == 0, "the fund rollback leaves no converted units behind")
+	_check(TrailExpedition.hasExpedition() and TrailExpedition.getPendingLootTotal(QUEST_ID) == 20, "the expedition and its pending loot survive a rejected conversion")
+	TrailExpedition.partyProvider = null
+	failing.queue_free()
+	Locations.enterTown("Lazysprings")
+
+
+
+func _testHerbMinigamePayout() -> void:
+	print("\n--- Herb minigame payout ---")
+	_check(_resetSession(), "the catalog reloads")
+	_startTrail()
+	TrailExpedition.startExpedition(QUEST_ID, 707, EXPEDITION_IDS)
+	var minigame = HerbGatheringScene.instantiate()
+	add_child(minigame)
+	await get_tree().process_frame
+	_check(minigame.herbs.size() >= 1, "the minigame seeds pickable herbs")
+	var firstHerb = minigame.herbs[0]
+	minigame._collect_herb(firstHerb)
+	_check(minigame.score == 1, "collecting a herb scores one quest loot unit")
+	minigame._collect_herb(firstHerb)
+	_check(minigame.score == 1, "a collected herb cannot score twice")
+	var payout: Dictionary = minigame._record_payout(minigame.score)
+	_check(bool(payout.get("success", false)), "the minigame records its quest loot: %s" % str(payout))
+	_check(TrailExpedition.getPendingLootTotal(QUEST_ID) == 1, "the minigame loot waits for the Trail Return")
+	_check(QuestFund.getFund(QUEST_ID) == 0, "the minigame does not pay the fund directly")
+	minigame.game_over = true
+	minigame.queue_free()
+	await get_tree().process_frame
+	Locations.enterTown("Lazysprings")
+
+	# Without an expedition the same payout is refused, so a stray minigame in a
+	# Town cannot feed the fund.
+	Locations.enterTown("Lazysprings")
+	_startTrail()
+	var blocked: Dictionary = TrailExpedition.recordLoot(QUEST_ID, 3, "herb_gathering")
+	_check(!bool(blocked.get("success", true)) and str(blocked.get("reason", "")) == "no_expedition", "a minigame payout without an expedition is refused")
+	Locations.enterTown("Lazysprings")
+
+
+func _testBankReward() -> void:
+	print("\n--- The single authored Bank Robbery reward ---")
+	_check(_resetSession(), "the catalog reloads")
+	_startTrail()
+	_check(Quests.startQuest(QUEST_ID), "Bank Robbery starts")
+	for objectiveId in ["arrive_in_lazysprings", "plan_the_continental_robbery", "raise_robbery_funds", "get_horses_from_texas_freedom", "prepare_for_snakeflats", "travel_to_snakeflats"]:
+		_check(Quests.completeObjective(QUEST_ID, objectiveId), "the reward test completes %s" % objectiveId)
+	var moneyBefore: int = int(Party.money)
+	_check(Quests.completeObjective(QUEST_ID, "rob_the_snakeflats_bank"), "the bank robbery objective completes On Trail")
+	_check(int(Party.money) == moneyBefore + 500, "the bank robbery pays exactly 500 Party money, got %d" % (int(Party.money) - moneyBefore))
+	_check(!Quests.completeObjective(QUEST_ID, "rob_the_snakeflats_bank"), "a duplicate completion is rejected")
+	_check(int(Party.money) == moneyBefore + 500, "a duplicate completion pays nothing")
+	_check(Quests.completeObjective(QUEST_ID, "escape_snakeflats"), "a later objective completes")
+	_check(int(Party.money) == moneyBefore + 500, "no other Bank Robbery objective pays money")
+	Locations.enterTown("Lazysprings")
+
+
+func _testOffTrailRewardBlocked() -> void:
+	print("\n--- Off-Trail reward gating ---")
+	_check(_resetSession(), "the catalog reloads")
+	_startTrail()
+	Quests.startQuest(QUEST_ID)
+	for objectiveId in ["arrive_in_lazysprings", "plan_the_continental_robbery", "raise_robbery_funds", "get_horses_from_texas_freedom", "prepare_for_snakeflats", "travel_to_snakeflats"]:
+		Quests.completeObjective(QUEST_ID, objectiveId)
+	Locations.enterTown("Lazysprings")
+	var moneyBefore: int = int(Party.money)
+	_check(!Quests.completeObjective(QUEST_ID, "rob_the_snakeflats_bank"), "an Off-Trail reward completion is refused")
+	_check(int(Party.money) == moneyBefore, "a refused Off-Trail completion pays nothing")
+	_check(!Quests.isObjectiveCompleted(QUEST_ID, "rob_the_snakeflats_bank"), "the refused objective stays incomplete")

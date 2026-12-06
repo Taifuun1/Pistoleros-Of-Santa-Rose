@@ -47,6 +47,9 @@ func _run() -> void:
 	var questStarted: bool = Quests.startQuest("pistoleros_regroup")
 	Locations.enterTown("Lazysprings")
 	Locations.startTrail()
+	TrailExpedition.startExpedition("bank_robbery", 91, ["Herb Trail 1-01", "Herb Trail 1-02"])
+	TrailExpedition.recordLoot("bank_robbery", 4, "herb_gathering")
+	QuestFund.addFromTrailLoot("bank_robbery", 12, "herb_gathering")
 	Locations.minigamePoints["Mining"] = 42
 	Locations.collectedPanningMaterials["rock"] = 0
 	Overworld.setSpawn(Vector2i(3, 3), Vector2i(1, 1))
@@ -63,6 +66,7 @@ func _run() -> void:
 	_check(Party.inventory.size() == 2 and Party.getBeltSnapshot("Walker Langley").entries[0].instanceId == "dirty_paregoric", "inventory and belts are dirty before New Game")
 	_check(questStarted and Quests.hasActiveQuest(), "a quest is active before New Game")
 	_check(Locations.isOnTrail() and Locations.trailDepartureId == 1, "a Trail is active before New Game")
+	_check(TrailExpedition.hasExpedition() and QuestFund.getFund("bank_robbery") == 12, "the quest fund and expedition are dirty before New Game")
 	_check(Discovery.exportState().revealedIds == ["Gold Run"], "a reveal exists before New Game")
 
 	# Enter the Overworld so the Journal can open, then open the modal.
@@ -99,6 +103,8 @@ func _run() -> void:
 
 	_check(Locations.minigamePoints["Mining"] == 0 and Locations.collectedPanningMaterials["rock"] == 20, "New Game resets minigame session state")
 	_check(!Locations.isOnTrail() and Locations.trailDepartureId == 0 and Locations.getLastTownId() == "", "New Game resets the Trail state")
+	_check(!TrailExpedition.hasExpedition(), "New Game clears the active Trail expedition")
+	_check(QuestFund.getFund("bank_robbery") == 0, "New Game clears quest funds")
 
 	_check(Overworld.spawnChunk == Vector2i(8, 12) and Overworld.spawnTile == Vector2i(40, 38), "New Game resets the Overworld entry anchor")
 	_check(Overworld.overworldSpawnpointIdCount == 0, "New Game resets Overworld id counters")

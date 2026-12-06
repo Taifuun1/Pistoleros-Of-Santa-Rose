@@ -10,6 +10,10 @@ class_name QuestDefinition
 @export var title: String = ""
 @export_multiline var summary: String = ""
 @export var sort_order: int = 0
+## Separate quest-fund target in fund units (Docs/System Design/Bank Robbery
+## Implementation Plan.md). Zero means the quest owns no fund, so the Journal
+## renders no fund row for it.
+@export var fund_target: int = 0
 @export var objectives: Array[QuestObjectiveDefinition] = []
 
 
@@ -22,6 +26,8 @@ func validate() -> Array[String]:
 		errors.append("quest '%s' has an empty title" % quest_id)
 	if summary.strip_edges().is_empty():
 		errors.append("quest '%s' has an empty summary" % quest_id)
+	if fund_target < 0:
+		errors.append("quest '%s' has a negative fund_target" % quest_id)
 	if objectives.is_empty():
 		errors.append("quest '%s' has no objectives" % quest_id)
 
@@ -42,6 +48,8 @@ func validate() -> Array[String]:
 			errors.append("quest '%s' objective '%s' has empty history_text" % [quest_id, objective.objective_id])
 		if !objective.map_target_id.is_empty() and objective.map_target_id.strip_edges().is_empty():
 			errors.append("quest '%s' objective '%s' has a whitespace map_target_id" % [quest_id, objective.objective_id])
+		if objective.reward_money < 0:
+			errors.append("quest '%s' objective '%s' has a negative reward_money" % [quest_id, objective.objective_id])
 	if !objectives.is_empty():
 		errors.append_array(_prerequisiteErrors(seenObjectiveIds))
 	return errors
