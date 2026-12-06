@@ -234,6 +234,44 @@ var actors = {
 			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/BobtailGuardAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
 		},
 	},
+	# Texas Freedom: the ranch mini-boss. Authored rifle set; the rifle draw
+	# sheet feeds both the fight's Shoot Rifle and the cutscene staging.
+	"TexasFreedom": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle": { "sheet": "res://Assets/Characters/Named People/Texas Freedom/TexasFreedomIdle.png", "frames": 8 },
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Named People/Texas Freedom/TexasFreedomIdleRIfle.png", "frames": 8 },
+			"Run": { "sheet": "res://Assets/Characters/Named People/Texas Freedom/TexasFreedomRun.png", "frames": 8, "step": 0.2 },
+			"Walk": { "sheet": "res://Assets/Characters/Named People/Texas Freedom/TexasFreedomWalk.png", "frames": 8, "step": 0.2 },
+			"Push Hat": { "sheet": "res://Assets/Characters/Named People/Texas Freedom/TexasFreedomPushHat.png", "frames": 16, "step": 0.2 },
+			"Tip": { "sheet": "res://Assets/Characters/Named People/Texas Freedom/TexasFreedomTip.png", "frames": 14, "step": 0.2 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Named People/Texas Freedom/TexasFreedomDrawRIfle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
+	# Snakeflats Sheriff: the bank-escape lawman. Authored revolver set.
+	"SnakeflatsSheriff": {
+		"defaultIdle": "Idle Revolver",
+		"idleByWeapon": { "revolver": "Idle Revolver" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle": { "sheet": "res://Assets/Characters/Unnamed People/Snakeflats Sheriff/SnakeFlatsSheriffIdleRevolver.png", "frames": 8 },
+			"Idle Revolver": { "sheet": "res://Assets/Characters/Unnamed People/Snakeflats Sheriff/SnakeFlatsSheriffIdleRevolver.png", "frames": 8 },
+			"Run": { "sheet": "res://Assets/Characters/Unnamed People/Snakeflats Sheriff/SnakeFlatsSheriffRun.png", "frames": 8, "step": 0.2 },
+			"Walk": { "sheet": "res://Assets/Characters/Unnamed People/Snakeflats Sheriff/SnakeFlatsSheriffWalk.png", "frames": 8, "step": 0.2 },
+			"Shoot Revolver": { "sheet": "res://Assets/Characters/Unnamed People/Snakeflats Sheriff/SnakeFlatsSheriffDrawRevolver.png", "frames": 11, "frameTimes": [0.5, 0.05, 0.15, 0.05, 0.05, 0.05, 0.05, 0.45, 0.05, 0.15, 0.1] },
+		},
+	},
+	# Bank Assistant: the Snakeflats teller. Idle only; the hostage beat needs no
+	# other state until the sheet grows (Bank Robbery plan, B4).
+	"BankAssistant": {
+		"defaultIdle": "Idle",
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle": { "sheet": "res://Assets/Characters/Unnamed People/Bank Assistant/BankAssistantIdle.png", "frames": 8 },
+		},
+	},
 	# Location player: the embedded Idle/Run set of
 	# PlayerLocationActor.tscn converted to data. It plays Walker Langley's
 	# authored idle and run sheets as the player's location art.

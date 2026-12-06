@@ -1,6 +1,11 @@
 extends TileMap
 
 @onready var spawnPointInstance = preload("res://Overworld/OverworldSpawnpoint.tscn")
+@onready var cutsceneTriggerScene = preload("res://Nodes/Cutscene/LocationCutsceneTrigger.tscn")
+@onready var trailReturnScene = preload("res://UI/Trail Return/TrailReturn.tscn")
+
+## Trail Return screen instance while the expedition loot is pending.
+var _trailReturnScreen = null
 
 var currentChunk = null
 var currentlyLoadedChunks = []
@@ -136,6 +141,10 @@ func setChunk(chunkLocation: Vector2i = currentChunk) -> bool:
 				spawnPoints[actorName].chance,
 				spawnPoints[actorName].maximum
 			)
+	var triggers = chunkRead.get("triggers", {})
+	for triggerName in triggers:
+		if !isOverworldObjectLoaded(triggerName, "Triggers"):
+			createTrigger(triggerName, chunkLocation, triggers[triggerName])
 	return true
 
 func setAdjacentChunks(newAdjacentChunks: Array) -> void:
@@ -274,6 +283,15 @@ func enterLocation(body: Node2D, locationName: String, pregenerated: bool, isTow
 	if secretId != "":
 		_enterSecretCache(locationName, secretId)
 		return
+	# The expedition's loot is converted at the Trail boundary, before the Town
+	# entry ends the Trail. Confirming applies it exactly once.
+	if _shouldOfferTrailReturn(locationName, isTown):
+		_openTrailReturn(locationName, pregenerated, isTown)
+		return
+	_enterDestination(locationName, pregenerated, isTown)
+
+
+func _enterDestination(locationName: String, pregenerated: bool, isTown: bool) -> void:
 	if isTown:
 		Locations.enterTown(locationName)
 	else:
@@ -282,6 +300,32 @@ func enterLocation(body: Node2D, locationName: String, pregenerated: bool, isTow
 		HelperFunctions.changeScene("pregenerated_location", { "location": locationName })
 	else:
 		HelperFunctions.changeScene("wfc_location", { "location": locationName })
+
+
+## A Trail Return is offered only at the expedition's own return Town, while the
+## Trail is still active and loot is pending; other Towns simply end the Trail.
+func _shouldOfferTrailReturn(locationName: String, isTown: bool) -> bool:
+	if !isTown or _trailReturnScreen != null:
+		return false
+	if !Locations.isOnTrail() or !TrailExpedition.hasPendingLoot():
+		return false
+	return TrailExpedition.getReturnTownId() == locationName
+
+
+func _openTrailReturn(locationName: String, pregenerated: bool, isTown: bool) -> void:
+	_trailReturnScreen = trailReturnScene.instantiate()
+	_trailReturnScreen.townId = locationName
+	add_child(_trailReturnScreen)
+	get_tree().paused = true
+	_trailReturnScreen.resolved.connect(_on_trail_return_resolved.bind(locationName, pregenerated, isTown), CONNECT_ONE_SHOT)
+
+
+func _on_trail_return_resolved(success: bool, locationName: String, pregenerated: bool, isTown: bool) -> void:
+	_trailReturnScreen = null
+	get_tree().paused = false
+	if !success:
+		return
+	_enterDestination(locationName, pregenerated, isTown)
 
 
 ## A revealed secret cache is claimed in place: the Discovery
@@ -311,6 +355,27 @@ func createLocation(locationName: String, chunkPosition: Vector2i, tiles: Array,
 		area.add_child(createCollisionWithPosition(tile, chunkPosition))
 	
 	area.body_entered.connect(enterLocation.bind(locationName, pregenerated, isTown, secretId))
+
+
+## Authored Overworld cutscene trigger (Bank Robbery arrival beat). The chunk
+## script supplies the anchor tile, the cutscene and its gate; the trigger itself
+## is the same node type Towns use, so the gate contract is identical.
+func createTrigger(triggerName: String, chunkPosition: Vector2i, entry: Dictionary) -> void:
+	var tiles = entry.get("tiles", PackedVector2Array())
+	if tiles.is_empty():
+		push_warning("Overworld: trigger '%s' has no anchor tile." % triggerName)
+		return
+	var trigger = cutsceneTriggerScene.instantiate()
+	trigger.name = triggerName
+	trigger.position = _getCoordinates().chunkTileToWorld(chunkPosition, Vector2i(tiles[0]))
+	trigger.cutsceneName = str(entry.get("cutscene", ""))
+	trigger.cutsceneArc = str(entry.get("arc", "Bank Robbery"))
+	trigger.requiresQuestCompleted = str(entry.get("requiresQuestCompleted", ""))
+	trigger.requiresQuest = str(entry.get("requiresQuest", ""))
+	trigger.requiresCutscene = str(entry.get("requiresCutscene", ""))
+	trigger.requiresObjectiveCompleted = str(entry.get("requiresObjectiveCompleted", ""))
+	trigger.onlyOnTrail = bool(entry.get("onlyOnTrail", false))
+	$Triggers.add_child(trigger)
 
 func createSpawnPoint(actorName, actorType, spawnPosition, spawnChance, spawnMaximum):
 	var newSpawnPoint = spawnPointInstance.instantiate()

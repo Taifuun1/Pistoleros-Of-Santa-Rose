@@ -1120,8 +1120,15 @@ func _testTrailAndAccessGates() -> void:
 	var enterBody := str(overworldBodies.get("enterLocation", ""))
 	_check(enterBody != "", "Overworld.enterLocation exists")
 	_check(enterBody.contains("canAccessLocation"), "non-town Location entry checks the shared access gate")
+	# The transition may live in enterLocation itself or in the destination
+	# helper it calls; either way the access gate must run before it.
+	var destinationBody := str(overworldBodies.get("_enterDestination", ""))
+	var transitionBody := enterBody if enterBody.contains("changeScene") else destinationBody
+	_check(transitionBody.contains("changeScene"), "the Location transition is reachable from enterLocation")
 	var gateIndex := enterBody.find("canAccessLocation")
 	var transitionIndex := enterBody.find("changeScene")
+	if transitionIndex < 0:
+		transitionIndex = enterBody.find("_enterDestination")
 	_check(gateIndex >= 0 and transitionIndex > gateIndex, "the access gate runs before the Location transition")
 	var createBody := str(overworldBodies.get("createLocation", ""))
 	_check(createBody.contains("body_entered.connect(enterLocation"), "Location collisions route through the gated enterLocation")

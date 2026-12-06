@@ -20,7 +20,7 @@ func _init(coordinates: OverworldCoordinates) -> void:
 ## through unchanged (the manifest generator normalizes them).
 ## Errors are reported, never silently repaired.
 func readChunk(chunk: Vector2i, packedScene: PackedScene) -> Dictionary:
-	var result := { "cells": PackedInt32Array(), "locations": {}, "spawnPoints": {}, "errors": [] }
+	var result := { "cells": PackedInt32Array(), "locations": {}, "spawnPoints": {}, "triggers": {}, "errors": [] }
 	if packedScene == null:
 		result["errors"].append("chunk {chunk} has no scene".format({ "chunk": chunk }))
 		return result
@@ -40,6 +40,8 @@ func readChunk(chunk: Vector2i, packedScene: PackedScene) -> Dictionary:
 		result["locations"] = chunkData.locations
 	if "spawnPoints" in chunkData:
 		result["spawnPoints"] = chunkData.spawnPoints
+	if "triggers" in chunkData:
+		result["triggers"] = chunkData.triggers
 	chunkData.free()
 	return result
 

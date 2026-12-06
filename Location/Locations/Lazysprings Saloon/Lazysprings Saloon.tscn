@@ -1,0 +1,97 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Location/Locations/PregeneratedLocation.gd" id="1_hn1kc"]
+[ext_resource type="Texture2D" path="res://Assets/Buildings/SaloonYellow.png" id="2_8njjy"]
+[ext_resource type="PackedScene" path="res://Actors/Location/PlayerLocationActor.tscn" id="3_n7uvb"]
+[ext_resource type="Script" path="res://Actors/Location/PlayerLocationActor.gd" id="4_hceo2"]
+[ext_resource type="PackedScene" path="res://Nodes/Interaction/LocationInteractionDirector.tscn" id="5_rmsfi"]
+[ext_resource type="Script" path="res://Nodes/Interaction/LocationInteractionDirector.gd" id="6_yoaml"]
+[ext_resource type="Theme" path="res://Assets/UI/UI.tres" id="7_mxuv3"]
+[ext_resource type="PackedScene" path="res://Nodes/Interaction/SceneDoor.tscn" id="8_0auud"]
+[ext_resource type="Script" path="res://Nodes/Interaction/SceneDoor.gd" id="9_p45wq"]
+[ext_resource type="PackedScene" path="res://Nodes/Cutscene/Cutscene.tscn" id="10_rgxrt"]
+[ext_resource type="Script" path="res://Nodes/Cutscene/Cutscene.gd" id="11_fksh2"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_88dve"]
+radius = 5.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_door"]
+radius = 14.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_ndk63"]
+radius = 16.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_0mutq"]
+radius = 16.0
+
+[node name="LazyspringsSaloon" type="Node2D" unique_id=569349304]
+script = ExtResource("1_hn1kc")
+
+[node name="Ground" type="Polygon2D" parent="." unique_id=784793318]
+z_index = -10
+color = Color(0.42, 0.33, 0.24, 1)
+polygon = PackedVector2Array(-100, 20, 740, 20, 740, 460, -100, 460)
+
+[node name="Saloon Interior" type="Sprite2D" parent="." unique_id=1723914165]
+position = Vector2(320, 140)
+texture = ExtResource("2_8njjy")
+
+[node name="PlayerActor" type="CharacterBody2D" parent="." unique_id=1060274108 instance=ExtResource("3_n7uvb")]
+y_sort_enabled = true
+position = Vector2(320, 330)
+collision_mask = 3
+motion_mode = 1
+wall_min_slide_angle = 0.0
+script = ExtResource("4_hceo2")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlayerActor" unique_id=1013564901]
+shape = SubResource("CircleShape2D_88dve")
+
+[node name="Camera2D" type="Camera2D" parent="PlayerActor" unique_id=2083909465]
+zoom = Vector2(2, 2)
+
+[node name="Area2D" type="Area2D" parent="PlayerActor" unique_id=1107942790]
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="PlayerActor/Area2D" unique_id=918894076]
+polygon = PackedVector2Array(-75, 10, 75, 10, 85, 105, -85, 105)
+
+[node name="InteractionDirector" type="Node" parent="." unique_id=377284151 instance=ExtResource("5_rmsfi")]
+script = ExtResource("6_yoaml")
+
+[node name="Prompt" type="Label" parent="InteractionDirector" unique_id=1749669144]
+visible = false
+z_index = 10
+theme = ExtResource("7_mxuv3")
+
+[node name="Street Door" type="Area2D" parent="." unique_id=2089214074 instance=ExtResource("8_0auud")]
+position = Vector2(320, 370)
+script = ExtResource("9_p45wq")
+targetLocation = "Lazysprings"
+targetPosition = Vector2i(320, 320)
+targetIsTown = true
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Street Door" unique_id=1811410358]
+shape = SubResource("CircleShape2D_door")
+
+[node name="Cutscene TalkAtSaloon" type="Area2D" parent="." unique_id=1656434250 instance=ExtResource("10_rgxrt")]
+position = Vector2(320, 330)
+collision_layer = 8
+script = ExtResource("11_fksh2")
+cutsceneName = "Talk at Saloon"
+cutsceneArc = "Bank Robbery"
+
+[node name="TriggerShape" type="CollisionShape2D" parent="Cutscene TalkAtSaloon" unique_id=620884106]
+shape = SubResource("CircleShape2D_ndk63")
+
+[node name="Cutscene AfterRobberySaloon" type="Area2D" parent="." unique_id=1868173882 instance=ExtResource("10_rgxrt")]
+position = Vector2(320, 330)
+collision_layer = 8
+script = ExtResource("11_fksh2")
+cutsceneName = "After Robbery Saloon"
+cutsceneArc = "Bank Robbery"
+requiresObjectiveCompleted = "bank_robbery:escape_snakeflats"
+
+[node name="TriggerShape" type="CollisionShape2D" parent="Cutscene AfterRobberySaloon" unique_id=33381442]
+shape = SubResource("CircleShape2D_0mutq")

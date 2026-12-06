@@ -53,7 +53,7 @@ func _run() -> void:
 			_checkLocation(locationName, data.locations[locationName], chunk, chunkTiles, byCell, tileSet, coordinates, manifestById)
 		data.free()
 
-	_check(checked == 7, "all seven authored Locations are linted (found %d)" % checked)
+	_check(checked == 9, "all nine authored Locations are linted (found %d)" % checked)
 	coordinates.dispose()
 	if failures == 0:
 		print("\nALL CHECKS PASSED")

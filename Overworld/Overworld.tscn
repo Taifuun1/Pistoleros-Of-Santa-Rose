@@ -28,6 +28,8 @@ y_sort_enabled = true
 
 [node name="Spawnpoints" type="Node2D" parent="." unique_id=276214057]
 
+[node name="Triggers" type="Node2D" parent="."]
+
 [node name="Actors" type="Node2D" parent="." unique_id=1739496328]
 y_sort_enabled = true
 

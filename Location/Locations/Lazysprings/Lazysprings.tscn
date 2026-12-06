@@ -31,6 +31,8 @@
 [ext_resource type="Texture2D" uid="uid://cwm6l2vjnm7eg" path="res://Assets/Outdoor Objects/Birch2.png" id="21_p2pv0"]
 [ext_resource type="Texture2D" uid="uid://bb4p25vlps7a1" path="res://Assets/Outdoor Objects/Birch3.png" id="22_ftwrh"]
 [ext_resource type="Texture2D" uid="uid://yrwe74hcxqtu" path="res://Assets/Outdoor Objects/Birch4.png" id="23_ftwrh"]
+[ext_resource type="PackedScene" path="res://Nodes/Interaction/SceneDoor.tscn" id="24_saloon"]
+[ext_resource type="PackedScene" path="res://Nodes/Cutscene/LocationCutsceneTrigger.tscn" id="25_join"]
 
 [node name="Lazysprings" type="Node2D" unique_id=1488127855]
 y_sort_enabled = true
@@ -1671,3 +1673,13 @@ position = Vector2(221, 43)
 position = Vector2(85, 24)
 
 [node name="InteractionDirector" parent="Entities" unique_id=415011083 instance=ExtResource("8_director")]
+
+[node name="SaloonEntrance" parent="Entities" instance=ExtResource("24_saloon")]
+position = Vector2(150, 43)
+targetLocation = "Lazysprings Saloon"
+targetPosition = Vector2i(320, 330)
+
+[node name="BankRobberyJoin" parent="Entities" instance=ExtResource("25_join")]
+position = Vector2(121, 43)
+cutsceneName = "Brewery After Money"
+cutsceneArc = "Bank Robbery"

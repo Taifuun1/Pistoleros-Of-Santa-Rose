@@ -53,9 +53,9 @@ const EXTRA_SCENE_TESTS = [
 const GROUPS = {
 	"animations": ["ActorAnimations", "ActorShadow", "Acts", "AnimationSequencer"],
 	"combat": ["Encounters", "EncounterFlow", "EncounterMetrics", "EnemyAI", "Shootout", "Acts", "AnimationSequencer", "Targeting", "Cylinders", "Damage", "Effects", "TurnOrder", "MoveGrant", "MultiTarget", "Injury", "HPIndicator", "Vamoose"],
-	"overworld": ["ZoneCatalog", "Overworld", "Quest", "Discovery", "SecretClaims", "TrailState", "TownExit"],
+	"overworld": ["ZoneCatalog", "Overworld", "Quest", "Discovery", "SecretClaims", "TrailState", "TrailExpedition", "BankRobbery", "TownExit"],
 	"vendors": ["Vendor", "Newspaper", "Loot", "ItemGeneration", "SecretClaims"],
-	"progression": ["Save", "NewGameReset", "BeltOwnership", "Rodeos", "Journal", "CharacterSheet", "CharacterTab", "LocationResume", "PrologueFlow"],
+	"progression": ["Save", "NewGameReset", "BeltOwnership", "Rodeos", "Journal", "CharacterSheet", "CharacterTab", "LocationResume", "PrologueFlow", "TrailExpedition", "BankRobbery"],
 	"ui": ["Tab", "HPIndicator", "DamageNumber", "ShootoutUI", "InputMap", "UserSettings", "Inventory", "EquipmentStats"],
 }
 

@@ -1,0 +1,143 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Location/Locations/PregeneratedLocation.gd" id="1_utxtn"]
+[ext_resource type="PackedScene" path="res://Location/House/House.tscn" id="2_s1qs6"]
+[ext_resource type="Script" path="res://Location/House/House.gd" id="3_2fh5b"]
+[ext_resource type="Texture2D" path="res://Assets/Buildings/HouseYellow.png" id="4_ew2id"]
+[ext_resource type="Texture2D" path="res://Assets/Buildings/SaloonYellow.png" id="5_x3ats"]
+[ext_resource type="PackedScene" path="res://Actors/Location/PlayerLocationActor.tscn" id="6_pmejw"]
+[ext_resource type="Script" path="res://Actors/Location/PlayerLocationActor.gd" id="7_ult6b"]
+[ext_resource type="PackedScene" path="res://Nodes/Interaction/LocationInteractionDirector.tscn" id="8_k0g7p"]
+[ext_resource type="Script" path="res://Nodes/Interaction/LocationInteractionDirector.gd" id="9_smqlc"]
+[ext_resource type="Theme" path="res://Assets/UI/UI.tres" id="10_rxhyr"]
+[ext_resource type="PackedScene" path="res://Nodes/Cutscene/Cutscene.tscn" id="11_i3du5"]
+[ext_resource type="Script" path="res://Nodes/Cutscene/Cutscene.gd" id="12_810nq"]
+[ext_resource type="PackedScene" path="res://Location/Entities/Quest/QuestEncounterTrigger.tscn" id="13_sojoy"]
+[ext_resource type="Script" path="res://Location/Entities/Quest/QuestEncounterTrigger.gd" id="14_onhey"]
+[ext_resource type="PackedScene" path="res://Nodes/Floating Icon/FloatingIcon.tscn" id="15_bbgs4"]
+[ext_resource type="Script" path="res://Nodes/Floating Icon/FloatingIcon.gd" id="16_7dkxj"]
+[ext_resource type="Texture2D" path="res://Assets/Icons/Arrow.png" id="17_qdqea"]
+[ext_resource type="PackedScene" path="res://Nodes/Interaction/SceneDoor.tscn" id="18_0a1gg"]
+[ext_resource type="Script" path="res://Nodes/Interaction/SceneDoor.gd" id="19_ye6i5"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_88dve"]
+radius = 5.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_r4qty"]
+radius = 16.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_questencounter"]
+radius = 18.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_usaj4"]
+radius = 16.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_door"]
+radius = 14.0
+
+[node name="TexasFreedomRanch" type="Node2D" unique_id=581910077]
+script = ExtResource("1_utxtn")
+
+[node name="Ground" type="Polygon2D" parent="." unique_id=1375653836]
+z_index = -10
+color = Color(0.42, 0.33, 0.24, 1)
+polygon = PackedVector2Array(-100, 20, 740, 20, 740, 460, -100, 460)
+
+[node name="Ranch House" type="StaticBody2D" parent="." unique_id=499248866 instance=ExtResource("2_s1qs6")]
+position = Vector2(520, 120)
+script = ExtResource("3_2fh5b")
+texture = ExtResource("4_ew2id")
+
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="Ranch House" unique_id=1897712256]
+polygon = PackedVector2Array(0, 37, -72, 1, 0, -35, 72, 1)
+
+[node name="Sprite2D" type="Sprite2D" parent="Ranch House" unique_id=836096793]
+offset = Vector2(18, -21)
+
+[node name="Barn" type="StaticBody2D" parent="." unique_id=1693899409 instance=ExtResource("2_s1qs6")]
+position = Vector2(140, 120)
+script = ExtResource("3_2fh5b")
+texture = ExtResource("5_x3ats")
+
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="Barn" unique_id=578176953]
+polygon = PackedVector2Array(0, 37, -72, 1, 0, -35, 72, 1)
+
+[node name="Sprite2D" type="Sprite2D" parent="Barn" unique_id=1215864790]
+offset = Vector2(18, -21)
+
+[node name="PlayerActor" type="CharacterBody2D" parent="." unique_id=1060274108 instance=ExtResource("6_pmejw")]
+y_sort_enabled = true
+position = Vector2(320, 330)
+collision_mask = 3
+motion_mode = 1
+wall_min_slide_angle = 0.0
+script = ExtResource("7_ult6b")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlayerActor" unique_id=1013564901]
+shape = SubResource("CircleShape2D_88dve")
+
+[node name="Camera2D" type="Camera2D" parent="PlayerActor" unique_id=2083909465]
+zoom = Vector2(2, 2)
+
+[node name="Area2D" type="Area2D" parent="PlayerActor" unique_id=1107942790]
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="PlayerActor/Area2D" unique_id=918894076]
+polygon = PackedVector2Array(-75, 10, 75, 10, 85, 105, -85, 105)
+
+[node name="InteractionDirector" type="Node" parent="." unique_id=1005981050 instance=ExtResource("8_k0g7p")]
+script = ExtResource("9_smqlc")
+
+[node name="Prompt" type="Label" parent="InteractionDirector" unique_id=939972600]
+visible = false
+z_index = 10
+theme = ExtResource("10_rxhyr")
+
+[node name="Cutscene TexasFreedomRanch" type="Area2D" parent="." unique_id=905196200 instance=ExtResource("11_i3du5")]
+position = Vector2(320, 330)
+collision_layer = 8
+script = ExtResource("12_810nq")
+cutsceneName = "Texas Freedom Ranch"
+cutsceneArc = "Bank Robbery"
+
+[node name="TriggerShape" type="CollisionShape2D" parent="Cutscene TexasFreedomRanch" unique_id=225333624]
+shape = SubResource("CircleShape2D_r4qty")
+
+[node name="Ranch Showdown" type="Area2D" parent="." unique_id=514881756 instance=ExtResource("13_sojoy")]
+position = Vector2(520, 300)
+script = ExtResource("14_onhey")
+questId = "bank_robbery"
+objectiveId = "get_horses_from_texas_freedom"
+encounterPath = "res://Data/Shootout/Encounters/TexasFreedomStandoff.gd"
+zoneId = "wild_west"
+interactionPrompt = ""
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Ranch Showdown" unique_id=766119434]
+shape = SubResource("CircleShape2D_questencounter")
+
+[node name="FloatingIcon" type="Node2D" parent="Ranch Showdown" unique_id=1351299640 instance=ExtResource("15_bbgs4")]
+position = Vector2(0, -26)
+script = ExtResource("16_7dkxj")
+icon = ExtResource("17_qdqea")
+
+[node name="Sprite2D" type="Sprite2D" parent="Ranch Showdown/FloatingIcon" unique_id=409185805]
+
+[node name="Cutscene TexasFreedomFightEnd" type="Area2D" parent="." unique_id=896292502 instance=ExtResource("11_i3du5")]
+position = Vector2(520, 300)
+collision_layer = 8
+script = ExtResource("12_810nq")
+cutsceneName = "Texas Freedom Fight End"
+cutsceneArc = "Bank Robbery"
+requiresObjectiveCompleted = "bank_robbery:get_horses_from_texas_freedom"
+
+[node name="TriggerShape" type="CollisionShape2D" parent="Cutscene TexasFreedomFightEnd" unique_id=2134142524]
+shape = SubResource("CircleShape2D_usaj4")
+
+[node name="Trail Out" type="Area2D" parent="." unique_id=407441575 instance=ExtResource("18_0a1gg")]
+position = Vector2(320, 380)
+script = ExtResource("19_ye6i5")
+useOverworld = true
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Trail Out" unique_id=1081585341]
+shape = SubResource("CircleShape2D_door")

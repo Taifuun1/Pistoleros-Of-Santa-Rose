@@ -1,0 +1,82 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Location/Locations/PregeneratedLocation.gd" id="1_wyoou"]
+[ext_resource type="Texture2D" path="res://Assets/Indoor Objects/Safe.png" id="2_mnqbi"]
+[ext_resource type="PackedScene" path="res://Actors/Location/PlayerLocationActor.tscn" id="3_cjbrv"]
+[ext_resource type="Script" path="res://Actors/Location/PlayerLocationActor.gd" id="4_ukggw"]
+[ext_resource type="PackedScene" path="res://Nodes/Interaction/LocationInteractionDirector.tscn" id="5_dxnwy"]
+[ext_resource type="Script" path="res://Nodes/Interaction/LocationInteractionDirector.gd" id="6_bq5dp"]
+[ext_resource type="Theme" path="res://Assets/UI/UI.tres" id="7_gq1gr"]
+[ext_resource type="PackedScene" path="res://Nodes/Interaction/SceneDoor.tscn" id="8_4ory2"]
+[ext_resource type="Script" path="res://Nodes/Interaction/SceneDoor.gd" id="9_d34jd"]
+[ext_resource type="PackedScene" path="res://Nodes/Cutscene/Cutscene.tscn" id="10_urauf"]
+[ext_resource type="Script" path="res://Nodes/Cutscene/Cutscene.gd" id="11_qmx7k"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_88dve"]
+radius = 5.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_door"]
+radius = 14.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_aoi7f"]
+radius = 16.0
+
+[node name="SnakeflatsBank" type="Node2D" unique_id=720812831]
+script = ExtResource("1_wyoou")
+
+[node name="Ground" type="Polygon2D" parent="." unique_id=1112430396]
+z_index = -10
+color = Color(0.42, 0.33, 0.24, 1)
+polygon = PackedVector2Array(-100, 20, 740, 20, 740, 460, -100, 460)
+
+[node name="Bank Safe" type="Sprite2D" parent="." unique_id=1568552301]
+position = Vector2(560, 200)
+texture = ExtResource("2_mnqbi")
+
+[node name="PlayerActor" type="CharacterBody2D" parent="." unique_id=1060274108 instance=ExtResource("3_cjbrv")]
+y_sort_enabled = true
+position = Vector2(320, 330)
+collision_mask = 3
+motion_mode = 1
+wall_min_slide_angle = 0.0
+script = ExtResource("4_ukggw")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlayerActor" unique_id=1013564901]
+shape = SubResource("CircleShape2D_88dve")
+
+[node name="Camera2D" type="Camera2D" parent="PlayerActor" unique_id=2083909465]
+zoom = Vector2(2, 2)
+
+[node name="Area2D" type="Area2D" parent="PlayerActor" unique_id=1107942790]
+collision_layer = 4
+collision_mask = 2
+
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="PlayerActor/Area2D" unique_id=918894076]
+polygon = PackedVector2Array(-75, 10, 75, 10, 85, 105, -85, 105)
+
+[node name="InteractionDirector" type="Node" parent="." unique_id=622900322 instance=ExtResource("5_dxnwy")]
+script = ExtResource("6_bq5dp")
+
+[node name="Prompt" type="Label" parent="InteractionDirector" unique_id=1772303284]
+visible = false
+z_index = 10
+theme = ExtResource("7_gq1gr")
+
+[node name="Street Door" type="Area2D" parent="." unique_id=1513898445 instance=ExtResource("8_4ory2")]
+position = Vector2(320, 370)
+script = ExtResource("9_d34jd")
+targetLocation = "Snakeflats"
+targetPosition = Vector2i(520, 250)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Street Door" unique_id=1573673844]
+shape = SubResource("CircleShape2D_door")
+
+[node name="Cutscene InTheBank" type="Area2D" parent="." unique_id=126613858 instance=ExtResource("10_urauf")]
+position = Vector2(320, 330)
+collision_layer = 8
+script = ExtResource("11_qmx7k")
+cutsceneName = "In the Bank"
+cutsceneArc = "Bank Robbery"
+
+[node name="TriggerShape" type="CollisionShape2D" parent="Cutscene InTheBank" unique_id=189457048]
+shape = SubResource("CircleShape2D_aoi7f")
