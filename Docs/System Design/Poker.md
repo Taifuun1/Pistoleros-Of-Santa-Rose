@@ -26,3 +26,35 @@ Pistoleros of Santa Rose has a way to gamble through Poker. Poker variation used
 - All players must Call or Fold on Raise, or Raise themselves
     - If all players Pass, no Call or Fold is needed
 - If even hands, winnings are split
+
+## Polish
+
+Polish iteration for the Poker minigame.
+
+### Features
+
+- Add blinds
+
+### Animations and flow polish
+
+Make the flow and animations more defined and slick. Polished flow:
+
+1. Retain the card dealing animation
+2. Show a text when an actor chooses an option
+    - Each actor shows a text separately where they are on the screen
+    - Short animation for the text where it floats upward slowly for 1 seconds
+    - During the animation nothing can be interacted with, let the player time to understand the actions
+    - Different colors for different actions
+3. Show chips in the middle based on how much money is bet
+    - Animate the chips subtly, maybe when chips are added they emit a quick subtle particle burst
+    - Add the chips in rapid sequence
+4. Show the cards and results at the end of a round clearly
+    - Let player look at the end state until they decide to move on
+    - The player needs to click on a button to dismiss the results, either play another round or leave the minigame
+    - Show all the cards and the winners and losers
+    - Show animation for the player who gets the money
+        - The total money is counted up with a number counting down which are the winnings
+    - Add an animation for the cards turning when they are revealed
+    - Add animations for the shared cards that contributed to the winning hand
+        - Slightly move the cards downwards so they are highlighted
+    - Animation for putting the cards back into the card stack
