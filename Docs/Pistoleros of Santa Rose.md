@@ -171,6 +171,20 @@ This is the main design doc for the game. Detailed design for specific systems l
 - Gold-mantled ground squirrel
 - Beaver
 
+## Plants
+
+- Chaparral
+- Yarrow
+- St. John's wort
+- Vervain
+- Lamb's Quarters
+- Wood Sorrel
+- Chickweed
+- Dandelion
+- Bee Balm
+- Stinging nettle
+- Plantain
+
 ## Logbook
 
 - A log that holds fight strategy information, lore, a map and quests
