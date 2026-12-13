@@ -1,0 +1,582 @@
+extends Node
+
+## Drives the complete production Bank Robbery path
+## (Docs/System Design/Bank Robbery Implementation Plan.md, B5):
+## Lazysprings arrival -> saloon plan -> Trail departure -> Texas Freedom ranch
+## fight -> three herb Locations -> Trail Return (fund objective) -> Lazysprings
+## join -> Snakeflats travel -> bank robbery -> Sheriff escape -> saloon return.
+## Production triggers, doors, cutscenes, Shootouts and Clean Cut are used; only
+## the prologue prerequisite is pre-completed by its own suite.
+
+const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
+const CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
+const SAVE_PATH := "user://bank_robbery_flow_test.json"
+const QUEST_ID := "bank_robbery"
+const PROLOGUE_ID := "pistoleros_regroup"
+const LAZYSPRINGS_CHUNK := Vector2i(8, 17)
+const LAZYSPRINGS_TILE := Vector2i(22, 38)
+const FUND_TARGET := 200
+
+var failures := 0
+var sceneManager: Node
+
+
+func _ready() -> void:
+	SaveGame.savePath = SAVE_PATH
+	SaveGame.activeSlot = ""
+	SaveGame.deleteSave()
+	sceneManager = SceneManagerScene.instantiate()
+	sceneManager.initialScene = ""
+	sceneManager.autosaveEnabled = false
+	get_tree().root.add_child.call_deferred(sceneManager)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _run()
+	await _cleanup()
+	if failures == 0:
+		print("\nALL CHECKS PASSED")
+	else:
+		print("\n%d CHECK(S) FAILED" % failures)
+	get_tree().quit(failures)
+
+
+func _run() -> void:
+	_fixture()
+	print("--- Arrival starts the Bank Robbery ---")
+	_check(await _arrival(), "the Lazysprings arrival trigger starts the quest")
+	_check(Quests.isQuestKnown(QUEST_ID) and !Quests.isQuestCompleted(QUEST_ID), "Bank Robbery is active")
+	_check(Quests.isObjectiveCompleted(QUEST_ID, "arrive_in_lazysprings"), "arriving completes its objective")
+
+	print("\n--- Saloon plan opens the fork ---")
+	_check(await _saloonPlan(), "the saloon building door and plan cutscene complete")
+	_check(Quests.isObjectiveCompleted(QUEST_ID, "plan_the_continental_robbery"), "the plan objective is complete")
+	var available: Array = Quests.getAvailableObjectiveIds(QUEST_ID)
+	_check(available.has("raise_robbery_funds") and available.has("get_horses_from_texas_freedom"), "both fork branches are available, got %s" % [available])
+
+	print("\n--- Trail departure seeds the herb expedition ---")
+	_check(await _departOnTrail(), "the Lazysprings Trail departure reaches the Overworld")
+	_check(Locations.isOnTrail(), "the Trail is active")
+	_check(TrailExpedition.hasExpedition(), "the herb expedition is seeded")
+	var descriptors: Array = TrailExpedition.getLocationDescriptors()
+	_check(descriptors.size() == 3, "three herb Locations are saved")
+
+	print("\n--- Texas Freedom ranch branch ---")
+	_check(await _ranchBranch(), "the ranch confrontation, standoff and escape complete")
+	_check(Quests.isObjectiveCompleted(QUEST_ID, "get_horses_from_texas_freedom"), "the horses objective is complete")
+	_check(sceneManager.currentSceneKey == "overworld", "the escape returns to the Overworld")
+
+	print("\n--- Herb Locations raise the fund ---")
+	_check(await _harvestAllHerbLocations(descriptors), "all three herb Locations are harvested")
+	_check(TrailExpedition.getPendingLootTotal(QUEST_ID) >= FUND_TARGET, "the harvest covers the %d-unit fund, got %d" % [FUND_TARGET, TrailExpedition.getPendingLootTotal(QUEST_ID)])
+	_check(await _trailReturn(), "the confirmed Trail Return returns to Lazysprings")
+	_check(QuestFund.getFund(QUEST_ID) >= FUND_TARGET, "the fund reaches its target")
+	_check(Quests.isObjectiveCompleted(QUEST_ID, "raise_robbery_funds"), "the Trail Return completes the fund objective")
+	_check(!Locations.isOnTrail(), "entering the return Town ends the Trail")
+
+	print("\n--- Lazysprings join ---")
+	_check(await _joinInLazysprings(), "the join cutscene plays once both branches are complete")
+	_check(Quests.isObjectiveCompleted(QUEST_ID, "prepare_for_snakeflats"), "the join objective is complete")
+
+	print("\n--- Snakeflats travel and robbery ---")
+	_check(await _departForSnakeflats(), "the second Trail reaches Snakeflats")
+	_check(Quests.isObjectiveCompleted(QUEST_ID, "travel_to_snakeflats"), "the travel objective is complete")
+	var moneyBefore: int = int(Party.money)
+	_check(await _robTheBank(), "the bank robbery cutscene completes and hands back to town")
+	_check(Quests.isObjectiveCompleted(QUEST_ID, "rob_the_snakeflats_bank"), "the robbery objective is complete")
+	_check(int(Party.money) == moneyBefore + 500, "the bank pays exactly 500 once, got %d" % (int(Party.money) - moneyBefore))
+
+	print("\n--- Sheriff escape ---")
+	_check(await _escapeSnakeflats(), "the Sheriff ambush victory and escape chain complete")
+	_check(Quests.isObjectiveCompleted(QUEST_ID, "escape_snakeflats"), "the escape objective is complete")
+	_check(sceneManager.currentSceneKey == "overworld", "the escape returns to the Overworld")
+
+	print("\n--- Return to the Lazysprings saloon ---")
+	_check(await _returnToSaloon(), "the final saloon beat completes the quest")
+	_check(Quests.isObjectiveCompleted(QUEST_ID, "return_to_lazysprings"), "the return objective is complete")
+	_check(Quests.isQuestCompleted(QUEST_ID), "Bank Robbery is completed exactly once")
+	_check(int(Party.money) == moneyBefore + 500, "no later beat pays extra money")
+	_check(!TrailExpedition.hasExpedition(), "no expedition is left behind")
+
+
+func _fixture() -> void:
+	Party.resetForNewGame()
+	Quests.resetForNewGame()
+	Locations.resetForNewGame()
+	TrailExpedition.resetForNewGame()
+	QuestFund.resetForNewGame()
+	Cutscene.resetForNewGame()
+	GeneratedLocations.releaseAllStaticSessions()
+	Quests.loadCatalog(load(CATALOG_PATH))
+	Quests.startQuest(PROLOGUE_ID)
+	for objectiveId in ["find_gwyneth", "find_aiyana", "find_manuel", "find_morrison", "regroup_pistoleros_of_santa_rose"]:
+		Quests.completeObjective(PROLOGUE_ID, objectiveId)
+	Overworld.setSpawn(LAZYSPRINGS_CHUNK, LAZYSPRINGS_TILE)
+	HelperFunctions.changeScene("overworld")
+
+
+func _arrival() -> bool:
+	if !await _awaitSceneKey("overworld"):
+		return false
+	var trigger = _overworldTrigger("Bank Robbery Arrival")
+	if !_check(trigger != null, "the Overworld arrival trigger is authored"):
+		return false
+	_check(trigger.canFire(), "the arrival trigger passes its quest gate")
+	_enterArea(trigger)
+	if !await _awaitSceneKey("cutscene"):
+		return false
+	if !await _finishCutscene():
+		return false
+	return await _awaitLocation("Lazysprings")
+
+
+func _saloonPlan() -> bool:
+	var door = _findNode("SaloonDoor")
+	if !_check(door != null, "the saloon building door exists"):
+		return false
+	door.playerNearby = true
+	door.activate()
+	if !await _awaitLocation("Lazysprings Saloon"):
+		return false
+	if !await _ensureCutscene("Talk at Saloon"):
+		return false
+	if !await _finishCutscene():
+		return false
+	if !await _awaitLocation("Lazysprings Saloon"):
+		return false
+	var street = _findNode("Street Door")
+	if !_check(street != null, "the saloon street door exists"):
+		return false
+	street.playerNearby = true
+	street.activate()
+	return await _awaitLocation("Lazysprings")
+
+
+func _departOnTrail() -> bool:
+	var departure = _findNode("TrailDeparture")
+	if !_check(departure != null, "the Lazysprings Trail departure exists"):
+		return false
+	departure.playerNearby = true
+	departure.activate()
+	return await _awaitSceneKey("overworld")
+
+
+func _ranchBranch() -> bool:
+	var overworld = sceneManager.get_current_scene()
+	var area = overworld.get_node_or_null("Locations/Texas Freedom Ranch")
+	if !_check(area != null, "the Overworld has the Texas Freedom Ranch entrance"):
+		return false
+	_enterArea(area)
+	if !await _awaitLocation("Texas Freedom Ranch"):
+		return false
+	if !await _ensureCutscene("Texas Freedom Ranch"):
+		return false
+	if !await _finishCutscene():
+		return false
+	if !await _awaitLocation("Texas Freedom Ranch"):
+		return false
+	var showdown = _findNode("Ranch Showdown")
+	if !_check(showdown != null, "the ranch standoff trigger exists"):
+		return false
+	_enterArea(showdown)
+	if !_check(showdown.canActivate(), "the standoff opens for the horses objective"):
+		return false
+	showdown.activate()
+	if !await _awaitSceneKey("shootout"):
+		return false
+	if !await _resolveShootout():
+		return false
+	if !await _awaitLocation("Texas Freedom Ranch"):
+		return false
+	if !_check(Quests.isObjectiveCompleted(QUEST_ID, "get_horses_from_texas_freedom"), "the standoff completes the horses objective"):
+		return false
+	if !await _ensureCutscene("Texas Freedom Fight End"):
+		return false
+	if !await _finishCutscene():
+		return false
+	return await _awaitSceneKey("overworld")
+
+
+
+func _harvestAllHerbLocations(descriptors: Array) -> bool:
+	for descriptor in descriptors:
+		var overworld = sceneManager.get_current_scene()
+		var player = _overworldPlayer(overworld)
+		if !_check(overworld != null and player != null, "the Overworld is available before entering a herb Location"):
+			return false
+		overworld._enterExpeditionLocation(player, descriptor)
+		if !await _awaitSceneKey("wfc_location"):
+			return false
+		var map = sceneManager.get_current_scene()
+		if !await _awaitReady(map):
+			return false
+		if !await _harvestLocation(map):
+			return false
+		if !_check(await _leaveGenerated(map), "herb Location '%s' exits to the Overworld" % str(descriptor.location_id)):
+			return false
+		if TrailExpedition.getPendingLootTotal(QUEST_ID) >= FUND_TARGET:
+			break
+	return TrailExpedition.getPendingLootTotal(QUEST_ID) >= FUND_TARGET
+
+
+func _harvestLocation(map) -> bool:
+	if !await _harvestChunk(map):
+		return false
+	if !await _cross(map, "right"):
+		return false
+	if !await _harvestChunk(map):
+		return false
+	if !await _cross(map, "left"):
+		return false
+	if !await _cross(map, "bottom"):
+		return false
+	if !await _harvestChunk(map):
+		return false
+	return await _cross(map, "top")
+
+
+func _harvestChunk(map) -> bool:
+	for node in _herbNodes(map):
+		if !is_instance_valid(node):
+			continue
+		if !map.requestHerbHarvest(node):
+			continue
+		await get_tree().process_frame
+		var overlay = _harvestOverlay(map)
+		if overlay == null:
+			continue
+		await _drivePerfectCuts(overlay)
+		await get_tree().process_frame
+	return true
+
+
+func _cross(map, direction: String) -> bool:
+	var before = map.currentChunk
+	if !map.requestChunkCrossing(direction):
+		return false
+	for _index in 600:
+		await get_tree().physics_frame
+		if map.currentChunk != before and map.getTransitionState() == 0:
+			return true
+	return false
+
+
+func _leaveGenerated(map) -> bool:
+	var exit = null
+	for node in map.get_node("Entities/Interactables").get_children():
+		if node.has_method("activate") and node.get("sourceId") == null:
+			exit = node
+			break
+	if exit == null:
+		return false
+	var player = map.getPlayer()
+	player.position = exit.position
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if !is_instance_valid(exit) or !exit.canActivate():
+		return false
+	exit.activate()
+	return await _awaitSceneKey("overworld")
+
+
+func _trailReturn() -> bool:
+	var overworld = sceneManager.get_current_scene()
+	var area = overworld.get_node_or_null("Locations/Lazysprings") if overworld != null else null
+	if !_check(area != null, "the Overworld has the Lazysprings return entrance"):
+		return false
+	_enterArea(area)
+	await get_tree().process_frame
+	var screen = _trailReturnScreen(overworld)
+	if !_check(screen != null, "the Trail Return screen opens on the pending loot"):
+		return false
+	screen.confirm()
+	await get_tree().process_frame
+	return await _awaitLocation("Lazysprings")
+
+
+func _joinInLazysprings() -> bool:
+	var trigger = _findNode("BankRobberyJoin")
+	if !_check(trigger != null, "the Lazysprings join trigger exists"):
+		return false
+	_check(trigger.canFire(), "the join trigger opens once both branches are complete")
+	_enterArea(trigger)
+	if !await _awaitSceneKey("cutscene"):
+		return false
+	if !await _finishCutscene():
+		return false
+	return await _awaitLocation("Lazysprings")
+
+
+func _departForSnakeflats() -> bool:
+	if !await _departOnTrail():
+		return false
+	if !_check(!TrailExpedition.hasExpedition(), "a completed fund objective seeds no herb expedition"):
+		return false
+	var overworld = sceneManager.get_current_scene()
+	var area = overworld.get_node_or_null("Locations/Snakeflats") if overworld != null else null
+	if !_check(area != null, "the Overworld has the Snakeflats entrance"):
+		return false
+	_enterArea(area)
+	if !await _awaitLocation("Snakeflats"):
+		return false
+	if !await _ensureCutscene("Arrival at Snakeflats"):
+		return false
+	if !await _finishCutscene():
+		return false
+	return await _awaitLocation("Snakeflats")
+
+
+func _robTheBank() -> bool:
+	var door = _findNode("Bank Door")
+	if !_check(door != null, "the Snakeflats bank door exists"):
+		return false
+	door.playerNearby = true
+	door.activate()
+	if !await _awaitLocation("Snakeflats Bank"):
+		return false
+	if !await _ensureCutscene("In the Bank"):
+		return false
+	if !await _finishCutscene():
+		return false
+	return await _awaitLocation("Snakeflats")
+
+
+func _escapeSnakeflats() -> bool:
+	var ambush = _findNode("Sheriff Ambush")
+	if !_check(ambush != null, "the Sheriff ambush trigger exists"):
+		return false
+	_enterArea(ambush)
+	if !_check(ambush.canActivate(), "the ambush opens for the escape objective"):
+		return false
+	ambush.activate()
+	if !await _awaitSceneKey("shootout"):
+		return false
+	if !await _resolveShootout():
+		return false
+	if !await _awaitLocation("Snakeflats"):
+		return false
+	if !await _ensureCutscene("After Fight"):
+		return false
+	if !await _finishCutscene():
+		return false
+	return await _awaitSceneKey("overworld")
+
+
+func _returnToSaloon() -> bool:
+	var overworld = sceneManager.get_current_scene()
+	var area = overworld.get_node_or_null("Locations/Lazysprings") if overworld != null else null
+	if !_check(area != null, "the Overworld has the Lazysprings return entrance"):
+		return false
+	_enterArea(area)
+	if !await _awaitLocation("Lazysprings"):
+		return false
+	var door = _findNode("SaloonDoor")
+	if !_check(door != null, "the saloon building door is usable for the return beat"):
+		return false
+	door.playerNearby = true
+	door.activate()
+	if !await _awaitLocation("Lazysprings Saloon"):
+		return false
+	if !await _ensureCutscene("After Robbery Saloon"):
+		return false
+	if !await _finishCutscene():
+		return false
+	return await _awaitLocation("Lazysprings")
+
+
+
+func _resolveShootout() -> bool:
+	var shootout = sceneManager.get_current_scene()
+	if !_check(shootout != null and shootout.has_method("presentFightResults"), "the authored Shootout loads"):
+		return false
+	shootout.battleOver = true
+	shootout.presentFightResults({
+		"winningSide": Shootout.TEAM_PLAYER,
+		"fled": false,
+		"outcome": "victory",
+		"party": {},
+		"rodeoLoot": {},
+		"loot": { "money": 0, "items": [] },
+	})
+	shootout._on_end_screen_continue_pressed()
+	for _index in 1200:
+		await get_tree().process_frame
+		if sceneManager.currentSceneKey != "shootout" and !sceneManager.transitioning:
+			return true
+	return false
+
+
+func _finishCutscene() -> bool:
+	var root = sceneManager.get_current_scene()
+	if root == null or sceneManager.currentSceneKey != "cutscene":
+		return false
+	root.set_process(false)
+	for _index in 4000:
+		await get_tree().process_frame
+		if !is_instance_valid(root) or sceneManager.currentSceneKey != "cutscene":
+			return true
+		if !bool(root.narrativeCommitted):
+			root.advanceScene()
+	return false
+
+
+func _ensureCutscene(displayName: String) -> bool:
+	var trigger = _cutsceneTrigger(displayName)
+	if !_check(trigger != null, "'%s' has an authored trigger" % displayName):
+		return false
+	if trigger.has_method("canFire"):
+		if !_check(bool(trigger.canFire()), "'%s' trigger passes its gate" % displayName):
+			return false
+	_enterArea(trigger)
+	return await _awaitSceneKey("cutscene")
+
+
+func _enterArea(area) -> void:
+	if area == null:
+		return
+	var player = _currentPlayer()
+	if player != null:
+		area.body_entered.emit(player)
+
+
+func _currentPlayer():
+	if sceneManager.currentSceneKey == "overworld":
+		return _overworldPlayer(sceneManager.get_current_scene())
+	for actor in get_tree().get_nodes_in_group("location_player"):
+		if actor is Node2D and sceneManager.get_current_scene().is_ancestor_of(actor):
+			return actor
+	return null
+
+
+func _overworldPlayer(overworld):
+	if overworld == null:
+		return null
+	return overworld.get_node_or_null("Actors/PlayerOverworldActor")
+
+
+func _overworldTrigger(triggerName: String):
+	var overworld = sceneManager.get_current_scene()
+	if overworld == null:
+		return null
+	return overworld.get_node_or_null("Triggers/" + triggerName)
+
+
+func _findNode(nodeName: String):
+	var scene = sceneManager.get_current_scene()
+	if scene == null:
+		return null
+	return scene.find_child(nodeName, true, false)
+
+
+func _cutsceneTrigger(displayName: String):
+	var scene = sceneManager.get_current_scene()
+	if scene == null:
+		return null
+	for node in scene.find_children("*", "Area2D", true, false):
+		if str(node.get("cutsceneName")) == displayName:
+			return node
+	return null
+
+
+func _locationRoot() -> Node:
+	var scene = sceneManager.get_current_scene()
+	if scene == null or scene.get_child_count() == 0:
+		return null
+	return scene.get_child(0)
+
+
+func _currentLocationName() -> String:
+	var value = Locations.currentLocation
+	if value is Dictionary:
+		return str((value as Dictionary).get("location", ""))
+	return str(value)
+
+
+func _herbNodes(map) -> Array:
+	var herbs := []
+	var host = map.get_node_or_null("Entities/Interactables")
+	if host == null:
+		return herbs
+	for node in host.get_children():
+		if node.has_method("activate") and node.get("herbId") != null and str(node.get("sourceId")) != "":
+			herbs.append(node)
+	return herbs
+
+
+func _harvestOverlay(map):
+	var host = map.get_node_or_null("Minigame")
+	if host == null or host.get_child_count() == 0:
+		return null
+	return host.get_child(0)
+
+
+func _drivePerfectCuts(overlay) -> void:
+	for index in 4:
+		overlay._marker = float(overlay._bands[overlay._cutIndex])
+		overlay._resolveCut()
+		if index < 3:
+			overlay._startCut()
+	await get_tree().process_frame
+
+
+func _trailReturnScreen(overworld):
+	if overworld == null:
+		return null
+	for child in overworld.get_children():
+		if child.has_method("confirm") and child.get("townId") != null:
+			return child
+	return null
+
+
+func _awaitReady(map) -> bool:
+	for _index in 1200:
+		if !is_instance_valid(map):
+			return false
+		if map.isResumeReady():
+			return true
+		await get_tree().process_frame
+	return false
+
+
+func _awaitSceneKey(sceneKey: String, maxFrames := 2400) -> bool:
+	for _index in maxFrames:
+		if sceneManager.currentSceneKey == sceneKey and !sceneManager.transitioning:
+			return true
+		await get_tree().process_frame
+	return false
+
+
+func _awaitLocation(locationName: String, maxFrames := 2400) -> bool:
+	for _index in maxFrames:
+		var scene = sceneManager.get_current_scene()
+		if sceneManager.currentSceneKey == "pregenerated_location" and !sceneManager.transitioning and _currentLocationName() == locationName:
+			# The key can change a frame before the Location is live; require the
+			# instantiated scene so node lookups cannot hit the previous scene.
+			if scene != null and scene.find_child("PlayerActor", true, false) != null:
+				return true
+		await get_tree().process_frame
+	return false
+
+
+func _cleanup() -> void:
+	SaveGame.deleteSave()
+	Party.resetForNewGame()
+	Quests.resetForNewGame()
+	Locations.resetForNewGame()
+	TrailExpedition.resetForNewGame()
+	QuestFund.resetForNewGame()
+	Cutscene.resetForNewGame()
+	GeneratedLocations.releaseAllStaticSessions()
+	SaveGame.deleteSave()
+	if sceneManager != null and is_instance_valid(sceneManager):
+		sceneManager.queue_free()
+	await get_tree().process_frame
+
+
+func _check(condition: bool, message: String) -> bool:
+	if condition:
+		print("PASS: ", message)
+	else:
+		failures += 1
+		printerr("FAIL: ", message)
+	return condition
+

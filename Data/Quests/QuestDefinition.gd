@@ -14,6 +14,10 @@ class_name QuestDefinition
 ## Implementation Plan.md). Zero means the quest owns no fund, so the Journal
 ## renders no fund row for it.
 @export var fund_target: int = 0
+## The objective that completes once the separate fund reaches `fund_target`
+## (confirmed by the Trail Return conversion). Required whenever `fund_target`
+## is positive, and must name an authored objective.
+@export var fund_objective_id: String = ""
 @export var objectives: Array[QuestObjectiveDefinition] = []
 
 
@@ -52,6 +56,15 @@ func validate() -> Array[String]:
 			errors.append("quest '%s' objective '%s' has a negative reward_money" % [quest_id, objective.objective_id])
 	if !objectives.is_empty():
 		errors.append_array(_prerequisiteErrors(seenObjectiveIds))
+	var fundObjective := fund_objective_id.strip_edges()
+	if fund_target > 0 and fundObjective.is_empty():
+		errors.append("quest '%s' has a fund_target but no fund_objective_id" % quest_id)
+	if fundObjective.is_empty():
+		return errors
+	if fund_target <= 0:
+		errors.append("quest '%s' authors fund_objective_id without a positive fund_target" % quest_id)
+	if !seenObjectiveIds.has(fundObjective):
+		errors.append("quest '%s' fund_objective_id '%s' is not an authored objective" % [quest_id, fundObjective])
 	return errors
 
 

@@ -82,4 +82,5 @@ title = "Bank Robbery"
 summary = "Raise the robbery money, get horses and rob the Snakeflats bank."
 sort_order = 1
 fund_target = 200
+fund_objective_id = "raise_robbery_funds"
 objectives = Array[Resource]([SubResource("Resource_arrive_in_lazysprings"), SubResource("Resource_plan_the_continental_robbery"), SubResource("Resource_raise_robbery_funds"), SubResource("Resource_get_horses"), SubResource("Resource_prepare_for_snakeflats"), SubResource("Resource_travel_to_snakeflats"), SubResource("Resource_rob_the_snakeflats_bank"), SubResource("Resource_escape_snakeflats"), SubResource("Resource_return_to_lazysprings")])

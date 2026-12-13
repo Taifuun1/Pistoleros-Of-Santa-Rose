@@ -11,3 +11,14 @@ func initScene(context: Dictionary) -> void:
 	var player = get_node_or_null("Entities/Actors/PlayerActor")
 	if player is Node2D:
 		player.global_position = context["playerPosition"]
+
+
+## Cutscene entry for pregenerated interiors: the authored gate runs in the
+## trigger (arc + requirements), so this only refuses a non-playable or already
+## played beat and routes into the shared cutscene scene.
+func playCutscene(_body: Node2D, cutsceneName: StringName) -> void:
+	var name := str(cutsceneName)
+	if !Cutscene.canPlayCutscene(name):
+		return
+	Cutscene.cutsceneName = name
+	HelperFunctions.changeScene("cutscene")

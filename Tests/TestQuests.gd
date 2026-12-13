@@ -14,6 +14,16 @@ var service: Node
 var changedQuestIds: Array[String] = []
 
 
+## Stand-in for the separate quest-fund owner so the domain test needs no autoload.
+class FundStub:
+	extends Node
+
+	var balance := 0
+
+	func getFund(_questId: String) -> int:
+		return balance
+
+
 func _init() -> void:
 	call_deferred("_run")
 
@@ -32,6 +42,7 @@ func _run() -> void:
 	testParallelAvailability()
 	testCompatibilityAPI()
 	testRewardCompletion()
+	testFundObjectiveCompletion()
 	testNoUpcomingObjectives()
 	testTargetlessObjective()
 	testDeterministicOrdering()
@@ -72,6 +83,17 @@ func testValidation() -> void:
 	var negativeFund := _makeDefinition("quest_fund", "Q", "S", 0, [_makeObjective("entry", "E", "E", "")])
 	negativeFund.fund_target = -1
 	_check(_hasError(negativeFund.validate(), "negative fund_target"), "a negative quest fund target is rejected")
+	var unfundedObjective := _makeDefinition("quest_fund", "Q", "S", 0, [_makeObjective("entry", "E", "E", "")])
+	unfundedObjective.fund_target = 10
+	_check(_hasError(unfundedObjective.validate(), "no fund_objective_id"), "a fund target without its objective is rejected")
+	var unknownFundObjective := _makeDefinition("quest_fund", "Q", "S", 0, [_makeObjective("entry", "E", "E", "")])
+	unknownFundObjective.fund_target = 10
+	unknownFundObjective.fund_objective_id = "missing"
+	_check(_hasError(unknownFundObjective.validate(), "is not an authored objective"), "an unknown fund objective is rejected")
+	var fundedDefinition := _makeDefinition("quest_fund", "Q", "S", 0, [_makeObjective("raise", "Raise", "Raised", "")])
+	fundedDefinition.fund_target = 10
+	fundedDefinition.fund_objective_id = "raise"
+	_check(fundedDefinition.validate().is_empty(), "a fund target with its authored objective is valid")
 	var negativeReward := _makeDefinition("quest_reward", "Q", "S", 0, [_makeObjective("entry", "E", "E", "")])
 	negativeReward.objectives[0].reward_money = -5
 	_check(_hasError(negativeReward.validate(), "negative reward_money"), "a negative objective reward is rejected")
@@ -137,6 +159,8 @@ func testProductionCatalog() -> void:
 	if bankRobbery != null:
 		_check(bankRobbery.sort_order == 1, "Bank Robbery sorts after the tutorial")
 		_check(bankRobbery.validate().is_empty(), "the Bank Robbery definition validates: %s" % [bankRobbery.validate()])
+		_check(service.getQuestFundTarget("bank_robbery") == 200, "Bank Robbery authors the 200-unit fund")
+		_check(service.getFundObjectiveId("bank_robbery") == "raise_robbery_funds", "Bank Robbery authors raise_robbery_funds as its fund objective")
 		var bankObjectiveIds := []
 		for objective in bankRobbery.objectives:
 			bankObjectiveIds.append(objective.objective_id)
@@ -549,6 +573,31 @@ func testRewardCompletion() -> void:
 	_check(!service.isObjectiveCompleted("reward_quest", "entry"), "a rejected reward leaves the objective incomplete")
 	var entry := _entryById(service.getQuestJournalEntries(), "reward_quest")
 	_check(entry["current_objectives"].size() == 1, "the rejected completion keeps the objective available")
+
+
+func testFundObjectiveCompletion() -> void:
+	print("\n--- Fund objective completion ---")
+	var catalog = load("res://Data/Quests/QuestCatalog.tres")
+	_check(service.loadCatalog(catalog), "the production catalog reloads for the fund test")
+	_check(service.startQuest("bank_robbery"), "the Bank Robbery starts for the fund test")
+	for objectiveId in ["arrive_in_lazysprings", "plan_the_continental_robbery"]:
+		_check(service.completeObjective("bank_robbery", objectiveId), "the fund test completes %s" % objectiveId)
+	var stub := FundStub.new()
+	service.fundProvider = stub
+	stub.balance = 199
+	var below: Dictionary = service.tryCompleteFundObjective("bank_robbery")
+	_check(!bool(below.get("success", true)) and str(below.get("reason", "")) == "fund_below_target", "a fund below the target does not complete the objective")
+	_check(!service.isObjectiveCompleted("bank_robbery", "raise_robbery_funds"), "the fund objective stays incomplete below the target")
+	stub.balance = 200
+	var reached: Dictionary = service.tryCompleteFundObjective("bank_robbery")
+	_check(bool(reached.get("success", false)) and str(reached.get("objective_id", "")) == "raise_robbery_funds", "reaching the target completes the authored fund objective")
+	_check(service.isObjectiveCompleted("bank_robbery", "raise_robbery_funds"), "the fund objective is recorded as completed")
+	var repeated: Dictionary = service.tryCompleteFundObjective("bank_robbery")
+	_check(!bool(repeated.get("success", true)), "a repeated conversion cannot complete the objective twice")
+	var noFund: Dictionary = service.tryCompleteFundObjective("pistoleros_regroup")
+	_check(!bool(noFund.get("success", true)) and str(noFund.get("reason", "")) == "no_fund_objective", "a quest without a fund objective is rejected")
+	service.fundProvider = null
+	stub.free()
 
 
 func _forkJoinDefinition() -> QuestDefinition:

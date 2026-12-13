@@ -24,6 +24,9 @@ const DEFAULT_MAIN_QUEST_LEVEL = {
 
 var currentMainQuestLevel = DEFAULT_MAIN_QUEST_LEVEL.duplicate(true)
 
+## Test/headless seam: the separate quest-fund owner. Null resolves the autoload.
+var fundProvider: Node = null
+
 ## quest_id -> QuestDefinition.
 var _definitions: Dictionary = {}
 ## quest_id -> {"status", "completed_objective_ids"} in completion order.
@@ -280,6 +283,42 @@ func getQuestFundTarget(questId: String) -> int:
 		return 0
 	var definition: QuestDefinition = _definitions[questId]
 	return maxi(0, int(definition.fund_target))
+
+
+## The authored objective completed by reaching the fund target, or "".
+func getFundObjectiveId(questId: String) -> String:
+	if !_dataAvailable or !_definitions.has(questId):
+		return ""
+	var definition: QuestDefinition = _definitions[questId]
+	return str(definition.fund_objective_id).strip_edges()
+
+
+## Completes the authored fund objective when the separate fund has reached its
+## target. Called after a confirmed Trail Return conversion; a duplicate, an
+## unreached target or an unavailable objective changes nothing.
+func tryCompleteFundObjective(questId: String) -> Dictionary:
+	var objectiveId := getFundObjectiveId(questId)
+	if objectiveId.is_empty():
+		return { "success": false, "reason": "no_fund_objective" }
+	var target := getQuestFundTarget(questId)
+	if target <= 0:
+		return { "success": false, "reason": "no_fund_target" }
+	var fund := _resolveFund()
+	if fund == null or !fund.has_method("getFund"):
+		return { "success": false, "reason": "fund_unavailable" }
+	if int(fund.getFund(questId)) < target:
+		return { "success": false, "reason": "fund_below_target" }
+	if !completeObjective(questId, objectiveId):
+		return { "success": false, "reason": "objective_unavailable" }
+	return { "success": true, "reason": "", "objective_id": objectiveId, "fund": int(fund.getFund(questId)) }
+
+
+func _resolveFund() -> Node:
+	if fundProvider != null:
+		return fundProvider
+	if !is_inside_tree():
+		return null
+	return get_tree().root.get_node_or_null("QuestFund")
 
 
 ## The authored Party money reward of one objective, or 0 when the quest or

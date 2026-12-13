@@ -22,7 +22,22 @@ func _ready() -> void:
 func _on_body_entered(body: Node2D) -> void:
 	if !canFire():
 		return
-	$"../../..".playCutscene(body, cutsceneName)
+	var host := _cutsceneHost()
+	if host == null:
+		push_warning("Cutscene: no Location owns the cutscene trigger '%s'." % cutsceneName)
+		return
+	host.playCutscene(body, cutsceneName)
+
+
+## The owning Location, found by walking up: authored triggers exist both under
+## `Cutscenes/<name>/` and as direct Location children.
+func _cutsceneHost() -> Node:
+	var node := get_parent()
+	while node != null:
+		if node.has_method("playCutscene"):
+			return node
+		node = node.get_parent()
+	return null
 
 
 ## Shared gate for cutscene triggers: arc selection plus the authored
