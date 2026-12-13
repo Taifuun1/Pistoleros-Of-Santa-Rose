@@ -22,6 +22,7 @@ Markdown file for listing issues that pop up.
     - Music doesn't loop in the store
     - Keep the music playing in the journal
 - Main party has incorrect classes, see [Actors](Actors.md)
+- Moving a party member has issues, switching to another move still causes the character to move, and using Sharp Shot doesn't allow clicking the enemy target
 
 ## Fixed
 
