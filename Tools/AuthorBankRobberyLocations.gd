@@ -20,6 +20,7 @@ const DOOR := "res://Nodes/Interaction/SceneDoor.tscn"
 const ENCOUNTER := "res://Location/Entities/Quest/QuestEncounterTrigger.tscn"
 const HOUSE := "res://Location/House/House.tscn"
 const SAFE := "res://Assets/Indoor Objects/Safe.png"
+const EXPLOSION := "res://Nodes/Effects/ExplosionEffect.tscn"
 const SALOON_ART := "res://Assets/Buildings/SaloonYellow.png"
 const HOUSE_ART := "res://Assets/Buildings/HouseYellow.png"
 
@@ -92,7 +93,7 @@ func _build_stage(displayName: String, options: Dictionary) -> void:
 	_add_fade(root)
 	if bool(options.get("safe", false)):
 		_add_sprite(root, "Bank Safe", SAFE, Vector2(560, 200))
-		_add_particles(root, "SafeExplosion", Vector2(560, 210))
+		_add_explosion(root, "SafeExplosion", Vector2(560, 210))
 	_save(root, "%s%s/%s.tscn" % [STAGE_ROOT, displayName, _pascal(displayName)])
 
 
@@ -256,17 +257,9 @@ func _add_encounter(root: Node2D, nodeName: String, position: Vector2, objective
 	root.add_child(trigger)
 
 
-func _add_particles(root: Node2D, nodeName: String, position: Vector2) -> void:
-	var particles := CPUParticles2D.new()
-	particles.name = nodeName
-	particles.position = position
-	particles.emitting = false
-	particles.one_shot = true
-	particles.amount = 24
-	particles.lifetime = 0.6
-	particles.explosiveness = 1.0
-	particles.direction = Vector2.UP
-	particles.spread = 180.0
-	particles.gravity = Vector2(0, 200)
-	particles.color = Color(1.0, 0.72, 0.25, 1.0)
-	root.add_child(particles)
+func _add_explosion(root: Node2D, nodeName: String, position: Vector2) -> void:
+	var explosion = (load(EXPLOSION) as PackedScene).instantiate()
+	explosion.name = nodeName
+	explosion.position = position
+	root.add_child(explosion)
+

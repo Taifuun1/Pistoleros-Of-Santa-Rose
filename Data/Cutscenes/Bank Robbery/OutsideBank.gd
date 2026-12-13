@@ -177,7 +177,7 @@ var data = {
 				"animations": [
 					{
 						"actor": "Deputy",
-						"animation": "Walk"
+						"animation": "Idle Rifle"
 					}
 				]
 			}

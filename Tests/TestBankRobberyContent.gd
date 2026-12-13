@@ -41,6 +41,7 @@ var failures := 0
 
 func _ready() -> void:
 	_testCutsceneData()
+	_testCutsceneActionAnimations()
 	_testSettingScenes()
 	_testGameplayLocations()
 	_testEncounters()
@@ -145,6 +146,25 @@ func _testCutsceneData() -> void:
 
 
 
+## Every staged action animation must resolve to art the actor actually has, so a
+## missing state never silently freezes an actor mid-blocking.
+func _testCutsceneActionAnimations() -> void:
+	print("\n--- Cutscene action animations ---")
+	var registry = RegistryScript.new()
+	for displayName in CUTSCENES:
+		var data := _cutsceneData(displayName)
+		for shot in data.get("shots", []):
+			if str(shot.get("object", "")) != "animation":
+				continue
+			for animValue in shot.get("data", {}).get("animations", []):
+				var anim: Dictionary = animValue
+				var actorName := str(anim.get("actor", ""))
+				var stateName := str(anim.get("animation", ""))
+				var actorId := _pascal(actorName)
+				var resolved: bool = registry.hasActor(actorId) and registry.getStates(actorId).has(stateName)
+				_check(resolved, "'%s' stages '%s' with the authored '%s' state" % [displayName, actorName, stateName])
+
+
 func _testSettingScenes() -> void:
 	print("\n--- Cutscene setting scenes ---")
 	for displayName in CUTSCENES:
@@ -157,7 +177,16 @@ func _testSettingScenes() -> void:
 		_check(scene.get_node_or_null("Fade/CanvasLayer/ColorRect") != null, "'%s' setting has the loader-required Fade" % displayName)
 		if displayName == "In the Bank":
 			_check(scene.get_node_or_null("Bank Safe") != null, "the bank setting has the safe prop")
-			_check(scene.get_node_or_null("SafeExplosion") is CPUParticles2D, "the bank setting has the explosion particle node")
+			var explosion = scene.get_node_or_null("SafeExplosion")
+			_check(explosion != null and explosion.has_method("restart"), "the bank setting has the particle explosion effect")
+			_check(explosion != null and explosion.get("emitting") == false, "the explosion starts silent")
+			var bankData := _cutsceneData("In the Bank")
+			var explosionShot := false
+			for shot in bankData.get("shots", []):
+				var shotData: Dictionary = shot.get("data", {})
+				if str(shot.get("object", "")) == "particles" and str(shotData.get("source", "")) == "setting" and str(shotData.get("node", "")) == "SafeExplosion":
+					explosionShot = true
+			_check(explosionShot, "the bank cutscene fires the SafeExplosion particle shot")
 		scene.free()
 
 
@@ -194,7 +223,13 @@ func _testGameplayLocations() -> void:
 	bank.free()
 
 	var town = (load(LOCATIONS_ROOT + "Lazysprings/Lazysprings.tscn") as PackedScene).instantiate()
-	_check(town.get_node_or_null("Entities/SaloonEntrance") != null, "Lazysprings has the saloon door")
+	var saloonDoor = town.get_node_or_null("Entities/SaloonDoor")
+	_check(saloonDoor != null, "Lazysprings has exactly one saloon entrance at the saloon building")
+	if saloonDoor != null:
+		_check(str(saloonDoor.get("targetLocation")) == "Lazysprings Saloon", "the saloon building door opens the saloon")
+		_check(str(saloonDoor.get("targetSceneKey")) == "pregenerated_location", "the saloon door is a scene door, not a vendor door")
+	_check(town.get_node_or_null("Entities/SaloonEntrance") == null, "the temporary spawn-edge saloon door is removed")
+	_check(town.get_node_or_null("Entities/Vendors/SaloonDoor") == null, "no vendor door occupies the saloon building doorway")
 	var join = town.get_node_or_null("Entities/BankRobberyJoin")
 	_check(join != null and str(join.cutsceneName) == "Brewery After Money", "Lazysprings has the join trigger")
 	_check(join != null and str(join.cutsceneArc) == ARC, "the join trigger selects the Bank Robbery arc")

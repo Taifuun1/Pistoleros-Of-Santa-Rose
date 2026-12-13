@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://Cutscenes/Generic Cutscenes/Fade.tscn" id="2_l11a1"]
 [ext_resource type="Script" path="res://Cutscenes/Generic Cutscenes/Fade.gd" id="3_edimb"]
 [ext_resource type="Texture2D" path="res://Assets/Indoor Objects/Safe.png" id="4_nsmeb"]
+[ext_resource type="PackedScene" path="res://Nodes/Effects/ExplosionEffect.tscn" id="5_explosion"]
 
 [sub_resource type="Animation" id="Animation_j3ryo"]
 resource_name = "Fade In"
@@ -87,16 +88,7 @@ one_shot = true
 position = Vector2(560, 200)
 texture = ExtResource("4_nsmeb")
 
-[node name="SafeExplosion" type="CPUParticles2D" parent="." unique_id=622579711]
+[node name="SafeExplosion" parent="." instance=ExtResource("5_explosion")]
 position = Vector2(560, 210)
-emitting = false
-amount = 24
-lifetime = 0.6
-one_shot = true
-explosiveness = 1.0
-direction = Vector2(0, -1)
-spread = 180.0
-gravity = Vector2(0, 200)
-color = Color(1, 0.72, 0.25, 1)
 
 [connection signal="timeout" from="Fade/Waiter" to="Fade" method="_on_waiter_timeout"]
