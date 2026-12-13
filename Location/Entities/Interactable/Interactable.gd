@@ -2,6 +2,12 @@ extends Area2D
 
 const SceneReferences = preload("res://Globals/SceneReferences.gd")
 
+## Emitted once when the player uses this source, before the node frees itself.
+signal used(sourceId)
+
+## Stable generated-source id (empty for hand-placed interactables).
+var sourceId := ""
+
 var playerClose = false
 
 
@@ -22,6 +28,8 @@ func _physics_process(_delta):
 		var animNode = get_node_or_null(NodePath(name))
 		if animNode != null and animNode.has_method("launchMinigame"):
 			animNode.launchMinigame()
+		if !sourceId.is_empty():
+			used.emit(sourceId)
 		var player := SceneReferences.locationPlayer(self)
 		if player != null:
 			player.paused = true

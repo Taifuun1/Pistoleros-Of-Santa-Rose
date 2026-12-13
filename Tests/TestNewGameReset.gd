@@ -57,6 +57,15 @@ func _run() -> void:
 	Cutscene.playedCutscenes["Finch Pond"] = true
 	Cutscene.cutsceneName = "Changed"
 	Discovery.importState({ "formatVersion": 1, "revealedIds": ["Gold Run"] })
+	# One static generated session with discovery and depletion must reset too.
+	GeneratedLocations.releaseAllStaticSessions()
+	var dirtySession = GeneratedLocations.ensureStaticSession(
+		"Clearwater Grove", "ClearwaterGrove", "Clearwater Grove", Vector2i(24, 48), Vector2i.ZERO)
+	if dirtySession != null:
+		dirtySession.sessionSeed = 918273
+		dirtySession.setLayout([Vector2i(0, 0), Vector2i(1, 0)])
+		GeneratedLocations.discover("Clearwater Grove", Vector2i(0, 0))
+		GeneratedLocations.markHarvested("Clearwater Grove", "static:clearwater_grove|0,0|12,7")
 	PokerMoney.money = 7
 	Poker.players["player2"].money = 1
 	OverworldEvents.distance_since_last_event = 5.0
@@ -110,6 +119,7 @@ func _run() -> void:
 	_check(Overworld.overworldSpawnpointIdCount == 0, "New Game resets Overworld id counters")
 	_check(!Cutscene.playedCutscenes.has("Missing Cutscene"), "New Game restores only authored cutscene keys")
 	_check(Discovery.exportState().revealedIds.is_empty(), "New Game clears discovery reveals")
+	_check(GeneratedLocations.exportState().sessions.is_empty(), "New Game clears static generated sessions")
 	_check(PokerMoney.money == PokerMoney.DEFAULT_MONEY, "New Game resets the poker bankroll")
 	_check(Poker.players["player2"].money == 100, "New Game restores the poker roster")
 	_check(Vendors.baseSeed == 777, "New Game applies the requested vendor seed")

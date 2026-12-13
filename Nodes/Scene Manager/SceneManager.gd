@@ -60,6 +60,11 @@ var transitioning := false
 ## allow the Journal while the VendorMenu itself is closed.
 @export var journalAllowedScenes: Array[String] = ["overworld", "location", "pregenerated_location", "wfc_location", "vendor_room"]
 
+## How long a generated Location may take to report resume readiness before a
+## checkpoint is skipped. The scene still finishes generating; it just cannot be
+## captured as a valid resume point yet.
+const GENERATED_LOCATION_READY_TIMEOUT_SECONDS := 15.0
+
 var _pauseCoordinator: ModalPauseCoordinator
 ## Parent Location + safe door position captured when entering a vendor room.
 var _vendorReturnContext := {}
@@ -244,6 +249,8 @@ func _recordSaveCheckpoint() -> void:
 	if _suppressNextCheckpoint:
 		_suppressNextCheckpoint = false
 		return
+	if !_isCurrentSceneResumeReady():
+		return
 	if !Locations.captureResumeCheckpoint(currentSceneKey, _currentPlayerPosition()):
 		# A scene without a safe resume context must not overwrite the last
 		# valid checkpoint with stale state.
@@ -260,6 +267,31 @@ func _recordSaveCheckpoint() -> void:
 
 func _isEncounterRequest(value) -> bool:
 	return value is Object and value.has_method("isValid") and value.has_method("reason") and value.has_method("toDictionary")
+
+
+## Generated Locations report readiness explicitly; every other scene type is
+## ready as soon as it is in the tree.
+func _isCurrentSceneResumeReady() -> bool:
+	var scene := get_current_scene()
+	if scene == null or !scene.has_method("isResumeReady"):
+		return true
+	return bool(scene.isResumeReady())
+
+
+## Bounded wait for a generated Location's resumeReady signal. A failed
+## generation must never hang the transition.
+func _awaitGeneratedLocationReady(scene: Node) -> bool:
+	if scene == null or !is_instance_valid(scene) or !scene.has_method("isResumeReady"):
+		return true
+	if scene.isResumeReady():
+		return true
+	var deadline := Time.get_ticks_msec() + int(GENERATED_LOCATION_READY_TIMEOUT_SECONDS * 1000.0)
+	while is_instance_valid(scene) and !scene.isResumeReady():
+		if Time.get_ticks_msec() >= deadline:
+			push_warning("SceneManager: the generated Location did not become resume-ready.")
+			return false
+		await get_tree().process_frame
+	return is_instance_valid(scene) and scene.isResumeReady()
 
 
 ## Exact enough to restore the launching context. The Overworld autoload already
@@ -539,8 +571,14 @@ func _resolveScenePath(sceneKey: String, context: Dictionary) -> String:
 	if sceneKey == "pregenerated_location":
 		scenePath = scenePath.format({ "location": context.get("location", Locations.currentLocation) })
 	elif sceneKey == "wfc_location":
-		var locationName: String = context.get("location", Locations.currentLocation)
-		scenePath = scenePath.format({ "location": locationName, "file": locationName.replace(" ", "") })
+		# Expedition Locations carry their shared scene path explicitly; a unique
+		# runtime id must never be formatted into a resource path.
+		var explicitPath := str(context.get("scenePath", "")).strip_edges()
+		if !explicitPath.is_empty() and ResourceLoader.exists(explicitPath):
+			scenePath = explicitPath
+		else:
+			var locationName: String = context.get("location", Locations.currentLocation)
+			scenePath = scenePath.format({ "location": locationName, "file": locationName.replace(" ", "") })
 	return scenePath
 
 
@@ -604,6 +642,10 @@ func _swapScene(scenePath: String, context: Dictionary, sceneKey: String) -> voi
 	if oldScene != null:
 		oldScene.queue_free()
 	_applyContext(newScene, context)
+	# A generated Location is resumable only after its chunk, player, camera and
+	# discovery are ready; never capture it while it is still generating.
+	if sceneKey == "wfc_location":
+		await _awaitGeneratedLocationReady(newScene)
 	# Scene music starts while the new scene fades in. The overworld, shootouts
 	# and cutscenes drive their own music (see Globals/MusicPlayer.gd).
 	MusicPlayer.on_scene_changed(sceneKey)

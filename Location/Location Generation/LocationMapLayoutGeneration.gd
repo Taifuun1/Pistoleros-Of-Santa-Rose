@@ -5,38 +5,41 @@ var tiles = [Vector2i(0, 0)]
 var borderTiles = [Vector2i(0, 0)]
 
 
-func generateMapLayout(type: String = "Clearwater Grove") -> Array:
-	match type:
-		"Clearwater Grove":
-			createClearwaterGroveMapLayout()
-	
-	#for index in 10:
-		#var randomTile = tiles[randi() % tiles.size()]
-		#if randomTile != Vector2i(0, 0):
-			#tiles.erase(randomTile)
-	
+## Builds the logical chunk layout for one generated Location.
+## @param definitionId authored generation definition id.
+## @param rng session-local generator; the layout is part of the session seed.
+func generateMapLayout(definitionId: String = "ClearwaterGrove", rng: RandomNumberGenerator = null) -> Array:
+	var generator := rng
+	if generator == null:
+		generator = RandomNumberGenerator.new()
+		generator.randomize()
+	match definitionId:
+		"ClearwaterGrove", "Clearwater Grove":
+			createClearwaterGroveMapLayout(generator)
+
 	for tile in tiles:
 		$TileMap.set_cell(0, tile, 0, Vector2i(0, 0))
-	
+
 	$TileMap.initAStarGrid()
 	var newTiles = []
 	for tile in tiles:
 		if !$TileMap.astarGridNode.get_id_path(Vector2i(0, 0), tile).is_empty():
 			newTiles.append(tile)
 	tiles = newTiles
-	
-	$TileMap.clear()
-	
-	return tiles
 
-func createClearwaterGroveMapLayout():
+	$TileMap.clear()
+
+	return tiles.duplicate()
+
+
+func createClearwaterGroveMapLayout(rng: RandomNumberGenerator):
 	tileCount = 75
 	while tileCount > 0:
-		var expandedTile = borderTiles[randi() % borderTiles.size()]
+		var expandedTile = borderTiles[rng.randi() % borderTiles.size()]
 		var expandedTileHorizontal = expandedTile.x
 		if expandedTile.x == 0:
 			expandedTileHorizontal = 1
-		if randi() % abs(expandedTileHorizontal) == 0:
+		if rng.randi() % abs(expandedTileHorizontal) == 0:
 			var newTiles = [
 				expandedTile + Vector2i(1, 0),
 				expandedTile + Vector2i(-1, 0),

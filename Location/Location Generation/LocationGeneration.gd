@@ -45,22 +45,53 @@ var tileTypes = {
 	"grass": [],
 	"forest": []
 }
-var interactables = []
+var session = null
+var generationVariables := {}
 var solveTask: ChunkSolveTask
 var solveTaskId := -1
+var _typeRng: RandomNumberGenerator = null
 
 
 func _ready():
 	set_process(false)
 
-func initGeneration(selectedChunk: Vector2i, generatedLocation: String):
+## @param activeSession the GeneratedLocationSession that owns this chunk. All
+## randomness (definition type, post-processing, solver) derives from its seed.
+func initGeneration(selectedChunk: Vector2i, generatedLocation: String, activeSession = null):
 	generatedChunkPosition = selectedChunk
 	generatedChunk = {}
-	
-	chunkGenerationTypes = load("res://Data/Location Generation/{generatedLocation}.gd".format({ "generatedLocation": generatedLocation.replace(" ", "") })).new().chunkGenerationTypes
-	
-	var model: WFCModel = WaveFunctionCollapse.models[generatedLocation]
-	var chunkSeed := WFCSolver.makeSeed(generatedLocation, generatedChunkPosition, WaveFunctionCollapse.baseSeed)
+	tileTypes = {
+		"water": [],
+		"grass": [],
+		"forest": []
+	}
+	session = activeSession
+	var definitionId := generatedLocation
+	var inputSetId := generatedLocation
+	var seedValue: int = WaveFunctionCollapse.baseSeed
+	if session != null:
+		definitionId = session.definitionId
+		inputSetId = session.inputSetId
+		seedValue = session.sessionSeed
+		_typeRng = session.rngFor("definition", selectedChunk)
+	else:
+		_typeRng = RandomNumberGenerator.new()
+		_typeRng.randomize()
+
+	var definition = load("res://Data/Location Generation/{generatedLocation}.gd".format({ "generatedLocation": definitionId.replace(" ", "") })).new()
+	chunkGenerationTypes = definition.chunkGenerationTypes
+	generationVariables = definition.generationVariables
+	if definition is Node:
+		definition.free()
+
+	var processor = $ChunkProcessor
+	processor.resetChunkState()
+	processor.session = session
+	processor.rng = session.rngFor("post", selectedChunk) if session != null else null
+	processor.chunkSize = session.chunkSize if session != null else HelperVariables.locationChunkSize
+
+	var model: WFCModel = WaveFunctionCollapse.models[inputSetId]
+	var chunkSeed := WFCSolver.makeSeed(inputSetId, generatedChunkPosition, seedValue)
 	var solver := WFCSolver.new(model, WaveFunctionCollapse.gridSize, chunkSeed)
 	solveTask = ChunkSolveTask.new(solver)
 	solveTaskId = WorkerThreadPool.add_task(solveTask.run, false, "WFC chunk %s" % str(generatedChunkPosition))
@@ -83,15 +114,16 @@ func _process(_delta: float) -> void:
 
 func processTiles(tiles: Dictionary):
 	generatedChunk.tiles = tiles
-	generatedChunk.interactables = interactables
-	
+	generatedChunk.vegetation = []
+	generatedChunk.interactables = {}
+
 	var chanceTable = []
 	for type in chunkGenerationTypes.chance:
 		for tableItem in chunkGenerationTypes.chance[type]:
 			chanceTable.append(type)
-	
-	var generationType = chanceTable[randi() % chanceTable.size()]
-	#print("generationType ", generationType)
+
+	var generationType = chanceTable[_typeRng.randi() % chanceTable.size()]
+	generatedChunk.generationType = generationType
 	var generationCommands = chunkGenerationTypes.types[generationType]
 	
 	for generationCommand in generationCommands:

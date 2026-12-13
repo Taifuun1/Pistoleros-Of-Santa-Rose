@@ -41,6 +41,27 @@ func _ready() -> void:
 	_check(int(Vendors.exportState().baseSeed) == _expectInt("seed", -1), "the vendor run seed is restored")
 	_check(int(Vendors.exportState().activeDepartureId) == Locations.trailDepartureId, "the vendor stock cycle stays synchronized with the Trail")
 
+	# Static generated-Location sessions, their discovery/depletion and the
+	# generated resume must survive a real restart.
+	var expectedSessionSeed := _expectInt("sessionSeed", -1)
+	var expectedHarvest := _expectString("harvested", "")
+	var generated = get_tree().root.get_node_or_null("GeneratedLocations")
+	_check(generated != null, "the generated-Location owner exists in the fresh process")
+	if generated != null:
+		var session = generated.getStaticSession("Clearwater Grove")
+		_check(session != null, "the static generated session is restored")
+		if session != null:
+			_check(session.sessionSeed == expectedSessionSeed, "the session seed is restored")
+			_check(session.isDiscovered(Vector2i(0, 0)) and session.isDiscovered(Vector2i(1, 0)), "session discovery is restored")
+			_check(session.isHarvested(expectedHarvest), "session depletion is restored")
+			_check(session.layoutChunks.size() == 2, "the generated layout is restored")
+	var resume: Dictionary = Locations.getResumeContext()
+	if _expectString("resume", "overworld") == "wfc_location":
+		_check(str(resume.get("sceneKey", "")) == "wfc_location", "the generated Location resume is restored")
+		var resumeContext: Dictionary = resume.get("context", {})
+		_check(str(resumeContext.get("generatedSessionId", "")) == "static:clearwater_grove", "the resume keeps the session id")
+		_check(resumeContext.get("currentChunk", null) == Vector2i(1, 0), "the resume keeps the generated chunk")
+
 	var belt: Dictionary = Party.getBeltSnapshot("Walker Langley")
 	_check(int(belt.get("used", -1)) == _expectInt("belt", -1), "the belt reservation count is restored")
 	var expectedMoves: Array = _expectString("moves", "").split("|", false)

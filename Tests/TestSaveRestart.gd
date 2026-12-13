@@ -17,6 +17,8 @@ const GENERAL_STORE := "lazysprings_general"
 const TEST_VENDOR_SEED := 5123
 const EXPECTED_MONEY := 640
 const EXPECTED_REVEAL := "Gold Run"
+const EXPECTED_SESSION_SEED := 864209
+const EXPECTED_HARVEST := "static:clearwater_grove|0,0|12,7"
 const EXPECTED_RECRUITS := ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
 const VERIFY_TIMEOUT_SECONDS := 240.0
 
@@ -133,6 +135,19 @@ func _run() -> void:
 	SaveGame.deleteSlot("run b")
 	SaveGame.deleteSlot("slot1")
 
+	print("\n--- A generated resume survives a restart ---")
+	# The generated session is live from the played session; capture a generated
+	# resume in its own slot so a fresh process can verify the resume context.
+	Party.money = EXPECTED_MONEY
+	Locations.currentLocation = "Clearwater Grove"
+	Locations.currentQuest = QUEST_ID
+	_check(Locations.captureResumeCheckpoint("wfc_location", Vector2(300, 200)), "a generated resume is captured")
+	_check(bool(SaveGame.createSlot("generated").get("success", false)), "a slot stores the generated resume")
+	_check(bool(SaveGame.save().get("success", false)), "the generated resume session saves")
+	var generatedExitCode: int = await _runVerifyProcess(true)
+	_check(generatedExitCode == 0, "a fresh process restores the generated resume (exit code %d)" % generatedExitCode)
+	SaveGame.deleteSlot("generated")
+
 	print("\n--- New Game stays independent of the stored save ---")
 	# Drop the stale active save too: New Game's tutorial start writes no
 	# checkpoint, so the assertion below is about this test's own file state.
@@ -190,6 +205,20 @@ func _playSession() -> void:
 	_check(bool(claim.get("success", false)), "the revealed secret cache is claimed: %s" % str(claim))
 	_check(Discovery.isClaimed(EXPECTED_REVEAL), "the claimed target id is recorded")
 	Cutscene.playedCutscenes["Finch Pond"] = true
+	# One static generated Location session: seed, layout, discovery and depletion
+	# must survive a real process restart. The generated resume is exercised in its
+	# own restart below, because leaving for the Overworld re-records the resume.
+	GeneratedLocations.releaseAllStaticSessions()
+	var generatedSession = GeneratedLocations.ensureStaticSession(
+		"Clearwater Grove", "ClearwaterGrove", "Clearwater Grove", Vector2i(24, 48), Vector2i.ZERO)
+	_check(generatedSession != null, "a static generated session is created for the saved session")
+	if generatedSession != null:
+		generatedSession.sessionSeed = EXPECTED_SESSION_SEED
+		generatedSession.setLayout([Vector2i(0, 0), Vector2i(1, 0)])
+		GeneratedLocations.setCurrentChunk("Clearwater Grove", Vector2i(1, 0))
+		GeneratedLocations.discover("Clearwater Grove", Vector2i(0, 0))
+		GeneratedLocations.discover("Clearwater Grove", Vector2i(1, 0))
+		GeneratedLocations.markHarvested("Clearwater Grove", EXPECTED_HARVEST)
 	# Recruited main-party members are part of the saved session.
 	for memberKey in ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]:
 		_check(bool(Party.recruitMember(memberKey).get("success", false)), "%s joins the party for the saved session" % memberKey)
@@ -217,7 +246,7 @@ func _awaitSceneKey(sceneKey: String, maxFrames := 900) -> bool:
 ## Runs the second Godot process and returns its exit code. The child's output is
 ## routed into a log file the parent echoes, the same way Tests/RunAll.gd does it
 ## (a `cmd /C` one-liner breaks the quoted Godot path on Windows).
-func _runVerifyProcess() -> int:
+func _runVerifyProcess(generatedResume := false) -> int:
 	var arguments := [
 		"money=%d" % EXPECTED_MONEY,
 		"departure=1",
@@ -231,7 +260,11 @@ func _runVerifyProcess() -> int:
 		"members=%d" % Party.party.size(),
 		"pos_x=%s" % String.num(expectedPosition.x, 6),
 		"pos_y=%s" % String.num(expectedPosition.y, 6),
+		"sessionSeed=%d" % EXPECTED_SESSION_SEED,
+		"harvested=%s" % EXPECTED_HARVEST,
 	]
+	if generatedResume:
+		arguments.append("resume=wfc_location")
 	var logDir := OS.get_user_data_dir() + "/runall"
 	DirAccess.make_dir_recursive_absolute(logDir)
 	var logPath := logDir + "/save_restart_verify.log"
@@ -275,6 +308,7 @@ func _runVerifyProcess() -> int:
 
 func _cleanup() -> void:
 	SaveGame.deleteSave()
+	GeneratedLocations.releaseAllStaticSessions()
 	Quests.resetForNewGame()
 	Locations.resetForNewGame()
 	Cutscene.resetForNewGame()

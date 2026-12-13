@@ -1,5 +1,10 @@
 extends ChunkProcessorBase
 
+## Session-local RNG and chunk identity for deterministic post-processing.
+var rng: RandomNumberGenerator = null
+var session = null
+var chunkSize := Vector2i(24, 48)
+
 var selectedOpenBorderTiles = {
 	"left": [],
 	"right": [],
@@ -14,17 +19,58 @@ var nonSelectedOpenBorderTiles = {
 }
 
 
+## Clears per-chunk post-processing state. Every record belongs to one chunk, so
+## nothing may leak into the next chunk of the same generator instance.
+func resetChunkState() -> void:
+	selectedOpenBorderTiles = { "left": [], "right": [], "top": [], "bottom": [] }
+	nonSelectedOpenBorderTiles = { "left": [], "right": [], "top": [], "bottom": [] }
+
+
+func _randi() -> int:
+	return rng.randi() if rng != null else randi()
+
+
+func _randiRange(from: int, to: int) -> int:
+	if to <= from:
+		return from
+	return from + (_randi() % (to - from + 1))
+
+
+func _sessionKey() -> String:
+	return str(session.instanceId) if session != null else "unbound"
+
+
+func _cellOrder(a: Vector2i, b: Vector2i) -> bool:
+	if a.y != b.y:
+		return a.y < b.y
+	return a.x < b.x
+
+
+## Candidate tiles in a stable order, so seeded draws never depend on dictionary
+## insertion order.
+func _sortedCells(tiles: Dictionary) -> Array:
+	var cells := []
+	for cell in tiles:
+		var cellPosition: Vector2i = cell
+		cells.append(cellPosition)
+	cells.sort_custom(_cellOrder)
+	return cells
+
+
 func generateFromNoiseMap(parameters):
-	parameters.noiseMap.seed = randi()
+	# The authored noise resource is shared between chunks; a per-chunk copy keeps
+	# the seeded draw local and worker-safe.
+	var noise: FastNoiseLite = parameters.noiseMap.duplicate()
+	noise.seed = _randi()
 	var tilePosition = $"..".local_to_map(Vector2i(0, 0))
 	for x in range(24):
 		for y in range(48):
-			var noise = parameters.noiseMap.get_noise_2d(tilePosition.x + x, tilePosition.y + y)
-			
+			var noiseValue = noise.get_noise_2d(tilePosition.x + x, tilePosition.y + y)
+
 			var tile = 1
-			if noise > parameters.noiseCutoff:
+			if noiseValue > parameters.noiseCutoff:
 				tile = 0
-			
+
 			if tile == 0:
 				$"..".generatedChunk.tiles[Vector2i(x, y)] = tile
 
@@ -119,7 +165,7 @@ func getOpenBorderTiles():
 			continue
 		if openBorderTiles[border].is_empty():
 			openBorderTiles[border].append(generateOpenBorder(border))
-		selectedOpenBorderTiles[border] = openBorderTiles[border][randi() % openBorderTiles[border].size()]
+		selectedOpenBorderTiles[border] = openBorderTiles[border][_randi() % openBorderTiles[border].size()]
 	
 	if $"..".generatedChunkPosition == Vector2i(0, 0):
 		selectedOpenBorderTiles.top = {
@@ -194,15 +240,92 @@ func countTileTypes():
 				$"..".tileTypes.forest.append(Vector2i(x, y))
 
 func addInteractables(interactables):
+	var placed: Dictionary = $"..".generatedChunk.get("interactables", {})
+	var used := {}
+	for record in placed.values():
+		used[record.tile] = true
+	var chunkKey := GeneratedLocationSession.cellKey($"..".generatedChunkPosition)
 	for interactable in interactables:
-		$"..".interactables.append(
-			{
+		var amount := _randiRange(int(interactable.count[0]), int(interactable.count[1]))
+		var candidates := _interactableCandidates(interactable.tileType, used)
+		if candidates.is_empty():
+			continue
+		_shuffle(candidates)
+		var chosen: Array = candidates.slice(0, mini(amount, candidates.size()))
+		chosen.sort_custom(_cellOrder)
+		for tileValue in chosen:
+			var tile: Vector2i = tileValue
+			used[tile] = true
+			var sourceId := "%s|%s|%d,%d" % [_sessionKey(), chunkKey, tile.x, tile.y]
+			placed[sourceId] = {
+				"tile": tile,
 				"name": interactable.name,
 				"type": interactable.type,
-				"count": randi() % interactable.count[1] + interactable.count[0],
-				"tileType": interactable.tileType
+				"definitionId": interactable.name,
+				"harvested": false,
 			}
-		)
+	$"..".generatedChunk.interactables = placed
+
+
+## Ground tiles a generated interactable may occupy, in a stable order. Border
+## bands and open-border tiles stay clear so edges and arrivals remain passable.
+func _interactableCandidates(tileType: String, used: Dictionary) -> Array:
+	var tiles: Dictionary = $"..".generatedChunk.tiles
+	var allowedTile := 1
+	if tileType == "water":
+		allowedTile = 0
+	elif tileType == "trees":
+		allowedTile = 2
+	var candidates := []
+	for x in range(1, chunkSize.x - 1):
+		for y in range(2, chunkSize.y - 2):
+			var cell := Vector2i(x, y)
+			if used.has(cell) or isTileInOpenBorder(cell):
+				continue
+			if int(tiles.get(cell, -1)) != allowedTile:
+				continue
+			candidates.append(cell)
+	return candidates
+
+
+func _shuffle(values: Array) -> void:
+	for index in range(values.size() - 1, 0, -1):
+		var swapIndex := _randi() % (index + 1)
+		var held = values[index]
+		values[index] = values[swapIndex]
+		values[swapIndex] = held
+
+
+## Records the vegetation selection once, so rendering never draws random values.
+## Every semantic tree tile becomes one blocking tree record; the sprite identity
+## is part of the chunk state and therefore survives revisits.
+func recordVegetation(parameters = null):
+	var vegetationRules = parameters
+	if !(vegetationRules is Dictionary):
+		vegetationRules = $"..".generationVariables.get("vegetation", {})
+	if !(vegetationRules is Dictionary):
+		$"..".generatedChunk.vegetation = []
+		return
+	var treeDefinition: Dictionary = vegetationRules.get("trees", {})
+	var sprites: Array = treeDefinition.get("sprites", [])
+	var chunkKey := GeneratedLocationSession.cellKey($"..".generatedChunkPosition)
+	var tiles: Dictionary = $"..".generatedChunk.tiles
+	var vegetation := []
+	for cellValue in _sortedCells(tiles):
+		if int(tiles[cellValue]) != 2:
+			continue
+		var cell: Vector2i = cellValue
+		var spriteName := ""
+		if !sprites.is_empty():
+			spriteName = str(sprites[_randi() % sprites.size()])
+		vegetation.append({
+			"id": "%s|%s|%d,%d" % [_sessionKey(), chunkKey, cell.x, cell.y],
+			"tile": cell,
+			"kind": "tree",
+			"sprite": spriteName,
+			"blocking": true,
+		})
+	$"..".generatedChunk.vegetation = vegetation
 
 func transformOpenBordersToTiles():
 	var borderTiles = {
@@ -224,7 +347,7 @@ func generateOpenBorder(border):
 	var tiles = []
 	
 	if border == "left" or border == "right":
-		var firstOpenTile = Vector2i(0, (randi() % (WaveFunctionCollapse.gridSize.y - 8)) + 4)
+		var firstOpenTile = Vector2i(0, (_randi() % (WaveFunctionCollapse.gridSize.y - 8)) + 4)
 		if border == "right":
 			firstOpenTile.x = 23
 		openBorder = {
@@ -235,7 +358,7 @@ func generateOpenBorder(border):
 		for index in 4:
 			tiles.append(Vector2i(firstOpenTile.x, firstOpenTile.y + index))
 	else:
-		var firstOpenTile = Vector2i((randi() % (WaveFunctionCollapse.gridSize.x - 4)) + 2, 0)
+		var firstOpenTile = Vector2i((_randi() % (WaveFunctionCollapse.gridSize.x - 4)) + 2, 0)
 		if border == "bottom":
 			firstOpenTile.y = 46
 		if firstOpenTile.x % 2 == 1:
@@ -388,8 +511,8 @@ func transformOpenBorderToTiles(border, tiles):
 	return openBorder
 
 func randomizeTileToTile(parameters):
-	for cell in $"..".generatedChunk.tiles:
-		if $"..".generatedChunk.tiles[cell] == parameters.fromTileType and randi() % 100 < parameters.tileChance:
+	for cell in _sortedCells($"..".generatedChunk.tiles):
+		if $"..".generatedChunk.tiles[cell] == parameters.fromTileType and _randi() % 100 < parameters.tileChance:
 			$"..".generatedChunk.tiles[cell] = parameters.toTileType
 
 func cleanUpBorders():

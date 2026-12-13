@@ -19,6 +19,7 @@ const PartyScript = preload("res://Globals/Party.gd")
 const QuestsScript = preload("res://Globals/Quests.gd")
 const CutsceneScript = preload("res://Globals/Cutscene.gd")
 const LocationsScript = preload("res://Globals/Locations.gd")
+const GeneratedLocationsScript = preload("res://Globals/GeneratedLocations.gd")
 const QuestFundScript = preload("res://Globals/QuestFund.gd")
 const TrailExpeditionScript = preload("res://Globals/TrailExpedition.gd")
 const InventoryRulesScript = preload("res://Globals/InventoryRules.gd")
@@ -30,8 +31,8 @@ const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProject
 ## and one scalar departure id); version 2 is the coordinated save; version 3
 ## adds the per-member active Move loadout; version 4 adds the typed Location
 ## resume context; version 5 adds the separate quest-fund and Trail-expedition
-## domains.
-const SAVE_FORMAT_VERSION := 5
+## domains; version 6 adds static generated-Location sessions.
+const SAVE_FORMAT_VERSION := 6
 const LEGACY_FORMAT_VERSION := 1
 ## Migration steps by source version. Every step returns the next full payload
 ## (or an empty Dictionary when the payload cannot be migrated).
@@ -40,6 +41,7 @@ const MIGRATION_STEPS := {
 	2: "migrateMoveLoadouts",
 	3: "migrateLocationResume",
 	4: "migrateQuestEconomy",
+	5: "migrateGeneratedLocations",
 }
 const DEFAULT_SAVE_PATH := "user://savegame.json"
 const TEMP_SUFFIX := ".tmp"
@@ -53,11 +55,12 @@ const SLOT_INDEX_PATH := "user://saves/index.json"
 ## Required domain keys; also the commit order. Party commits first because the
 ## vendor Bank validation reads the restored carried ids, and the Trail state
 ## commits before the expedition that is bound to it.
-const COMMIT_ORDER := ["party", "quests", "locations", "expedition", "fund", "cutscene", "vendors", "discovery", "overworld"]
+const COMMIT_ORDER := ["party", "quests", "locations", "generated_locations", "expedition", "fund", "cutscene", "vendors", "discovery", "overworld"]
 const DOMAIN_NODES := {
 	"party": "Party",
 	"quests": "Quests",
 	"locations": "Locations",
+	"generated_locations": "GeneratedLocations",
 	"expedition": "TrailExpedition",
 	"fund": "QuestFund",
 	"cutscene": "Cutscene",
@@ -405,6 +408,9 @@ func validatePayload(payload) -> Dictionary:
 	var locationAudit := _auditLocations(payload.locations, payload.vendors)
 	if !bool(locationAudit.get("success", false)):
 		return locationAudit
+	var generatedAudit := _auditGeneratedLocations(payload.generated_locations, payload.locations, payload.expedition)
+	if !bool(generatedAudit.get("success", false)):
+		return generatedAudit
 	var expeditionAudit := _auditExpedition(payload.expedition, payload.locations)
 	if !bool(expeditionAudit.get("success", false)):
 		return expeditionAudit
@@ -655,6 +661,67 @@ func _auditLocations(locationsState: Dictionary, vendorsState: Dictionary) -> Di
 	return { "success": true, "reason": "" }
 
 
+## Every static generated-Location session must be self-consistent, and a
+## `wfc_location` resume must name the session and chunk it resumes into. An
+## expedition-owned Location must instead resolve through the expedition's saved
+## descriptor and session snapshot.
+func _auditGeneratedLocations(stateValue, locationsState: Dictionary, expeditionState: Dictionary) -> Dictionary:
+	var check := GeneratedLocationsScript.validateState(stateValue)
+	if !bool(check.get("success", false)):
+		return _fail("invalid_state")
+	var sessions: Dictionary = (stateValue as Dictionary).get("sessions", {})
+	var resume = locationsState.get("resume", {})
+	if !(resume is Dictionary):
+		return _fail("invalid_state")
+	if str((resume as Dictionary).get("sceneKey", "")) != "wfc_location":
+		return { "success": true, "reason": "" }
+	var locationId := str((resume as Dictionary).get("location", "")).strip_edges()
+	if locationId.is_empty():
+		return _fail("invalid_state")
+	var sessionId := str((resume as Dictionary).get("generatedSessionId", "")).strip_edges()
+	if sessionId.is_empty():
+		return _fail("invalid_state")
+	var chunk = GeneratedLocationSession.parseCell((resume as Dictionary).get("currentChunk", null))
+	if chunk == null:
+		return _fail("invalid_state")
+	var cellKey := GeneratedLocationSession.cellKey(chunk)
+	if sessions.has(locationId):
+		var snapshot: Dictionary = sessions[locationId]
+		if str(snapshot.get("instanceId", "")) != sessionId:
+			return _fail("invalid_state")
+		if str(snapshot.get("currentChunk", "")) != cellKey:
+			return _fail("invalid_state")
+		if !(snapshot.get("layoutChunks", []) as Array).has(cellKey):
+			return _fail("invalid_state")
+		if !(snapshot.get("discoveredChunks", []) as Array).has(cellKey):
+			return _fail("invalid_state")
+		return { "success": true, "reason": "" }
+	# Expedition-owned: the descriptor and its session snapshot must agree.
+	var parsedExpedition := TrailExpeditionScript.parseState(expeditionState)
+	if !bool(parsedExpedition.get("success", false)) or parsedExpedition.expedition == null:
+		return _fail("invalid_state")
+	var expedition: Dictionary = parsedExpedition.expedition
+	var descriptor := {}
+	for value in expedition.get("locations", []):
+		if str((value as Dictionary).get("location_id", "")) == locationId:
+			descriptor = value
+			break
+	if descriptor.is_empty() or str(descriptor.get("session_id", "")) != sessionId:
+		return _fail("invalid_state")
+	var snapshotValue = (expedition.get("sessions", {}) as Dictionary).get(locationId, null)
+	if !(snapshotValue is Dictionary):
+		return _fail("invalid_state")
+	var snapshot: Dictionary = snapshotValue
+	if str(snapshot.get("currentChunk", "")) != cellKey:
+		return _fail("invalid_state")
+	if !(snapshot.get("layoutChunks", []) as Array).has(cellKey):
+		return _fail("invalid_state")
+	if !(snapshot.get("discoveredChunks", []) as Array).has(cellKey):
+		return _fail("invalid_state")
+	return { "success": true, "reason": "" }
+
+
+
 func _isPosition(value) -> bool:
 	if !(value is Dictionary):
 		return false
@@ -666,64 +733,17 @@ func _isPosition(value) -> bool:
 ## An active expedition exists only On Trail, and its generated ids, flags and
 ## pending Trail Return loot must stay internally consistent, or a restored
 ## expedition could pay out against Locations that no longer exist.
+## The expedition domain owns its own schema: the save audit delegates the
+## descriptor/session validation to TrailExpedition.parseState and only keeps the
+## Trail coherence check (an active expedition requires an active Trail).
 func _auditExpedition(expeditionState: Dictionary, locationsState: Dictionary) -> Dictionary:
-	if int(expeditionState.get("formatVersion", -1)) != int(TrailExpeditionScript.STATE_FORMAT_VERSION):
+	var parsed := TrailExpeditionScript.parseState(expeditionState)
+	if !bool(parsed.get("success", false)):
 		return _fail("invalid_state")
-	if !expeditionState.has("expedition"):
-		return _fail("invalid_state")
-	var value = expeditionState.get("expedition")
-	if value == null:
+	if parsed.expedition == null:
 		return { "success": true, "reason": "" }
-	if !(value is Dictionary):
-		return _fail("invalid_state")
 	if typeof(locationsState.get("onTrail", null)) != TYPE_BOOL or !bool(locationsState.onTrail):
 		return _fail("invalid_state")
-	var entry: Dictionary = value
-	var expectedKeys := ["cleared", "location_ids", "loot", "quest_id", "return_town_id", "seed", "visited"]
-	if entry.size() != expectedKeys.size():
-		return _fail("invalid_state")
-	for key in expectedKeys:
-		if !entry.has(key):
-			return _fail("invalid_state")
-	if !str(entry.quest_id).is_valid_identifier():
-		return _fail("invalid_state")
-	if typeof(entry.return_town_id) != TYPE_STRING or str(entry.return_town_id).strip_edges().is_empty():
-		return _fail("invalid_state")
-	if typeof(entry.seed) != TYPE_INT or int(entry.seed) < 0:
-		return _fail("invalid_state")
-	var locationIds = entry.location_ids
-	if !(locationIds is Array) or (locationIds as Array).is_empty() or (locationIds as Array).size() > int(TrailExpeditionScript.MAX_LOCATION_IDS):
-		return _fail("invalid_state")
-	var knownIds := {}
-	for idValue in locationIds:
-		if typeof(idValue) != TYPE_STRING:
-			return _fail("invalid_state")
-		var id := str(idValue)
-		if id.strip_edges().is_empty() or knownIds.has(id):
-			return _fail("invalid_state")
-		knownIds[id] = true
-	var visited = _auditedIdSubset(entry.visited, knownIds)
-	var cleared = _auditedIdSubset(entry.cleared, knownIds)
-	if visited == null or cleared == null:
-		return _fail("invalid_state")
-	for clearedId in cleared:
-		if !(visited as Array).has(clearedId):
-			return _fail("invalid_state")
-	if !(entry.loot is Array):
-		return _fail("invalid_state")
-	for lootValue in entry.loot:
-		if !(lootValue is Dictionary):
-			return _fail("invalid_state")
-		var lootEntry: Dictionary = lootValue
-		if lootEntry.size() != 3 or !lootEntry.has("quest_id") or !lootEntry.has("amount") or !lootEntry.has("source_id"):
-			return _fail("invalid_state")
-		var lootQuestId := str(lootEntry.quest_id)
-		if !lootQuestId.is_empty() and (!lootQuestId.is_valid_identifier() or lootQuestId != str(entry.quest_id)):
-			return _fail("invalid_state")
-		if typeof(lootEntry.amount) != TYPE_INT or int(lootEntry.amount) <= 0:
-			return _fail("invalid_state")
-		if typeof(lootEntry.source_id) != TYPE_STRING or str(lootEntry.source_id).strip_edges().is_empty():
-			return _fail("invalid_state")
 	return { "success": true, "reason": "" }
 
 
@@ -742,21 +762,6 @@ func _auditFund(fundState: Dictionary) -> Dictionary:
 		if typeof(amountValue) != TYPE_INT or int(amountValue) < 0:
 			return _fail("invalid_state")
 	return { "success": true, "reason": "" }
-
-
-## Unique ids drawn from the expedition's generated set, or null when malformed.
-func _auditedIdSubset(value, knownIds: Dictionary):
-	if !(value is Array):
-		return null
-	var subset := []
-	for idValue in value:
-		if typeof(idValue) != TYPE_STRING:
-			return null
-		var id := str(idValue)
-		if !knownIds.has(id) or subset.has(id):
-			return null
-		subset.append(id)
-	return subset
 
 
 ## Cross-domain story audit: every effect of a played cutscene must be present in
@@ -984,6 +989,18 @@ func migrateQuestEconomy(payload: Dictionary) -> Dictionary:
 	return migrated
 
 
+## Version 5 -> 6. Version 5 had no static generated-Location sessions, so the
+## domain starts canonical: no layout, no discovery and no depletion are invented
+## for an older session.
+func migrateGeneratedLocations(payload: Dictionary) -> Dictionary:
+	if !(payload.get("locations", null) is Dictionary):
+		return {}
+	var migrated: Dictionary = payload.duplicate(true)
+	migrated["generated_locations"] = _canonicalGeneratedLocationsSnapshot()
+	migrated["formatVersion"] = 6
+	return migrated
+
+
 ## Version 1 (the pre-service vendor-audit payload) -> version 3. It carried
 ## Party money/inventory, vendor and discovery states and one scalar departure
 ## id, and no quest, cutscene, Trail or position data. Missing domains come from
@@ -1085,6 +1102,14 @@ func _canonicalFundSnapshot() -> Dictionary:
 
 func _canonicalExpeditionSnapshot() -> Dictionary:
 	var canonical = TrailExpeditionScript.new()
+	var snapshot: Dictionary = canonical.exportState()
+	canonical.free()
+	return snapshot
+
+
+## Canonical New Game snapshot of the static generated-Location domain.
+func _canonicalGeneratedLocationsSnapshot() -> Dictionary:
+	var canonical = GeneratedLocationsScript.new()
 	var snapshot: Dictionary = canonical.exportState()
 	canonical.free()
 	return snapshot

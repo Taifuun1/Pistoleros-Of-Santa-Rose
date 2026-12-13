@@ -9,17 +9,9 @@
 [ext_resource type="PackedScene" uid="uid://c60dx2f3r0a8n" path="res://Location/Location Generation/Chunk Generation/ChunkProcessor.tscn" id="7_oaj5l"]
 [ext_resource type="PackedScene" uid="uid://365qx512icmc" path="res://Location/Location Generation/LocationMapLayoutGeneration.tscn" id="8_hikfy"]
 [ext_resource type="PackedScene" uid="uid://by1sy8j6ekgk4" path="res://Location/Location Generation/Wave Function Collapse/WFCInputCreation.tscn" id="9_0lcwv"]
-[ext_resource type="PackedScene" uid="uid://bv4nj3hnjc8im" path="res://Actors/Location/PlayerLocationActor.tscn" id="10_5ny1b"]
-[ext_resource type="PackedScene" uid="uid://b5cua2845tcsx" path="res://Actors/Location/LocationActor.tscn" id="11_hmdgl"]
-[ext_resource type="Script" uid="uid://ct0e026q7u5rr" path="res://Actors/AI.gd" id="12_d3bb8"]
 [ext_resource type="PackedScene" uid="uid://cke45gidyls33" path="res://UI/Loading/Loading.tscn" id="13_yviso"]
-
-[sub_resource type="NavigationPolygon" id="NavigationPolygon_5ks3n"]
-vertices = PackedVector2Array(578, 398, 10, 398, 10, 4, 578, 4)
-polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3)])
-outlines = Array[PackedVector2Array]([PackedVector2Array(0, -6, 588, -6, 588, 408, 0, 408)])
-parsed_geometry_type = 1
-source_geometry_group_name = &"Map"
+[ext_resource type="PackedScene" path="res://Nodes/Interaction/LocationInteractionDirector.tscn" id="14_director"]
+[ext_resource type="PackedScene" uid="uid://bv4nj3hnjc8im" path="res://Actors/Location/PlayerLocationActor.tscn" id="10_5ny1b"]
 
 [node name="WestFieldMines" type="Node2D" unique_id=372840963]
 script = ExtResource("1_m33h7")
@@ -78,7 +70,6 @@ y_sort_enabled = true
 
 [node name="PlayerActor" parent="Entities/Actors" unique_id=2146207406 instance=ExtResource("10_5ny1b")]
 
-[node name="LocationActor" parent="Entities/Actors" unique_id=44031685 instance=ExtResource("11_hmdgl")]
 
 [node name="OutdoorObjects" type="Node2D" parent="Entities" unique_id=1543578217]
 y_sort_enabled = true
@@ -89,16 +80,10 @@ y_sort_enabled = true
 [node name="Exits" type="Node2D" parent="Entities" unique_id=2024240711]
 y_sort_enabled = true
 
-[node name="AI" type="Node2D" parent="." unique_id=1064411007]
+[node name="LocationInteractionDirector" parent="Entities" instance=ExtResource("14_director")]
 
-[node name="NavigationRegion2D" type="NavigationRegion2D" parent="AI" unique_id=888407314]
-navigation_polygon = SubResource("NavigationPolygon_5ks3n")
 
-[node name="Pathfinding" type="Node2D" parent="AI" unique_id=542821893]
-script = ExtResource("12_d3bb8")
 
-[node name="Timer" type="Timer" parent="AI/Pathfinding" unique_id=299001515]
-autostart = true
 
 [node name="UI" type="Control" parent="." unique_id=1186835911]
 visible = false
@@ -112,4 +97,3 @@ layout_mode = 1
 
 [node name="Minigame" type="CanvasLayer" parent="." unique_id=2109724479]
 
-[connection signal="timeout" from="AI/Pathfinding/Timer" to="AI/Pathfinding" method="_on_timer_timeout"]

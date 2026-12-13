@@ -5,22 +5,14 @@
 [ext_resource type="TileSet" uid="uid://jcv4fj5jci30" path="res://Tilesets/LocationTileset.tres" id="2_3cuy1"]
 [ext_resource type="Script" uid="uid://dpxt2vduncm1a" path="res://Location/Location Generation/LocationGeneration.gd" id="3_3gfy0"]
 [ext_resource type="Script" uid="uid://6aoesv5hce05" path="res://Location/Location Generation/LocationChunk.gd" id="3_esotd"]
-[ext_resource type="PackedScene" uid="uid://bv4nj3hnjc8im" path="res://Actors/Location/PlayerLocationActor.tscn" id="3_ptpse"]
 [ext_resource type="PackedScene" uid="uid://docllrl8hvf3k" path="res://Location/Location Generation/Chunk Generation/WFCChunkGenerator.tscn" id="3_y2lwj"]
 [ext_resource type="PackedScene" uid="uid://c60dx2f3r0a8n" path="res://Location/Location Generation/Chunk Generation/ChunkProcessor.tscn" id="5_w0ig6"]
 [ext_resource type="PackedScene" uid="uid://365qx512icmc" path="res://Location/Location Generation/LocationMapLayoutGeneration.tscn" id="7_7rsor"]
 [ext_resource type="PackedScene" uid="uid://by1sy8j6ekgk4" path="res://Location/Location Generation/Wave Function Collapse/WFCInputCreation.tscn" id="8_rqtc4"]
 [ext_resource type="PackedScene" uid="uid://cke45gidyls33" path="res://UI/Loading/Loading.tscn" id="10_t2ahg"]
-[ext_resource type="PackedScene" uid="uid://b5cua2845tcsx" path="res://Actors/Location/LocationActor.tscn" id="11_ipqrn"]
-[ext_resource type="Script" uid="uid://ct0e026q7u5rr" path="res://Actors/AI.gd" id="12_pq735"]
 [ext_resource type="PackedScene" uid="uid://drcuo58tkpgh6" path="res://Shaders/PlayerRevealController.tscn" id="13_reveal"]
-
-[sub_resource type="NavigationPolygon" id="NavigationPolygon_5ks3n"]
-vertices = PackedVector2Array(578, 398, 10, 398, 10, 4, 578, 4)
-polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3)])
-outlines = Array[PackedVector2Array]([PackedVector2Array(0, -6, 588, -6, 588, 408, 0, 408)])
-parsed_geometry_type = 1
-source_geometry_group_name = &"Map"
+[ext_resource type="PackedScene" path="res://Nodes/Interaction/LocationInteractionDirector.tscn" id="14_director"]
+[ext_resource type="PackedScene" uid="uid://bv4nj3hnjc8im" path="res://Actors/Location/PlayerLocationActor.tscn" id="3_ptpse"]
 
 [node name="ClearwaterGrove" type="Node2D" unique_id=273375940]
 script = ExtResource("1_m33h7")
@@ -79,7 +71,6 @@ y_sort_enabled = true
 
 [node name="PlayerActor" parent="Entities/Actors" unique_id=1563698309 instance=ExtResource("3_ptpse")]
 
-[node name="LocationActor" parent="Entities/Actors" unique_id=1740064016 instance=ExtResource("11_ipqrn")]
 
 [node name="OutdoorObjects" type="Node2D" parent="Entities" unique_id=65396415]
 y_sort_enabled = true
@@ -92,16 +83,10 @@ y_sort_enabled = true
 
 [node name="PlayerRevealController" parent="Entities" unique_id=999999999 instance=ExtResource("13_reveal")]
 
-[node name="AI" type="Node2D" parent="." unique_id=1535489473]
+[node name="LocationInteractionDirector" parent="Entities" instance=ExtResource("14_director")]
 
-[node name="NavigationRegion2D" type="NavigationRegion2D" parent="AI" unique_id=720725700]
-navigation_polygon = SubResource("NavigationPolygon_5ks3n")
 
-[node name="Pathfinding" type="Node2D" parent="AI" unique_id=297152270]
-script = ExtResource("12_pq735")
 
-[node name="Timer" type="Timer" parent="AI/Pathfinding" unique_id=821789380]
-autostart = true
 
 [node name="UI" type="Control" parent="." unique_id=338505619]
 visible = false
@@ -113,4 +98,3 @@ offset_bottom = 40.0
 [node name="Loading" parent="UI" unique_id=1290194601 instance=ExtResource("10_t2ahg")]
 layout_mode = 1
 
-[connection signal="timeout" from="AI/Pathfinding/Timer" to="AI/Pathfinding" method="_on_timer_timeout"]

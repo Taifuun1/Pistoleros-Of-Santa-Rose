@@ -3,7 +3,15 @@ extends Node
 
 var generationVariables = {
 	"tileset": 1,
-	"trees": "Mushroom"
+	"trees": "Mushroom",
+	"chunkSize": Vector2i(24, 48),
+	"entryChunk": Vector2i.ZERO,
+	"entryBorder": "top",
+	"definitionId": "WestFieldMines",
+	"inputSetId": "West Field Mines",
+	"vegetation": {
+		"trees": { "type": "Outdoor Objects", "sprites": ["Mushroom1", "Mushroom2", "Mushroom3", "Mushroom4"] },
+	},
 }
 
 var chunkGenerationTypes = {
@@ -24,6 +32,7 @@ var chunkGenerationTypes = {
 			},
 			"transformOpenBordersToTiles": null,
 			"fillVisibleEmptyTiles": null,
+			"recordVegetation": null,
 			"addInteractables": [
 				{
 					"name": "Mining",
@@ -52,6 +61,7 @@ var chunkGenerationTypes = {
 			},
 			"transformOpenBordersToTiles": null,
 			"fillVisibleEmptyTiles": null,
+			"recordVegetation": null,
 			"addInteractables": [
 				{
 					"name": "Mining",
@@ -80,6 +90,7 @@ var chunkGenerationTypes = {
 			},
 			"transformOpenBordersToTiles": null,
 			"fillVisibleEmptyTiles": null,
+			"recordVegetation": null,
 			"addInteractables": [
 				{
 					"name": "Panning",
@@ -99,6 +110,7 @@ var chunkGenerationTypes = {
 			},
 			"transformOpenBordersToTiles": null,
 			"fillVisibleEmptyTiles": null,
+			"recordVegetation": null,
 			"addInteractables": [
 				{
 					"name": "Robbing",

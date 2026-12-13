@@ -10,6 +10,7 @@ const PartyScript = preload("res://Globals/Party.gd")
 const QuestsScript = preload("res://Globals/Quests.gd")
 const CutsceneScript = preload("res://Globals/Cutscene.gd")
 const LocationsScript = preload("res://Globals/Locations.gd")
+const GeneratedLocationsScript = preload("res://Globals/GeneratedLocations.gd")
 const QuestFundScript = preload("res://Globals/QuestFund.gd")
 const TrailExpeditionScript = preload("res://Globals/TrailExpedition.gd")
 const VendorsScript = preload("res://Globals/Vendors.gd")
@@ -57,7 +58,7 @@ func testPayloadAssembly() -> void:
 	var context := _makeContext()
 	var payload: Dictionary = context.saveGame.exportPayload()
 	_check(context.saveGame.validatePayload(payload).success, "a clean session exports a valid payload")
-	var expectedKeys := ["cutscene", "discovery", "expedition", "formatVersion", "fund", "locations", "overworld", "party", "quests", "savedAt", "vendors"]
+	var expectedKeys := ["cutscene", "discovery", "expedition", "formatVersion", "fund", "generated_locations", "locations", "overworld", "party", "quests", "savedAt", "vendors"]
 	var actualKeys: Array = payload.keys()
 	actualKeys.sort()
 	_check(actualKeys == expectedKeys, "the payload carries exactly the domain and metadata keys, got %s" % str(actualKeys))
@@ -133,14 +134,16 @@ func testPayloadAssembly() -> void:
 	var offTrailExpedition := payload.duplicate(true)
 	offTrailExpedition.expedition.expedition = {
 		"quest_id": "bank_robbery", "return_town_id": "Lazysprings", "seed": 7,
-		"location_ids": ["Herb Trail 1"], "visited": [], "cleared": [], "loot": [],
+		"location_ids": ["Herb Trail 1"], "locations": [], "sessions": {},
+		"visited": [], "cleared": [], "loot": [],
 	}
 	_check(context.saveGame.validatePayload(offTrailExpedition).reason == "invalid_state", "an active expedition Off Trail is rejected")
 	var badLootExpedition := payload.duplicate(true)
 	badLootExpedition.locations.onTrail = true
 	badLootExpedition.expedition.expedition = {
 		"quest_id": "bank_robbery", "return_town_id": "Lazysprings", "seed": 7,
-		"location_ids": ["Herb Trail 1"], "visited": ["Herb Trail 1"], "cleared": [],
+		"location_ids": ["Herb Trail 1"], "locations": [], "sessions": {},
+		"visited": ["Herb Trail 1"], "cleared": [],
 		"loot": [{ "quest_id": "bank_robbery", "amount": 0, "source_id": "herb_gathering" }],
 	}
 	_check(context.saveGame.validatePayload(badLootExpedition).reason == "invalid_state", "a non-positive pending loot amount is rejected")
@@ -513,12 +516,15 @@ func _makeContext() -> Dictionary:
 	var vendors = VendorsScript.new()
 	vendors.configure(catalog, party, itemGenerator, VendorPricingScript.new(), locations, 4321, discovery, itemCatalog)
 	var overworld = OverworldScript.new()
+	var generated = GeneratedLocationsScript.new()
+	generated.expeditionProvider = expedition
 	var saveGame = SaveGameScript.new()
 	saveGame.configure({
 		"party": party,
 		"quests": quests,
 		"cutscene": cutscene,
 		"locations": locations,
+		"generated_locations": generated,
 		"expedition": expedition,
 		"fund": fund,
 		"vendors": vendors,
@@ -530,6 +536,7 @@ func _makeContext() -> Dictionary:
 		"quests": quests,
 		"cutscene": cutscene,
 		"locations": locations,
+		"generated": generated,
 		"expedition": expedition,
 		"fund": fund,
 		"vendors": vendors,
@@ -625,12 +632,25 @@ func _dirtySession(context: Dictionary) -> void:
 	context.cutscene.playedCutscenes["Finch Pond"] = true
 	context.cutscene.cutsceneName = "Pine Meadows"
 	context.overworld.storeLastKnownPlayerPosition(PLAYER_POSITION)
+	# One static generated Location with a recorded layout, discovery, depletion
+	# and safe resume; the session is persisted by the generated_locations domain.
+	var generatedSession = context.generated.ensureStaticSession(
+		"Clearwater Grove", "ClearwaterGrove", "Clearwater Grove", Vector2i(24, 48), Vector2i.ZERO)
+	if generatedSession != null:
+		generatedSession.sessionSeed = 777001
+		generatedSession.setLayout([Vector2i(0, 0), Vector2i(1, 0)])
+		context.generated.discover("Clearwater Grove", Vector2i(0, 0))
+		context.generated.markHarvested("Clearwater Grove", "static:clearwater_grove|0,0|12,7")
+		context.locations.currentLocation = "Clearwater Grove"
+		context.locations.currentQuest = QUEST_ID
+		context.locations.captureResumeCheckpoint("wfc_location", PLAYER_POSITION)
 
 
 func _resetToNewGame(context: Dictionary) -> void:
 	context.party.resetForNewGame()
 	context.quests.resetForNewGame()
 	context.locations.resetForNewGame()
+	context.generated.resetForNewGame()
 	context.expedition.resetForNewGame()
 	context.fund.resetForNewGame()
 	context.cutscene.resetForNewGame()
@@ -669,6 +689,7 @@ func _capture(context: Dictionary) -> Dictionary:
 		"quests": context.quests.exportState(),
 		"cutscene": context.cutscene.exportState(),
 		"locations": context.locations.exportState(),
+		"generated_locations": context.generated.exportState(),
 		"expedition": context.expedition.exportState(),
 		"fund": context.fund.exportState(),
 		"vendors": context.vendors.exportState(),
@@ -701,7 +722,7 @@ func _release(context: Dictionary) -> void:
 	if overworld != null and is_instance_valid(overworld) and overworld._coordinates != null:
 		overworld._coordinates.dispose()
 		overworld._coordinates = null
-	for keyValue in ["party", "quests", "cutscene", "locations", "expedition", "fund", "vendors", "discovery", "overworld", "saveGame", "itemGenerator"]:
+	for keyValue in ["party", "quests", "cutscene", "locations", "generated", "expedition", "fund", "vendors", "discovery", "overworld", "saveGame", "itemGenerator"]:
 		var node = context.get(keyValue, null)
 		if node != null and is_instance_valid(node):
 			node.free()

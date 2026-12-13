@@ -3,7 +3,15 @@ extends Node
 
 var generationVariables = {
 	"tileset": 1,
-	"trees": "Mushroom"
+	"trees": "Mushroom",
+	"chunkSize": Vector2i(24, 48),
+	"entryChunk": Vector2i.ZERO,
+	"entryBorder": "top",
+	"definitionId": "DonnafolkCave",
+	"inputSetId": "Donnafolk Cave",
+	"vegetation": {
+		"trees": { "type": "Outdoor Objects", "sprites": ["Mushroom1", "Mushroom2", "Mushroom3", "Mushroom4"] },
+	},
 }
 
 var chunkGenerationTypes = {
@@ -28,6 +36,7 @@ var chunkGenerationTypes = {
 			},
 			"transformOpenBordersToTiles": null,
 			"fillVisibleEmptyTiles": null,
+			"recordVegetation": null,
 			"addInteractables": [
 				#{
 					#"name": "Golden Alexander",
@@ -47,6 +56,7 @@ var chunkGenerationTypes = {
 			},
 			"transformOpenBordersToTiles": null,
 			"fillVisibleEmptyTiles": null,
+			"recordVegetation": null,
 			"addInteractables": [
 				#{
 					#"name": "Golden Alexander",
@@ -75,6 +85,7 @@ var chunkGenerationTypes = {
 			},
 			"transformOpenBordersToTiles": null,
 			"fillVisibleEmptyTiles": null,
+			"recordVegetation": null,
 			"addInteractables": [
 				#{
 					#"name": "Golden Alexander",
@@ -103,6 +114,7 @@ var chunkGenerationTypes = {
 			},
 			"transformOpenBordersToTiles": null,
 			"fillVisibleEmptyTiles": null,
+			"recordVegetation": null,
 			"addInteractables": [
 				#{
 					#"name": "Golden Alexander",

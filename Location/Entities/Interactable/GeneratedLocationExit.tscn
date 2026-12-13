@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Location/Entities/Interactable/GeneratedLocationExit.gd" id="1_generated_exit"]
+[ext_resource type="PackedScene" path="res://Nodes/Floating Icon/FloatingIcon.tscn" id="2_floating"]
+[ext_resource type="Texture2D" uid="uid://dgrtne2sj5kql" path="res://Assets/Icons/LeavePointer.png" id="3_icon"]
+
+[sub_resource type="ConvexPolygonShape2D" id="ConvexPolygonShape2D_exit"]
+points = PackedVector2Array(-12, 0, 0, -6, 12, 0, 0, 6)
+
+[node name="GeneratedLocationExit" type="Area2D"]
+script = ExtResource("1_generated_exit")
+interactionPrompt = "Leave Location"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("ConvexPolygonShape2D_exit")
+
+[node name="FloatingIcon" parent="." instance=ExtResource("2_floating")]
+position = Vector2(0, -26)
+icon = ExtResource("3_icon")

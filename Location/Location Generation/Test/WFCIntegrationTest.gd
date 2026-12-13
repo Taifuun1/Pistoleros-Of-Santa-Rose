@@ -5,15 +5,23 @@ extends Node
 ## Reads a real location's TileMap inputs through WFCInputCreation (main thread),
 ## builds a WFCModel via WFCModelBuilder, then runs WFCSolver on many chunks and
 ## asserts:
-## - every cell in the 24x48 grid has a value,
+## - the solved grid still matches the characterized 24x48 chunk size,
+## - every cell in the grid has a value,
 ## - values are within a sane tileset id range,
 ## - the precomputed propagator is symmetric across opposite directions,
 ## - deterministic output for a fixed seed,
+## - the per-chunk output digests match Tests/WFCChunkBaseline.json,
 ## - no exceptions.
 ## Prints PASS/FAIL lines plus a per-chunk timing baseline and quits.
 
 const LOCATION := "Clearwater Grove"
 const CHUNK_COUNT := 30
+const BASELINE_PATH := "res://Tests/WFCChunkBaseline.json"
+const CHARACTERIZED_CHUNK_SIZE := Vector2i(24, 48)
+const MIN_TILE := 0
+const MAX_TILE := 3
+
+const GenerationCharacterization = preload("res://Location/Location Generation/Test/GenerationCharacterization.gd")
 
 
 func _ready() -> void:
@@ -39,6 +47,7 @@ func _testRealLocation() -> bool:
 	print("real: %d unique patterns for %s, gridSize %s" % [model.patternCount, LOCATION, str(WaveFunctionCollapse.gridSize)])
 
 	var ok := true
+	ok = _checkCharacterizedChunkSize() and ok
 	ok = _checkPropagatorSymmetry(model) and ok
 
 	var gridSize: Vector2i = WaveFunctionCollapse.gridSize
@@ -46,6 +55,7 @@ func _testRealLocation() -> bool:
 	var minTile := 1 << 30
 	var maxTile := -(1 << 30)
 	var totalUs := 0
+	var digests := {}
 
 	for i in CHUNK_COUNT:
 		var chunkPos := Vector2i(i % 6, i / 6)
@@ -65,14 +75,16 @@ func _testRealLocation() -> bool:
 					print("real: FAIL missing cell %s in chunk %s" % [str(key), str(chunkPos)])
 					return false
 				var v: int = tiles[key]
-				if v < 0:
+				if v < MIN_TILE or v > MAX_TILE:
 					print("real: FAIL out-of-range tile %d at %s in chunk %s" % [v, str(key), str(chunkPos)])
 					return false
 				minTile = mini(minTile, v)
 				maxTile = maxi(maxTile, v)
+		digests[str(chunkPos)] = GenerationCharacterization.digestTiles(tiles, Vector2i.ZERO, gridSize - Vector2i.ONE)
 
+	var averageSolveMs := (totalUs / float(CHUNK_COUNT)) / 1000.0
 	print("real: PASS (%d chunks, tile ids %d..%d, avg %.3f ms/chunk)" % [
-		CHUNK_COUNT, minTile, maxTile, (totalUs / float(CHUNK_COUNT)) / 1000.0
+		CHUNK_COUNT, minTile, maxTile, averageSolveMs
 	])
 
 	# Determinism: same seed -> identical grid.
@@ -85,6 +97,26 @@ func _testRealLocation() -> bool:
 			return false
 	print("determinism (real model): PASS")
 
+	ok = _compareBaseline(model, gridSize, digests, averageSolveMs) and ok
+	return ok
+
+
+## The duplicated runtime dimension sources are pinned to the characterized
+## chunk size until generation variables become the single dimension source.
+func _checkCharacterizedChunkSize() -> bool:
+	var ok := true
+	if WaveFunctionCollapse.gridSize != CHARACTERIZED_CHUNK_SIZE:
+		print("real: FAIL WaveFunctionCollapse.gridSize is %s, characterized as %s" % [
+			str(WaveFunctionCollapse.gridSize), str(CHARACTERIZED_CHUNK_SIZE)
+		])
+		ok = false
+	if HelperVariables.locationChunkSize != CHARACTERIZED_CHUNK_SIZE:
+		print("real: FAIL HelperVariables.locationChunkSize is %s, characterized as %s" % [
+			str(HelperVariables.locationChunkSize), str(CHARACTERIZED_CHUNK_SIZE)
+		])
+		ok = false
+	if ok:
+		print("chunk size: PASS (%s)" % str(CHARACTERIZED_CHUNK_SIZE))
 	return ok
 
 
@@ -100,5 +132,73 @@ func _checkPropagatorSymmetry(model: WFCModel) -> bool:
 					return false
 	print("symmetry: PASS (propagator symmetric across opposite directions)")
 	return true
+
+
+## @param digests per-chunk tile digests keyed by the canonical chunk position.
+func _compareBaseline(model: WFCModel, gridSize: Vector2i, digests: Dictionary, averageSolveMs: float) -> bool:
+	var characterization := {
+		"location": LOCATION,
+		"chunkSize": "%dx%d" % [gridSize.x, gridSize.y],
+		"baseSeed": WaveFunctionCollapse.baseSeed,
+		"patternCount": model.patternCount,
+		"chunkDigests": digests,
+	}
+	var signature := GenerationCharacterization.digest(characterization)
+	var stored := GenerationCharacterization.readBaseline(BASELINE_PATH)
+	if stored.is_empty():
+		var baseline := {
+			"formatVersion": GenerationCharacterization.FORMAT_VERSION,
+			"signature": signature,
+			"characterization": characterization,
+			"timings": { "averageSolveMs": snappedf(averageSolveMs, 0.1) },
+		}
+		if !GenerationCharacterization.writeBaseline(BASELINE_PATH, baseline):
+			return false
+		print("baseline: RECORDED WFC output baseline for %s at %s" % [LOCATION, BASELINE_PATH])
+		return true
+
+	var ok := true
+	if int(stored.get("formatVersion", -1)) != GenerationCharacterization.FORMAT_VERSION:
+		print("baseline: FAIL unsupported fixture format %s" % str(stored.get("formatVersion")))
+		ok = false
+	var storedCharacterization = stored.get("characterization", {})
+	if !(storedCharacterization is Dictionary) or storedCharacterization.is_empty():
+		print("baseline: FAIL the fixture has no characterization payload")
+		return false
+	if str(storedCharacterization.get("location", "")) != LOCATION:
+		print("baseline: FAIL the fixture was recorded for %s" % str(storedCharacterization.get("location")))
+		ok = false
+	var storedChunkSize := str(storedCharacterization.get("chunkSize", ""))
+	if storedChunkSize != str(characterization.chunkSize):
+		print("baseline: FAIL the fixture was recorded at %s, now %s; delete %s to record the new size" % [
+			storedChunkSize, str(characterization.chunkSize), BASELINE_PATH
+		])
+		ok = false
+	if int(storedCharacterization.get("patternCount", 0)) != model.patternCount:
+		print("baseline: FAIL pattern count is now %d, fixture recorded %s" % [
+			model.patternCount, str(storedCharacterization.get("patternCount"))
+		])
+		ok = false
+	var storedDigests = storedCharacterization.get("chunkDigests", {})
+	if !(storedDigests is Dictionary):
+		print("baseline: FAIL the fixture has no chunk digests")
+		return false
+	var changed := 0
+	for chunkKey in digests:
+		if str(storedDigests.get(chunkKey, "")) == digests[chunkKey]:
+			continue
+		if changed < 5:
+			print("baseline: FAIL chunk %s digests differ (fixture %s, now %s)" % [
+				chunkKey, str(storedDigests.get(chunkKey, "missing")), digests[chunkKey]
+			])
+		changed += 1
+	if changed > 0:
+		print("baseline: %d chunk digest(s) changed; delete %s to record the new output" % [changed, BASELINE_PATH])
+		ok = false
+	if ok:
+		print("baseline: PASS (%d chunk digests match, recorded avg %.1f ms/chunk)" % [
+			digests.size(), float(stored.get("timings", {}).get("averageSolveMs", 0.0))
+		])
+	return ok
 
 

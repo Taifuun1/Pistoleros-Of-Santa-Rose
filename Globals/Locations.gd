@@ -162,12 +162,30 @@ func captureResumeCheckpoint(sceneKey: String, playerPosition := Vector2.INF) ->
 	if locationId.is_empty():
 		return false
 	var position := _resolvedPosition(playerPosition, null)
-	_resume = {
+	var resume := {
 		"sceneKey": key,
 		"location": locationId,
 		"playerPosition": _positionData(position),
 		"currentQuest": str(currentQuest),
 	}
+	if key == "wfc_location":
+		# A generated Location is checkpoint-ready only through its owning
+		# session; without one the checkpoint would resume into a lost area.
+		# Static Locations persist through GeneratedLocations, expedition
+		# Locations exclusively through TrailExpedition.
+		var generated = get_node_or_null("/root/GeneratedLocations")
+		var metadata := {}
+		if generated != null and generated.has_method("getResumeMetadata"):
+			metadata = generated.getResumeMetadata(locationId)
+		if metadata.is_empty():
+			var expedition = get_node_or_null("/root/TrailExpedition")
+			if expedition != null and expedition.has_method("getResumeMetadata"):
+				metadata = expedition.getResumeMetadata(locationId)
+		if metadata.is_empty():
+			return false
+		resume["generatedSessionId"] = str(metadata.get("sessionId", ""))
+		resume["currentChunk"] = _cellData(metadata.get("currentChunk", Vector2i.ZERO))
+	_resume = resume
 	return true
 
 
@@ -199,6 +217,13 @@ func getResumeContext() -> Dictionary:
 			return fallback
 		context["location"] = locationId
 		context["playerPosition"] = position
+		if key == "wfc_location":
+			var sessionId := str(_resume.get("generatedSessionId", "")).strip_edges()
+			var chunk = _vectorFrom(_resume.get("currentChunk", null))
+			if sessionId.is_empty() or chunk == null:
+				return fallback
+			context["generatedSessionId"] = sessionId
+			context["currentChunk"] = Vector2i(roundi(chunk.x), roundi(chunk.y))
 	return { "sceneKey": key, "context": context }
 
 
@@ -226,6 +251,13 @@ func _vectorFrom(value):
 
 func _positionData(position: Vector2) -> Dictionary:
 	return { "x": position.x, "y": position.y }
+
+
+## Chunk-cell data stays integral so a loaded snapshot cannot drift into a
+## fractional chunk coordinate.
+func _cellData(cell) -> Dictionary:
+	var chunk: Vector2i = cell if cell is Vector2i else Vector2i.ZERO
+	return { "x": chunk.x, "y": chunk.y }
 
 
 ## Validates a resume value before any live mutation. Returns the normalized
@@ -261,12 +293,22 @@ func _validatedResume(value):
 	var position = _vectorFrom(value.get("playerPosition", null))
 	if locationId.is_empty() or position == null:
 		return null
-	return {
+	var resume := {
 		"sceneKey": key,
 		"location": locationId,
 		"playerPosition": _positionData(position),
 		"currentQuest": str(currentQuestValue),
 	}
+	if key == "wfc_location":
+		var sessionIdValue = value.get("generatedSessionId", null)
+		if typeof(sessionIdValue) != TYPE_STRING or str(sessionIdValue).strip_edges().is_empty():
+			return null
+		var chunk = _vectorFrom(value.get("currentChunk", null))
+		if chunk == null:
+			return null
+		resume["generatedSessionId"] = str(sessionIdValue).strip_edges()
+		resume["currentChunk"] = _cellData(Vector2i(roundi(chunk.x), roundi(chunk.y)))
+	return resume
 
 
 ## Backward-compatible departure entry point. New production callers use

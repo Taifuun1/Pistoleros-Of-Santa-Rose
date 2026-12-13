@@ -13,6 +13,7 @@ const DOMAIN_ORDER := [
 	"Party",
 	"Quests",
 	"Locations",
+	"GeneratedLocations",
 	"TrailExpedition",
 	"QuestFund",
 	"Overworld",

@@ -1,0 +1,45 @@
+{
+  "characterization": {
+    "baseSeed": 0,
+    "chunkDigests": {
+      "(0, 0)": "2c09ad75836ed6032ff5ca340e26abb9",
+      "(0, 1)": "bff7c9d01d56aa152bf988c461897b05",
+      "(0, 2)": "c59b1489d16bc7fc16510d02f4b45b4d",
+      "(0, 3)": "7aa8653340d4cabbf66a7b236a6d598a",
+      "(0, 4)": "26bdda598c5ef2d5f4d573212700900e",
+      "(1, 0)": "0243866b511794303ed033958f2061f2",
+      "(1, 1)": "28e1d488328fbb45a8c6bf62a815b097",
+      "(1, 2)": "6458a7961c92cd90e45da594408d8ac3",
+      "(1, 3)": "f86eeb74812ddf7e36a4f5510c550f55",
+      "(1, 4)": "e6d664711d682b63e8288175aa4a9cda",
+      "(2, 0)": "75d67fe918ac58161c0a32fd558d4140",
+      "(2, 1)": "e3f1a27c7652e8cf74eae73e14145edd",
+      "(2, 2)": "401ae6662e3e2826b042d4d85ed493eb",
+      "(2, 3)": "a9f0b85f2107521e7a04ec06ae3bd335",
+      "(2, 4)": "57f304fa2cf2a3e8061b3fe86753e155",
+      "(3, 0)": "073fdf2fbd592986ad0676bd209dc0cc",
+      "(3, 1)": "eb3766046e9641e278f87b248e30e325",
+      "(3, 2)": "661d99f2b89a9822134d798c737ff265",
+      "(3, 3)": "a5586f67ee53cdb4a6285eceaf27fc25",
+      "(3, 4)": "e4b34f0f251a9574f9a4d08f26019343",
+      "(4, 0)": "4ae02b62c7b81ae2107057e49b461ed4",
+      "(4, 1)": "69a84420a7b9d37a04760ee4770ad3b8",
+      "(4, 2)": "74d89fb374f981a8781cdabb95d6bd47",
+      "(4, 3)": "d620675aea92fc03c542d9ca801f3cb4",
+      "(4, 4)": "d474897bdc2a1ad7c7f421ef7c7f0752",
+      "(5, 0)": "3430cfbfdfe3ec08a6a9a98a26e93c2d",
+      "(5, 1)": "907c8d8d8bb8ba972af84b67290d87be",
+      "(5, 2)": "9221950c48f1aa69deb616215e308586",
+      "(5, 3)": "51fb552e6a8ee529cc083f583d9ee283",
+      "(5, 4)": "e1c51efa77f8bf379353e5dafd0a89ad"
+    },
+    "chunkSize": "24x48",
+    "location": "Clearwater Grove",
+    "patternCount": 56
+  },
+  "formatVersion": 1,
+  "signature": "e66b509290e64393629dcd1362a9538c",
+  "timings": {
+    "averageSolveMs": 285.1
+  }
+}
