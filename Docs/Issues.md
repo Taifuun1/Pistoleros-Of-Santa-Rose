@@ -23,8 +23,25 @@ Markdown file for listing issues that pop up.
     - Keep the music playing in the journal
 - Main party has incorrect classes, see [Actors](Actors.md)
 - Moving a party member has issues, switching to another move still causes the character to move, and using Sharp Shot doesn't allow clicking the enemy target
+- The ranch standoff Shootout is not started by the cutscene; it waits on an icon-only interaction marker with no prompt
+- There is no persistent indicator for whether the party is On or Off Trail; see [Generated Location Polish](System%20Design/Generated%20Location%20Polish.md) and [Implementation gap register](System%20Design/Implementation%20Gaps.md)
 
 ## Fixed
+
+- Fixed — Bank Robbery entry cutscenes loaded their Location before the beat
+    - Entry beats are authored on the saloon/bank `SceneDoor.entryBeats` and the Lazysprings/ranch/Snakeflats chunk `locations` entries; `Cutscene.playEntryBeat()` routes to the cutscene before the Location loads, including the confirmed Trail Return, and the in-Location triggers remain as fallbacks
+    - `TestBankRobberyFlow` asserts the first scene after each entry is `cutscene`
+
+- Fixed — Herb-trail entrances were invisible and chunk cleanup could free them
+    - Each dynamic expedition area carries a floating herb marker, and `removeFarawayObjects()` leaves `expedition_locations` to `reconcileExpeditionLocations()`
+    - The entrance hitboxes were built from polygon points that were already local, so they sat at the mirrored world coordinate and could never be entered; they now use the authored tile diamond plus one at the wagon's body offset
+    - The Journal map draws temporary "Herb trail" markers from the saved descriptor anchors while the expedition is active, and removes them at Trail end
+    - The authored anchors now sit in the three chunks surrounding Lazysprings (`8#16`, `8#18`, `9#17`) instead of beside the town, and the generated-map arrival search falls back to the nearest walkable interior tile so fresh seeds cannot spawn the player in a wall or outside the playable grid
+    - The initial entry originally fell back to a whole-chunk walkable scan, which could pick a one-tile pocket surrounded by forest; entry now prefers the authored open-border halfway tile stepped inward and requires at least two walkable cardinal neighbours (also for the fallback), so the first chunk always has a usable entry
+    - Blocking tree collision was built from neighbouring cell centres and sat to the left of its tree; it is now a convex isometric diamond built from the tree tile's own corners, and the generated-tree sprite retains its original `-36` offset. `TestExpeditionLocations` asserts exact polygon geometry, authored-cell alignment and one-tile-gap clearance
+    - Small authored layouts generated no side exits because border authoring read the layout-generation node's default tiles instead of the session's `layoutChunks`; openings now come from the session. Border sensors occupy the first tile outside each opening and use the same tile diamond, and crossing requests validate the opening instead of rejecting the player after their center crosses the logical border. `TestGeneratedLocationFlow` drives the real player through all four directions
+    - A debug scene jump into a mapped Location now seeds the Overworld spawn to that Location's anchor, so departing to the Overworld lands beside the herb trail instead of the default spawn
+    - `TestExpeditionLocations` covers the authored anchors, entrance markers, real player-body overlap and crossing cleanup; `TestOverworldMapTab` covers the map markers
 
 - Fixed — General store shopkeeper sprite didn't render
     - The shopkeeper art moved to `Assets/Characters/NPCs/Vendors/GeneralStoreShopkeeper.png`, but the `GeneralStoreShopkeeper` registry entry still pointed at the old `Assets/Characters/NPCs/` path

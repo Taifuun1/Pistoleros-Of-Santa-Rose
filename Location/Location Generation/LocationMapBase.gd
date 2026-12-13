@@ -19,22 +19,11 @@ const HERB_DATA := preload("res://Data/Herbs/HerbData.gd")
 const BORDERS := ["left", "right", "top", "bottom"]
 const ARRIVAL_INWARD_TILES := 2
 const ARRIVAL_SEARCH_RADIUS := 6
-const SENSOR_OFFSETS := {
-	"left": Vector2i(-2, 0),
-	"right": Vector2i(2, 0),
-	"top": Vector2i(0, -5),
-	"bottom": Vector2i(0, 5),
-}
-const SENSOR_SHAPE := [
-	Vector2i(-1, -1),
-	Vector2i(-1, 0),
-	Vector2i(0, 0),
-	Vector2i(-1, 1),
-]
 
 enum TransitionState { ACTIVE, WAITING_FOR_GENERATION, COMMITTING }
 
-var dynamicSprite = load("res://Nodes/Dynamic Sprite/DynamicSprite.tscn")
+const OUTDOOR_OBJECT_SCENE := preload("res://Location/Outdoor Object/OutdoorObject.tscn")
+const TREE_SPRITE_OFFSET := Vector2(0, -36)
 
 var emptyChunks = []
 var currentlyGeneratingChunks = []
@@ -135,6 +124,7 @@ func _showInitialChunk() -> void:
 	_initialDisplayStarted = true
 	_state = TransitionState.COMMITTING
 	_displayCurrentChunk()
+	await get_tree().physics_frame
 	var player := getPlayer()
 	if player != null:
 		player.position = _map().map_to_local(_initialSpawnTile())
@@ -152,6 +142,7 @@ func _showInitialChunk() -> void:
 ## the destination sensors.
 func showArrivalChunk(direction: String) -> Vector2i:
 	_displayCurrentChunk()
+	await get_tree().physics_frame
 	var arrivalBorder := _oppositeBorder(direction)
 	var arrivalTile := _arrivalTile(arrivalBorder)
 	lastArrivalTile = arrivalTile
@@ -242,30 +233,37 @@ func _renderVegetation(record: Dictionary) -> void:
 	var revealController = get_node_or_null("Entities/PlayerRevealController")
 	for entryValue in vegetation:
 		var entry: Dictionary = entryValue
+		var spriteName := str(entry.get("sprite", ""))
+		if spriteName.is_empty():
+			continue
 		var tile: Vector2i = entry.get("tile", Vector2i.ZERO)
-		var tree = dynamicSprite.instantiate()
+		var tree = OUTDOOR_OBJECT_SCENE.instantiate()
+		tree.texture = load("res://Assets/%s/%s.png" % [spriteType, spriteName])
+		tree.spriteOffset = TREE_SPRITE_OFFSET
+		tree.collisionOffset = Vector2.ZERO
+		tree.get_node("CollisionShape2D").shape = _tileCollisionShape()
+		tree.hitboxEnabled = bool(entry.get("blocking", true))
+		tree.collision_layer = 2
+		tree.collision_mask = 7
 		$Entities/OutdoorObjects.add_child(tree)
-		tree.applySprite(spriteType, str(entry.get("sprite", "")))
 		tree.position = _map().map_to_local(tile)
 		tree.name = "%s_%d_%d" % [currentChunk, tile.x, tile.y]
 		tree.add_to_group("revealable")
 		if revealController != null and revealController.has_method("_apply_material_to_node"):
 			revealController._apply_material_to_node(tree)
-		if bool(entry.get("blocking", true)):
-			_applyTreeCollision(tree, tile)
 
 
-func _applyTreeCollision(tree: Node, tile: Vector2i) -> void:
-	var collision: CollisionShape2D = tree.get_node_or_null("CollisionShape2D")
-	if collision == null:
-		return
+func _tileCollisionShape() -> ConvexPolygonShape2D:
+	var tileSize: Vector2i = _map().tile_set.tile_size
+	var halfTile := Vector2(tileSize) * 0.5
 	var polygon := ConvexPolygonShape2D.new()
-	var points := PackedVector2Array()
-	var center := _map().map_to_local(tile)
-	for offset in [Vector2i(0, 0), Vector2i(-1, -1), Vector2i(-1, 0), Vector2i(-1, 1)]:
-		points.append(_map().map_to_local(tile + offset) - center)
-	polygon.set_point_cloud(points)
-	collision.shape = polygon
+	polygon.points = PackedVector2Array([
+		Vector2.ZERO,
+		Vector2(-halfTile.x, halfTile.y),
+		Vector2(0, tileSize.y),
+		Vector2(halfTile.x, halfTile.y),
+	])
+	return polygon
 
 
 ## Interactables come from recorded, stable source ids; harvested ones stay gone.
@@ -438,21 +436,26 @@ func _addExits(record: Dictionary) -> void:
 		area.body_entered.connect(checkIfChangeChunk.bind(border, HelperVariables.cardinalDirections[border]))
 		$Entities/Exits.add_child(area)
 		for tileValue in openBorder.tiles:
-			var tile: Vector2i = tileValue
-			area.add_child(_sensorCollision(tile + SENSOR_OFFSETS[border]))
+			var sensorTile: Vector2i = tileValue
+			match border:
+				"left":
+					sensorTile.x -= 1
+				"right":
+					sensorTile.x += 1
+				"top":
+					sensorTile.y = -1
+				"bottom":
+					sensorTile.y = chunkSize.y
+			area.add_child(_sensorCollision(sensorTile))
 
 
 ## Thin outward sensor shape; it never covers the playable tile under the player.
+## Polygon points are relative to the sensor's own origin, not map coordinates.
 func _sensorCollision(collisionPosition: Vector2i) -> CollisionShape2D:
 	var areaShape := CollisionShape2D.new()
-	var polygon := ConvexPolygonShape2D.new()
-	var points := PackedVector2Array()
-	for offset in SENSOR_SHAPE:
-		points.append(_map().map_to_local(collisionPosition + offset))
-	polygon.set_point_cloud(points)
 	areaShape.name = str(collisionPosition)
 	areaShape.position = _map().map_to_local(collisionPosition)
-	areaShape.shape = polygon
+	areaShape.shape = _tileCollisionShape()
 	return areaShape
 
 
@@ -466,7 +469,7 @@ func _addLocationExit(record: Dictionary) -> void:
 
 
 ## Border sensor callback. Only one crossing may exist; the request is ignored
-## while waiting, committing, or while the player is not inside the grid.
+## while waiting, committing, or when this border has no authored opening.
 func checkIfChangeChunk(body, direction: String, _directionRelative = Vector2i.ZERO) -> void:
 	if body == null or body.name != "PlayerActor":
 		return
@@ -481,7 +484,8 @@ func requestChunkCrossing(direction: String) -> bool:
 	var player := getPlayer()
 	if player == null or player.paused:
 		return false
-	if !_isInsidePlayableArea(player.position):
+	var openBorder = generatedChunks.get(currentChunk, {}).get("openBorders", {}).get(direction, null)
+	if openBorder == null:
 		return false
 	_requestedDirection = direction
 	_requestedChunk = currentChunk + HelperVariables.cardinalDirections[direction]
@@ -511,7 +515,7 @@ func _commitArrival() -> void:
 		set_process(true)
 		return
 	currentChunk = _requestedChunk
-	showArrivalChunk(_requestedDirection)
+	await showArrivalChunk(_requestedDirection)
 	await get_tree().physics_frame
 	_setSensorsEnabled(true)
 	await get_tree().physics_frame
@@ -538,9 +542,12 @@ func _setSensorsEnabled(enabled: bool) -> void:
 func _arrivalTile(border: String) -> Vector2i:
 	var record: Dictionary = generatedChunks.get(currentChunk, {})
 	var openBorder = record.get("openBorders", {}).get(border, null)
-	var start: Vector2i = openBorder.halfwayTile if openBorder != null else _borderMidpoint(border)
-	var candidate := start + _inwardStep(border) * ARRIVAL_INWARD_TILES
-	if _isValidArrivalTile(candidate):
+	# The authored open border is the guaranteed entry; fall back to the border
+	# midpoint only when the record has no opening.
+	var start: Vector2i = openBorder.get("halfwayTile", _borderMidpoint(border)) if openBorder != null else _borderMidpoint(border)
+	var inward := _inwardStep(border)
+	var candidate: Vector2i = start + inward * ARRIVAL_INWARD_TILES
+	if _isValidArrivalTile(candidate, true):
 		return candidate
 	for radius in range(1, ARRIVAL_SEARCH_RADIUS + 1):
 		for dy in range(-radius, radius + 1):
@@ -548,24 +555,73 @@ func _arrivalTile(border: String) -> Vector2i:
 				if absi(dx) != radius and absi(dy) != radius:
 					continue
 				var searchTile := candidate + Vector2i(dx, dy)
-				if _isValidArrivalTile(searchTile):
+				if _isValidArrivalTile(searchTile, true):
 					return searchTile
-	return candidate
+	# Seeds whose border band is entirely forest/water still need a real interior
+	# tile: take the nearest walkable one to the intended arrival instead of
+	# spawning inside a wall or a one-tile pocket.
+	var fallback := _nearestWalkableInteriorTile(candidate)
+	return fallback if fallback.x >= 0 else candidate
 
 
-## A valid arrival is a walkable interior tile: border bands would place the
-## player back inside a crossing sensor.
-func _isValidArrivalTile(cell: Vector2i) -> bool:
-	if cell.x <= 0 or cell.y <= 1 or cell.x >= chunkSize.x - 1 or cell.y >= chunkSize.y - 2:
+## Deterministic whole-chunk scan for the walkable interior tile closest to a
+## target cell (Manhattan distance, then row/column order). Returns (-1,-1) when
+## no interior tile with clearance is walkable.
+func _nearestWalkableInteriorTile(target: Vector2i) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var bestDistance := 1 << 30
+	for y in range(ARRIVAL_INWARD_TILES, chunkSize.y - ARRIVAL_INWARD_TILES):
+		for x in range(ARRIVAL_INWARD_TILES, chunkSize.x - ARRIVAL_INWARD_TILES):
+			var cell := Vector2i(x, y)
+			if !_isValidArrivalTile(cell, true):
+				continue
+			var distance := absi(cell.x - target.x) + absi(cell.y - target.y)
+			if distance < bestDistance:
+				bestDistance = distance
+				best = cell
+	return best
+
+
+## A valid arrival is a walkable interior tile with at least two walkable
+## cardinal neighbours, so a fresh seed can never strand the player in a
+## one-tile pocket.
+func _isValidArrivalTile(cell: Vector2i, physicsClearance: bool = false) -> bool:
+	if cell.x < ARRIVAL_INWARD_TILES or cell.y < ARRIVAL_INWARD_TILES:
 		return false
-	return _isWalkableTile(cell)
+	if cell.x > chunkSize.x - 1 - ARRIVAL_INWARD_TILES or cell.y > chunkSize.y - 1 - ARRIVAL_INWARD_TILES:
+		return false
+	if !_isWalkableTile(cell):
+		return false
+	if physicsClearance and !_hasArrivalBodyClearance(cell):
+		return false
+	var openNeighbours := 0
+	for direction in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var neighbour: Vector2i = cell + direction
+		if neighbour.x >= ARRIVAL_INWARD_TILES and neighbour.y >= ARRIVAL_INWARD_TILES and neighbour.x <= chunkSize.x - 1 - ARRIVAL_INWARD_TILES and neighbour.y <= chunkSize.y - 1 - ARRIVAL_INWARD_TILES and _isWalkableTile(neighbour):
+			openNeighbours += 1
+	return openNeighbours >= 2
+
+
+func _hasArrivalBodyClearance(cell: Vector2i) -> bool:
+	var playerShape := CircleShape2D.new()
+	playerShape.radius = 5.0
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = playerShape
+	query.transform = Transform2D(0, _map().map_to_local(cell))
+	query.collision_mask = 3
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	var player := getPlayer()
+	if player != null:
+		query.exclude = [player.get_rid()]
+	return get_world_2d().direct_space_state.intersect_shape(query).is_empty()
 
 
 func _initialSpawnTile() -> Vector2i:
 	var saved = _vectorFrom(_pendingContext.get("playerPosition", null))
 	if saved != null and _isInsidePlayableArea(saved):
 		var cell := _map().local_to_map(saved)
-		if _isValidArrivalTile(cell):
+		if _isValidArrivalTile(cell, true):
 			return cell
 	return _arrivalTile(entryBorder)
 

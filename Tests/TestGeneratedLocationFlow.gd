@@ -76,6 +76,10 @@ func _run() -> void:
 	_check(_cameraMatchesFootprint(map), "camera limits match the playable tile footprint")
 
 	print("\n--- Repeated safe crossings ---")
+	_check(await _physicalCrossing(map, "right"), "the real player body crosses through the right border sensor")
+	_check(await _physicalCrossing(map, "left"), "the real player body crosses back through the left border sensor")
+	_check(await _physicalCrossing(map, "bottom"), "the real player body crosses through the bottom border sensor")
+	_check(await _physicalCrossing(map, "top"), "the real player body crosses back through the top border sensor")
 	_check(await _crossingCycle(map, CROSSINGS), "%d repeated crossings each commit exactly one transition" % CROSSINGS)
 
 	print("\n--- Discovery and depletion ---")
@@ -130,6 +134,47 @@ func _returnToEntryAndLeave(map):
 	_check(sceneManager.currentSceneKey == "overworld", "returning does not immediately re-enter the Location")
 	_check(Overworld.spawnChunk == spawnChunk and Overworld.spawnTile == spawnTile, "the Overworld return anchor is unchanged")
 	return map
+
+
+## Drives the production CharacterBody2D through an authored opening. This uses
+## real input and physics, not the direct crossing handler.
+func _physicalCrossing(map, direction: String) -> bool:
+	var origin: Vector2i = map.currentChunk
+	var destination: Vector2i = origin + HelperVariables.cardinalDirections[direction]
+	var openBorder = map.generatedChunks[origin].get("openBorders", {}).get(direction, null)
+	if openBorder == null:
+		print("PHYSICAL CROSSING HAS NO OPENING direction=", direction, " chunk=", origin, " borders=", map.generatedChunks[origin].get("openBorders", {}))
+		return false
+	var actionName := ""
+	match direction:
+		"left":
+			actionName = "MOVE_LEFT"
+		"right":
+			actionName = "MOVE_RIGHT"
+		"top":
+			actionName = "MOVE_UP"
+		"bottom":
+			actionName = "MOVE_DOWN"
+	var player = map.getPlayer()
+	player.position = map._map().map_to_local(openBorder.halfwayTile)
+	player.paused = false
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	Input.action_press(actionName)
+	var deadline := Time.get_ticks_msec() + 4000
+	while map.currentChunk == origin and Time.get_ticks_msec() < deadline:
+		await get_tree().physics_frame
+	Input.action_release(actionName)
+	if map.currentChunk != destination:
+		print("PHYSICAL CROSSING FAILED direction=", direction, " position=", player.position, " cell=", map._map().local_to_map(player.position))
+		for area in map.get_node("Entities/Exits").get_children():
+			print("  sensor=", area.name, " monitoring=", area.monitoring, " overlap=", area.overlaps_body(player))
+		return false
+	while map.getTransitionState() != 0 and Time.get_ticks_msec() < deadline:
+		await get_tree().physics_frame
+	if map.getTransitionState() != 0 or player.paused:
+		print("PHYSICAL CROSSING DID NOT SETTLE direction=", direction, " chunk=", map.currentChunk, " state=", map.getTransitionState(), " paused=", player.paused, " requested=", map._requestedChunk)
+	return map.getTransitionState() == 0 and !player.paused
 
 
 ## Alternates crossings between the entry chunk and its right neighbor, asserting

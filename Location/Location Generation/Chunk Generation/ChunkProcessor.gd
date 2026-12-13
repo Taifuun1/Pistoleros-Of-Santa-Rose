@@ -40,6 +40,12 @@ func _sessionKey() -> String:
 	return str(session.instanceId) if session != null else "unbound"
 
 
+func _hasLogicalChunk(chunk: Vector2i) -> bool:
+	if session != null and session.has_method("hasChunk"):
+		return session.hasChunk(chunk)
+	return $"../../LocationMapLayoutGeneration".tiles.has(chunk)
+
+
 func _cellOrder(a: Vector2i, b: Vector2i) -> bool:
 	if a.y != b.y:
 		return a.y < b.y
@@ -160,7 +166,7 @@ func getOpenBorderTiles():
 		openBorderTiles[border] = newBorder
 	
 	for border in openBorderTiles:
-		if !$"../../LocationMapLayoutGeneration".tiles.has($"..".generatedChunkPosition + HelperVariables.cardinalDirections[border]):
+		if !_hasLogicalChunk($"..".generatedChunkPosition + HelperVariables.cardinalDirections[border]):
 			selectedOpenBorderTiles[border] = null
 			continue
 		if openBorderTiles[border].is_empty():
@@ -190,9 +196,9 @@ func connectBorderEntrances():
 						$"..".generatedChunkPosition == Vector2i(0, 0) and
 						openBorder == "top"
 					) or
-					$"../../LocationMapLayoutGeneration".tiles.has($"..".generatedChunkPosition + HelperVariables.cardinalDirections[openBorder])
+					_hasLogicalChunk($"..".generatedChunkPosition + HelperVariables.cardinalDirections[openBorder])
 				) and
-				$"../../LocationMapLayoutGeneration".tiles.has($"..".generatedChunkPosition + HelperVariables.cardinalDirections[otherOpenBorder]) and
+				_hasLogicalChunk($"..".generatedChunkPosition + HelperVariables.cardinalDirections[otherOpenBorder]) and
 				$"..".calculatePath($"..".pathfindingAstarNode, selectedOpenBorderTiles[openBorder].halfwayPoint, selectedOpenBorderTiles[otherOpenBorder].halfwayPoint).is_empty()
 				#$"..".calculatePath($"..".pathfindingAstarNode, selectedOpenBorderTiles[openBorder].halfwayPoint, selectedOpenBorderTiles[otherOpenBorder].halfwayPoint, $"..".generatedChunk.tiles[selectedOpenBorderTiles[openBorder].halfwayPoint], $"..".generatedChunk.tiles[selectedOpenBorderTiles[otherOpenBorder].halfwayPoint]).is_empty()
 			):
