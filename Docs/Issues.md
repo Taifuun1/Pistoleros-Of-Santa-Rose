@@ -11,17 +11,17 @@ Markdown file for listing issues that pop up.
     - gazette -> newspaper
 - Text and UI issues, many likely related
     - Text in stores title is cut off from the bottom
-    - Buy and sell buttons don't margins or spacing
+    - Buy and sell buttons don't have margins or spacing
     - Buttons and tooltips use the wrong font
-    - Content should be horizontally aligned
-    - ItemStats doesn't show color-coded titles
+    - Content should be horizontally aligned in the stores, so purchasables list and the itemstats aligned horizontally
+    - ItemStats doesn't show color-coded titles in stores
     - Store items don't stretch to fill the whole container area, or at least buttons aren't all the way to the bottom
     - Text in dialogs is cut off partially from every side
     - In the newspaper interactable, the text is overlapping vertically slightly, like there isn't enough padding for the text
 - Music
     - Music doesn't loop in the store
     - Keep the music playing in the journal
-- Main party has incorrect classes
+- Main party has incorrect classes, see [Actors](Actors.md)
 
 ## Fixed
 
