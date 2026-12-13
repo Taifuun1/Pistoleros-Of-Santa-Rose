@@ -10,6 +10,12 @@ extends "res://Nodes/Interaction/LocationInteractable.gd"
 @export var targetPosition := Vector2i.ZERO
 @export var targetIsTown := false
 @export var useOverworld := false
+## Cutscenes that replace the initial Location load (Cutscene.playEntryBeat()).
+## The first live beat plays before the target loads and lands the player through
+## its own nextLocation.
+## @type Array[Dictionary] entries of { arc, name, requiresQuestCompleted,
+##        requiresQuest, requiresCutscene, requiresObjectiveCompleted }
+@export var entryBeats: Array = []
 ## Optional per-door marker; the scene's default arrow is used when empty.
 @export var iconTexture: Texture2D:
 	set(value):
@@ -43,6 +49,9 @@ func activate() -> void:
 	var locationId := targetLocation.strip_edges()
 	if locationId.is_empty():
 		push_warning("SceneDoor: no target Location authored.")
+		return
+	if bool(Cutscene.playEntryBeat(entryBeats).get("played", false)):
+		activated.emit(self)
 		return
 	if targetIsTown:
 		Locations.enterTown(locationId)

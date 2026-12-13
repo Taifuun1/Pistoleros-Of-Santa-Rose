@@ -202,6 +202,7 @@ position = Vector2(294, 266)
 interactionPrompt = "Enter Saloon"
 targetLocation = "Lazysprings Saloon"
 targetPosition = Vector2i(320, 330)
+entryBeats = [{ "arc": "Bank Robbery", "name": "Talk at Saloon" }, { "arc": "Bank Robbery", "name": "After Robbery Saloon", "requiresObjectiveCompleted": "bank_robbery:escape_snakeflats" }]
 
 [node name="GeneralStoreDoor" parent="Entities/Vendors" unique_id=1091628813 instance=ExtResource("7_door")]
 position = Vector2(516, 203)

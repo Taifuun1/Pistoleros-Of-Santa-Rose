@@ -109,6 +109,7 @@ script = ExtResource("13_xpn6l")
 interactionPrompt = "Enter Bank"
 targetLocation = "Snakeflats Bank"
 targetPosition = Vector2i(320, 330)
+entryBeats = [{ "arc": "Bank Robbery", "name": "In the Bank" }]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Bank Door" unique_id=2025233842]
 shape = SubResource("CircleShape2D_door")

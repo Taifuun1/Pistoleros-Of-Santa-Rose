@@ -5,7 +5,10 @@ var locations = {
 		"tiles": PackedVector2Array([
 			Vector2i(3, 4)
 		]),
-		"pregenerated": true
+		"pregenerated": true,
+		"entryBeats": [
+			{ "arc": "Bank Robbery", "name": "Texas Freedom Ranch" }
+		]
 	}
 }
 

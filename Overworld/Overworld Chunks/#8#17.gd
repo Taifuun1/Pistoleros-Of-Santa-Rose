@@ -9,7 +9,10 @@ var locations = {
 		"isTown": true,
 		"arrivalCutscene": "Arrival to Lazysprings",
 		"arrivalArc": "Bank Robbery",
-		"arrivalRequiresQuestCompleted": "pistoleros_regroup"
+		"arrivalRequiresQuestCompleted": "pistoleros_regroup",
+		"entryBeats": [
+			{ "arc": "Bank Robbery", "name": "Brewery After Money" }
+		]
 	}
 }
 

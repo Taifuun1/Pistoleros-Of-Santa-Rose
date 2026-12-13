@@ -74,7 +74,7 @@ func _run() -> void:
 	_check(!Locations.isOnTrail(), "entering the return Town ends the Trail")
 
 	print("\n--- Lazysprings join ---")
-	_check(await _joinInLazysprings(), "the join cutscene plays once both branches are complete")
+	_check(bool(Cutscene.playedCutscenes.get("Brewery After Money", false)), "the Trail Return join beat played")
 	_check(Quests.isObjectiveCompleted(QUEST_ID, "prepare_for_snakeflats"), "the join objective is complete")
 
 	print("\n--- Snakeflats travel and robbery ---")
@@ -136,13 +136,11 @@ func _saloonPlan() -> bool:
 	var door = _findNode("SaloonDoor")
 	if !_check(door != null, "the saloon building door exists"):
 		return false
+	if !_check(_entry_beat_names(door).has("Talk at Saloon"), "the saloon door authors the plan entry beat"):
+		return false
 	door.playerNearby = true
 	door.activate()
-	if !await _awaitLocation("Lazysprings Saloon"):
-		return false
-	# The plan trigger sits at the spawn and fires while the fade is still running;
-	# the cutscene must still open once the transition finishes.
-	if !await _awaitSceneKey("cutscene"):
+	if !_check(await _awaitNextSceneKey() == "cutscene", "the plan beat plays before the saloon loads"):
 		return false
 	if !await _finishCutscene():
 		return false
@@ -171,13 +169,11 @@ func _ranchBranch() -> bool:
 	if !_check(area != null, "the Overworld has the Texas Freedom Ranch entrance"):
 		return false
 	_enterArea(area)
-	if !_check(await _awaitLocation("Texas Freedom Ranch"), "the ranch entry loads"):
+	if !_check(await _awaitNextSceneKey() == "cutscene", "the ranch beat plays before the ranch loads"):
 		return false
-	if !_check(await _ensureCutscene("Texas Freedom Ranch"), "the ranch cutscene opens"):
+	if !_check(await _finishCutscene(), "the ranch beat finishes"):
 		return false
-	if !_check(await _finishCutscene(), "the ranch cutscene finishes"):
-		return false
-	if !_check(await _awaitLocation("Texas Freedom Ranch"), "the ranch cutscene returns to the ranch"):
+	if !_check(await _awaitLocation("Texas Freedom Ranch"), "the ranch beat hands off to the yard"):
 		return false
 	var showdown = _findNode("Ranch Showdown")
 	if !_check(showdown != null, "the ranch standoff trigger exists"):
@@ -294,17 +290,7 @@ func _trailReturn() -> bool:
 	if !_check(screen != null, "the Trail Return screen opens on the pending loot"):
 		return false
 	screen.confirm()
-	await get_tree().process_frame
-	return await _awaitLocation("Lazysprings")
-
-
-func _joinInLazysprings() -> bool:
-	var trigger = _findNode("BankRobberyJoin")
-	if !_check(trigger != null, "the Lazysprings join trigger exists"):
-		return false
-	_check(trigger.canFire(), "the join trigger opens once both branches are complete")
-	_enterArea(trigger)
-	if !await _awaitSceneKey("cutscene"):
+	if !_check(await _awaitNextSceneKey() == "cutscene", "the confirmed return plays the join beat before Lazysprings loads"):
 		return false
 	if !await _finishCutscene():
 		return false
@@ -321,9 +307,7 @@ func _departForSnakeflats() -> bool:
 	if !_check(area != null, "the Overworld has the Snakeflats entrance"):
 		return false
 	_enterArea(area)
-	if !await _awaitLocation("Snakeflats"):
-		return false
-	if !await _ensureCutscene("Arrival at Snakeflats"):
+	if !_check(await _awaitNextSceneKey() == "cutscene", "the arrival beat plays before Snakeflats loads"):
 		return false
 	if !await _finishCutscene():
 		return false
@@ -336,9 +320,7 @@ func _robTheBank() -> bool:
 		return false
 	door.playerNearby = true
 	door.activate()
-	if !await _awaitLocation("Snakeflats Bank"):
-		return false
-	if !await _ensureCutscene("In the Bank"):
+	if !_check(await _awaitNextSceneKey() == "cutscene", "the bank beat plays before the bank loads"):
 		return false
 	if !await _finishCutscene():
 		return false
@@ -379,9 +361,7 @@ func _returnToSaloon() -> bool:
 		return false
 	door.playerNearby = true
 	door.activate()
-	if !await _awaitLocation("Lazysprings Saloon"):
-		return false
-	if !await _ensureCutscene("After Robbery Saloon"):
+	if !_check(await _awaitNextSceneKey() == "cutscene", "the return beat plays before the saloon loads"):
 		return false
 	if !await _finishCutscene():
 		return false
@@ -441,6 +421,29 @@ func _enterArea(area) -> void:
 	var player = _currentPlayer()
 	if player != null:
 		area.body_entered.emit(player)
+
+
+## The first scene key loaded after the current one, once its transition settles.
+## Returns "" on timeout.
+func _awaitNextSceneKey() -> String:
+	var previousKey: String = sceneManager.currentSceneKey
+	for _index in 900:
+		await get_tree().process_frame
+		if sceneManager.currentSceneKey != previousKey and !sceneManager.transitioning:
+			return sceneManager.currentSceneKey
+	return ""
+
+
+## The authored entry-beat cutscene names on a door or chunk Location entry.
+func _entry_beat_names(node) -> Array:
+	var names := []
+	var beats = node.get("entryBeats")
+	if !(beats is Array):
+		return names
+	for value in beats:
+		if value is Dictionary:
+			names.append(str(value.get("name", "")))
+	return names
 
 
 func _currentPlayer():

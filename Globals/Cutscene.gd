@@ -103,6 +103,45 @@ func canTrigger(gate: Dictionary) -> bool:
 			return false
 	return true
 
+## Plays the first authored entry beat that can fire, before the target Location
+## loads. Each beat uses the same gate keys as canTrigger(); the cutscene's own
+## `nextLocation` lands the player in the Location afterwards.
+## @param beats Array[Dictionary] entries of { arc, name,
+##        requiresQuestCompleted, requiresQuest, requiresCutscene,
+##        requiresObjectiveCompleted }
+## @return { played: bool, name: String, index: int }
+func playEntryBeat(beats) -> Dictionary:
+	if !(beats is Array):
+		return { "played": false, "name": "", "index": -1 }
+	var previousArc: String = cutsceneArc
+	var previousName: String = cutsceneName
+	for index in (beats as Array).size():
+		var value = (beats as Array)[index]
+		if !(value is Dictionary):
+			continue
+		var beat: Dictionary = value
+		var beatName := str(beat.get("name", "")).strip_edges()
+		if beatName.is_empty():
+			continue
+		var beatArc := str(beat.get("arc", previousArc)).strip_edges()
+		cutsceneArc = beatArc if !beatArc.is_empty() else previousArc
+		if !canPlayCutscene(beatName):
+			continue
+		if !canTrigger({
+			"requiresQuestCompleted": str(beat.get("requiresQuestCompleted", "")),
+			"requiresQuest": str(beat.get("requiresQuest", "")),
+			"requiresCutscene": str(beat.get("requiresCutscene", "")),
+			"requiresObjectiveCompleted": str(beat.get("requiresObjectiveCompleted", "")),
+		}):
+			continue
+		cutsceneName = beatName
+		HelperFunctions.changeSceneWhenReady("cutscene")
+		return { "played": true, "name": beatName, "index": index }
+	cutsceneArc = previousArc
+	cutsceneName = previousName
+	return { "played": false, "name": "", "index": -1 }
+
+
 ## A cutscene that completes an objective stays inert until that objective is
 ## available, so a trigger cannot consume a story beat before its gameplay
 ## prerequisites. Played cutscenes are never live again.

@@ -222,6 +222,8 @@ func _testGameplayLocations() -> void:
 	var sheriff = snakeflats.get_node_or_null("Sheriff Ambush")
 	_check(sheriff != null and str(sheriff.objectiveId) == "escape_snakeflats", "the Sheriff encounter owns escape_snakeflats")
 	_check(snakeflats.get_node_or_null("Bank Door") != null, "the bank door exists")
+	var bankDoor = snakeflats.get_node_or_null("Bank Door")
+	_check(bankDoor != null and _entry_beat(bankDoor.get("entryBeats"), "In the Bank") != null, "the bank door plays the robbery beat before loading")
 	snakeflats.free()
 
 	var bank = (load(LOCATIONS_ROOT + "Snakeflats Bank/Snakeflats Bank.tscn") as PackedScene).instantiate()
@@ -238,6 +240,11 @@ func _testGameplayLocations() -> void:
 		_check(str(saloonDoor.interactionPrompt) == "Enter Saloon", "the saloon building door prompts to enter")
 		var saloonMarker = saloonDoor.get_node_or_null("FloatingIcon")
 		_check(saloonMarker != null and saloonMarker.icon != null, "the saloon building door shows its marker")
+		var saloonBeats: Array = saloonDoor.get("entryBeats")
+		_check(_entry_beat(saloonBeats, "Talk at Saloon") != null, "the saloon door plays the plan beat before loading")
+		var returnBeat: Dictionary = _entry_beat(saloonBeats, "After Robbery Saloon")
+		_check(!returnBeat.is_empty() and str(returnBeat.get("requiresObjectiveCompleted", "")) == "bank_robbery:escape_snakeflats", "the saloon door carries the victory-gated return beat")
+		_check(_entry_beats_resolve(saloonBeats), "the saloon entry beats resolve to authored cutscenes")
 	_check(town.get_node_or_null("Entities/SaloonEntrance") == null, "the temporary spawn-edge saloon door is removed")
 	_check(town.get_node_or_null("Entities/Vendors/SaloonDoor") == null, "no vendor door occupies the saloon building doorway")
 	var join = town.get_node_or_null("Entities/BankRobberyJoin")
@@ -249,8 +256,18 @@ func _testGameplayLocations() -> void:
 	var lazyspringsEntry: Dictionary = (chunkData.locations as Dictionary).get("Lazysprings", {})
 	_check(str(lazyspringsEntry.get("arrivalCutscene", "")) == "Arrival to Lazysprings", "the town authors its one-shot arrival beat")
 	_check(str(lazyspringsEntry.get("arrivalArc", "")) == ARC and str(lazyspringsEntry.get("arrivalRequiresQuestCompleted", "")) == "pistoleros_regroup", "the arrival beat selects the arc and prologue gate")
+	_check(_entry_beat(lazyspringsEntry.get("entryBeats"), "Brewery After Money") != null, "the Lazysprings entry plays the join beat before loading")
 	_check((chunkData.triggers as Dictionary).has("Bank Robbery Arrival"), "the approach trigger remains authored")
 	chunkData.free()
+
+	var ranchChunk = (load("res://Overworld/Overworld Chunks/#8#16.gd") as GDScript).new()
+	var ranchEntry: Dictionary = (ranchChunk.locations as Dictionary).get("Texas Freedom Ranch", {})
+	_check(_entry_beat(ranchEntry.get("entryBeats"), "Texas Freedom Ranch") != null, "the ranch Overworld entry plays its beat before loading")
+	ranchChunk.free()
+	var snakeChunk = (load("res://Overworld/Overworld Chunks/#9#17.gd") as GDScript).new()
+	var snakeEntry: Dictionary = (snakeChunk.locations as Dictionary).get("Snakeflats", {})
+	_check(_entry_beat(snakeEntry.get("entryBeats"), "Arrival at Snakeflats") != null, "the Snakeflats Overworld entry plays its beat before loading")
+	snakeChunk.free()
 
 
 func _has_cutscene(scene: Node, displayName: String) -> bool:
@@ -258,6 +275,32 @@ func _has_cutscene(scene: Node, displayName: String) -> bool:
 		if str(child.get("cutsceneName")) == displayName:
 			return true
 	return false
+
+
+## One authored entry beat by cutscene name, or {}.
+func _entry_beat(beats, beatName: String) -> Dictionary:
+	if !(beats is Array):
+		return {}
+	for value in beats:
+		if value is Dictionary and str(value.get("name", "")) == beatName:
+			return value
+	return {}
+
+
+## Every entry beat must resolve to authored cutscene data under its arc.
+func _entry_beats_resolve(beats) -> bool:
+	if !(beats is Array):
+		return false
+	for value in beats:
+		if !(value is Dictionary):
+			return false
+		var arc := str(value.get("arc", ""))
+		var nameValue := str(value.get("name", ""))
+		if arc.is_empty() or nameValue.is_empty():
+			return false
+		if !ResourceLoader.exists("res://Data/Cutscenes/%s/%s.gd" % [arc, nameValue.capitalize().replace(" ", "")]):
+			return false
+	return true
 
 
 func _trigger_has_gate(scene: Node, displayName: String, property: String, expected: String) -> bool:
