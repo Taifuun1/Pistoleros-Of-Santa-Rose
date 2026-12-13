@@ -52,6 +52,19 @@ class FakeDiscovery:
 		discoveryChanged.emit()
 
 
+## Expedition stand-in: descriptors are set by the test and the signal mirrors
+## TrailExpedition.expeditionChanged.
+class FakeExpedition:
+	extends Node
+
+	signal expeditionChanged
+
+	var descriptors := []
+
+	func getLocationDescriptors() -> Array:
+		return descriptors.duplicate(true)
+
+
 func _ready() -> void:
 	coordinates = OverworldCoordinates.makeHeadless()
 	projection = OverworldMapProjection.cellForGrid(coordinates, Rect2i(0, 0, 2, 2), Vector2i(4, 4))
@@ -78,6 +91,7 @@ func _ready() -> void:
 	await testMouseDragAndFocus()
 	await testPlayerPositionProvider()
 	await testSecretDiscovery()
+	await testExpeditionMarkers()
 	await testProductionTutorialMarkers()
 
 	print("TestOverworldMapTab: %d passed, %d failed" % [testsPassed, testsFailed])
@@ -96,6 +110,59 @@ func check(condition: bool, testName: String) -> void:
 
 ## The production tutorial is confined to premade Locations, so its objectives
 ## never render quest badges even though the marker pipeline stays functional.
+## Active herb-trail Locations are temporary, so their markers come from the
+## saved descriptors and disappear with the expedition.
+func testExpeditionMarkers() -> void:
+	print("\n--- Active herb-trail markers ---")
+	var expedition := FakeExpedition.new()
+	expedition.descriptors = [{
+		"location_id": "Herb Trail 1-01",
+		"anchor_chunk": Vector2i(0, 0),
+		"anchor_tile": Vector2i(2, 1),
+	}]
+	add_child(expedition)
+	var expeditionTab = MapTabScene.instantiate()
+	expeditionTab.set_anchors_preset(Control.PRESET_FULL_RECT)
+	expeditionTab.mapData = _makeFakeMapData()
+	expeditionTab.positionProvider = Callable(self, "_fakePositionProvider")
+	expeditionTab.questMarkerProvider = Callable(self, "_fakeQuestMarkerProvider")
+	expeditionTab.expeditionProvider = Callable(expedition, "getLocationDescriptors")
+	expeditionTab.expeditionStateSource = expedition
+	add_child(expeditionTab)
+	expeditionTab.setTabActive(true)
+	expeditionTab.refreshTab()
+	await get_tree().process_frame
+
+	check(expeditionTab._expeditionMarkers.size() == 1, "an active expedition Location gets a map marker")
+	var marker: TextureButton = expeditionTab._expeditionMarkers.get("Herb Trail 1-01")
+	check(marker != null and marker.visible, "the herb marker is visible")
+	var cell: Vector2i = coordinates.chunkTileToCell(Vector2i(0, 0), Vector2i(2, 1))
+	check(marker != null and (marker.get_meta("image_position") as Vector2).is_equal_approx(projection.cellToImage(cell)), "the marker uses the saved descriptor anchor")
+	check(expeditionTab._poiFocusOrder.has("Herb Trail 1-01"), "the herb marker joins POI cycling")
+	expeditionTab.focusTarget("Herb Trail 1-01")
+	check(expeditionTab._selectionPanel.visible and expeditionTab._selectionLabel.text.contains("Herb trail"), "focusing the marker selects it as a herb trail")
+	check(expeditionTab._selectionLabel.text.contains("Herb Trail 1-01"), "the marker is labelled by its runtime id")
+
+	expedition.descriptors = []
+	expedition.expeditionChanged.emit()
+	await get_tree().process_frame
+	check(expeditionTab._expeditionMarkers.is_empty(), "Trail end removes the herb markers")
+	check(!expeditionTab._poiFocusOrder.has("Herb Trail 1-01"), "the removed marker leaves the POI cycle")
+
+	expedition.descriptors = [
+		{ "location_id": "Broken", "anchor_chunk": "not-a-vector", "anchor_tile": Vector2i.ZERO },
+		{ "location_id": "Off Map", "anchor_chunk": Vector2i(50, 50), "anchor_tile": Vector2i(1, 1) },
+	]
+	expedition.expeditionChanged.emit()
+	await get_tree().process_frame
+	check(expeditionTab._expeditionMarkers.is_empty(), "malformed or off-map anchors add no markers")
+
+	expeditionTab.setTabActive(false)
+	expeditionTab.queue_free()
+	expedition.queue_free()
+	await get_tree().process_frame
+
+
 func testProductionTutorialMarkers() -> void:
 	print("\n--- Production tutorial markers ---")
 	var quests = get_tree().root.get_node_or_null("Quests")

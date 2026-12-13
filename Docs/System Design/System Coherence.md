@@ -7,7 +7,7 @@ This document defines what the implemented systems need in order to function as 
 A coherent first playable loop must satisfy all of these:
 
 1. New Game creates one clean, deterministic initial state.
-2. A Trail begins only through an explicit action in a Town and rerolls rolled vendor stock once at that boundary. On Trail enables attrition, non-town Location access and loot; Off Trail disables those mechanics while preserving town-to-town Overworld travel and quest progression.
+2. A Trail begins only through an explicit action in a Town and rerolls rolled vendor stock once at that boundary. On Trail enables attrition, non-town Location access and loot; Off Trail disables those mechanics while preserving town-to-town Overworld travel and quest progression. The current state must be legible in play through a persistent HUD indicator that reads `Locations`, not scene presence.
 3. Overworld travel uses the same Zone identity for music, events, encounters, equipment and newspapers.
 4. An event/Location/quest can launch a selected encounter and retain a typed return destination.
 5. Combat consumes and produces authoritative Party state exactly once, then returns to the correct origin, town, or checkpoint.

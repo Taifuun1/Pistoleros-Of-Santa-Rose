@@ -15,11 +15,13 @@ const QUEST_ID := "bank_robbery"
 const OBJECTIVE_ID := "raise_robbery_funds"
 const LOCATION_COUNT := 3
 
-## Production anchors near Lazysprings (Overworld chunk 8#17, town tile 22,38).
+## Production anchors in the chunks surrounding Lazysprings (chunk 8#17):
+## north 8#16, south 8#18 and east 9#17, each near the border shared with the
+## town's chunk. None shares the town chunk or another static Location's tiles.
 const ANCHORS := [
-	Vector2i(21, 38),
-	Vector2i(23, 38),
-	Vector2i(22, 40),
+	{ "chunk": Vector2i(8, 16), "tile": Vector2i(32, 58) },
+	{ "chunk": Vector2i(8, 18), "tile": Vector2i(32, 6) },
+	{ "chunk": Vector2i(9, 17), "tile": Vector2i(6, 32) },
 ]
 const DEFINITION_IDS := ["BankRobberyHerb1", "BankRobberyHerb2", "BankRobberyHerb3"]
 
@@ -53,8 +55,8 @@ static func buildDescriptors(seedValue: int) -> Array:
 			"definition_id": DEFINITION_IDS[index],
 			"input_set_id": INPUT_SET_ID,
 			"session_id": "expedition:%d:%s" % [seedValue, locationId.to_lower().replace(" ", "_")],
-			"anchor_chunk": Vector2i(8, 17),
-			"anchor_tile": anchors[index],
+			"anchor_chunk": anchors[index].chunk,
+			"anchor_tile": anchors[index].tile,
 			"scene_path": SCENE_PATH,
 		})
 	return descriptors

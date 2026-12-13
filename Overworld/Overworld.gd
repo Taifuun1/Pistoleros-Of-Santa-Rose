@@ -3,6 +3,8 @@ extends TileMap
 @onready var spawnPointInstance = preload("res://Overworld/OverworldSpawnpoint.tscn")
 @onready var cutsceneTriggerScene = preload("res://Nodes/Cutscene/LocationCutsceneTrigger.tscn")
 @onready var trailReturnScene = preload("res://UI/Trail Return/TrailReturn.tscn")
+const FLOATING_ICON_SCENE := preload("res://Nodes/Floating Icon/FloatingIcon.tscn")
+const EXPEDITION_ENTRANCE_ICON := preload("res://Assets/Quests/Yarrow.png")
 
 ## Trail Return screen instance while the expedition loot is pending.
 var _trailReturnScreen = null
@@ -315,22 +317,37 @@ func reconcileExpeditionLocations() -> void:
 		area.position = _getCoordinates().chunkTileToWorld(chunk, tile)
 		area.add_to_group("expedition_locations")
 		area.add_child(_localTileDiamond(chunk, tile))
+		# The player's collision shape sits above its origin, so a one-tile
+		# entrance needs a second diamond at the body level to trigger while the
+		# wagon is standing on the marked tile.
+		var bodyOffset := _playerBodyOffset()
+		if !bodyOffset.is_zero_approx():
+			area.add_child(_localTileDiamond(chunk, tile, bodyOffset))
+		var marker := FLOATING_ICON_SCENE.instantiate()
+		marker.name = "Marker"
+		marker.position = Vector2(0, -30)
+		marker.scale = Vector2(1.5, 1.5)
+		marker.z_index = 20
+		marker.icon = EXPEDITION_ENTRANCE_ICON
+		area.add_child(marker)
 		area.body_entered.connect(_enterExpeditionLocation.bind(descriptor))
 		$Locations.add_child(area)
 
 
 ## The authored diamond of one Overworld tile, relative to the area's position.
-func _localTileDiamond(chunk: Vector2i, tile: Vector2i) -> CollisionShape2D:
+## The shape's points are already local to the collision node; only the node
+## position moves from world space to the area's origin plus an optional offset.
+func _localTileDiamond(chunk: Vector2i, tile: Vector2i, offset := Vector2.ZERO) -> CollisionShape2D:
 	var shape: CollisionShape2D = createCollisionWithPosition(tile, chunk)
-	var offset: Vector2 = shape.position
-	shape.position = Vector2.ZERO
-	var polygon := ConvexPolygonShape2D.new()
-	var points := PackedVector2Array()
-	for point in shape.shape.points:
-		points.append(point - offset)
-	polygon.set_point_cloud(points)
-	shape.shape = polygon
+	shape.position = offset
 	return shape
+
+
+## The Overworld player's collision-shape offset from its origin. Expedition
+## entrances use it so the hitbox reaches the wagon body standing on the tile.
+func _playerBodyOffset() -> Vector2:
+	var shape = get_node_or_null("Actors/PlayerOverworldActor/CollisionShape2D")
+	return shape.position if shape is CollisionShape2D else Vector2.ZERO
 
 
 ## Enters one expedition Location with its explicit definition/session context.
@@ -348,7 +365,7 @@ func _enterExpeditionLocation(body: Node2D, descriptor: Dictionary) -> void:
 		return
 	Locations.enterNonTownLocation(locationId)
 	expedition.markLocationVisited(locationId)
-	HelperFunctions.changeScene("wfc_location", {
+	HelperFunctions.changeSceneWhenReady("wfc_location", {
 		"location": locationId,
 		"definitionId": str(descriptor.get("definition_id", "")),
 		"inputSetId": str(descriptor.get("input_set_id", "")),
@@ -375,9 +392,19 @@ func enterLocation(body: Node2D, locationName: String, pregenerated: bool, isTow
 	# The expedition's loot is converted at the Trail boundary, before the Town
 	# entry ends the Trail. Confirming applies it exactly once.
 	if _shouldOfferTrailReturn(locationName, isTown):
-		_openTrailReturn(locationName, pregenerated, isTown)
+		_openTrailReturn(locationName, pregenerated, isTown, arrival.get("entryBeats", []))
+		return
+	# An entry beat replaces the initial Location load: the cutscene plays first
+	# and its nextLocation lands the party in the Location.
+	if _tryEntryBeats(arrival):
 		return
 	_enterDestination(locationName, pregenerated, isTown)
+
+
+## Plays the first authored entry beat from a chunk Location entry, before the
+## Location loads. Returns true when a beat took over the entry.
+func _tryEntryBeats(entry: Dictionary) -> bool:
+	return bool(Cutscene.playEntryBeat(entry.get("entryBeats", [])).get("played", false))
 
 
 ## Plays the authored Town arrival cutscene once, when its gate passes. The
@@ -419,18 +446,21 @@ func _shouldOfferTrailReturn(locationName: String, isTown: bool) -> bool:
 	return TrailExpedition.getReturnTownId() == locationName
 
 
-func _openTrailReturn(locationName: String, pregenerated: bool, isTown: bool) -> void:
+## @param entryBeats authored entry beats passed through to the confirmed Town load
+func _openTrailReturn(locationName: String, pregenerated: bool, isTown: bool, entryBeats: Array = []) -> void:
 	_trailReturnScreen = trailReturnScene.instantiate()
 	_trailReturnScreen.townId = locationName
 	add_child(_trailReturnScreen)
 	get_tree().paused = true
-	_trailReturnScreen.resolved.connect(_on_trail_return_resolved.bind(locationName, pregenerated, isTown), CONNECT_ONE_SHOT)
+	_trailReturnScreen.resolved.connect(_on_trail_return_resolved.bind(locationName, pregenerated, isTown, entryBeats), CONNECT_ONE_SHOT)
 
 
-func _on_trail_return_resolved(success: bool, locationName: String, pregenerated: bool, isTown: bool) -> void:
+func _on_trail_return_resolved(success: bool, locationName: String, pregenerated: bool, isTown: bool, entryBeats: Array = []) -> void:
 	_trailReturnScreen = null
 	get_tree().paused = false
 	if !success:
+		return
+	if bool(Cutscene.playEntryBeat(entryBeats).get("played", false)):
 		return
 	_enterDestination(locationName, pregenerated, isTown)
 
@@ -499,6 +529,8 @@ func isOverworldObjectLoaded(objectName, objectType):
 
 func removeFarawayObjects():
 	for location in $Locations.get_children():
+		if location.is_in_group("expedition_locations"):
+			continue
 		var locationArea = location.get_child(0)
 		if !OverworldChunkStreamCache.isKept(local_to_map(locationArea.position), currentChunk, currentlyLoadedChunks):
 			location.queue_free()

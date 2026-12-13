@@ -19,6 +19,9 @@ const LOCATION_MARKER_COLOR := Color(0.96, 0.83, 0.55)
 const PLAYER_MARKER_COLOR := Color(0.85, 0.25, 0.15)
 const SECRET_LOCATION_MARKER_COLOR := Color(0.98, 0.66, 0.2)
 const SECRET_ITEM_MARKER_COLOR := Color(0.45, 0.86, 0.66)
+## Active herb-trail expedition Locations use their own round glyph so they are
+## never mistaken for permanent Locations or quest badges.
+const EXPEDITION_MARKER_COLOR := Color(0.55, 0.85, 0.4)
 const MARKER_PIXELS := 12
 const PLAYER_REFRESH_SECONDS := 0.1
 const KEYBOARD_PAN_PIXELS := 48.0
@@ -40,6 +43,14 @@ var questMarkerProvider: Callable = Callable()
 ## Optional quest-state signal source injection for tests. Null resolves
 ## /root/Quests; only the active tab listens.
 var questStateSource: Node = null
+
+## Active expedition marker provider contract: -> Array[Dictionary] with
+## { "location_id": String, "anchor_chunk": Vector2i, "anchor_tile": Vector2i }.
+## Null/empty means no expedition is active, so no markers appear.
+var expeditionProvider: Callable = Callable()
+## Optional expedition-state signal source injection for tests. Null resolves
+## /root/TrailExpedition; only the active tab listens.
+var expeditionStateSource: Node = null
 
 ## Discovery service providing revealed secret ids and secret marker input.
 ## Null resolves /root/Discovery; tests inject a fake.
@@ -68,9 +79,11 @@ var _refreshTimer: Timer = null
 var _locationMarkers := {}
 var _secretItemMarkers := {}
 var _questMarkers := {}
+var _expeditionMarkers := {}
 var _markerTextures := {}
 var _connectedQuestStateSource: Node = null
 var _connectedDiscoveryStateSource: Node = null
+var _connectedExpeditionStateSource: Node = null
 ## Location ids in image order (left to right, then top to bottom) for
 ## keyboard/controller POI cycling.
 var _poiFocusOrder: Array = []
@@ -97,6 +110,7 @@ func refreshTab() -> void:
 		_buildView()
 	_refreshDiscoveryMarkers()
 	_refreshQuestMarkers()
+	_refreshExpeditionMarkers()
 	if active:
 		_startRuntime()
 	_refreshPlayerMarker()
@@ -178,6 +192,12 @@ func _buildPoiFocusOrder() -> void:
 			continue
 		_poiFocusOrder.append(targetId)
 		positions[targetId] = marker.get_meta("image_position")
+	for targetId in _expeditionMarkers:
+		var marker: TextureButton = _expeditionMarkers[targetId]
+		if marker == null or !is_instance_valid(marker):
+			continue
+		_poiFocusOrder.append(targetId)
+		positions[targetId] = marker.get_meta("image_position")
 	_poiFocusOrder.sort_custom(func(a, b):
 		var positionA: Vector2 = positions[a]
 		var positionB: Vector2 = positions[b]
@@ -192,6 +212,9 @@ func _poiMarker(targetId: String) -> TextureButton:
 	var locationMarker: TextureButton = _locationMarkers.get(targetId)
 	if locationMarker != null:
 		return locationMarker if locationMarker.visible else null
+	var expeditionMarker: TextureButton = _expeditionMarkers.get(targetId)
+	if expeditionMarker != null:
+		return expeditionMarker
 	var secretMarker: TextureButton = _secretItemMarkers.get(targetId)
 	return secretMarker if secretMarker != null and is_instance_valid(secretMarker) else null
 
@@ -200,6 +223,8 @@ func _poiKindText(targetId: String) -> String:
 	for location in mapData.locations:
 		if location["id"] == targetId:
 			return _locationKindText(location)
+	if _expeditionMarkers.has(targetId):
+		return "Herb trail"
 	return "Secret cache"
 
 
@@ -305,6 +330,17 @@ func _defaultQuestMarkerProvider() -> Array:
 	return questsAutoload.getCurrentMapMarkers()
 
 
+## Default expedition marker provider: the active Trail expedition's saved
+## descriptors. Resolved by path so the tab stays loadable without autoloads.
+func _defaultExpeditionProvider() -> Array:
+	if !is_inside_tree():
+		return []
+	var expedition = get_tree().root.get_node_or_null("TrailExpedition")
+	if expedition == null or !expedition.has_method("getLocationDescriptors"):
+		return []
+	return expedition.getLocationDescriptors()
+
+
 ## Detailed map while zoomed in, generalized overview while zoomed out: the
 ## overview's larger terrain masses survive the fit-scale downsample instead of
 ## averaging into tile-level speckle. Both textures share map_origin and the
@@ -326,6 +362,18 @@ func _resolvePositionProvider() -> Callable:
 
 func _resolveQuestMarkerProvider() -> Callable:
 	return questMarkerProvider if questMarkerProvider.is_valid() else Callable(self, "_defaultQuestMarkerProvider")
+
+
+func _resolveExpeditionProvider() -> Callable:
+	return expeditionProvider if expeditionProvider.is_valid() else Callable(self, "_defaultExpeditionProvider")
+
+
+func _resolveExpeditionStateSource() -> Node:
+	if expeditionStateSource != null:
+		return expeditionStateSource
+	if !is_inside_tree():
+		return null
+	return get_tree().root.get_node_or_null("TrailExpedition")
 
 
 func _resolveQuestStateSource() -> Node:
@@ -549,11 +597,17 @@ func _markerTexture(kind: String) -> Texture2D:
 		color = PLAYER_MARKER_COLOR
 	elif kind == "secret_location":
 		color = SECRET_LOCATION_MARKER_COLOR
+	elif kind == "expedition":
+		color = EXPEDITION_MARKER_COLOR
 	var image := Image.create(MARKER_PIXELS, MARKER_PIXELS, false, Image.FORMAT_RGBA8)
 	for y in MARKER_PIXELS:
 		for x in MARKER_PIXELS:
 			var distance := absf(x - 5.5) + absf(y - 5.5)
-			if kind == "secret_location":
+			if kind == "expedition":
+				# Round herb-trail glyph, distinct from Location diamonds.
+				if Vector2(x - 5.5, y - 5.5).length() <= 4.0:
+					image.set_pixel(x, y, color)
+			elif kind == "secret_location":
 				# Hollow diamond: a revealed secret reads as a Location but is
 				# never mistaken for an always-visible one.
 				if distance <= 5.9 and distance > 3.0:
@@ -577,6 +631,7 @@ func _buildSecretItemTexture() -> Texture2D:
 
 func _disposeView() -> void:
 	_stopRuntime()
+	_disconnectExpeditionStateSource()
 	if _refreshTimer != null:
 		if _refreshTimer.get_parent() == self:
 			remove_child(_refreshTimer)
@@ -597,6 +652,7 @@ func _disposeView() -> void:
 	_locationMarkers = {}
 	_secretItemMarkers = {}
 	_questMarkers = {}
+	_expeditionMarkers = {}
 	_playerPulse = null
 	_dragging = false
 	_built = false
@@ -617,6 +673,7 @@ func _startRuntime() -> void:
 		_playerPulse.tween_property(_playerMarker, "modulate:a", 0.55, 0.8).from(1.0).set_trans(Tween.TRANS_SINE)
 	_connectQuestStateSource(_resolveQuestStateSource())
 	_connectDiscoveryStateSource(_resolveDiscoveryStateSource())
+	_connectExpeditionStateSource(_resolveExpeditionStateSource())
 
 
 func _stopRuntime() -> void:
@@ -629,6 +686,7 @@ func _stopRuntime() -> void:
 		_playerMarker.modulate.a = 1.0
 	_disconnectQuestStateSource()
 	_disconnectDiscoveryStateSource()
+	_disconnectExpeditionStateSource()
 
 
 func _connectQuestStateSource(source: Node) -> void:
@@ -689,6 +747,32 @@ func _disconnectDiscoveryStateSource() -> void:
 func _onDiscoveryChanged() -> void:
 	if _built and active:
 		_refreshDiscoveryMarkers()
+
+
+func _connectExpeditionStateSource(source: Node) -> void:
+	if _connectedExpeditionStateSource == source:
+		return
+	_disconnectExpeditionStateSource()
+	if source == null or !source.has_signal("expeditionChanged"):
+		return
+	var callback := Callable(self, "_onExpeditionChanged")
+	if !source.is_connected("expeditionChanged", callback):
+		source.connect("expeditionChanged", callback)
+	_connectedExpeditionStateSource = source
+
+
+func _disconnectExpeditionStateSource() -> void:
+	if _connectedExpeditionStateSource == null:
+		return
+	var callback := Callable(self, "_onExpeditionChanged")
+	if is_instance_valid(_connectedExpeditionStateSource) and _connectedExpeditionStateSource.is_connected("expeditionChanged", callback):
+		_connectedExpeditionStateSource.disconnect("expeditionChanged", callback)
+	_connectedExpeditionStateSource = null
+
+
+func _onExpeditionChanged() -> void:
+	if _built and active:
+		_refreshExpeditionMarkers()
 
 
 func _selectMarker(marker: TextureButton, kind: String) -> void:
@@ -757,6 +841,47 @@ func _refreshQuestMarkers() -> void:
 		marker.set_meta("target_id", targetId)
 		marker.pressed.connect(_selectMarker.bind(marker, "Quest target"))
 		_questMarkers[markerKey] = marker
+
+
+## Active expedition Locations are temporary: their saved descriptor anchors
+## supply the marker, so nothing appears without an expedition and the markers
+## disappear at Trail end.
+func _refreshExpeditionMarkers() -> void:
+	if !_built or _markerLayer == null:
+		return
+	for marker in _expeditionMarkers.values():
+		var oldMarker: TextureButton = marker
+		if is_instance_valid(oldMarker):
+			if oldMarker.get_parent() != null:
+				oldMarker.get_parent().remove_child(oldMarker)
+			oldMarker.free()
+	_expeditionMarkers = {}
+	var descriptorsValue = _resolveExpeditionProvider().call()
+	if !(descriptorsValue is Array):
+		push_warning("Overworld map: expedition provider did not return an Array.")
+		_buildPoiFocusOrder()
+		return
+	for descriptorValue in descriptorsValue:
+		if !(descriptorValue is Dictionary):
+			continue
+		var descriptor := descriptorValue as Dictionary
+		var locationId := str(descriptor.get("location_id", "")).strip_edges()
+		var chunk = descriptor.get("anchor_chunk", null)
+		var tile = descriptor.get("anchor_tile", null)
+		if locationId.is_empty() or typeof(chunk) != TYPE_VECTOR2I or typeof(tile) != TYPE_VECTOR2I:
+			push_warning("Overworld map: ignored an expedition descriptor with an invalid anchor.")
+			continue
+		if _expeditionMarkers.has(locationId):
+			continue
+		var cell: Vector2i = coordinates.chunkTileToCell(chunk, tile)
+		if !projection.hasCell(cell):
+			push_warning("Overworld map: expedition Location '%s' anchor is outside the map." % locationId)
+			continue
+		var marker := _addMarker(_markerTexture("expedition"), projection.cellToImage(cell), locationId)
+		marker.pressed.connect(_selectMarker.bind(marker, "Herb trail"))
+		marker.set_meta("expedition_id", locationId)
+		_expeditionMarkers[locationId] = marker
+	_buildPoiFocusOrder()
 
 
 func _fitMap() -> void:
