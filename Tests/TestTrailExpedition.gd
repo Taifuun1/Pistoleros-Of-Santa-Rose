@@ -6,7 +6,8 @@ extends Node
 ## the single authored money reward and Off-Trail blocking. Run as
 ## TestTrailExpedition.tscn because these services are autoloads.
 
-const HerbGatheringScene = preload("res://Minigames/Herb Trail/HerbGathering.tscn")
+const HerbPickingScene = preload("res://Minigames/Herb Picking/HerbPicking.tscn")
+const HerbTrailPlanScript = preload("res://Data/Herbs/HerbTrailPlan.gd")
 const QUEST_ID := "bank_robbery"
 const CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
 const EXPEDITION_IDS := ["Herb Trail 1-01", "Herb Trail 1-02", "Herb Trail 1-03"]
@@ -42,6 +43,7 @@ func _run() -> void:
 	await _testTrailEndDiscardsExpedition()
 	await _testRejectedPartyGrantRollsBack()
 	await _testHerbMinigamePayout()
+	await _testFundObjectiveCompletion()
 	await _testBankReward()
 	await _testOffTrailRewardBlocked()
 	print("\n--- Final cleanup ---")
@@ -187,34 +189,96 @@ func _testRejectedPartyGrantRollsBack() -> void:
 
 
 func _testHerbMinigamePayout() -> void:
-	print("\n--- Herb minigame payout ---")
+	print("\n--- Clean Cut herb harvest payout ---")
 	_check(_resetSession(), "the catalog reloads")
 	_startTrail()
-	TrailExpedition.startExpedition(QUEST_ID, 707, EXPEDITION_IDS)
-	var minigame = HerbGatheringScene.instantiate()
+	var plan: Array = HerbTrailPlanScript.buildDescriptors(707)
+	var seeded: Dictionary = TrailExpedition.startExpedition(QUEST_ID, 707, plan)
+	_check(bool(seeded.get("success", false)), "the herb expedition seeds its descriptors: %s" % str(seeded))
+	var descriptor: Dictionary = plan[0]
+	var locationId := str(descriptor.location_id)
+	var session = TrailExpedition.getSession(locationId)
+	_check(session != null, "the expedition owns its generated session")
+	if session == null:
+		return
+	var sourceId := "%s|0,0|3,4" % session.instanceId
+	var moneyBefore: int = int(Party.money)
+	var fundBefore: int = QuestFund.getFund(QUEST_ID)
+
+	var minigame = HerbPickingScene.instantiate()
+	minigame.configure({
+		"sourceId": sourceId, "sessionId": session.instanceId, "herbId": "golden_alexander",
+		"questId": QUEST_ID, "seed": 55, "baseYield": 4, "maximumQualityBonus": 8,
+	})
 	add_child(minigame)
 	await get_tree().process_frame
-	_check(minigame.herbs.size() >= 1, "the minigame seeds pickable herbs")
-	var firstHerb = minigame.herbs[0]
-	minigame._collect_herb(firstHerb)
-	_check(minigame.score == 1, "collecting a herb scores one quest loot unit")
-	minigame._collect_herb(firstHerb)
-	_check(minigame.score == 1, "a collected herb cannot score twice")
-	var payout: Dictionary = minigame._record_payout(minigame.score)
-	_check(bool(payout.get("success", false)), "the minigame records its quest loot: %s" % str(payout))
-	_check(TrailExpedition.getPendingLootTotal(QUEST_ID) == 1, "the minigame loot waits for the Trail Return")
-	_check(QuestFund.getFund(QUEST_ID) == 0, "the minigame does not pay the fund directly")
-	minigame.game_over = true
+	var results := []
+	minigame.finished.connect(func(result): results.append(result))
+	for index in 4:
+		minigame._marker = float(minigame._bands[minigame._cutIndex])
+		minigame._resolveCut()
+		if index < 3:
+			minigame._startCut()
+	await get_tree().process_frame
+	_check(results.size() == 1, "Clean Cut emits exactly one result")
+	var result: Dictionary = results[0] if results.size() == 1 else {}
+	_check(int(result.get("quality", -1)) == 8, "four perfect cuts reach the maximum quality, got %s" % str(result.get("quality")))
+	_check(int(result.get("quantity", 0)) == 12, "the bounded yield is 4 base + 8 quality, got %s" % str(result.get("quantity")))
+	_check(int(Party.money) == moneyBefore and QuestFund.getFund(QUEST_ID) == fundBefore, "the minigame never writes money, points or the fund")
 	minigame.queue_free()
+	await get_tree().process_frame
+
+	var committed: Dictionary = TrailExpedition.commitHerbHarvest(locationId, sourceId, QUEST_ID, int(result.get("quantity", 0)))
+	_check(bool(committed.get("success", false)), "the owner commits the bounded result: %s" % str(committed))
+	_check(TrailExpedition.getPendingLootTotal(QUEST_ID) == 12, "the harvested units wait for the Trail Return")
+	_check(session.isHarvested(sourceId), "the source is depleted by the same command")
+	var duplicate: Dictionary = TrailExpedition.commitHerbHarvest(locationId, sourceId, QUEST_ID, 12)
+	_check(!bool(duplicate.get("success", true)) and str(duplicate.get("reason", "")) == "already_harvested", "a duplicate result pays nothing")
+	_check(TrailExpedition.getPendingLootTotal(QUEST_ID) == 12, "the duplicate leaves the pending loot unchanged")
+
+	# A cancelled harvest consumes nothing and leaves the source available.
+	var cancelled := [false]
+	var cancelledGame = HerbPickingScene.instantiate()
+	cancelledGame.configure({
+		"sourceId": "another|source", "sessionId": session.instanceId, "herbId": "golden_alexander",
+		"questId": QUEST_ID, "seed": 56,
+	})
+	add_child(cancelledGame)
+	await get_tree().process_frame
+	cancelledGame.cancelled.connect(func(): cancelled[0] = true)
+	cancelledGame.cancel()
+	_check(cancelled[0], "cancelling before completion emits cancelled")
+	_check(!session.isHarvested("another|source"), "a cancelled harvest leaves the source available")
+	cancelledGame.queue_free()
 	await get_tree().process_frame
 	Locations.enterTown("Lazysprings")
 
-	# Without an expedition the same payout is refused, so a stray minigame in a
-	# Town cannot feed the fund.
-	Locations.enterTown("Lazysprings")
+
+func _testFundObjectiveCompletion() -> void:
+	print("\n--- Fund objective completion on Trail Return ---")
+	_check(_resetSession(), "the catalog reloads")
 	_startTrail()
-	var blocked: Dictionary = TrailExpedition.recordLoot(QUEST_ID, 3, "herb_gathering")
-	_check(!bool(blocked.get("success", true)) and str(blocked.get("reason", "")) == "no_expedition", "a minigame payout without an expedition is refused")
+	_check(Quests.startQuest(QUEST_ID), "Bank Robbery starts for the fund objective")
+	for objectiveId in ["arrive_in_lazysprings", "plan_the_continental_robbery"]:
+		_check(Quests.completeObjective(QUEST_ID, objectiveId), "the fund objective test completes %s" % objectiveId)
+	_check(bool(TrailExpedition.startExpedition(QUEST_ID, 909, EXPEDITION_IDS).get("success", false)), "the first fund expedition seeds")
+	TrailExpedition.recordLoot(QUEST_ID, 199, "herb_picking")
+	var below: Dictionary = TrailExpedition.confirmTrailReturn({ "townId": "Lazysprings" })
+	_check(bool(below.get("success", false)), "the 199-unit return converts")
+	_check(QuestFund.getFund(QUEST_ID) == 199, "the fund holds the converted units")
+	_check(!Quests.isObjectiveCompleted(QUEST_ID, "raise_robbery_funds"), "a return below the target leaves the fund objective incomplete")
+	_check((below.get("fund_objectives", []) as Array).is_empty(), "no fund objective is reported below the target")
+
+	_check(bool(TrailExpedition.startExpedition(QUEST_ID, 910, EXPEDITION_IDS).get("success", false)), "the second fund expedition seeds")
+	TrailExpedition.recordLoot(QUEST_ID, 1, "herb_picking")
+	var reached: Dictionary = TrailExpedition.confirmTrailReturn({ "townId": "Lazysprings" })
+	_check(bool(reached.get("success", false)), "the reaching return converts")
+	_check(QuestFund.getFund(QUEST_ID) == 200, "the fund reaches the authored 200 target")
+	_check(Quests.isObjectiveCompleted(QUEST_ID, "raise_robbery_funds"), "reaching the target completes raise_robbery_funds")
+	_check((reached.get("fund_objectives", []) as Array).has(QUEST_ID), "the conversion reports the completed fund objective")
+	var repeated: Dictionary = TrailExpedition.confirmTrailReturn({ "townId": "Lazysprings" })
+	_check(!bool(repeated.get("success", true)), "the confirmed return cannot repeat")
+	_check(QuestFund.getFund(QUEST_ID) == 200, "a repeated confirmation pays nothing")
 	Locations.enterTown("Lazysprings")
 
 

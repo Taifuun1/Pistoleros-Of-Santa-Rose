@@ -1,0 +1,27 @@
+extends Node
+
+## Authored herb definitions
+## (Docs/System Design/Generated Location Polish.md §13).
+##
+## Presentation and yield data only: the minigame owns timing and results, and
+## the active owner (a Trail expedition today) commits loot and depletion.
+
+const HERBS := {
+	"golden_alexander": {
+		"displayName": "Golden Alexander",
+		"worldAnimation": "res://Animations/Locations/Flowers/GoldenAlexanderAnimations.tscn",
+		"closeUpTexture": "res://Assets/Interactables/GoldenAlexanderSway.png",
+		"baseYield": 4,
+		"maximumQualityBonus": 8,
+	},
+}
+
+
+## Copy of one herb definition, or {} for an unknown id.
+static func getHerb(herbId: String) -> Dictionary:
+	var entry = HERBS.get(herbId.strip_edges(), null)
+	return (entry as Dictionary).duplicate(true) if entry is Dictionary else {}
+
+
+static func hasHerb(herbId: String) -> bool:
+	return HERBS.has(herbId.strip_edges())

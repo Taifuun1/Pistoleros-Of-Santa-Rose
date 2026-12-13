@@ -9,15 +9,22 @@ extends Node
 
 signal expeditionChanged
 
-## Save snapshot format for exportState()/importState().
-const STATE_FORMAT_VERSION := 1
+## Save snapshot format for exportState()/importState(). Version 2 adds saved
+## generated Location descriptors (runtime id, definition/input-set identity,
+## session id, Overworld anchor, scene path) and their session snapshots.
+const STATE_FORMAT_VERSION := 2
 ## Save-safety bound on one expedition's generated Location ids.
 const MAX_LOCATION_IDS := 8
+const DESCRIPTOR_KEYS := [
+	"location_id", "definition_id", "input_set_id", "session_id",
+	"anchor_chunk", "anchor_tile", "scene_path",
+]
 
 ## Test/headless seams. Null resolves the autoloads by name.
 var locationsProvider: Node = null
 var fundProvider: Node = null
 var partyProvider: Node = null
+var questsProvider: Node = null
 
 ## null while no expedition is active, otherwise:
 ## { quest_id, return_town_id, seed, location_ids, visited, cleared, loot }.
@@ -56,24 +63,34 @@ func bindLocations(provider: Node) -> bool:
 ## generated ids must be unique and the quest already owns the fund. The return
 ## Town is the last Town entered, so the Trail Return trigger can recognize its
 ## own return.
-## param: Array[String]
-func startExpedition(questId: String, seedValue: int, locationIds: Array) -> Dictionary:
+##
+## @param entries descriptor Dictionaries (production) or plain String ids
+## (legacy/domain-only). Descriptors carry the generated definition/input-set
+## identity, the owning session id and the Overworld anchor; their sessions are
+## created here from the expedition seed and belong exclusively to this domain.
+func startExpedition(questId: String, seedValue: int, entries: Array) -> Dictionary:
 	if !questId.is_valid_identifier():
 		return _failure("invalid_quest")
 	if seedValue < 0:
 		return _failure("invalid_seed")
-	var ids := _normalizedIds(locationIds)
-	if ids.is_empty() or ids.size() != locationIds.size() or ids.size() > MAX_LOCATION_IDS:
+	var parsed := _parseEntries(entries, seedValue)
+	if !bool(parsed.get("success", false)):
+		return _failure(str(parsed.get("reason", "invalid_locations")))
+	if (parsed.ids as Array).is_empty():
 		return _failure("invalid_locations")
 	if _expedition != null:
 		return _failure("already_active")
 	if !_trailActive():
 		return _failure("off_trail")
+	var descriptors: Array = parsed.descriptors
+	var sessions: Dictionary = parsed.sessions
 	_expedition = {
 		"quest_id": questId,
 		"return_town_id": _lastTownId(),
 		"seed": seedValue,
-		"location_ids": ids,
+		"location_ids": parsed.ids,
+		"locations": descriptors,
+		"sessions": sessions,
 		"visited": [],
 		"cleared": [],
 		"loot": [],
@@ -156,6 +173,86 @@ func isLocationVisited(locationId: String) -> bool:
 
 func isLocationCleared(locationId: String) -> bool:
 	return _expedition != null and (_expedition.get("cleared", []) as Array).has(locationId.strip_edges())
+
+
+## Defensive copy of the saved generated Location descriptors, in authored order.
+func getLocationDescriptors() -> Array:
+	if _expedition == null:
+		return []
+	return (_expedition.get("locations", []) as Array).duplicate(true)
+
+
+## The saved descriptor for one runtime Location id, or {}.
+func getLocationDescriptor(locationId: String) -> Dictionary:
+	var id := locationId.strip_edges()
+	if _expedition == null or id.is_empty():
+		return {}
+	for value in _expedition.get("locations", []):
+		if str((value as Dictionary).get("location_id", "")) == id:
+			return (value as Dictionary).duplicate(true)
+	return {}
+
+
+## The expedition-owned generated session for one runtime Location id, or null.
+func getSession(locationId: String):
+	if _expedition == null:
+		return null
+	return (_expedition.get("sessions", {}) as Dictionary).get(locationId.strip_edges(), null)
+
+
+## Resume metadata for Locations.captureResumeCheckpoint: the expedition-owned
+## session id and the chunk the player is standing in. Empty when unavailable.
+func getResumeMetadata(locationId: String) -> Dictionary:
+	var session = getSession(locationId)
+	if session == null:
+		return {}
+	return {
+		"sessionId": session.instanceId,
+		"currentChunk": session.currentChunk,
+		"definitionId": session.definitionId,
+		"inputSetId": session.inputSetId,
+	}
+
+
+func getExpeditionQuestId() -> String:
+	return str(_expedition.get("quest_id", "")) if _expedition != null else ""
+
+
+## One synchronous, idempotent harvest command: either the source is depleted and
+## the loot is queued, or nothing changes. A repeated result pays nothing.
+func commitHerbHarvest(locationId: String, sourceId: String, questId: String, amount: int) -> Dictionary:
+	var id := locationId.strip_edges()
+	var source := sourceId.strip_edges()
+	if _expedition == null:
+		return _failure("no_expedition")
+	if !hasLocation(id):
+		return _failure("unknown_location")
+	var session = getSession(id)
+	if session == null:
+		return _failure("no_session")
+	if source.is_empty():
+		return _failure("invalid_source")
+	if amount <= 0:
+		return _failure("invalid_amount")
+	if !questId.is_valid_identifier() or questId != str(_expedition.get("quest_id", "")):
+		return _failure("wrong_quest")
+	if !_trailGateOpen():
+		return _failure("off_trail")
+	if session.isHarvested(source) or !session.markHarvested(source):
+		return { "success": false, "reason": "already_harvested" }
+	(_expedition.loot as Array).append({
+		"quest_id": questId,
+		"amount": amount,
+		"source_id": source,
+	})
+	expeditionChanged.emit()
+	return {
+		"success": true,
+		"reason": "",
+		"quest_id": questId,
+		"amount": amount,
+		"total": getPendingLootTotal(questId),
+	}
 
 
 ## Queues one loot unit count for the Trail Return. `questId` is the expedition's
@@ -281,6 +378,16 @@ func confirmTrailReturn(options := {}) -> Dictionary:
 			return _failure(str(partyResult.get("reason", "party_rejected")))
 
 	var expeditionQuestId := str(_expedition.get("quest_id", ""))
+	# A confirmed conversion completes the authored fund objective when the
+	# separate fund reached its target; the command is idempotent and only runs
+	# after every payout above was accepted.
+	var completedFundObjectives := []
+	var quests := _resolveQuests()
+	if quests != null and quests.has_method("tryCompleteFundObjective"):
+		for questIdValue in fundedQuestIds:
+			var completed: Dictionary = quests.tryCompleteFundObjective(str(questIdValue))
+			if bool(completed.get("success", false)):
+				completedFundObjectives.append(str(questIdValue))
 	_expedition = null
 	expeditionChanged.emit()
 	return {
@@ -289,6 +396,7 @@ func confirmTrailReturn(options := {}) -> Dictionary:
 		"quest_id": expeditionQuestId,
 		"return_town_id": returnTownId,
 		"funds": appliedFunds,
+		"fund_objectives": completedFundObjectives,
 		"party_money": partyTotal,
 		"loot": loot,
 	}
@@ -305,35 +413,58 @@ func finishExpedition(reason := "") -> Dictionary:
 	return { "success": true, "reason": reason, "discarded": discarded }
 
 
-## Versioned snapshot of the single active expedition.
+## Versioned snapshot of the single active expedition. Session objects are
+## exported as their versioned snapshots; nothing scene-bound is serialized.
 func exportState() -> Dictionary:
-	return {
-		"formatVersion": STATE_FORMAT_VERSION,
-		"expedition": (_expedition as Dictionary).duplicate(true) if _expedition != null else null,
-	}
+	if _expedition == null:
+		return { "formatVersion": STATE_FORMAT_VERSION, "expedition": null }
+	var expedition: Dictionary = _expedition.duplicate(true)
+	expedition["locations"] = _exportDescriptors(_expedition.get("locations", []))
+	expedition["sessions"] = _exportSessions(_expedition.get("sessions", {}))
+	return { "formatVersion": STATE_FORMAT_VERSION, "expedition": expedition }
 
 
 ## Validates the whole payload before committing; a rejected import leaves the
-## live expedition untouched. The Trail/expedition coherence check lives in the
-## save service audit, because this domain must stay importable on its own.
+## live expedition untouched. Version 1 (no descriptors/sessions) is accepted and
+## upgraded in memory; version 2 must satisfy the descriptor/session contract.
 func importState(state) -> Dictionary:
-	if !(state is Dictionary):
-		return _failure("invalid_state")
-	if !_hasOnlyKeys(state, ["formatVersion", "expedition"]):
-		return _failure("invalid_state")
-	if typeof(state.get("formatVersion", null)) != TYPE_INT or int(state.formatVersion) != STATE_FORMAT_VERSION:
-		return _failure("invalid_state")
-	if !state.has("expedition"):
-		return _failure("invalid_state")
-	var value = state.get("expedition")
-	var validated = null
-	if value != null:
-		validated = _validatedExpedition(value)
-		if validated.is_empty():
-			return _failure("invalid_state")
+	var parsed := parseState(state)
+	if !bool(parsed.get("success", false)):
+		return _failure(str(parsed.get("reason", "invalid_state")))
+	if parsed.expedition == null:
+		_expedition = null
+		expeditionChanged.emit()
+		return { "success": true, "reason": "" }
+	var validated: Dictionary = (parsed.expedition as Dictionary).duplicate(true)
+	validated["sessions"] = _hydrateSessions(validated.get("sessions", {}))
 	_expedition = validated
 	expeditionChanged.emit()
 	return { "success": true, "reason": "" }
+
+
+## Pure audit of an expedition payload. Returns
+## { success, reason, expedition } where `expedition` is null or a normalized raw
+## snapshot (sessions still serialized) so save audits can cross-reference it.
+static func parseState(state) -> Dictionary:
+	if !(state is Dictionary):
+		return { "success": false, "reason": "invalid_state" }
+	var payload: Dictionary = state
+	if !_hasOnlyKeys(payload, ["formatVersion", "expedition"]):
+		return { "success": false, "reason": "invalid_state" }
+	if typeof(payload.get("formatVersion", null)) != TYPE_INT:
+		return { "success": false, "reason": "invalid_state" }
+	var version := int(payload.formatVersion)
+	if version != 1 and version != STATE_FORMAT_VERSION:
+		return { "success": false, "reason": "invalid_state" }
+	if !payload.has("expedition"):
+		return { "success": false, "reason": "invalid_state" }
+	var value = payload.get("expedition")
+	if value == null:
+		return { "success": true, "reason": "", "expedition": null }
+	var validated := _validatedExpedition(value, version)
+	if validated.is_empty():
+		return { "success": false, "reason": "invalid_state" }
+	return { "success": true, "reason": "", "expedition": validated }
 
 
 ## New Game clears the expedition without a payout.
@@ -366,28 +497,113 @@ func _rollbackFunds(fund: Node, applied: Dictionary) -> void:
 		fund.spend(str(questIdValue), int(applied[questIdValue]))
 
 
-## Normalizes generated ids: trimmed, non-empty, duplicate-free, in authored
-## order. A caller that passed duplicates or blanks sees a shorter array and is
-## rejected by startExpedition().
-## param: Array[String]
-func _normalizedIds(locationIds: Array) -> Array[String]:
+## Parses startExpedition entries into ids, normalized descriptors and hydrated
+## sessions. Legacy String entries produce ids without descriptors.
+func _parseEntries(entries: Array, seedValue: int) -> Dictionary:
 	var ids: Array[String] = []
-	if !(locationIds is Array):
-		return ids
-	for idValue in locationIds:
-		var id := str(idValue).strip_edges()
-		if id.is_empty() or ids.has(id):
+	var descriptors := []
+	var sessions := {}
+	for value in entries:
+		if value is String:
+			var id := str(value).strip_edges()
+			if id.is_empty() or ids.has(id):
+				return { "success": false, "reason": "invalid_locations" }
+			ids.append(id)
 			continue
-		ids.append(id)
-	return ids
+		if !(value is Dictionary):
+			return { "success": false, "reason": "invalid_locations" }
+		var descriptor := _normalizedDescriptor(value)
+		if descriptor.is_empty():
+			return { "success": false, "reason": "invalid_descriptor" }
+		var locationId := str(descriptor.location_id)
+		if ids.has(locationId):
+			return { "success": false, "reason": "invalid_locations" }
+		var authored := _definitionData(str(descriptor.definition_id))
+		if authored.is_empty():
+			return { "success": false, "reason": "missing_definition" }
+		var layout: Array = authored.layout
+		if layout.is_empty():
+			return { "success": false, "reason": "missing_definition" }
+		var session = GeneratedLocationSession.create(
+			locationId, str(descriptor.definition_id), str(descriptor.input_set_id), authored.chunkSize)
+		session.instanceId = str(descriptor.session_id)
+		session.sessionSeed = hash([seedValue, locationId, str(descriptor.definition_id)])
+		session.entryChunk = authored.entryChunk
+		session.setLayout(layout)
+		session.currentChunk = session.entryChunk
+		ids.append(locationId)
+		descriptors.append(descriptor)
+		sessions[locationId] = session
+	if ids.is_empty() or ids.size() > MAX_LOCATION_IDS:
+		return { "success": false, "reason": "invalid_locations" }
+	return { "success": true, "reason": "", "ids": ids, "descriptors": descriptors, "sessions": sessions }
 
 
-func _validatedExpedition(value) -> Dictionary:
+## Typed descriptor copy (Vector2i anchors), or {} for a malformed entry.
+static func _normalizedDescriptor(value) -> Dictionary:
+	var entry: Dictionary = value
+	if !_hasOnlyKeys(entry, DESCRIPTOR_KEYS):
+		return {}
+	var locationId := str(entry.get("location_id", "")).strip_edges()
+	var definitionId := str(entry.get("definition_id", "")).strip_edges()
+	var inputSetId := str(entry.get("input_set_id", "")).strip_edges()
+	var sessionId := str(entry.get("session_id", "")).strip_edges()
+	var scenePath := str(entry.get("scene_path", "")).strip_edges()
+	var anchorChunk = _vector2iFrom(entry.get("anchor_chunk", null))
+	var anchorTile = _vector2iFrom(entry.get("anchor_tile", null))
+	if locationId.is_empty() or definitionId.is_empty() or inputSetId.is_empty() or sessionId.is_empty() or scenePath.is_empty():
+		return {}
+	if anchorChunk == null or anchorTile == null:
+		return {}
+	return {
+		"location_id": locationId,
+		"definition_id": definitionId,
+		"input_set_id": inputSetId,
+		"session_id": sessionId,
+		"anchor_chunk": anchorChunk,
+		"anchor_tile": anchorTile,
+		"scene_path": scenePath,
+	}
+
+
+## Authored generation data needed to seed one session: chunk dimensions, the
+## small authored layout and the entry chunk. Empty for a missing definition.
+func _definitionData(definitionId: String) -> Dictionary:
+	var path := "res://Data/Location Generation/%s.gd" % definitionId
+	if !ResourceLoader.exists(path):
+		return {}
+	var definition = load(path).new()
+	var variables = definition.get("generationVariables")
+	var data := {}
+	if variables is Dictionary:
+		var layout: Array = variables.get("layout", [])
+		if !layout.is_empty():
+			data = {
+				"chunkSize": variables.get("chunkSize", Vector2i(24, 48)),
+				"layout": layout.duplicate(),
+				"entryChunk": variables.get("entryChunk", layout[0]),
+			}
+	if definition is Node:
+		definition.free()
+	return data
+
+
+## Validates one expedition value. Version 1 payloads upgrade to the version-2
+## shape with no descriptors/sessions; version 2 requires descriptors matching
+## the ids and their session snapshots to agree with the descriptors.
+static func _validatedExpedition(value, version: int = STATE_FORMAT_VERSION) -> Dictionary:
 	if !(value is Dictionary):
 		return {}
 	var entry: Dictionary = value
-	if !_hasOnlyKeys(entry, ["quest_id", "return_town_id", "seed", "location_ids", "visited", "cleared", "loot"]):
+	var baseKeys := ["quest_id", "return_town_id", "seed", "location_ids", "visited", "cleared", "loot"]
+	var expectedKeys := baseKeys.duplicate()
+	if version >= 2:
+		expectedKeys.append_array(["locations", "sessions"])
+	if !_hasOnlyKeys(entry, expectedKeys):
 		return {}
+	for key in baseKeys:
+		if !entry.has(key):
+			return {}
 	var questId := str(entry.get("quest_id", ""))
 	if !questId.is_valid_identifier():
 		return {}
@@ -435,11 +651,53 @@ func _validatedExpedition(value) -> Dictionary:
 		if typeof(sourceId) != TYPE_STRING or str(sourceId).strip_edges().is_empty():
 			return {}
 		loot.append({ "quest_id": lootQuestId, "amount": int(lootEntry.amount), "source_id": str(sourceId) })
+	var descriptors := []
+	var sessions := {}
+	if version >= 2:
+		var descriptorsValue = entry.get("locations", null)
+		if !(descriptorsValue is Array):
+			return {}
+		if !(descriptorsValue as Array).is_empty() and (descriptorsValue as Array).size() != ids.size():
+			return {}
+		for index in (descriptorsValue as Array).size():
+			var descriptor := _normalizedDescriptor((descriptorsValue as Array)[index])
+			if descriptor.is_empty() or str(descriptor.location_id) != ids[index]:
+				return {}
+			descriptors.append(descriptor)
+		var sessionsValue = entry.get("sessions", null)
+		if !(sessionsValue is Dictionary):
+			return {}
+		if descriptors.is_empty():
+			# Legacy domain-only expedition: ids without descriptors/sessions.
+			if !(sessionsValue as Dictionary).is_empty():
+				return {}
+		else:
+			for locationId in ids:
+				if !(sessionsValue as Dictionary).has(locationId):
+					return {}
+				var snapshot = (sessionsValue as Dictionary)[locationId]
+				var check := GeneratedLocationSession.parseSnapshot(snapshot)
+				if !bool(check.get("success", false)):
+					return {}
+				var parsedSession: Dictionary = check.snapshot
+				var descriptor: Dictionary = descriptors[ids.find(locationId)]
+				if parsedSession.locationId != locationId:
+					return {}
+				if parsedSession.instanceId != str(descriptor.session_id):
+					return {}
+				if parsedSession.definitionId != str(descriptor.definition_id) or parsedSession.inputSetId != str(descriptor.input_set_id):
+					return {}
+				sessions[locationId] = snapshot
+			for keyValue in sessionsValue:
+				if !ids.has(str(keyValue)):
+					return {}
 	return {
 		"quest_id": questId,
 		"return_town_id": str(returnTownId),
 		"seed": int(entry.seed),
 		"location_ids": ids,
+		"locations": descriptors,
+		"sessions": sessions,
 		"visited": visited,
 		"cleared": cleared,
 		"loot": loot,
@@ -447,7 +705,7 @@ func _validatedExpedition(value) -> Dictionary:
 
 
 ## Unique subset of the authored ids, or null when the value is malformed.
-func _validatedSubset(value, ids: Array[String]):
+static func _validatedSubset(value, ids: Array[String]):
 	if !(value is Array):
 		return null
 	var subset: Array[String] = []
@@ -459,6 +717,67 @@ func _validatedSubset(value, ids: Array[String]):
 			return null
 		subset.append(id)
 	return subset
+
+
+## Descriptors -> JSON-safe plain data for the save payload.
+func _exportDescriptors(descriptors: Array) -> Array:
+	var exported := []
+	for value in descriptors:
+		var descriptor: Dictionary = value
+		var chunk: Vector2i = descriptor.get("anchor_chunk", Vector2i.ZERO)
+		var tile: Vector2i = descriptor.get("anchor_tile", Vector2i.ZERO)
+		exported.append({
+			"location_id": str(descriptor.get("location_id", "")),
+			"definition_id": str(descriptor.get("definition_id", "")),
+			"input_set_id": str(descriptor.get("input_set_id", "")),
+			"session_id": str(descriptor.get("session_id", "")),
+			"anchor_chunk": { "x": chunk.x, "y": chunk.y },
+			"anchor_tile": { "x": tile.x, "y": tile.y },
+			"scene_path": str(descriptor.get("scene_path", "")),
+		})
+	return exported
+
+
+## Session objects -> versioned snapshots for the save payload.
+func _exportSessions(sessions: Dictionary) -> Dictionary:
+	var exported := {}
+	for locationId in sessions:
+		var session = sessions[locationId]
+		if session != null and session.has_method("exportState"):
+			exported[str(locationId)] = session.exportState()
+	return exported
+
+
+## Validated snapshots -> live session objects. Only called after parseState()
+## accepted the payload, so a malformed snapshot cannot reach this point.
+func _hydrateSessions(snapshots: Dictionary) -> Dictionary:
+	var hydrated := {}
+	for locationIdValue in snapshots:
+		var locationId := str(locationIdValue)
+		var parsed := GeneratedLocationSession.parseSnapshot(snapshots[locationIdValue])
+		if !bool(parsed.get("success", false)):
+			continue
+		var typed: Dictionary = parsed.snapshot
+		var session = GeneratedLocationSession.create(locationId, typed.definitionId, typed.inputSetId, typed.chunkSize)
+		session.importState(snapshots[locationIdValue])
+		hydrated[locationId] = session
+	return hydrated
+
+
+## @return Vector2i, or null for anything that is not an integral cell pair.
+static func _vector2iFrom(value):
+	if value is Vector2i:
+		return value
+	if value is Vector2:
+		if is_equal_approx(value.x, roundf(value.x)) and is_equal_approx(value.y, roundf(value.y)):
+			return Vector2i(roundi(value.x), roundi(value.y))
+		return null
+	if value is Dictionary:
+		var x = value.get("x", null)
+		var y = value.get("y", null)
+		if typeof(x) in [TYPE_INT, TYPE_FLOAT] and typeof(y) in [TYPE_INT, TYPE_FLOAT]:
+			return Vector2i(roundi(float(x)), roundi(float(y)))
+	return null
 
 
 func _resolveLocations() -> Node:
@@ -485,6 +804,14 @@ func _resolveParty() -> Node:
 	return get_tree().root.get_node_or_null("Party")
 
 
+func _resolveQuests() -> Node:
+	if questsProvider != null:
+		return questsProvider
+	if !is_inside_tree():
+		return null
+	return get_tree().root.get_node_or_null("Quests")
+
+
 func _trailActive() -> bool:
 	var locations := _resolveLocations()
 	return locations != null and locations.has_method("isOnTrail") and bool(locations.isOnTrail())
@@ -502,7 +829,7 @@ func _lastTownId() -> String:
 	return ""
 
 
-func _hasOnlyKeys(entry: Dictionary, allowedKeys: Array) -> bool:
+static func _hasOnlyKeys(entry: Dictionary, allowedKeys: Array) -> bool:
 	for keyValue in entry:
 		if !allowedKeys.has(str(keyValue)):
 			return false

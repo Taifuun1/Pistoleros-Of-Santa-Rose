@@ -54,6 +54,7 @@ func _process(_delta):
 		# thread, then drop the caches for the chunks far behind the player.
 		preloadChunkScenes()
 		pruneChunkCaches()
+		reconcileExpeditionLocations()
 		loadingChunk = false
 
 func init() -> void:
@@ -79,9 +80,22 @@ func init() -> void:
 	# Parse nearby chunk scenes ahead of time on a background thread.
 	preloadChunkScenes()
 	pruneChunkCaches()
+	# Expedition Locations are dynamic: reconcile them on every Overworld init and
+	# whenever the expedition changes (departure, reseed, Trail end).
+	var expedition = get_node_or_null("/root/TrailExpedition")
+	if expedition != null and expedition.has_signal("expeditionChanged"):
+		var callback := Callable(self, "reconcileExpeditionLocations")
+		if !expedition.is_connected("expeditionChanged", callback):
+			expedition.connect("expeditionChanged", callback)
+	reconcileExpeditionLocations()
 
 
 func _exit_tree() -> void:
+	var expedition = get_node_or_null("/root/TrailExpedition")
+	if expedition != null and expedition.has_signal("expeditionChanged"):
+		var callback := Callable(self, "reconcileExpeditionLocations")
+		if expedition.is_connected("expeditionChanged", callback):
+			expedition.disconnect("expeditionChanged", callback)
 	# Any transition that destroys the Overworld (enterLocation included)
 	# snapshots the exact player position first: Journal map last-known state
 	# and re-entry seeding stay in sync (see Globals/Overworld.gd).
@@ -145,6 +159,7 @@ func setChunk(chunkLocation: Vector2i = currentChunk) -> bool:
 	for triggerName in triggers:
 		if !isOverworldObjectLoaded(triggerName, "Triggers"):
 			createTrigger(triggerName, chunkLocation, triggers[triggerName])
+	reconcileExpeditionLocations()
 	return true
 
 func setAdjacentChunks(newAdjacentChunks: Array) -> void:
@@ -270,6 +285,76 @@ func unloadChunk(chunk: Vector2i) -> void:
 ##########################
 ### Location functions ###
 ##########################
+
+## Reconciles the active expedition's dynamic generated-Location areas. They are
+## never part of the map manifest or Journal: each saved descriptor spawns one
+## area at its deterministic Overworld anchor while its chunk is streamed in, and
+## the area is removed when the expedition ends or the anchor streams out.
+func reconcileExpeditionLocations() -> void:
+	var expedition = get_node_or_null("/root/TrailExpedition")
+	var descriptors: Array = []
+	if expedition != null and expedition.has_method("getLocationDescriptors"):
+		descriptors = expedition.getLocationDescriptors()
+	var wanted := {}
+	for value in descriptors:
+		wanted[str((value as Dictionary).get("location_id", ""))] = true
+	for location in $Locations.get_children():
+		if location.is_in_group("expedition_locations") and !wanted.has(str(location.name)):
+			location.queue_free()
+	for value in descriptors:
+		var descriptor: Dictionary = value
+		var locationId := str(descriptor.get("location_id", ""))
+		if locationId.is_empty() or isOverworldObjectLoaded(locationId, "Locations"):
+			continue
+		var chunk: Vector2i = descriptor.get("anchor_chunk", Vector2i.ZERO)
+		var tile: Vector2i = descriptor.get("anchor_tile", Vector2i.ZERO)
+		if !OverworldChunkStreamCache.isKept(chunk, currentChunk, currentlyLoadedChunks):
+			continue
+		var area := Area2D.new()
+		area.name = locationId
+		area.position = _getCoordinates().chunkTileToWorld(chunk, tile)
+		area.add_to_group("expedition_locations")
+		area.add_child(_localTileDiamond(chunk, tile))
+		area.body_entered.connect(_enterExpeditionLocation.bind(descriptor))
+		$Locations.add_child(area)
+
+
+## The authored diamond of one Overworld tile, relative to the area's position.
+func _localTileDiamond(chunk: Vector2i, tile: Vector2i) -> CollisionShape2D:
+	var shape: CollisionShape2D = createCollisionWithPosition(tile, chunk)
+	var offset: Vector2 = shape.position
+	shape.position = Vector2.ZERO
+	var polygon := ConvexPolygonShape2D.new()
+	var points := PackedVector2Array()
+	for point in shape.shape.points:
+		points.append(point - offset)
+	polygon.set_point_cloud(points)
+	shape.shape = polygon
+	return shape
+
+
+## Enters one expedition Location with its explicit definition/session context.
+## The Overworld autoload keeps the exact entrance anchor, so the generated
+## Location's explicit exit returns to this tile.
+func _enterExpeditionLocation(body: Node2D, descriptor: Dictionary) -> void:
+	if body.name != "PlayerOverworldActor":
+		return
+	var locationId := str(descriptor.get("location_id", ""))
+	var expedition = get_node_or_null("/root/TrailExpedition")
+	if expedition == null or !expedition.hasLocation(locationId):
+		return
+	if !Locations.canAccessLocation(false):
+		push_warning("Overworld: '%s' requires an active Trail." % locationId)
+		return
+	Locations.enterNonTownLocation(locationId)
+	expedition.markLocationVisited(locationId)
+	HelperFunctions.changeScene("wfc_location", {
+		"location": locationId,
+		"definitionId": str(descriptor.get("definition_id", "")),
+		"inputSetId": str(descriptor.get("input_set_id", "")),
+		"generatedSessionId": str(descriptor.get("session_id", "")),
+		"scenePath": str(descriptor.get("scene_path", "")),
+	})
 
 func enterLocation(body: Node2D, locationName: String, pregenerated: bool, isTown: bool, secretId := ""):
 	if body.name != "PlayerOverworldActor":

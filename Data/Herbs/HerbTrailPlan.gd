@@ -1,0 +1,113 @@
+extends RefCounted
+
+## Authored Bank Robbery herb-trail plan
+## (Docs/System Design/Generated Location Polish.md §5.5, §15 B3.5b).
+##
+## One shared scene and one shared WFC input set serve three small authored
+## herb-generation definitions. A Lazysprings departure samples the authored
+## Overworld anchors without replacement, so the descriptors are deterministic
+## for a departure seed and never enter the map manifest or Journal.
+
+const SCENE_PATH := "res://Location/Location Generation/BankRobberyHerb/BankRobberyHerb.tscn"
+const INPUT_SET_ID := "Clearwater Grove"
+const DEFINITION_PATH := "res://Data/Location Generation/%s.gd"
+const QUEST_ID := "bank_robbery"
+const OBJECTIVE_ID := "raise_robbery_funds"
+const LOCATION_COUNT := 3
+
+## Production anchors near Lazysprings (Overworld chunk 8#17, town tile 22,38).
+const ANCHORS := [
+	Vector2i(21, 38),
+	Vector2i(23, 38),
+	Vector2i(22, 40),
+]
+const DEFINITION_IDS := ["BankRobberyHerb1", "BankRobberyHerb2", "BankRobberyHerb3"]
+
+
+static func locationIdForIndex(index: int) -> String:
+	return "Herb Trail 1-0%d" % (index + 1)
+
+
+## Deterministic expedition seed for one Trail departure cycle. The same
+## departure state reproduces the same anchors and sessions.
+static func departureSeed(departureId: int) -> int:
+	return hash([QUEST_ID, "herb_trail", departureId])
+
+
+## Deterministic descriptor set for one expedition seed: every authored id gets
+## one distinct anchor.
+static func buildDescriptors(seedValue: int) -> Array:
+	var anchors := ANCHORS.duplicate()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seedValue, "bank_robbery_herb_anchors"])
+	for index in range(anchors.size() - 1, 0, -1):
+		var swapIndex := rng.randi() % (index + 1)
+		var held = anchors[index]
+		anchors[index] = anchors[swapIndex]
+		anchors[swapIndex] = held
+	var descriptors := []
+	for index in LOCATION_COUNT:
+		var locationId := locationIdForIndex(index)
+		descriptors.append({
+			"location_id": locationId,
+			"definition_id": DEFINITION_IDS[index],
+			"input_set_id": INPUT_SET_ID,
+			"session_id": "expedition:%d:%s" % [seedValue, locationId.to_lower().replace(" ", "_")],
+			"anchor_chunk": Vector2i(8, 17),
+			"anchor_tile": anchors[index],
+			"scene_path": SCENE_PATH,
+		})
+	return descriptors
+
+
+## Structural preflight for a descriptor set, used before a Trail starts.
+static func validateDescriptors(descriptors) -> Dictionary:
+	if !(descriptors is Array) or (descriptors as Array).size() != LOCATION_COUNT:
+		return { "success": false, "reason": "invalid_descriptors" }
+	var ids := {}
+	var anchors := {}
+	var sceneChecked := false
+	for value in descriptors:
+		if !(value is Dictionary):
+			return { "success": false, "reason": "invalid_descriptors" }
+		var descriptor: Dictionary = value
+		var locationId := str(descriptor.get("location_id", "")).strip_edges()
+		var definitionId := str(descriptor.get("definition_id", "")).strip_edges()
+		var inputSetId := str(descriptor.get("input_set_id", "")).strip_edges()
+		var sessionId := str(descriptor.get("session_id", "")).strip_edges()
+		var scenePath := str(descriptor.get("scene_path", "")).strip_edges()
+		var chunk = descriptor.get("anchor_chunk", null)
+		var tile = descriptor.get("anchor_tile", null)
+		if locationId.is_empty() or definitionId.is_empty() or inputSetId.is_empty() or sessionId.is_empty() or scenePath.is_empty():
+			return { "success": false, "reason": "invalid_descriptor" }
+		if typeof(chunk) != TYPE_VECTOR2I or typeof(tile) != TYPE_VECTOR2I:
+			return { "success": false, "reason": "invalid_anchor" }
+		if ids.has(locationId) or anchors.has(_anchorKey(chunk, tile)):
+			return { "success": false, "reason": "duplicate_descriptor" }
+		if inputSetId != INPUT_SET_ID:
+			return { "success": false, "reason": "invalid_input_set" }
+		if !_definitionExists(definitionId):
+			return { "success": false, "reason": "missing_definition" }
+		ids[locationId] = true
+		anchors[_anchorKey(chunk, tile)] = true
+		if !sceneChecked:
+			if !ResourceLoader.exists(scenePath):
+				return { "success": false, "reason": "missing_scene" }
+			sceneChecked = true
+	return { "success": true, "reason": "" }
+
+
+static func _anchorKey(chunk, tile) -> String:
+	return "%s|%s" % [str(chunk), str(tile)]
+
+
+static func _definitionExists(definitionId: String) -> bool:
+	var path := DEFINITION_PATH % definitionId
+	if !ResourceLoader.exists(path):
+		return false
+	var definition = load(path).new()
+	var variables = definition.get("generationVariables")
+	var valid: bool = variables is Dictionary and variables.has("layout") and str(variables.get("inputSetId", "")) == INPUT_SET_ID and str(variables.get("definitionId", "")) == definitionId
+	if definition is Node:
+		definition.free()
+	return valid

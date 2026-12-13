@@ -197,10 +197,10 @@ flipTexture = true
 [node name="Vendors" type="Node2D" parent="Entities" unique_id=1952681269]
 y_sort_enabled = true
 
-[node name="SaloonDoor" parent="Entities/Vendors" unique_id=754869307 instance=ExtResource("7_door")]
+[node name="SaloonDoor" parent="Entities" unique_id=754869307 instance=ExtResource("24_saloon")]
 position = Vector2(294, 266)
-vendorId = "lazysprings_general"
-interactionPrompt = "Enter General Store"
+targetLocation = "Lazysprings Saloon"
+targetPosition = Vector2i(320, 330)
 
 [node name="GeneralStoreDoor" parent="Entities/Vendors" unique_id=1091628813 instance=ExtResource("7_door")]
 position = Vector2(516, 203)
@@ -1673,11 +1673,6 @@ position = Vector2(221, 43)
 position = Vector2(85, 24)
 
 [node name="InteractionDirector" parent="Entities" unique_id=415011083 instance=ExtResource("8_director")]
-
-[node name="SaloonEntrance" parent="Entities" instance=ExtResource("24_saloon")]
-position = Vector2(150, 43)
-targetLocation = "Lazysprings Saloon"
-targetPosition = Vector2i(320, 330)
 
 [node name="BankRobberyJoin" parent="Entities" instance=ExtResource("25_join")]
 position = Vector2(121, 43)

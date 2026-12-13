@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Location/Entities/Interactable/HerbInteractable.gd" id="1_herb"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_herb"]
+radius = 10.0
+
+[node name="HerbInteractable" type="Area2D"]
+script = ExtResource("1_herb")
+interactionPrompt = "Pick herbs"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_herb")
