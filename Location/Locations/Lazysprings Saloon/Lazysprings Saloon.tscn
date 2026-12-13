@@ -68,6 +68,7 @@ theme = ExtResource("7_mxuv3")
 [node name="Street Door" type="Area2D" parent="." unique_id=2089214074 instance=ExtResource("8_0auud")]
 position = Vector2(320, 370)
 script = ExtResource("9_p45wq")
+interactionPrompt = "Leave Saloon"
 targetLocation = "Lazysprings"
 targetPosition = Vector2i(320, 320)
 targetIsTown = true

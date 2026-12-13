@@ -118,10 +118,13 @@ func _arrival() -> bool:
 	if !await _awaitSceneKey("overworld"):
 		return false
 	var trigger = _overworldTrigger("Bank Robbery Arrival")
-	if !_check(trigger != null, "the Overworld arrival trigger is authored"):
+	_check(trigger != null and trigger.canFire(), "the authored Overworld approach trigger is ready")
+	var overworld = sceneManager.get_current_scene()
+	var area = overworld.get_node_or_null("Locations/Lazysprings") if overworld != null else null
+	if !_check(area != null, "the Lazysprings town area is streamed on the Overworld"):
 		return false
-	_check(trigger.canFire(), "the arrival trigger passes its quest gate")
-	_enterArea(trigger)
+	# Entering the Town from any approach plays its authored arrival beat.
+	_enterArea(area)
 	if !await _awaitSceneKey("cutscene"):
 		return false
 	if !await _finishCutscene():

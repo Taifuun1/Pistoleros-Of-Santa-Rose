@@ -48,7 +48,7 @@ This is deliberately a dependency DAG, not arbitrary branching, optional objecti
 **Quest id:** `bank_robbery`
 **Title:** Bank Robbery
 **Sort order:** 1
-**Entry:** Start after `pistoleros_regroup` is complete when the player approaches Lazysprings on the Overworld, through the arrival trigger just outside the town (see [Cutscene trigger contract](#cutscene-trigger-contract)).
+**Entry:** Start after `pistoleros_regroup` is complete when the player enters Lazysprings from the Overworld. The Town's authored entry data owns a one-shot `Arrival to Lazysprings` beat, so any approach plays it before the Town loads; the authored approach trigger just outside the town remains as the visual/approach cue (see [Cutscene trigger contract](#cutscene-trigger-contract)).
 **Completion:** End at the Lazysprings saloon after the Snakeflats escape. Do not start Jailbreak automatically.
 
 | # | Objective id | Journal text | Prerequisites | Completion |
@@ -438,7 +438,7 @@ Capacity overflow is not reachable yet because every authored Bank Robbery rewar
 - ✅ The Journal's Map tab renders no quest badge for the herb-trail objective, and its Quests row has no map action (`TestQuests`, `TestQuestsTab`).
 - ✅ Save/restart mid-quest, New Game reset and legacy save migration (`TestSaveGame`, `TestNewGameReset`, `TestSaveRestart`, `TestPrologueFlow`).
 - ✅ Cutscene setting, actor-name, actor-position, action-shot, speaker-label and map-target lint; a herb-trail objective that carries a map target fails (`TestContentLint`, `TestQuests`).
-- ✅ Cutscene trigger contract: `nextCutscene` chains play in order with no overlap triggers, after-fight beats stay inert on defeat/flee, and the Lazysprings-entry join only fires once the join objective is available (`TestBankRobberyContent`, `TestQuestTriggers`, `TestBankRobberyFlow`). Triggers resolve their owning Location, and pregenerated interiors host cutscenes.
+- ✅ Cutscene trigger contract: `nextCutscene` chains play in order with no overlap triggers, after-fight beats stay inert on defeat/flee, and the Lazysprings-entry join only fires once the join objective is available (`TestBankRobberyContent`, `TestQuestTriggers`, `TestBankRobberyFlow`). Triggers resolve their owning Location, pregenerated interiors host cutscenes, and the Town's authored arrival beat plays on any entry approach. Authored scene doors carry the floating marker and an explicit prompt.
 - ✅ Lazysprings has one saloon entrance at the saloon building; its `SceneDoor` targets `Lazysprings Saloon`, the placeholder General Store vendor door is gone, and the temporary `(150, 43)` entrance is removed (`TestBankRobberyContent`, `TestBankRobberyFlow`).
 - ✅ Full Lazysprings → parallel fork → herb trail → Lazysprings return join → Snakeflats → Lazysprings Bank Robbery flow (`TestBankRobberyFlow`): real arrival/plan/join/bank/escape cutscenes, the ranch standoff and Sheriff ambush Shootouts, three harvested herb Locations, the confirmed Trail Return and the final saloon beat.
 - ✅ `Docs/Quests.md`, `Testing.md`, this plan, `Next Steps Implementation Plan.md`, `Implementation Gaps.md` and the Journal/Quests design doc updated for B1–B5.

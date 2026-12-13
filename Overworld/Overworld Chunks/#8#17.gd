@@ -6,7 +6,10 @@ var locations = {
 			Vector2i(22, 38)
 		]),
 		"pregenerated": true,
-		"isTown": true
+		"isTown": true,
+		"arrivalCutscene": "Arrival to Lazysprings",
+		"arrivalArc": "Bank Robbery",
+		"arrivalRequiresQuestCompleted": "pistoleros_regroup"
 	}
 }
 

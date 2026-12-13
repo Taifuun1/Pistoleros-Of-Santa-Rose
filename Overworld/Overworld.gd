@@ -142,7 +142,7 @@ func setChunk(chunkLocation: Vector2i = currentChunk) -> bool:
 	var locations = chunkRead["locations"]
 	for location in locations:
 		if !isOverworldObjectLoaded(location, "Locations"):
-			createLocation(location, chunkLocation, locations[location].tiles, locations[location].pregenerated, bool(locations[location].get("isTown", false)), str(locations[location].get("secret_id", "")))
+			createLocation(location, chunkLocation, locations[location].tiles, locations[location].pregenerated, bool(locations[location].get("isTown", false)), str(locations[location].get("secret_id", "")), locations[location])
 	var spawnPoints = chunkRead["spawnPoints"]
 	for actorName in spawnPoints:
 		if !isOverworldObjectLoaded(actorName, "Spawnpoints"):
@@ -356,7 +356,7 @@ func _enterExpeditionLocation(body: Node2D, descriptor: Dictionary) -> void:
 		"scenePath": str(descriptor.get("scene_path", "")),
 	})
 
-func enterLocation(body: Node2D, locationName: String, pregenerated: bool, isTown: bool, secretId := ""):
+func enterLocation(body: Node2D, locationName: String, pregenerated: bool, isTown: bool, secretId := "", arrival := {}):
 	if body.name != "PlayerOverworldActor":
 		return
 	# Trail eligibility first: Off-Trail secrets cannot be entered
@@ -368,12 +368,34 @@ func enterLocation(body: Node2D, locationName: String, pregenerated: bool, isTow
 	if secretId != "":
 		_enterSecretCache(locationName, secretId)
 		return
+	# A Town may author a one-shot arrival beat; every approach then plays it
+	# before the town loads, instead of depending on one approach tile.
+	if _tryArrivalBeat(arrival):
+		return
 	# The expedition's loot is converted at the Trail boundary, before the Town
 	# entry ends the Trail. Confirming applies it exactly once.
 	if _shouldOfferTrailReturn(locationName, isTown):
 		_openTrailReturn(locationName, pregenerated, isTown)
 		return
 	_enterDestination(locationName, pregenerated, isTown)
+
+
+## Plays the authored Town arrival cutscene once, when its gate passes. The
+## cutscene's own hand-off then loads the Town.
+func _tryArrivalBeat(arrival: Dictionary) -> bool:
+	var cutsceneName := str(arrival.get("arrivalCutscene", "")).strip_edges()
+	if cutsceneName.is_empty():
+		return false
+	if !Cutscene.canPlayCutscene(cutsceneName):
+		return false
+	if !Cutscene.canTrigger({
+		"requiresQuestCompleted": str(arrival.get("arrivalRequiresQuestCompleted", "")),
+	}):
+		return false
+	Cutscene.cutsceneArc = str(arrival.get("arrivalArc", "Pistoleros Regroup"))
+	Cutscene.cutsceneName = cutsceneName
+	HelperFunctions.changeScene("cutscene")
+	return true
 
 
 func _enterDestination(locationName: String, pregenerated: bool, isTown: bool) -> void:
@@ -431,7 +453,7 @@ func _enterSecretCache(locationName: String, secretId: String) -> void:
 		push_warning("Overworld: the '%s' cache refuses: %s" % [locationName, str(claim.get("reason", ""))])
 
 
-func createLocation(locationName: String, chunkPosition: Vector2i, tiles: Array, pregenerated: bool, isTown := false, secretId := ""):
+func createLocation(locationName: String, chunkPosition: Vector2i, tiles: Array, pregenerated: bool, isTown := false, secretId := "", arrival := {}):
 	var area = Area2D.new()
 	area.name = locationName
 	$Locations.add_child(area)
@@ -439,7 +461,7 @@ func createLocation(locationName: String, chunkPosition: Vector2i, tiles: Array,
 	for tile in tiles:
 		area.add_child(createCollisionWithPosition(tile, chunkPosition))
 	
-	area.body_entered.connect(enterLocation.bind(locationName, pregenerated, isTown, secretId))
+	area.body_entered.connect(enterLocation.bind(locationName, pregenerated, isTown, secretId, arrival))
 
 
 ## Authored Overworld cutscene trigger (Bank Robbery arrival beat). The chunk

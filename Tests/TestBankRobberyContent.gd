@@ -196,8 +196,15 @@ func _testGameplayLocations() -> void:
 	_check(_has_cutscene(saloon, "Talk at Saloon"), "the saloon hosts the plan cutscene")
 	_check(_has_cutscene(saloon, "After Robbery Saloon"), "the saloon hosts the return cutscene")
 	_check(_trigger_has_gate(saloon, "After Robbery Saloon", "requiresObjectiveCompleted", "bank_robbery:escape_snakeflats"), "the saloon return beat is objective-gated")
-	_check(saloon.get_node_or_null("Street Door") != null, "the saloon exits back to the street")
+	var saloonStreet = saloon.get_node_or_null("Street Door")
+	_check(saloonStreet != null and str(saloonStreet.interactionPrompt) == "Leave Saloon", "the saloon street door prompts to leave")
+	_check(saloonStreet != null and saloonStreet.get_node_or_null("FloatingIcon") != null and saloonStreet.get_node("FloatingIcon").icon != null, "the saloon street door shows its marker")
 	saloon.free()
+
+	var doorScene = (load("res://Nodes/Interaction/SceneDoor.tscn") as PackedScene).instantiate()
+	var doorIcon = doorScene.get_node_or_null("FloatingIcon")
+	_check(doorIcon != null and doorIcon.icon != null, "scene doors show the floating marker")
+	doorScene.free()
 
 	var ranch = (load(LOCATIONS_ROOT + "Texas Freedom Ranch/Texas Freedom Ranch.tscn") as PackedScene).instantiate()
 	_check(_has_cutscene(ranch, "Texas Freedom Ranch"), "the ranch hosts the confrontation cutscene")
@@ -228,12 +235,22 @@ func _testGameplayLocations() -> void:
 	if saloonDoor != null:
 		_check(str(saloonDoor.get("targetLocation")) == "Lazysprings Saloon", "the saloon building door opens the saloon")
 		_check(str(saloonDoor.get("targetSceneKey")) == "pregenerated_location", "the saloon door is a scene door, not a vendor door")
+		_check(str(saloonDoor.interactionPrompt) == "Enter Saloon", "the saloon building door prompts to enter")
+		var saloonMarker = saloonDoor.get_node_or_null("FloatingIcon")
+		_check(saloonMarker != null and saloonMarker.icon != null, "the saloon building door shows its marker")
 	_check(town.get_node_or_null("Entities/SaloonEntrance") == null, "the temporary spawn-edge saloon door is removed")
 	_check(town.get_node_or_null("Entities/Vendors/SaloonDoor") == null, "no vendor door occupies the saloon building doorway")
 	var join = town.get_node_or_null("Entities/BankRobberyJoin")
 	_check(join != null and str(join.cutsceneName) == "Brewery After Money", "Lazysprings has the join trigger")
 	_check(join != null and str(join.cutsceneArc) == ARC, "the join trigger selects the Bank Robbery arc")
 	town.free()
+
+	var chunkData = (load("res://Overworld/Overworld Chunks/#8#17.gd") as GDScript).new()
+	var lazyspringsEntry: Dictionary = (chunkData.locations as Dictionary).get("Lazysprings", {})
+	_check(str(lazyspringsEntry.get("arrivalCutscene", "")) == "Arrival to Lazysprings", "the town authors its one-shot arrival beat")
+	_check(str(lazyspringsEntry.get("arrivalArc", "")) == ARC and str(lazyspringsEntry.get("arrivalRequiresQuestCompleted", "")) == "pistoleros_regroup", "the arrival beat selects the arc and prologue gate")
+	_check((chunkData.triggers as Dictionary).has("Bank Robbery Arrival"), "the approach trigger remains authored")
+	chunkData.free()
 
 
 func _has_cutscene(scene: Node, displayName: String) -> bool:

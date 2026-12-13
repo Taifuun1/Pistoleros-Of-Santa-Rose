@@ -106,6 +106,7 @@ shape = SubResource("CircleShape2D_wtnei")
 [node name="Bank Door" type="Area2D" parent="." unique_id=885556761 instance=ExtResource("12_d85d7")]
 position = Vector2(520, 220)
 script = ExtResource("13_xpn6l")
+interactionPrompt = "Enter Bank"
 targetLocation = "Snakeflats Bank"
 targetPosition = Vector2i(320, 330)
 

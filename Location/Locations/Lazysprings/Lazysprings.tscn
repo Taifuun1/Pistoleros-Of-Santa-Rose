@@ -199,6 +199,7 @@ y_sort_enabled = true
 
 [node name="SaloonDoor" parent="Entities" unique_id=754869307 instance=ExtResource("24_saloon")]
 position = Vector2(294, 266)
+interactionPrompt = "Enter Saloon"
 targetLocation = "Lazysprings Saloon"
 targetPosition = Vector2i(320, 330)
 

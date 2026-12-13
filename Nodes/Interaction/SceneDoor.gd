@@ -10,6 +10,25 @@ extends "res://Nodes/Interaction/LocationInteractable.gd"
 @export var targetPosition := Vector2i.ZERO
 @export var targetIsTown := false
 @export var useOverworld := false
+## Optional per-door marker; the scene's default arrow is used when empty.
+@export var iconTexture: Texture2D:
+	set(value):
+		iconTexture = value
+		if is_node_ready():
+			_applyIcon()
+
+
+func _ready() -> void:
+	super()
+	_applyIcon()
+
+
+func _applyIcon() -> void:
+	if iconTexture == null:
+		return
+	var floating = get_node_or_null("FloatingIcon")
+	if floating != null:
+		floating.icon = iconTexture
 
 
 func activate() -> void:
