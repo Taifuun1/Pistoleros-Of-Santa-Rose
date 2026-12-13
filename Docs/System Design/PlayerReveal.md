@@ -141,6 +141,23 @@ If you have other location scenes, add the PlayerRevealController:
 - The controller automatically finds child sprites and applies materials
 - Make sure trees are added to the "revealable" group AND the material is applied via `reveal_controller._apply_material_to_node(tree)`
 
+## Generated Locations
+
+Generated Locations render vegetation from the generated chunk record, so the
+reveal setup is applied to recorded objects rather than randomly sampled ones:
+
+- Every recorded blocking tree (`vegetation` entry with `blocking: true`) is
+  instantiated as a `DynamicSprite`, added to the `revealable` group and given
+  the controller material through
+  `Entities/PlayerRevealController._apply_material_to_node(tree)` when the chunk
+  is displayed.
+- The sprite identity comes from the chunk record (`DynamicSprite.applySprite()`),
+  so revisiting a chunk reveals the same trees rather than a new random set.
+- Recorded interactables are revealable too; a harvested source is not
+  re-instantiated, so it cannot reappear behind the player.
+- Non-blocking decorative ground flowers (a later Phase E addition) will not
+  receive the reveal material.
+
 ## Files Created
 
 - `Shaders/PlayerReveal.gdshader` - The shader code

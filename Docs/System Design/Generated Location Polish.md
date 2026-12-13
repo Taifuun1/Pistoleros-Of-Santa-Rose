@@ -1,6 +1,6 @@
 # Generated Location polish — high- and code-level design
 
-**Status: scheduled implementation contract (revised 2026-12-07). Phases 0–1 are Bank Robbery B3.5a, Phase 2 plus the production expedition authoring is B3.5b, and Phases 3–5 remain Phase E work. No implementation in this document is complete merely by being described here.** The B3.5b Trail Return/join flow assumes the Lazysprings saloon building entrance repair from the [Bank Robbery Implementation Plan](Bank%20Robbery%20Implementation%20Plan.md) B3 item 11; the temporary spawn-edge saloon door is not production.
+**Status: scheduled implementation contract (revised 2026-12-10). Phases 0–1 are Bank Robbery B3.5a, Phase 2 plus the production expedition authoring is B3.5b, and Phases 3–5 remain Phase E work. Phases 0–2 are implemented: generation is characterized, session-owned and deterministic with safe transitions, camera limits and the explicit Overworld exit, and the production herb-trail slice (shared-input herb Locations, departure seeding, dynamic Overworld lifecycle, persistent herbs, Clean Cut and atomic harvest commits) is playable. No implementation in this document is complete merely by being described here.** The B3.5b Trail Return/join flow assumes the Lazysprings saloon building entrance repair from the [Bank Robbery Implementation Plan](Bank%20Robbery%20Implementation%20Plan.md) B3 item 11; the repaired door is now the production entrance.
 
 This document turns the Generated Location polish backlog into an implementation contract for WFC-generated Locations. It covers larger chunks, generation and revisit state, transition and camera fixes, an explicit Overworld exit, explored-chunk mapping, vegetation, passability and herb-picking minigames.
 
@@ -42,7 +42,7 @@ Related documents: [Bank Robbery Implementation Plan](Bank%20Robbery%20Implement
 | Vegetation | `DynamicSprite.init()` picks a random sprite whenever a chunk is displayed | Record sprite identity in chunk state |
 | Interactables | They are freed on use, but source data can respawn them on revisit | Assign stable ids and commit depletion |
 | Paths | Border connections carve one-cell paths; weighted A* makes trees and grass equally cheap | Prefer existing ground and apply an explicit clearance pass |
-| Herb minigame | `Minigames/Herb Trail/HerbGathering.*` is a 30-second click-target payout prototype: it uses global RNG, writes expedition loot/session points directly and has no persistent source/result contract | Replace the prototype with Clean Cut; an external owner commits one persistent plant's result |
+| Herb minigame | `Minigames/Herb Trail/HerbGathering.*` was a 30-second click-target payout prototype (global RNG, direct expedition/session-point writes). **Retired in B3.5b:** replaced by Clean Cut with a persistent-source result contract. |
 
 `SceneManager` adds a scene before calling `initScene(context)`. Generated-location startup must therefore defer generation until after context application. A generated Location is checkpoint-ready only after its chunk, player and camera are initialized.
 
@@ -712,6 +712,36 @@ A repeated result for the same `sourceId` returns `already_harvested` and grants
 - Capture deterministic WFC output, post-processing/border shapes, vegetation/interactable placement, current transition behavior and generation timings.
 - Preserve the existing WFC solver and worker-pool contract.
 
+**Phase 0 status: implemented 2026-12-10.** Characterization was added to the two existing suites; no parallel solver harness exists.
+
+- `WFCIntegrationTest` compares 30 real Clearwater Grove solves at 24×48 with `Tests/WFCChunkBaseline.json`: pattern count, tile-id range and a per-chunk tile digest, plus the measured solve time. The fixture is recorded on the first run and compared afterwards; delete it to record a new baseline after an intended solver change.
+- `ClearwaterGroveSceneTest` compares the whole production scene with `Tests/ClearwaterGroveSceneBaseline.json`: every logical chunk's tile digest, tile-type counts, open-border shape and halfway tile, the entry-chunk display (decorative sprites, placed interactables, exit sensors) and one real automatic border crossing. The existing initial-chunk timeout, 30-second background budget and 0.1-second frame-gap gate are unchanged.
+- Both fixtures compare through canonical strings, so JSON number formatting cannot produce a false difference. Recorded timings are documentation, not assertions.
+- Both suites pin the global RNG for the run (after `LocationMap._ready()` calls `randomize()`), and the scene test stops the debug navigation timer for reason 1 below.
+
+Captured baseline (headless, one machine):
+
+| Measurement | Value |
+|---|---|
+| Characterized chunk size | 24×48, from both `WaveFunctionCollapse.gridSize` and `HelperVariables.locationChunkSize` |
+| Unique WFC patterns | 56 |
+| Solver time per 24×48 chunk | 270–320 ms |
+| Logical layout | 76 chunks: `(0, 0)` plus 75 expansions |
+| Initial chunk display | 0.7–0.9 s |
+| All chunks generated | 21–24 s |
+| Max post-load frame gap | 0.025–0.039 s |
+| Out-of-grid padding tiles per chunk | 416, in the band `x ∈ [-2, 25]`, `y ∈ [-4, 51]` |
+| Entry-chunk display | 711 decorative tree sprites, 10 placed Golden Alexander interactables, 4 exit sensors |
+| First crossing | `right` from `(0, 0)` into `(1, 0)`, arriving on the left border tile `(0, 35)` |
+
+Findings recorded for the later phases; none of them is fixed by this characterization:
+
+1. **Generation only repeats when nothing else draws from the global stream.** `Actors/AI.gd` calls `randi()` from a 3-second `Timer` for the debug `LocationActor`; with that timer running, two runs of the same scene differed in 66 of 76 chunk records. The scene test stops the timer so the characterization isolates the generation pipeline; removing the glue belongs to Phase 1.
+2. **The global stream must be pinned** because layout, post-processing, interactable placement and vegetation all read the global RNG, and nothing in the pipeline is session-seeded yet.
+3. **Vegetation identity is decided at display time** by `DynamicSprite.init()`, so a chunk record carries no sprite identity and re-displaying a chunk re-samples its Birch sprites. The out-of-grid padding ring is rendered as trees too.
+4. **Interactable descriptors accumulate per generator instance.** `LocationGeneration.interactables` is never cleared, so the nth chunk a generator handles carries n authored entries (1–26 observed across the three generators) and displaying a late chunk would sample every accumulated entry. The authored `count: [3, 13]` also yields 3–15 placements because the decomposition uses `randi() % count[1] + count[0]`.
+5. **Arrival is on the border, not inward.** A crossing places the player on the destination border's halfway tile. The entry chunk forces a top border although the layout has no chunk above it, and that border therefore remains an automatic Overworld exit to chunk `(8, 18)`, tile `(26, 62)`.
+
 **Phase 1 — Correctness and session foundation**
 
 - Remove apple-pie actors and obsolete production navigation glue from all three generated Locations; retain the standalone A* sandbox.
@@ -719,6 +749,20 @@ A repeated result for the same `sourceId` returns `already_harvested` and grants
 - Add static session ownership, versioned persistence/migrations and New Game reset. Expedition sessions remain exclusively expedition-owned.
 - Fix deferred scene initialization and block checkpoints until terrain, player, camera and discovery are ready.
 - Implement the transition state machine, inward validated arrival, camera limits and explicit Overworld exit using the recorded return position.
+
+**Phase 1 status: implemented 2026-12-10.** The exit gate is covered by automated suites.
+
+- **Sessions.** `GeneratedLocationSession` (pure data) owns the seed, layout, discovery, harvested ids and the runtime chunk cache, with versioned export/import and strict snapshot validation. `Globals/GeneratedLocations.gd` owns static sessions only, refuses ids an active expedition owns and is a versioned save domain (`generated_locations`, save format 6) with New Game reset.
+- **Determinism.** Every generation draw comes from `session.rngFor(purpose, chunk)` (layout, definition type, post-processing, vegetation, interactable placement) and the solver is seeded from the session seed. `LocationMap` no longer calls `randomize()` and the debug navigation actor/AI timer is gone, so a session reproduces chunk-for-chunk across runs.
+- **Recorded content.** Each chunk record now carries `vegetation` (stable id, tile, kind, sprite, blocking) and `interactables` (stable source id → tile/type/name/definitionId). Rendering consumes those records; `DynamicSprite.applySprite()` never draws. Interactable placement samples in-grid ground tiles without replacement, keeps the border bands clear and no longer accumulates across chunks of one generator.
+- **Readiness and resume.** Generation starts through `call_deferred()` after `initScene(context)` stores the context. `resumeReady` is emitted only after terrain, player, camera limits and discovery; `SceneManager` waits for it before checkpointing a `wfc_location` and skips a checkpoint whenever the scene is not ready. The resume context carries `generatedSessionId` and `currentChunk`.
+- **Transitions.** One-request state machine (`ACTIVE → WAITING_FOR_GENERATION → COMMITTING → ACTIVE`), thin outward sensors disabled while not active, inward arrival two tiles from the opposite border with deterministic fallback search, placement validated against ground and the playable grid, and the lock released only after the sensors settle.
+- **Camera.** Limits are computed from the four corners of the playable tile footprint at `map_to_local()` plus the half-tile footprint, and smoothing is reset on every display.
+- **Overworld exit.** `GeneratedLocationExit` replaces the hardcoded entry-border transition; no automatic border leads out of a generated Location.
+- **Content cleanup.** The debug `LocationActor`, `AI/Pathfinding`/`NavigationRegion2D`/`Timer` and the apple-pie navigation glue are removed from Clearwater Grove, Donnafolk Cave and West Field Mines; each scene now carries the `LocationInteractionDirector`.
+- **Coverage.** `TestGeneratedLocationSession` (seeds, snapshots, ownership), `TestGeneratedLocationFlow` (deferred init, checkpoint readiness, 20 crossings, camera, discovery, depletion, explicit exit, Continue into the recorded chunk), plus real-restart session/resume proof in `TestSaveRestart`/`SaveRestartVerify`, reset proof in `TestNewGameReset` and save-domain/migration proof in `TestSaveGame`. The Phase 0 fixtures were re-recorded for the new pipeline: 77 generated chunks, 406 recorded tree sprites and 4 interactables in the displayed entry chunk, and arrivals two tiles inside the destination border.
+
+Remaining for Phase E: the 32×64 conversion, demand-based scheduling, worker-side post-processing, route clearance/reachability validation, decorative vegetation variety and the discovered-chunk overview.
 
 **Exit gate:** deterministic regeneration, safe repeated crossings, correct camera/Overworld return, persisted discovery/depletion and a real-restart Continue that never captures an uninitialized generated Location.
 
@@ -734,7 +778,19 @@ A repeated result for the same `sourceId` returns `already_harvested` and grants
 - Test duplicate completion, cancellation, restart, Off-Trail refusal, stream-safe lifecycle, reseeding and the complete Trail Return/join flow.
 - Do not add an ordinary herb economy before Phase D.
 
-**Exit gate:** Lazysprings departure → three explorable herb Locations → Clean Cut → save/restart → exact Overworld return → Trail Return → fund completion and join through the repaired Lazysprings saloon building entrance works in production with no duplicate payout, stranded area or carried-over cleared state. B4 starts after B3.5a and B3.5b.
+**Phase 2 status: implemented 2026-12-10 (B3.5b).** The production herb vertical slice is playable end to end.
+
+- **Shared inputs, small definitions.** `Data/Location Generation/BankRobberyHerb1..3.gd` share Clearwater Grove's WFC input set/model and one shared scene (`Location/Location Generation/BankRobberyHerb/BankRobberyHerb.tscn`). Each definition authors a three-chunk 24×48 layout, one herb table (`golden_alexander`) and its own definition id; no inputs or 75-chunk layout are copied.
+- **Descriptors and sessions.** `TrailExpedition` (state format 2) saves one descriptor per herb Location (`location_id`, `definition_id`, `input_set_id`, `session_id`, `anchor_chunk`, `anchor_tile`, `scene_path`) plus the expedition-owned session snapshots. Session seeds derive from the expedition seed; a fresh departure reseeds anchors/sessions and never reuses cleared state. Version 1 payloads still import (descriptor-less legacy shapes).
+- **Departure preflight.** `HerbTrailPlan` authors the candidate anchors near Lazysprings and samples them without replacement from the departure cycle seed. `TrailDeparture` preflights the three definitions/sessions only for an eligible Lazysprings departure while `raise_robbery_funds` is available, starts the Trail and installs the expedition; a failed seed rolls the Trail back and leaves the party in Town.
+- **Dynamic Overworld lifecycle.** `Overworld.reconcileExpeditionLocations()` spawns one area per saved descriptor at its deterministic anchor while the chunk is streamed, removes areas when the expedition ends or reseeds, and re-adds them after streaming/save-Continue. Nothing enters the map manifest or Journal. Entry passes the explicit definition/input-set/session/scene context; `SceneManager` honours the explicit scene path instead of formatting a runtime id into a path.
+- **Persistent herbs and Clean Cut.** Generated herb records render as `HerbInteractable` proximity targets. Activating one opens `Minigames/Herb Picking/HerbPicking.tscn` (four seeded, bounded cuts; base 4 + 0–8 quality). The plant is untouched until `TrailExpedition.commitHerbHarvest()` accepts the result and depletes the stable source in one synchronous command; cancellation or a refused result leaves it. Duplicate results return `already_harvested` and pay nothing. A Location is marked cleared only after every authored source in every generated chunk is depleted.
+- **Retired prototype.** `Minigames/Herb Trail/HerbGathering.*` is deleted; its test was migrated to Clean Cut + the harvest command. No ordinary herb economy was added (Phase D).
+- **Coverage.** `TestHerbPicking` (seeded tracks, bounded results, one emission, cancellation, no economy writes), `TestExpeditionLocations` (descriptor preflight, departure seeding/reseeding, dynamic area spawn/removal, Off-Trail refusal, entry with explicit context, harvest through the map, depletion persistence, save/Continue inside the Location, exact return anchor), plus migrated `TestTrailExpedition`, `TestBankRobberyContent` (repaired saloon door), `TestSaveGame` (expedition format 2) and the restart/reset suites.
+
+Remaining for Phase E: larger chunks, demand scheduling, worker post-processing, full two-cell path clearance, decorative vegetation variety and the discovered-chunk overview.
+
+**Exit gate (met):** Lazysprings departure → three explorable herb Locations → Clean Cut → save/restart → exact Overworld return → Trail Return → fund completion and join through the repaired Lazysprings saloon building entrance works in production with no duplicate payout, stranded area or carried-over cleared state. B4 starts after B3.5a and B3.5b.
 
 ### Phase E — Larger chunks and worker isolation (Polish Phase 3)
 
@@ -784,6 +840,15 @@ godot --headless --path . --script res://Tests/RunAll.gd -- Chunk
 godot --headless --path . --script res://Tests/RunAll.gd -- LocationOverview
 godot --headless --path . "res://Location/Location Generation/Test/ClearwaterGroveSceneTest.tscn"
 ```
+
+For the implemented Phase 0 characterization, the focused selections are:
+
+```bash
+godot --headless --path . --script res://Tests/RunAll.gd -- WFC
+godot --headless --path . "res://Location/Location Generation/Test/ClearwaterGroveSceneTest.tscn"
+```
+
+Delete `Tests/WFCChunkBaseline.json` or `Tests/ClearwaterGroveSceneBaseline.json` to re-record that baseline after an intended generation change; a failing comparison prints the changed chunks and the fixture to delete.
 
 Run only the suites affected by the current stage; plain runner fragments are ANDed, so the focused commands are deliberately separate. The unfiltered `RunAll` remains the CI/merge gate.
 

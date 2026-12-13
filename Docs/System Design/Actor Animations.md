@@ -35,6 +35,7 @@ Design for one generic way to build and drive actor animations. **Status: fully 
 
 - **Routed:** the Shootout actor spawn (`Actors/Shootout/ShootoutActor.gd`) — Walker Langley and Pistolero resolve through the registry, with the legacy scene merged in for any state the registry does not cover.
 - **Deferred with reasons (commit 17a), completed in commit 19:** `Animations/Overworld/*` animal scenes carried `CanvasTexture` normal maps and their own `OverworldAnimations.gd` runtime — the registry gained a per-state `normalMap` and a `"runtime": "overworld"` entry kind whose service build produces the same Sprite2D + looping-track structure. The player actors (`PlayerOverworldActor`/`PlayerLocationActor`) embedded directional Move/Idle-Run states plus the shadow contract — both sets moved into the registry (`PlayerOverworld`, `PlayerLocation`) with the scenes rebuilt without their embedded sprite/animation nodes; the shadow contract is unchanged (`ShadowScript.attachTo` still finds the sprite, and the wagon's per-view coverage logic stays in the actor script). The legacy actor scenes (`WalkerLangleyAnimations.tscn`, `FluffyRabbitAnimations.tscn`) are deleted; the service's legacy-scene merge remains as a fallback for future unregistered actors.
+- **Played character:** Walker Langley is the character the player controls, so `PlayerLocation` intentionally plays his authored Idle/Run sheets and is final Location art, not a placeholder. The Overworld player remains the wagon (`PlayerOverworld`).
 
 ## Tests
 

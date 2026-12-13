@@ -8,7 +8,7 @@ The canonical story sequence and dialogue sources for the prologue and five main
 
 Typed quest definitions live in `Data/Quests/`, and `Globals/Quests.gd` owns validated catalog loading, runtime state, Journal projections, current-objective queries, Map markers, authored objective rewards and a versioned save snapshot. `Globals/QuestFund.gd` owns the separate per-quest fund balances and `Globals/TrailExpedition.gd` owns the Trail-scoped expedition and Trail Return state. `UI/Journal/Tabs/QuestsTab.*` renders the read-only Active/Completed master/detail view against an injectable quest provider and an injectable fund provider. The shell routes **Show on map** through `Journal.showOnMap()`, and `MapTab.focusQuestTarget()` selects the exact quest/objective marker.
 
-`pistoleros_regroup` is the playable tutorial: New Game starts in Finch Pond, five premade Locations form the chain, four party members are recruited through cutscene shots, the Littlehill Approach Shootout owns `find_morrison`, and the final cutscene completes the quest. All tutorial objectives are intentionally targetless. The production catalog also contains `bank_robbery` with its B2 economy and B3 content runtime: the fork/join definition, the 200-unit fund, the 500-money bank reward, the Trail expedition and Trail Return screen, the repaired 12-cutscene arc with canonical actor names and `????` Wyatt labels, 12 setting stages, the saloon/ranch/Snakeflats/bank Locations, the two quest encounters, the authored trigger contract (Overworld arrival, Lazysprings join, victory-gated after-fight beats) and the new Overworld anchors/map targets. The generated-Location foundation remains open as B3.5a; the three small herb-trail Locations sharing Clearwater Grove's inputs, their Trail-departure/Overworld lifecycle, persistent herbs and Clean Cut remain open as B3.5b.
+`pistoleros_regroup` is the playable tutorial: New Game starts in Finch Pond, five premade Locations form the chain, four party members are recruited through cutscene shots, the Littlehill Approach Shootout owns `find_morrison`, and the final cutscene completes the quest. All tutorial objectives are intentionally targetless. The production catalog also contains `bank_robbery` with its B2 economy and B3–B5 content: the fork/join definition, the 200-unit fund with its authored `raise_robbery_funds` fund objective, the 500-money bank reward, the Trail expedition and Trail Return screen, the repaired 12-cutscene arc with canonical actor names and `????` Wyatt labels, 12 setting stages, the saloon/ranch/Snakeflats/bank Locations, the two quest encounters, the authored trigger contract (Overworld arrival, Lazysprings join, victory-gated after-fight beats), the new Overworld anchors/map targets, the B3.5a generated-Location foundation, the B3.5b three shared-input herb Locations with persistent herbs and Clean Cut, and the B4 particle explosion. `TestBankRobberyFlow` drives the complete production quest end to end.
 
 Automated coverage lives in `Tests/TestQuests.gd`, `TestQuestsTab.gd`/`.tscn`, `TestQuestTriggers.gd`/`.tscn`, `TestTrailExpedition.gd`/`.tscn`, `TestPrologueFlow.gd`/`.tscn`, `TestEncounterFlow.gd`/`.tscn`, `TestJournal.gd`, `TestOverworldMapTab.gd` and `TestSaveGame.gd`/`TestSaveRestart.gd`. Final visual and controller sign-off remains manual.
 
@@ -179,6 +179,7 @@ class_name QuestDefinition
 @export_multiline var summary: String = ""
 @export var sort_order: int = 0
 @export var fund_target: int = 0                   # Separate quest fund; 0 means none.
+@export var fund_objective_id: String = ""         # Completes when the fund reaches fund_target.
 @export var objectives: Array[QuestObjectiveDefinition] = []
 
 func validate() -> Array[String]
@@ -338,10 +339,14 @@ Bank Robbery raises its own money, so quest progress owns three additional
 contracts (implementation: [Bank Robbery Implementation Plan](../Bank%20Robbery%20Implementation%20Plan.md)):
 
 - **`Quests`** authors the reward and the fund target: `QuestDefinition.fund_target`
-  (200 for Bank Robbery, 0 means no fund) and
+  (200 for Bank Robbery, 0 means no fund), `QuestDefinition.fund_objective_id`
+  (the objective that completes once the fund reaches the target;
+  `raise_robbery_funds` for Bank Robbery) and
   `QuestObjectiveDefinition.reward_money` (500 on `rob_the_snakeflats_bank`,
-  0 elsewhere). Both are read-only queries (`getQuestFundTarget()`,
-  `getObjectiveRewardMoney()`); the completion command is the only writer.
+  0 elsewhere). A positive `fund_target` requires a known fund objective. Both
+  are read-only queries (`getQuestFundTarget()`, `getFundObjectiveId()`,
+  `getObjectiveRewardMoney()`); completion is the only writer, and
+  `tryCompleteFundObjective()` is the fund-specific entry point.
 - **`Globals/QuestFund.gd`** owns `quest_id -> fund units` balances with
   `getFund()`, `addFromTrailLoot(questId, amount, sourceId)`, `spend()`,
   `exportState()`/`importState()` and `resetForNewGame()`. Fund money never
@@ -352,7 +357,9 @@ contracts (implementation: [Bank Robbery Implementation Plan](../Bank%20Robbery%
   `visited`/`cleared` and pending Trail Return `loot`). `startExpedition()`
   requires an active Trail, `recordLoot()` is blocked Off Trail and
   `confirmTrailReturn()` converts quest-tagged loot into fund units (1:1) and
-  untagged loot into Party money exactly once. Ending the Trail discards the
+  untagged loot into Party money exactly once, then asks
+  `Quests.tryCompleteFundObjective()` for each funded quest so the authored fund
+  objective completes when the target is reached. Ending the Trail discards the
   expedition, so generated Locations never carry over to the next one.
 
 Rewards are transactional with completion: a reward-bearing objective stays
@@ -480,7 +487,7 @@ Inspect a real active quest before and after several objective transitions, then
 - **Tutorial markers:** all five tutorial objectives intentionally keep an empty `map_target_id` because the quest is confined to premade Locations. Markers remain available to later quests with manifest targets.
 - **Tracking:** all targeted available objectives appear on Map. If marker clutter becomes a problem, design quest tracking separately rather than overloading list selection.
 - **History granularity:** completed objectives are the only history entries. Narrative-only events require a later design and must not be inferred from played cutscenes.
-- **Bank Robbery continuation:** the fork/join definition, its 200-unit fund, the 500-money bank reward, the Trail expedition/Trail Return contract, the `HerbGathering` payout prototype and multiple Next rows are implemented. Production triggers, quest Locations/cutscenes/encounters and the Trail Return screen are also implemented. Generated-Location correctness remains B3.5a; the shared-input herb Locations, production expedition lifecycle, persistent herbs and Clean Cut remain B3.5b in [Bank Robbery Implementation Plan](../Bank%20Robbery%20Implementation%20Plan.md).
+- **Bank Robbery continuation:** the fork/join definition, its 200-unit fund, the 500-money bank reward, the Trail expedition/Trail Return contract and multiple Next rows are implemented. Production triggers, quest Locations/cutscenes/encounters and the Trail Return screen are also implemented. B3.5a generated-Location correctness and the B3.5b shared-input herb Locations, production expedition lifecycle, persistent herbs and Clean Cut are implemented in [Bank Robbery Implementation Plan](../Bank%20Robbery%20Implementation%20Plan.md); the `HerbGathering` prototype is retired.
 - **Persistence growth:** quest progress, the quest fund and the active Trail expedition each have a versioned save/reset snapshot (`SaveGame` format version 5). New fund, expedition or Trail Return state must extend those snapshots with validation and migration rather than bypassing `SaveGame`.
 - **Reward breadth:** money is the only authored objective reward. Items/resources need the capacity-sensitive transaction rules before they can be authored.
 
