@@ -32,7 +32,7 @@ func _on_body_entered(_body: Node2D) -> void:
 		return
 	Cutscene.cutsceneArc = cutsceneArc
 	Cutscene.cutsceneName = cutsceneName
-	HelperFunctions.changeScene("cutscene")
+	HelperFunctions.changeSceneWhenReady("cutscene")
 
 
 func canFire() -> bool:

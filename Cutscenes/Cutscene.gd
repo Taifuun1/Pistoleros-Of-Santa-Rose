@@ -150,7 +150,7 @@ func _startChainedCutscene(link: Dictionary) -> void:
 func _leaveCutscene() -> void:
 	var destination = cutscene.get("nextLocation", {})
 	if !(destination is Dictionary):
-		HelperFunctions.changeScene("location")
+		HelperFunctions.changeSceneWhenReady("location")
 		return
 	var next: Dictionary = destination
 	if bool(next.get("overworld", false)):
@@ -161,7 +161,7 @@ func _leaveCutscene() -> void:
 		Locations.currentQuest = ""
 		Locations.enterOverworld()
 		await get_tree().create_timer(END_HOLD_SECONDS).timeout
-		HelperFunctions.changeScene("overworld")
+		HelperFunctions.changeSceneWhenReady("overworld")
 		return
 	var sceneKey := str(next.get("sceneKey", ""))
 	if sceneKey == "pregenerated_location" or sceneKey == "wfc_location":
@@ -173,11 +173,11 @@ func _leaveCutscene() -> void:
 			Locations.enterNonTownLocation(locationId)
 		Locations.currentLocation = { "location": locationId, "playerPosition": playerPosition }
 		await get_tree().create_timer(END_HOLD_SECONDS).timeout
-		HelperFunctions.changeScene(sceneKey, { "location": locationId, "playerPosition": playerPosition })
+		HelperFunctions.changeSceneWhenReady(sceneKey, { "location": locationId, "playerPosition": playerPosition })
 		return
 	Locations.currentLocation = next
 	await get_tree().create_timer(END_HOLD_SECONDS).timeout
-	HelperFunctions.changeScene("location")
+	HelperFunctions.changeSceneWhenReady("location")
 
 # ── Animation shot ────────────────────────────────────────────────────────────
 

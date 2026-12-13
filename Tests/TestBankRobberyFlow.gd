@@ -140,7 +140,9 @@ func _saloonPlan() -> bool:
 	door.activate()
 	if !await _awaitLocation("Lazysprings Saloon"):
 		return false
-	if !await _ensureCutscene("Talk at Saloon"):
+	# The plan trigger sits at the spawn and fires while the fade is still running;
+	# the cutscene must still open once the transition finishes.
+	if !await _awaitSceneKey("cutscene"):
 		return false
 	if !await _finishCutscene():
 		return false
@@ -169,13 +171,13 @@ func _ranchBranch() -> bool:
 	if !_check(area != null, "the Overworld has the Texas Freedom Ranch entrance"):
 		return false
 	_enterArea(area)
-	if !await _awaitLocation("Texas Freedom Ranch"):
+	if !_check(await _awaitLocation("Texas Freedom Ranch"), "the ranch entry loads"):
 		return false
-	if !await _ensureCutscene("Texas Freedom Ranch"):
+	if !_check(await _ensureCutscene("Texas Freedom Ranch"), "the ranch cutscene opens"):
 		return false
-	if !await _finishCutscene():
+	if !_check(await _finishCutscene(), "the ranch cutscene finishes"):
 		return false
-	if !await _awaitLocation("Texas Freedom Ranch"):
+	if !_check(await _awaitLocation("Texas Freedom Ranch"), "the ranch cutscene returns to the ranch"):
 		return false
 	var showdown = _findNode("Ranch Showdown")
 	if !_check(showdown != null, "the ranch standoff trigger exists"):
@@ -184,17 +186,17 @@ func _ranchBranch() -> bool:
 	if !_check(showdown.canActivate(), "the standoff opens for the horses objective"):
 		return false
 	showdown.activate()
-	if !await _awaitSceneKey("shootout"):
+	if !_check(await _awaitSceneKey("shootout"), "the standoff launches the Shootout"):
 		return false
-	if !await _resolveShootout():
+	if !_check(await _resolveShootout(), "the standoff Shootout resolves"):
 		return false
-	if !await _awaitLocation("Texas Freedom Ranch"):
+	if !_check(await _awaitLocation("Texas Freedom Ranch"), "the Shootout returns to the ranch"):
 		return false
 	if !_check(Quests.isObjectiveCompleted(QUEST_ID, "get_horses_from_texas_freedom"), "the standoff completes the horses objective"):
 		return false
-	if !await _ensureCutscene("Texas Freedom Fight End"):
+	if !_check(await _ensureCutscene("Texas Freedom Fight End"), "the after-fight beat opens"):
 		return false
-	if !await _finishCutscene():
+	if !_check(await _finishCutscene(), "the after-fight chain finishes"):
 		return false
 	return await _awaitSceneKey("overworld")
 

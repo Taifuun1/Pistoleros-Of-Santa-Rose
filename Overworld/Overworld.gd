@@ -394,7 +394,7 @@ func _tryArrivalBeat(arrival: Dictionary) -> bool:
 		return false
 	Cutscene.cutsceneArc = str(arrival.get("arrivalArc", "Pistoleros Regroup"))
 	Cutscene.cutsceneName = cutsceneName
-	HelperFunctions.changeScene("cutscene")
+	HelperFunctions.changeSceneWhenReady("cutscene")
 	return true
 
 

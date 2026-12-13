@@ -96,7 +96,7 @@ func exitLocation(_body: Node2D, exitTo: Dictionary) -> void:
 func _on_fade_animation_finished(animationName: StringName) -> void:
 	if animationName == "Fade Out":
 		if playCutsceneNext:
-			HelperFunctions.changeScene("cutscene")
+			HelperFunctions.changeSceneWhenReady("cutscene")
 			return
 		if overworldExitNext:
 			overworldExitNext = false

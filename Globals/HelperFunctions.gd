@@ -24,6 +24,44 @@ func changeScene(sceneKey: String, context := {}) -> void:
 	get_tree().change_scene_to_file(scenePath)
 
 
+## Scene changes requested by a trigger that fired during a transition (for
+## example a cutscene area at a Location spawn) are queued until the active
+## transition finishes instead of being dropped. The coroutine lives on this
+## autoload, so it survives the triggering scene. Identical queued requests
+## coalesce so a spawn trigger and a retry cannot load the scene twice.
+var _pendingSceneChangeKey := ""
+
+func changeSceneWhenReady(sceneKey: String, context := {}) -> void:
+	var sceneManager = sceneManagerNode()
+	if sceneManager == null:
+		changeScene(sceneKey, context)
+		return
+	# Never reload the scene that is already current (a trigger inside a cutscene
+	# or a retry must not restart the beat).
+	if str(sceneManager.currentSceneKey) == sceneKey:
+		return
+	# A queued request stays pending through its own load, so a second trigger
+	# firing in the same window cannot queue a reload of the incoming scene.
+	if _pendingSceneChangeKey == sceneKey:
+		return
+	if !bool(sceneManager.transitioning):
+		_pendingSceneChangeKey = sceneKey
+		changeScene(sceneKey, context)
+		_pendingSceneChangeKey = ""
+		return
+	_pendingSceneChangeKey = sceneKey
+	while is_instance_valid(sceneManager) and bool(sceneManager.transitioning):
+		await sceneManager.get_tree().process_frame
+	if _pendingSceneChangeKey != sceneKey:
+		return
+	if is_instance_valid(sceneManager) and str(sceneManager.currentSceneKey) != sceneKey:
+		changeScene(sceneKey, context)
+		while is_instance_valid(sceneManager) and bool(sceneManager.transitioning):
+			await sceneManager.get_tree().process_frame
+	if _pendingSceneChangeKey == sceneKey:
+		_pendingSceneChangeKey = ""
+
+
 ## Vendor navigation needs the SceneManager's captured return context (see
 ## Docs/System Design/Location Vendors Implementation.md). Running a vendor
 ## scene directly (F6) has no way back, so report that instead of loading the

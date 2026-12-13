@@ -21,4 +21,4 @@ func playCutscene(_body: Node2D, cutsceneName: StringName) -> void:
 	if !Cutscene.canPlayCutscene(name):
 		return
 	Cutscene.cutsceneName = name
-	HelperFunctions.changeScene("cutscene")
+	HelperFunctions.changeSceneWhenReady("cutscene")
