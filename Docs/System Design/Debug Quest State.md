@@ -1,0 +1,108 @@
+# Debug Quest State
+
+**Status: Phase 1 implemented (2026-12-12).** The debug engine, authored Bank Robbery/Pistoleros Regroup milestones, guarded setters and its test suite exist. CLI launching (Phase 2) and the in-game panel (Phase 3) are not implemented yet; the service API below is the contract they will call.
+
+## Purpose
+
+Manual quest testing currently requires replaying the tutorial for every change. This tooling applies a specific quest state through the real domains, so a tester can start at any beat and later quests can be covered without new debug code.
+
+**Goals**
+- Jump to any authored milestone or ad-hoc objective state from a cold start.
+- Objective-level granularity, including fork/join branches.
+- Data-driven for later quests: a milestone file plus (optionally) a command type.
+- Applied states must pass the real save audit, so autosave/Continue behave normally.
+- Inert in release builds.
+
+**Non-goals:** player-facing cheats; replacing `Tools/VerticalSliceQA.gd` (its hotkeys remain); auto-playing cutscenes or Shootouts.
+
+## Architecture (implemented)
+
+| Piece | Responsibility |
+|---|---|
+| `Globals/QuestDebug.gd` (autoload `QuestDebug`) | Validates and applies milestones/ad-hoc states, resets the session, imports quest/cutscene state, runs commands, optionally loads the entry scene, then audits the payload. `enabledOverride` is the test seam; otherwise `OS.is_debug_build()`. |
+| `Data/Debug/QuestMilestones/<quest_id>.gd` | Authored milestones per quest (`data` dictionary). Missing data fails `validateAll()`. |
+| `Data/Debug/QuestDebugCommands.gd` | Command registry (`recruit`, `fund`, `money`, `level`) with pure validation and domain-only application. Later domains add one branch. |
+| `Globals/QuestFund.gd#debugSetFund` | Debug-only balance override; production still only writes through trail loot/spending. |
+| `Tests/TestQuestDebugState` | Applies every milestone, asserts the expected state, and proves each payload passes `SaveGame.validatePayload()`. |
+
+### Milestone schema
+
+```gdscript
+{
+  "id": "join_ready",
+  "label": "Both branches done — join available",
+  "completed_objectives": ["arrive_in_lazysprings", "plan_the_continental_robbery",
+                           "raise_robbery_funds", "get_horses_from_texas_freedom"],
+  "cutscenes": ["Arrival to Lazysprings", "Talk at Saloon",
+                "Texas Freedom Ranch", "Texas Freedom Fight End", "Texas Freedom Escape"],
+  "commands": [
+    { "type": "recruit", "members": ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"] },
+    { "type": "money", "amount": 25 },
+    { "type": "fund", "amount": 200 },
+  ],
+  "scene": { "key": "pregenerated_location", "location": "Lazysprings",
+             "playerPosition": Vector2i(121, 43), "isTown": true },
+  "notes": "Stand on the Lazysprings join trigger.",
+}
+```
+
+- `completed_objectives` must be unique, authored and prerequisite-ordered; a full list completes the quest.
+- `cutscenes` are validated against `Data/Cutscenes/<arc>/`; the file-level `cutscene_arc` (or a milestone override) is the single arc the save audit resolves.
+- `commands` are validated before any state changes.
+- `scene` supports `pregenerated_location` and `overworld` in Phase 1; other keys are rejected until later phases add them.
+
+### Apply pipeline
+
+1. `NewGameCoordinator.resetDomains(root, seed)` resets every domain.
+2. Earlier catalog quests are completed through the quest-state import, then the target quest gets its authored completed set (`Quests.importState`, so rewards are not fabricated).
+3. Cutscene flags are imported for the milestone's arc (other arcs stay unplayed because the audit resolves played names under one arc).
+4. Commands recruit members, set money/level and the separate fund.
+5. Optional scene load via `Locations.enterTown/enterNonTownLocation` + `HelperFunctions.changeSceneWhenReady`, or `Overworld.setSpawn`.
+6. The payload is exported and validated with `SaveGame.validatePayload()`; `success` is true only when the audit passes.
+
+
+## Milestones authored
+
+**Pistoleros Regroup:** `entry`, `complete` (all objectives, five prologue cutscenes flagged, gang recruited). Scene jumps are omitted because the prologue uses the legacy generic loader.
+
+**Bank Robbery** (scene jumps included):
+
+| Milestone | State |
+|---|---|
+| `arrived` | arrive objective, Arrival beat flagged, Lazysprings town |
+| `planned` | plan objective, Talk at Saloon flagged |
+| `funds_raised` | raise objective + fund 200 (no Trail history) |
+| `horses_won` | horses objective + ranch cutscene chain flagged |
+| `join_ready` | both forks complete, fund 200, standing on the join trigger |
+| `joined` | prepare objective + Brewery beat flagged |
+| `snakeflats` | travel objective + Arrival at Snakeflats flagged, outside the bank |
+| `bank_robbed` | rob objective, money 525, bank chain flagged |
+| `escaped` | escape objective + after-fight chain flagged, Lazysprings saloon door |
+| `complete` | all objectives, After Robbery Saloon flagged, money 525 |
+
+## Usage today
+
+```gdscript
+QuestDebug.enabledOverride = true   # tests/non-OS-debug harnesses only
+QuestDebug.validateAll()
+QuestDebug.applyMilestone("bank_robbery", "join_ready", { "apply_scene": true, "seed": 4242 })
+QuestDebug.applyObjectives("bank_robbery", ["arrive_in_lazysprings", "plan_the_continental_robbery"], {
+    "commands": [{ "type": "fund", "amount": 200 }],
+})
+```
+
+`applyMilestone` returns `{ success, reason, quest_id, milestone_id, report }`; `report` carries the reset, quest import, cutscene import, commands, scene and audit results. Applying always resets the previous state first.
+
+## Extending for later quests
+
+1. Add `Data/Debug/QuestMilestones/<quest_id>.gd` with milestone entries (at least `entry` and `complete`).
+2. Reference existing commands; add a new command type in `QuestDebugCommands` only when the quest introduces new state.
+3. Run `TestQuestDebugState`; the suite applies every authored milestone and fails on any audit mismatch.
+4. Add a scene entry when the beat is best tested from a specific Location; otherwise the milestone is apply-only.
+
+## Remaining phases
+
+- **Phase 2:** CLI (`--debug-quest=bank_robbery:join_ready`, `--debug-objectives=...`) that applies after SceneManager exists and awaits the scene transition.
+- **Phase 3:** `F10` panel with milestone list, generic objective explorer, apply/apply-and-jump, and a command ledger.
+- **Phase 4:** enforce a milestone file per catalog quest in the content lint; document new commands/domain fields; extend scene keys if an authoring need appears (e.g., `location`, `wfc_location` with explicit session context).
+

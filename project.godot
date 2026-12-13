@@ -45,6 +45,7 @@ Discovery="*res://Globals/Discovery.gd"
 Vendors="*res://Globals/Vendors.gd"
 SaveGame="*res://Globals/SaveGame.gd"
 UserSettings="*res://Globals/UserSettings.gd"
+QuestDebug="*res://Globals/QuestDebug.gd"
 
 [display]
 

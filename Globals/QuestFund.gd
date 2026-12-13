@@ -57,6 +57,21 @@ func addFromTrailLoot(questId: String, amount: int, sourceId: String) -> Diction
 	}
 
 
+## Debug-only balance override (Docs/System Design/Debug Quest State.md).
+## Production has no writer other than trail loot and spending; milestones need
+## an exact balance without faking a Trail history.
+func debugSetFund(questId: String, amount: int) -> Dictionary:
+	if !OS.is_debug_build():
+		return _failure("disabled")
+	if !questId.is_valid_identifier():
+		return _failure("invalid_quest")
+	if amount < 0:
+		return _failure("invalid_amount")
+	_funds[questId] = amount
+	fundChanged.emit(questId)
+	return { "success": true, "reason": "", "questId": questId, "fund": amount }
+
+
 ## Spends fund units for one quest. Spending is not a payout, so it is allowed
 ## Off Trail; it fails closed when the balance is insufficient.
 func spend(questId: String, amount: int) -> Dictionary:
