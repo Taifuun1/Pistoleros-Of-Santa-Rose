@@ -27,6 +27,7 @@ func _run() -> void:
 	await _testMilestones()
 	await _testIsolation()
 	await _testRejections()
+	await _testCli()
 	await _testDisabled()
 
 
@@ -113,6 +114,57 @@ func _testRejections() -> void:
 	_check(!bool(duplicate.get("success", true)) and _errorsContain(duplicate, "duplicate objective"), "a duplicate objective is rejected")
 	var badAdHocCommand: Dictionary = QuestDebug.applyObjectives("bank_robbery", ["arrive_in_lazysprings"], { "commands": [{ "type": "nope" }] })
 	_check(!bool(badAdHocCommand.get("success", true)), "an ad-hoc invalid command is rejected")
+
+
+
+func _testCli() -> void:
+	print("\n--- CLI parsing and execution ---")
+	var milestoneArgs := QuestDebug.parseCliArguments(["--debug-quest=bank_robbery:join_ready"])
+	_check(bool(milestoneArgs.get("success", false)), "a quest:milestone argument parses")
+	_check(str(milestoneArgs.get("quest_id", "")) == "bank_robbery" and str(milestoneArgs.get("milestone_id", "")) == "join_ready", "the parsed milestone names the quest and beat")
+	_check(bool(milestoneArgs.get("apply_scene", false)), "the CLI jumps to the milestone scene by default")
+
+	var adHocArgs := QuestDebug.parseCliArguments([
+		"--debug-quest=bank_robbery",
+		"--debug-objectives=arrive_in_lazysprings,plan_the_continental_robbery",
+		"--debug-seed=77",
+		"--debug-no-scene",
+		"--debug-autosave",
+	])
+	_check(bool(adHocArgs.get("success", false)), "quest + objectives arguments parse")
+	if bool(adHocArgs.get("success", false)):
+		_check((adHocArgs.get("objectives", []) as Array).size() == 2, "the objective list is split on commas")
+		_check(int(adHocArgs.get("seed", -1)) == 77, "the seed argument parses")
+		_check(!bool(adHocArgs.get("apply_scene", true)), "--debug-no-scene disables the jump")
+		_check(bool(adHocArgs.get("autosave", false)), "--debug-autosave opts into checkpoints")
+
+	var failures := [
+		[[], "missing_quest"],
+		[["--debug-quest=bank_robbery"], "missing_state"],
+		[["--debug-objectives=arrive_in_lazysprings"], "missing_quest"],
+		[["--debug-quest=bank_robbery:join_ready", "--debug-objectives=arrive_in_lazysprings"], "conflicting_state"],
+		[["--debug-quest=:join_ready"], "missing_quest"],
+		[["--debug-quest=bank_robbery:"], "missing_milestone"],
+		[["--debug-quest=a:b:c"], "invalid_quest_argument"],
+		[["--debug-quest=bank_robbery:join_ready", "--debug-seed=nope"], "invalid_seed"],
+		[["--debug-nonsense"], "unknown_argument"],
+		[["--debug-quest=a:b", "--debug-quest=c:d"], "duplicate_argument"],
+		[["--debug-quest=a", "--debug-objectives=a,,b"], "invalid_objectives"],
+	]
+	for failure in failures:
+		var parsed: Dictionary = QuestDebug.parseCliArguments(failure[0])
+		_check(!bool(parsed.get("success", true)) and str(parsed.get("reason", "")) == str(failure[1]), "invalid CLI arguments report '%s': %s" % [str(failure[1]), str(failure[0])])
+
+	var executed: Dictionary = QuestDebug.executeCliArguments(
+		["--debug-quest=bank_robbery:join_ready", "--debug-seed=99"], { "apply_scene": false })
+	_check(bool(executed.get("success", false)), "executing a CLI milestone applies its state")
+	_check(Quests.isObjectiveCompleted("bank_robbery", "get_horses_from_texas_freedom"), "the CLI milestone completes its objectives")
+	_check(QuestFund.getFund("bank_robbery") == 200, "the CLI milestone sets the fund")
+	var unknown: Dictionary = QuestDebug.executeCliArguments(["--debug-quest=bank_robbery:missing"], { "apply_scene": false })
+	_check(!bool(unknown.get("success", true)) and str(unknown.get("reason", "")) == "unknown_milestone", "an unknown CLI milestone is rejected")
+	var adHocExecuted: Dictionary = QuestDebug.executeCliArguments(adHocArgs, { "apply_scene": false })
+	_check(bool(adHocExecuted.get("success", false)), "executing a CLI objective list applies its state")
+	_check(Quests.isObjectiveCompleted("bank_robbery", "plan_the_continental_robbery"), "the CLI objective list completes its prefix")
 
 
 func _testDisabled() -> void:

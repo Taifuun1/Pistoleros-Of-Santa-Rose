@@ -1,6 +1,6 @@
 # Debug Quest State
 
-**Status: Phase 1 implemented (2026-12-12).** The debug engine, authored Bank Robbery/Pistoleros Regroup milestones, guarded setters and its test suite exist. CLI launching (Phase 2) and the in-game panel (Phase 3) are not implemented yet; the service API below is the contract they will call.
+**Status: Phases 1–2 implemented (2026-12-12).** The debug engine, authored milestones, guarded setters, its test suite and the boot-time CLI exist. The in-game panel (Phase 3) is not implemented yet; the service API below is the contract it will call.
 
 ## Purpose
 
@@ -23,7 +23,8 @@ Manual quest testing currently requires replaying the tutorial for every change.
 | `Data/Debug/QuestMilestones/<quest_id>.gd` | Authored milestones per quest (`data` dictionary). Missing data fails `validateAll()`. |
 | `Data/Debug/QuestDebugCommands.gd` | Command registry (`recruit`, `fund`, `money`, `level`) with pure validation and domain-only application. Later domains add one branch. |
 | `Globals/QuestFund.gd#debugSetFund` | Debug-only balance override; production still only writes through trail loot/spending. |
-| `Tests/TestQuestDebugState` | Applies every milestone, asserts the expected state, and proves each payload passes `SaveGame.validatePayload()`. |
+| `Tests/TestQuestDebugState` | Applies every milestone, asserts the expected state, proves each payload passes `SaveGame.validatePayload()`, and covers CLI parsing/execution. |
+| CLI (`QuestDebug._ready`) | Parses `--debug-*` user args, waits for the main SceneManager and its initial transition, applies the request, awaits the entry scene, and keeps autosave off unless `--debug-autosave`. |
 
 ### Milestone schema
 
@@ -82,13 +83,40 @@ Manual quest testing currently requires replaying the tutorial for every change.
 
 ## Usage today
 
+### CLI (Phase 2)
+
+Pass debug flags after `--`; the request is applied once the main SceneManager has settled, then the game waits for the entry scene transition:
+
+```bash
+# Jump to the join beat (Lazysprings, join trigger)
+godot --path . -- --debug-quest=bank_robbery:join_ready
+
+# Jump to the bank street with a deterministic session seed
+godot --path . -- --debug-quest=bank_robbery:bank_robbed --debug-seed=4242
+
+# Apply an ad-hoc objective prefix and stay where you are
+godot --path . -- --debug-quest=bank_robbery \
+  --debug-objectives=arrive_in_lazysprings,plan_the_continental_robbery \
+  --debug-no-scene
+```
+
+| Flag | Meaning |
+|---|---|
+| `--debug-quest=<quest_id>[:<milestone_id>]` | Quest plus an authored milestone (required) |
+| `--debug-objectives=<id,id,...>` | Ad-hoc prerequisite-ordered objective prefix (instead of a milestone) |
+| `--debug-seed=<int>` | Session reset seed |
+| `--debug-no-scene` | Apply state only; do not load the milestone scene |
+| `--debug-autosave` | Keep autosave checkpoints on (default: off for debug sessions) |
+
+Invalid or unknown debug flags print `[QuestDebug] <reason>` and apply nothing. On success the runner prints one line, e.g. `[QuestDebug] applied milestone 'bank_robbery:join_ready' and loaded 'pregenerated_location'; autosave=off`.
+
+### From code
+
 ```gdscript
 QuestDebug.enabledOverride = true   # tests/non-OS-debug harnesses only
 QuestDebug.validateAll()
 QuestDebug.applyMilestone("bank_robbery", "join_ready", { "apply_scene": true, "seed": 4242 })
-QuestDebug.applyObjectives("bank_robbery", ["arrive_in_lazysprings", "plan_the_continental_robbery"], {
-    "commands": [{ "type": "fund", "amount": 200 }],
-})
+QuestDebug.executeCliArguments(["--debug-quest=bank_robbery", "--debug-objectives=arrive_in_lazysprings,plan_the_continental_robbery", "--debug-no-scene"])
 ```
 
 `applyMilestone` returns `{ success, reason, quest_id, milestone_id, report }`; `report` carries the reset, quest import, cutscene import, commands, scene and audit results. Applying always resets the previous state first.
@@ -102,7 +130,6 @@ QuestDebug.applyObjectives("bank_robbery", ["arrive_in_lazysprings", "plan_the_c
 
 ## Remaining phases
 
-- **Phase 2:** CLI (`--debug-quest=bank_robbery:join_ready`, `--debug-objectives=...`) that applies after SceneManager exists and awaits the scene transition.
 - **Phase 3:** `F10` panel with milestone list, generic objective explorer, apply/apply-and-jump, and a command ledger.
 - **Phase 4:** enforce a milestone file per catalog quest in the content lint; document new commands/domain fields; extend scene keys if an authoring need appears (e.g., `location`, `wfc_location` with explicit session context).
 

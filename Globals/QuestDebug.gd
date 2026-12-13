@@ -15,6 +15,203 @@ const CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
 ## Test seam: null auto-detects the build; a bool forces the service on/off.
 var enabledOverride = null
 var _catalogCache = null
+## Parsed CLI request for this process, or {} when no debug flags were passed.
+var _cliRequest: Dictionary = {}
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if !_hasDebugArguments(args):
+		return
+	_cliRequest = parseCliArguments(args)
+	if !bool(_cliRequest.get("success", false)):
+		push_warning("[QuestDebug] %s" % str(_cliRequest.get("reason", "invalid_arguments")))
+		return
+	if !isEnabled():
+		push_warning("[QuestDebug] CLI state flags are ignored outside a debug build.")
+		return
+	_runCli.call_deferred()
+
+
+## Parses the debug CLI flags. Pure: no resources, no state.
+## Supported (user args, i.e. after `--`):
+##   --debug-quest=<quest_id>[:<milestone_id>]
+##   --debug-objectives=<id,id,...>
+##   --debug-seed=<int>
+##   --debug-no-scene
+##   --debug-autosave
+## @return { success, reason, quest_id, milestone_id, objectives, seed, apply_scene, autosave }
+static func parseCliArguments(args) -> Dictionary:
+	var parsed := {
+		"success": false,
+		"reason": "missing_state",
+		"quest_id": "",
+		"milestone_id": "",
+		"objectives": [],
+		"seed": 0,
+		"apply_scene": true,
+		"autosave": false,
+	}
+	var sawQuest := false
+	var sawObjectives := false
+	for argValue in args:
+		var arg := str(argValue)
+		if !arg.begins_with("--debug-"):
+			continue
+		if arg.begins_with("--debug-quest="):
+			if sawQuest:
+				return _cliFailure("duplicate_argument")
+			sawQuest = true
+			var value := arg.substr("--debug-quest=".length()).strip_edges()
+			if value.is_empty():
+				return _cliFailure("missing_quest")
+			var parts := value.split(":")
+			if parts.size() > 2:
+				return _cliFailure("invalid_quest_argument")
+			parsed.quest_id = str(parts[0]).strip_edges()
+			if parsed.quest_id.is_empty():
+				return _cliFailure("missing_quest")
+			if parts.size() == 2:
+				parsed.milestone_id = str(parts[1]).strip_edges()
+				if parsed.milestone_id.is_empty():
+					return _cliFailure("missing_milestone")
+			continue
+		if arg.begins_with("--debug-objectives="):
+			if sawObjectives:
+				return _cliFailure("duplicate_argument")
+			sawObjectives = true
+			var value := arg.substr("--debug-objectives=".length()).strip_edges()
+			if value.is_empty():
+				return _cliFailure("missing_objectives")
+			var objectives: Array[String] = []
+			for idValue in value.split(","):
+				var objectiveId := str(idValue).strip_edges()
+				if objectiveId.is_empty():
+					return _cliFailure("invalid_objectives")
+				objectives.append(objectiveId)
+			parsed.objectives = objectives
+			continue
+		if arg.begins_with("--debug-seed="):
+			var value := arg.substr("--debug-seed=".length()).strip_edges()
+			if !value.is_valid_int() or int(value) < 0:
+				return _cliFailure("invalid_seed")
+			parsed.seed = int(value)
+			continue
+		if arg == "--debug-no-scene":
+			parsed.apply_scene = false
+			continue
+		if arg == "--debug-autosave":
+			parsed.autosave = true
+			continue
+		return _cliFailure("unknown_argument")
+	if !sawQuest:
+		return _cliFailure("missing_quest")
+	if !parsed.milestone_id.is_empty() and sawObjectives:
+		return _cliFailure("conflicting_state")
+	if parsed.milestone_id.is_empty() and !sawObjectives:
+		return _cliFailure("missing_state")
+	parsed.success = true
+	parsed.reason = ""
+	return parsed
+
+
+## Applies a parsed CLI request. `options.apply_scene` may override the parsed
+## flag (tests apply state without loading a scene).
+func executeCliArguments(args, options := {}) -> Dictionary:
+	if !isEnabled():
+		return _failure("disabled")
+	var parsed: Dictionary
+	if args is Dictionary:
+		parsed = (args as Dictionary).duplicate(true)
+	else:
+		parsed = parseCliArguments(args)
+	if !bool(parsed.get("success", false)):
+		return { "success": false, "reason": str(parsed.get("reason", "invalid_arguments")) }
+	var applyScene := bool(parsed.get("apply_scene", true))
+	if (options as Dictionary).has("apply_scene"):
+		applyScene = bool(options.get("apply_scene"))
+	var applyOptions := { "apply_scene": applyScene, "seed": int(parsed.get("seed", 0)) }
+	if !str(parsed.get("milestone_id", "")).is_empty():
+		var milestoneResult: Dictionary = applyMilestone(str(parsed.get("quest_id", "")), str(parsed.get("milestone_id", "")), applyOptions)
+		milestoneResult["source"] = "milestone"
+		return milestoneResult
+	var objectiveResult: Dictionary = applyObjectives(str(parsed.get("quest_id", "")), parsed.get("objectives", []), applyOptions)
+	objectiveResult["source"] = "objectives"
+	return objectiveResult
+
+
+## Boot runner: applies the parsed CLI request once the main SceneManager has
+## settled, keeps autosave off unless `--debug-autosave`, and reports the result.
+func _runCli() -> void:
+	var manager = await _awaitSceneManager()
+	get_tree().paused = false
+	if manager == null:
+		push_warning("[QuestDebug] no SceneManager; applying CLI state without a scene jump.")
+		var stateOnly := executeCliArguments(_cliRequest, { "apply_scene": false })
+		_reportCli(stateOnly)
+		return
+	var previousAutosave := bool(manager.autosaveEnabled)
+	var autosaveWanted := bool(_cliRequest.get("autosave", false))
+	if !autosaveWanted:
+		manager.autosaveEnabled = false
+	var result := executeCliArguments(_cliRequest, {})
+	if !bool(result.get("success", false)):
+		if !autosaveWanted:
+			manager.autosaveEnabled = previousAutosave
+		push_warning("[QuestDebug] %s" % str(result.get("reason", "apply_failed")))
+		return
+	if bool(_cliRequest.get("apply_scene", true)):
+		await _awaitSettled(manager)
+	_reportCli(result, autosaveWanted)
+
+
+func _reportCli(result: Dictionary, autosaveEnabled := false) -> void:
+	if !bool(result.get("success", false)):
+		push_warning("[QuestDebug] CLI apply failed: %s" % str(result.get("reason", "apply_failed")))
+		return
+	var subject := "objectives"
+	if str(result.get("source", "")) == "milestone":
+		subject = "milestone '%s:%s'" % [str(result.get("quest_id", "")), str(result.get("milestone_id", ""))]
+	else:
+		subject = "objectives '%s'" % str(result.get("quest_id", ""))
+	var sceneKey := ""
+	var report: Dictionary = result.get("report", {})
+	var sceneReport = report.get("scene", {})
+	if sceneReport is Dictionary:
+		sceneKey = str((sceneReport as Dictionary).get("key", ""))
+	print("[QuestDebug] applied %s%s; autosave=%s" % [
+		subject,
+		" and loaded '%s'" % sceneKey if !sceneKey.is_empty() else "",
+		"on" if autosaveEnabled else "off",
+	])
+
+
+func _awaitSceneManager():
+	for _index in 900:
+		var manager = HelperFunctions.sceneManagerNode()
+		if manager != null:
+			return manager
+		await get_tree().process_frame
+	return null
+
+
+func _awaitSettled(manager) -> void:
+	for _index in 900:
+		if !is_instance_valid(manager) or !bool(manager.transitioning):
+			return
+		await get_tree().process_frame
+
+
+func _hasDebugArguments(args) -> bool:
+	for argValue in args:
+		if str(argValue).begins_with("--debug-"):
+			return true
+	return false
+
+
+static func _cliFailure(reason: String) -> Dictionary:
+	return { "success": false, "reason": reason }
+
 
 
 func isEnabled() -> bool:
