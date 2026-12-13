@@ -25,6 +25,8 @@ func _run() -> void:
 	QuestDebug.enabledOverride = true
 	await _testValidation()
 	await _testMilestones()
+	await _testTutorialSkip()
+	await _testOverworldSpawnSeeding()
 	await _testIsolation()
 	await _testRejections()
 	await _testCli()
@@ -87,6 +89,32 @@ func _testMilestones() -> void:
 			_check(int(Party.money) == int(expected.money), "'%s:%s' sets money to %d (got %d)" % [questId, milestoneId, int(expected.money), int(Party.money)])
 			_check(QuestFund.getFund(questId) == int(expected.fund), "'%s:%s' sets the fund to %d (got %d)" % [questId, milestoneId, int(expected.fund), QuestFund.getFund(questId)])
 			_check(str(report.get("audit", {}).get("reason", "")) == "", "'%s:%s' audit reports no reason" % [questId, milestoneId])
+
+
+func _testTutorialSkip() -> void:
+	print("\n--- Bank Robbery milestones skip the tutorial ---")
+	var applied: Dictionary = QuestDebug.applyMilestone("bank_robbery", "arrived", { "apply_scene": false, "seed": 4242 })
+	_check(bool(applied.get("success", false)), "arrived applies after a completed session")
+	_check(Quests.isQuestCompleted("pistoleros_regroup"), "the prologue is completed without being played")
+	_check(!Quests.isObjectiveCompleted("bank_robbery", "plan_the_continental_robbery"), "the saloon plan beat stays open")
+	for member in ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]:
+		_check(Party.isRecruited(member), "the tutorial recruit '%s' is present" % member)
+	_check(bool(Cutscene.playedCutscenes.get("Arrival to Lazysprings", false)), "the bank arrival beat is flagged played")
+
+
+func _testOverworldSpawnSeeding() -> void:
+	print("\n--- Debug scene jumps seed the Overworld anchor ---")
+	var previousChunk = Overworld.spawnChunk
+	var previousTile = Overworld.spawnTile
+	var seeded: Dictionary = QuestDebug.seedOverworldSpawn("Lazysprings")
+	_check(bool(seeded.get("success", false)), "a mapped Location seeds its Overworld anchor")
+	_check(Overworld.spawnChunk == Vector2i(8, 17) and Overworld.spawnTile == Vector2i(22, 38), "the Lazysprings anchor becomes the re-entry spawn")
+	var unchangedChunk = Overworld.spawnChunk
+	var unchangedTile = Overworld.spawnTile
+	var interior: Dictionary = QuestDebug.seedOverworldSpawn("Lazysprings Saloon")
+	_check(!bool(interior.get("success", true)), "an interior without a map anchor is refused")
+	_check(Overworld.spawnChunk == unchangedChunk and Overworld.spawnTile == unchangedTile, "a refused seed leaves the spawn untouched")
+	Overworld.setSpawn(previousChunk, previousTile)
 
 
 func _testIsolation() -> void:

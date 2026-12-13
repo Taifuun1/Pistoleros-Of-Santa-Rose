@@ -11,6 +11,7 @@ signal stateApplied(report: Dictionary)
 const MILESTONE_ROOT := "res://Data/Debug/QuestMilestones/"
 const COMMANDS_SCRIPT := preload("res://Data/Debug/QuestDebugCommands.gd")
 const CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
+const CATALOG_MANIFEST_PATH := "res://Data/Overworld/OverworldMapData.tres"
 
 ## Test seam: null auto-detects the build; a bool forces the service on/off.
 var enabledOverride = null
@@ -434,6 +435,28 @@ func _applyCommands(questId: String, commands) -> Dictionary:
 
 
 ## Validates and loads a milestone's entry scene.
+## Seeds the Overworld re-entry anchor for a debug jump into a Location that has
+## a map anchor, so leaving to the Overworld lands beside it (a cold debug jump
+## never visits the Overworld). Interiors without a manifest entry are unchanged.
+## @return { success, reason, chunk: Vector2i, tile: Vector2i }
+func seedOverworldSpawn(locationId: String) -> Dictionary:
+	var cleanId := locationId.strip_edges()
+	if cleanId.is_empty():
+		return { "success": false, "reason": "invalid_location" }
+	var manifest = load(CATALOG_MANIFEST_PATH)
+	if manifest == null or !manifest.has_method("resolveLocation"):
+		return { "success": false, "reason": "map_data_unavailable" }
+	var entry: Dictionary = manifest.resolveLocation(cleanId)
+	if entry.is_empty():
+		return { "success": false, "reason": "no_overworld_anchor" }
+	var chunk = entry.get("chunk", null)
+	var tile = entry.get("tile", null)
+	if typeof(chunk) != TYPE_VECTOR2I or typeof(tile) != TYPE_VECTOR2I:
+		return { "success": false, "reason": "invalid_anchor" }
+	Overworld.setSpawn(chunk, tile)
+	return { "success": true, "reason": "", "chunk": chunk, "tile": tile }
+
+
 func _applyScene(sceneValue) -> Dictionary:
 	var check := _validateScene(sceneValue)
 	if !bool(check.get("success", false)):
@@ -448,6 +471,7 @@ func _applyScene(sceneValue) -> Dictionary:
 		Overworld.setSpawn(scene.get("chunk"), scene.get("tile"))
 	else:
 		var locationId := str(scene.get("location", "")).strip_edges()
+		seedOverworldSpawn(locationId)
 		context = { "location": locationId, "playerPosition": scene.get("playerPosition", Vector2i.ZERO) }
 		if bool(scene.get("isTown", false)):
 			Locations.enterTown(locationId)

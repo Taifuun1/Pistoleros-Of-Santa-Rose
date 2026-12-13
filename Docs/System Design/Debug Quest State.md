@@ -58,7 +58,7 @@ Manual quest testing currently requires replaying the tutorial for every change.
 2. Earlier catalog quests are completed through the quest-state import, then the target quest gets its authored completed set (`Quests.importState`, so rewards are not fabricated).
 3. Cutscene flags are imported for the milestone's arc (other arcs stay unplayed because the audit resolves played names under one arc).
 4. Commands recruit members, set money/level and the separate fund.
-5. Optional scene load via `Locations.enterTown/enterNonTownLocation` + `HelperFunctions.changeSceneWhenReady`, or `Overworld.setSpawn`.
+5. Optional scene load via `Locations.enterTown/enterNonTownLocation` + `HelperFunctions.changeSceneWhenReady`, or `Overworld.setSpawn`; a pregenerated Location with a map anchor also seeds the Overworld re-entry spawn to that anchor.
 6. The payload is exported and validated with `SaveGame.validatePayload()`; `success` is true only when the audit passes.
 
 
@@ -88,6 +88,9 @@ Manual quest testing currently requires replaying the tutorial for every change.
 Pass debug flags after `--`; the request is applied once the main SceneManager has settled, then the game waits for the entry scene transition:
 
 ```bash
+# Skip the tutorial: after the prologue, in Lazysprings with the saloon plan open
+godot --path . -- --debug-quest=bank_robbery:arrived
+
 # Jump to the join beat (Lazysprings, join trigger)
 godot --path . -- --debug-quest=bank_robbery:join_ready
 
@@ -109,6 +112,28 @@ godot --path . -- --debug-quest=bank_robbery \
 | `--debug-autosave` | Keep autosave checkpoints on (default: off for debug sessions) |
 
 Invalid or unknown debug flags print `[QuestDebug] <reason>` and apply nothing. On success the runner prints one line, e.g. `[QuestDebug] applied milestone 'bank_robbery:join_ready' and loaded 'pregenerated_location'; autosave=off`.
+
+### Skipping the tutorial
+
+Applying any `bank_robbery` milestone completes `pistoleros_regroup` first, because the apply pipeline completes every earlier catalog quest; the prologue's cutscenes stay unplayed because only the milestone's arc is imported. `--debug-quest=bank_robbery:arrived` therefore starts right after the prologue: Lazysprings, gang recruited, $25, saloon plan available. `pistoleros_regroup:complete` marks only the tutorial's own state and has no scene jump, so it is a code/test entry, not a play entry.
+
+### Godot editor and VS Code
+
+The editor has no per-run argument prompt. Run arguments are a project setting, not an Editor Settings entry: **Project Settings → General → Editor → Run → Main Run Args** (`editor/run/main_run_args`). Include the `--` separator in the field, because `QuestDebug` reads `OS.get_cmdline_user_args()`:
+
+```text
+-- --debug-quest=bank_robbery:join_ready
+```
+
+The value is saved into `project.godot` under `[editor]` (`run/main_run_args`) and applies to every F5/F6 run, so clear the field (or revert it) before committing. Flags entered without the leading `--` are treated as engine arguments and never reach the game.
+
+A scene jump into a pregenerated Location that has an Overworld map anchor also seeds `Overworld.setSpawn()` to that anchor, so a later departure to the Overworld lands beside the Location instead of the default spawn. Interiors without a map anchor leave the spawn untouched.
+
+For the VS Code debugger (`godotTools.*`), set `additional_options` in a launch configuration; the extension appends it after `--path`/`--remote-debug`, so the same `--` rule applies. `.vscode/launch.json` ships the presets from this section (the folder is gitignored):
+
+```json
+{ "name": "Godot: Debug quest (join beat)", "type": "godot", "request": "launch", "scene": "main", "additional_options": "-- --debug-quest=bank_robbery:join_ready" }
+```
 
 ### From code
 
