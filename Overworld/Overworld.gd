@@ -4,7 +4,7 @@ extends TileMap
 @onready var cutsceneTriggerScene = preload("res://Nodes/Cutscene/LocationCutsceneTrigger.tscn")
 @onready var trailReturnScene = preload("res://UI/Trail Return/TrailReturn.tscn")
 const FLOATING_ICON_SCENE := preload("res://Nodes/Floating Icon/FloatingIcon.tscn")
-const EXPEDITION_ENTRANCE_ICON := preload("res://Assets/Quests/Yarrow.png")
+const EXPEDITION_ENTRANCE_ICON := preload("res://Assets/Icons/ClearwaterGroveIcon.png")
 
 ## Trail Return screen instance while the expedition loot is pending.
 var _trailReturnScreen = null
@@ -291,47 +291,130 @@ func unloadChunk(chunk: Vector2i) -> void:
 ## Reconciles the active expedition's dynamic generated-Location areas. They are
 ## never part of the map manifest or Journal: each saved descriptor spawns one
 ## area at its deterministic Overworld anchor while its chunk is streamed in, and
-## the area is removed when the expedition ends or the anchor streams out.
+## the area is removed when the expedition ends, the anchor streams out or the
+## descriptor changes.
 func reconcileExpeditionLocations() -> void:
 	var expedition = get_node_or_null("/root/TrailExpedition")
 	var descriptors: Array = []
 	if expedition != null and expedition.has_method("getLocationDescriptors"):
 		descriptors = expedition.getLocationDescriptors()
 	var wanted := {}
+	var ordered := []
+	var streamReady: bool = currentChunk != null and typeof(currentChunk) == TYPE_VECTOR2I
 	for value in descriptors:
-		wanted[str((value as Dictionary).get("location_id", ""))] = true
-	for location in $Locations.get_children():
-		if location.is_in_group("expedition_locations") and !wanted.has(str(location.name)):
-			location.queue_free()
-	for value in descriptors:
+		if !(value is Dictionary):
+			continue
 		var descriptor: Dictionary = value
-		var locationId := str(descriptor.get("location_id", ""))
-		if locationId.is_empty() or isOverworldObjectLoaded(locationId, "Locations"):
+		var signature := _expeditionDescriptorSignature(descriptor)
+		if signature.is_empty():
 			continue
-		var chunk: Vector2i = descriptor.get("anchor_chunk", Vector2i.ZERO)
-		var tile: Vector2i = descriptor.get("anchor_tile", Vector2i.ZERO)
-		if !OverworldChunkStreamCache.isKept(chunk, currentChunk, currentlyLoadedChunks):
+		var chunk = descriptor.get("anchor_chunk", null)
+		if !streamReady or !OverworldChunkStreamCache.isKept(chunk, currentChunk, currentlyLoadedChunks):
 			continue
-		var area := Area2D.new()
-		area.name = locationId
-		area.position = _getCoordinates().chunkTileToWorld(chunk, tile)
-		area.add_to_group("expedition_locations")
-		area.add_child(_localTileDiamond(chunk, tile))
-		# The player's collision shape sits above its origin, so a one-tile
-		# entrance needs a second diamond at the body level to trigger while the
-		# wagon is standing on the marked tile.
-		var bodyOffset := _playerBodyOffset()
-		if !bodyOffset.is_zero_approx():
-			area.add_child(_localTileDiamond(chunk, tile, bodyOffset))
-		var marker := FLOATING_ICON_SCENE.instantiate()
-		marker.name = "Marker"
-		marker.position = Vector2(0, -30)
-		marker.scale = Vector2(1.5, 1.5)
-		marker.z_index = 20
-		marker.icon = EXPEDITION_ENTRANCE_ICON
-		area.add_child(marker)
-		area.body_entered.connect(_enterExpeditionLocation.bind(descriptor))
-		$Locations.add_child(area)
+		var locationId := str(descriptor.location_id)
+		if wanted.has(locationId):
+			continue
+		wanted[locationId] = signature
+		ordered.append(descriptor)
+	var present := {}
+	for location in $Locations.get_children():
+		if !location.is_in_group("expedition_locations"):
+			continue
+		var locationId := str(location.name)
+		var signature := str(wanted.get(locationId, ""))
+		if signature.is_empty() or str(location.get_meta("expedition_signature", "")) != signature:
+			_removeExpeditionArea(location)
+			continue
+		present[locationId] = true
+	for value in ordered:
+		var descriptor: Dictionary = value
+		var locationId := str(descriptor.location_id)
+		if present.has(locationId):
+			continue
+		_createExpeditionArea(descriptor, str(wanted[locationId]))
+		present[locationId] = true
+
+
+## Canonical identity of one dynamic entrance. Empty when the descriptor cannot
+## produce a valid streamed area. Cache changes must change the signature.
+## param: descriptor Dictionary with the generated Location fields.
+func _expeditionDescriptorSignature(descriptor: Dictionary) -> String:
+	var locationId := str(descriptor.get("location_id", "")).strip_edges()
+	var definitionId := str(descriptor.get("definition_id", "")).strip_edges()
+	var inputSetId := str(descriptor.get("input_set_id", "")).strip_edges()
+	var sessionId := str(descriptor.get("session_id", "")).strip_edges()
+	var scenePath := str(descriptor.get("scene_path", "")).strip_edges()
+	var chunk = descriptor.get("anchor_chunk", null)
+	var tile = descriptor.get("anchor_tile", null)
+	if locationId.is_empty() or definitionId.is_empty() or inputSetId.is_empty() or sessionId.is_empty() or scenePath.is_empty():
+		return ""
+	if typeof(chunk) != TYPE_VECTOR2I or typeof(tile) != TYPE_VECTOR2I:
+		return ""
+	return "%s|%s|%s|%s|%d,%d|%d,%d|%s" % [
+		locationId, definitionId, inputSetId, sessionId,
+		(chunk as Vector2i).x, (chunk as Vector2i).y,
+		(tile as Vector2i).x, (tile as Vector2i).y,
+		scenePath,
+	]
+
+
+## Creates one dynamic entrance bound to its saved descriptor and signature.
+## param: descriptor Dictionary; signature String from _expeditionDescriptorSignature.
+func _createExpeditionArea(descriptor: Dictionary, signature: String) -> void:
+	var locationId := str(descriptor.location_id)
+	var chunk: Vector2i = descriptor.anchor_chunk
+	var tile: Vector2i = descriptor.anchor_tile
+	var area := Area2D.new()
+	area.name = locationId
+	area.position = _getCoordinates().chunkTileToWorld(chunk, tile)
+	area.add_to_group("expedition_locations")
+	area.set_meta("expedition_descriptor", descriptor.duplicate(true))
+	area.set_meta("expedition_signature", signature)
+	area.set_meta("entry_armed", false)
+	area.add_child(_localTileDiamond(chunk, tile))
+	# The player's collision shape sits above its origin, so a one-tile
+	# entrance needs a second diamond at the body level to trigger while the
+	# wagon is standing on the marked tile.
+	var bodyOffset := _playerBodyOffset()
+	if !bodyOffset.is_zero_approx():
+		area.add_child(_localTileDiamond(chunk, tile, bodyOffset))
+	var marker := FLOATING_ICON_SCENE.instantiate()
+	marker.name = "Marker"
+	marker.position = Vector2(0, -30)
+	marker.scale = Vector2(1.5, 1.5)
+	marker.z_index = 20
+	marker.icon = EXPEDITION_ENTRANCE_ICON
+	area.add_child(marker)
+	area.body_entered.connect(_enterExpeditionLocation.bind(descriptor, area))
+	area.body_exited.connect(_armExpeditionArea.bind(area))
+	$Locations.add_child(area)
+	_armExpeditionAreaWhenClear(area)
+
+
+## New entrances created around the returning player must not fire until the
+## player leaves the marked tile once; entrances created elsewhere arm at once.
+func _armExpeditionAreaWhenClear(area: Area2D) -> void:
+	for _frame in 2:
+		await get_tree().physics_frame
+	if !is_instance_valid(area) or !area.is_inside_tree():
+		return
+	var player = get_node_or_null("Actors/PlayerOverworldActor")
+	if player != null and (player.position.distance_to(area.position) <= 1.0 or area.overlaps_body(player)):
+		return
+	area.set_meta("entry_armed", true)
+
+
+func _armExpeditionArea(_body: Node2D, area: Area2D) -> void:
+	if is_instance_valid(area):
+		area.set_meta("entry_armed", true)
+
+
+## Detaches an obsolete entrance before queueing its destruction so a same-id
+## replacement can use the exact Location node name immediately.
+func _removeExpeditionArea(area: Node) -> void:
+	if area.get_parent() == $Locations:
+		$Locations.remove_child(area)
+	area.queue_free()
 
 
 ## The authored diamond of one Overworld tile, relative to the area's position.
@@ -353,8 +436,10 @@ func _playerBodyOffset() -> Vector2:
 ## Enters one expedition Location with its explicit definition/session context.
 ## The Overworld autoload keeps the exact entrance anchor, so the generated
 ## Location's explicit exit returns to this tile.
-func _enterExpeditionLocation(body: Node2D, descriptor: Dictionary) -> void:
+func _enterExpeditionLocation(body: Node2D, descriptor: Dictionary, sourceArea: Area2D = null) -> void:
 	if body.name != "PlayerOverworldActor":
+		return
+	if sourceArea != null and (!is_instance_valid(sourceArea) or !bool(sourceArea.get_meta("entry_armed", false))):
 		return
 	var locationId := str(descriptor.get("location_id", ""))
 	var expedition = get_node_or_null("/root/TrailExpedition")

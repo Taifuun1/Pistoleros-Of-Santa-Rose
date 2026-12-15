@@ -9,6 +9,12 @@ extends Node
 
 signal expeditionChanged
 
+const HerbDataScript = preload("res://Data/Herbs/HerbData.gd")
+const HERB_RESULT_KEYS := [
+	"sourceId", "sessionId", "herbId", "questId",
+	"quality", "quantity", "resultSeed",
+]
+
 ## Save snapshot format for exportState()/importState(). Version 2 adds saved
 ## generated Location descriptors (runtime id, definition/input-set identity,
 ## session id, Overworld anchor, scene path) and their session snapshots.
@@ -218,11 +224,11 @@ func getExpeditionQuestId() -> String:
 	return str(_expedition.get("quest_id", "")) if _expedition != null else ""
 
 
-## One synchronous, idempotent harvest command: either the source is depleted and
-## the loot is queued, or nothing changes. A repeated result pays nothing.
-func commitHerbHarvest(locationId: String, sourceId: String, questId: String, amount: int) -> Dictionary:
+## One synchronous, idempotent harvest command: either the complete generated
+## source is validated, depleted and queued, or nothing changes. A repeated
+## result for an already-harvested source pays nothing.
+func commitHerbHarvest(locationId: String, result: Dictionary) -> Dictionary:
 	var id := locationId.strip_edges()
-	var source := sourceId.strip_edges()
 	if _expedition == null:
 		return _failure("no_expedition")
 	if !hasLocation(id):
@@ -230,28 +236,98 @@ func commitHerbHarvest(locationId: String, sourceId: String, questId: String, am
 	var session = getSession(id)
 	if session == null:
 		return _failure("no_session")
-	if source.is_empty():
-		return _failure("invalid_source")
-	if amount <= 0:
-		return _failure("invalid_amount")
-	if !questId.is_valid_identifier() or questId != str(_expedition.get("quest_id", "")):
-		return _failure("wrong_quest")
 	if !_trailGateOpen():
 		return _failure("off_trail")
-	if session.isHarvested(source) or !session.markHarvested(source):
+	var validated := _validatedHerbResult(session, result)
+	if !bool(validated.get("success", false)):
+		return _failure(str(validated.get("reason", "invalid_result")))
+	var source := str(validated.source)
+	if session.isHarvested(source):
 		return { "success": false, "reason": "already_harvested" }
+	if !session.markHarvested(source):
+		return { "success": false, "reason": "already_harvested" }
+	var quality := int(validated.quality)
+	var quantity := int(validated.quantity)
 	(_expedition.loot as Array).append({
-		"quest_id": questId,
-		"amount": amount,
+		"quest_id": str(validated.quest_id),
+		"amount": quantity,
 		"source_id": source,
 	})
 	expeditionChanged.emit()
 	return {
 		"success": true,
 		"reason": "",
+		"quest_id": str(validated.quest_id),
+		"herb_id": str(validated.herb_id),
+		"quality": quality,
+		"quantity": quantity,
+		"amount": quantity,
+		"total": getPendingLootTotal(str(validated.quest_id)),
+	}
+
+
+func _validatedHerbResult(session, result: Dictionary) -> Dictionary:
+	if !_hasOnlyKeys(result, HERB_RESULT_KEYS):
+		return _failure("invalid_result")
+	var sourceValue = result.get("sourceId", null)
+	var sessionValue = result.get("sessionId", null)
+	var herbValue = result.get("herbId", null)
+	var questValue = result.get("questId", null)
+	if typeof(sourceValue) != TYPE_STRING or typeof(sessionValue) != TYPE_STRING \
+			or typeof(herbValue) != TYPE_STRING or typeof(questValue) != TYPE_STRING:
+		return _failure("invalid_result")
+	var source := str(sourceValue).strip_edges()
+	var resultSession := str(sessionValue).strip_edges()
+	var herbId := str(herbValue).strip_edges()
+	var questId := str(questValue).strip_edges()
+	if source.is_empty():
+		return _failure("invalid_source")
+	if resultSession != str(session.instanceId):
+		return _failure("wrong_session")
+	if questId != str(_expedition.get("quest_id", "")) or !questId.is_valid_identifier():
+		return _failure("wrong_quest")
+	var sourceParts := source.split("|", false)
+	if sourceParts.size() != 3 or str(sourceParts[0]) != str(session.instanceId):
+		return _failure("invalid_source")
+	var sourceChunk = GeneratedLocationSession.parseCell(str(sourceParts[1]))
+	var sourceTile = GeneratedLocationSession.parseCell(str(sourceParts[2]))
+	if sourceChunk == null or sourceTile == null:
+		return _failure("invalid_source")
+	var entry: Dictionary = session.findInteractable(source)
+	if entry.is_empty():
+		return _failure("unknown_source")
+	if entry.get("chunk", null) != sourceChunk or entry.get("tile", null) != sourceTile:
+		return _failure("invalid_source")
+	if str(entry.get("type", "")) != "Herbs":
+		return _failure("not_herb")
+	if str(entry.get("herbId", "")) != herbId:
+		return _failure("source_herb_mismatch")
+	var herb: Dictionary = HerbDataScript.getHerb(herbId)
+	if herb.is_empty():
+		return _failure("unknown_herb")
+	var qualityValue = result.get("quality", null)
+	var quantityValue = result.get("quantity", null)
+	var seedResultValue = result.get("resultSeed", null)
+	if typeof(qualityValue) != TYPE_INT or typeof(quantityValue) != TYPE_INT or typeof(seedResultValue) != TYPE_INT:
+		return _failure("invalid_result")
+	var quality := int(qualityValue)
+	var quantity := int(quantityValue)
+	var resultSeed := int(seedResultValue)
+	var maximumBonus := int(herb.get("maximumQualityBonus", 8))
+	if quality < 0 or quality > maximumBonus:
+		return _failure("invalid_quality")
+	if quantity != int(herb.get("baseYield", 4)) + quality:
+		return _failure("invalid_quantity")
+	if resultSeed != HerbDataScript.sourceSeed(str(session.instanceId), source):
+		return _failure("invalid_result_seed")
+	return {
+		"success": true,
+		"reason": "",
+		"source": source,
+		"herb_id": herbId,
 		"quest_id": questId,
-		"amount": amount,
-		"total": getPendingLootTotal(questId),
+		"quality": quality,
+		"quantity": quantity,
 	}
 
 

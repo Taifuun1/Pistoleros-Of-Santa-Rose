@@ -8,6 +8,7 @@ extends Node
 ## standalone (it has nothing to verify without a save file).
 ## Run as: godot --headless --path . res://Tests/SaveRestartVerify.tscn -- money=640 ...
 
+const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const QUEST_ID := "pistoleros_regroup"
 const EXPECTED_RECRUITS := ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
 
@@ -56,11 +57,27 @@ func _ready() -> void:
 			_check(session.isHarvested(expectedHarvest), "session depletion is restored")
 			_check(session.layoutChunks.size() == 2, "the generated layout is restored")
 	var resume: Dictionary = Locations.getResumeContext()
-	if _expectString("resume", "overworld") == "wfc_location":
+	var resumeMode := _expectString("resume", "overworld")
+	if resumeMode == "wfc_location":
 		_check(str(resume.get("sceneKey", "")) == "wfc_location", "the generated Location resume is restored")
 		var resumeContext: Dictionary = resume.get("context", {})
 		_check(str(resumeContext.get("generatedSessionId", "")) == "static:clearwater_grove", "the resume keeps the session id")
 		_check(resumeContext.get("currentChunk", null) == Vector2i(1, 0), "the resume keeps the generated chunk")
+	elif resumeMode == "expedition":
+		_check(str(resume.get("sceneKey", "")) == "wfc_location", "the expedition resume is restored")
+		var resumeContext: Dictionary = resume.get("context", {})
+		var expectedLocationId := _expectString("resume_location", "")
+		var expectedExpeditionSession := _expectString("resume_session", "")
+		var expectedChunk = GeneratedLocationSession.parseCell(_expectString("resume_chunk", ""))
+		var expectedExpeditionHarvest := _expectString("resume_harvest", "")
+		_check(str(resumeContext.get("location", "")) == expectedLocationId, "the expedition resume keeps its runtime Location id")
+		_check(str(resumeContext.get("generatedSessionId", "")) == expectedExpeditionSession, "the expedition resume keeps its generated session id")
+		_check(expectedChunk != null and resumeContext.get("currentChunk", null) == expectedChunk, "the expedition resume keeps its current chunk")
+		var expeditionSession = TrailExpedition.getSession(expectedLocationId)
+		_check(expeditionSession != null, "the expedition session is restored")
+		if expeditionSession != null:
+			_check(expeditionSession.currentChunk == expectedChunk, "the restored expedition session keeps its current chunk")
+			_check(expeditionSession.isHarvested(expectedExpeditionHarvest), "the expedition resume keeps source depletion")
 
 	var belt: Dictionary = Party.getBeltSnapshot("Walker Langley")
 	_check(int(belt.get("used", -1)) == _expectInt("belt", -1), "the belt reservation count is restored")
@@ -94,12 +111,62 @@ func _ready() -> void:
 	coordinates.dispose()
 	_check(Overworld.spawnChunk == expectedCell.chunk and Overworld.spawnTile == expectedCell.tile, "re-entry is anchored on the restored position's cell")
 
+	if resumeMode == "expedition":
+		await _verifyExpeditionContinue()
+
 	_writeLog()
 	if failures == 0:
 		print("RESTART VERIFY: ALL CHECKS PASSED")
 	else:
 		print("RESTART VERIFY: %d CHECK(S) FAILED" % failures)
 	get_tree().quit(failures)
+
+
+## Continue is exercised in this fresh process, not just the serialized domains:
+## the production manager must instantiate the descriptor's shared herb scene.
+func _verifyExpeditionContinue() -> void:
+	var manager = SceneManagerScene.instantiate()
+	manager.initialScene = ""
+	manager.autosaveEnabled = false
+	get_tree().root.add_child.call_deferred(manager)
+	var attachDeadline := Time.get_ticks_msec() + 5000
+	while is_instance_valid(manager) and !manager.is_inside_tree() and Time.get_ticks_msec() < attachDeadline:
+		await get_tree().process_frame
+	await get_tree().process_frame
+	_check(is_instance_valid(manager) and manager.is_inside_tree(), "the fresh process attaches a production SceneManager")
+	if !is_instance_valid(manager) or !manager.is_inside_tree():
+		return
+	_check(manager.hasValidSave(), "the fresh process still reports the expedition save")
+	_check(manager.continueGame(), "production Continue accepts the expedition resume")
+	var deadline := Time.get_ticks_msec() + 30000
+	while Time.get_ticks_msec() < deadline:
+		if manager.currentSceneKey == "wfc_location" and !manager.transitioning:
+			break
+		await get_tree().process_frame
+	_check(manager.currentSceneKey == "wfc_location" and !manager.transitioning, "Continue enters the generated Location scene")
+	var scene = manager.get_current_scene()
+	_check(scene != null and scene.name == "BankRobberyHerb", "Continue instantiates the shared BankRobberyHerb scene")
+	if scene == null:
+		manager.queue_free()
+		await get_tree().process_frame
+		return
+	var readyDeadline := Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < readyDeadline and is_instance_valid(scene) and !scene.isResumeReady():
+		await get_tree().process_frame
+	_check(is_instance_valid(scene) and scene.isResumeReady(), "the freshly loaded herb Location becomes resume-ready")
+	if is_instance_valid(scene):
+		var expectedLocationId := _expectString("resume_location", "")
+		var expectedSessionId := _expectString("resume_session", "")
+		var expectedChunk = GeneratedLocationSession.parseCell(_expectString("resume_chunk", ""))
+		var expectedHarvest := _expectString("resume_harvest", "")
+		_check(str(scene.get_scene_file_path()).ends_with("/BankRobberyHerb.tscn"), "the loaded scene path is the shared descriptor path")
+		_check(str(Locations.currentLocation) == expectedLocationId, "the loaded scene keeps the runtime Location id")
+		_check(scene.currentChunk == expectedChunk, "the loaded scene starts in the recorded chunk")
+		_check(scene.session != null and str(scene.session.instanceId) == expectedSessionId, "the loaded scene keeps the expedition session")
+		_check(scene.session != null and scene.session.isHarvested(expectedHarvest), "the loaded scene keeps source depletion")
+	manager.queue_free()
+	await manager.tree_exited
+	await get_tree().process_frame
 
 
 func _writeLog() -> void:

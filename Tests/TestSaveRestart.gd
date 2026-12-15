@@ -10,6 +10,7 @@ extends Node
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const OverworldCoordinatesScript = preload("res://Overworld/OverworldCoordinates.gd")
 const ItemGenerationScript = preload("res://Globals/ItemGeneration.gd")
+const HerbTrailPlanScript = preload("res://Data/Herbs/HerbTrailPlan.gd")
 
 const VERIFY_SCENE := "res://Tests/SaveRestartVerify.tscn"
 const QUEST_ID := "pistoleros_regroup"
@@ -29,6 +30,7 @@ var expectedPosition := Vector2.ZERO
 
 
 func _ready() -> void:
+	_prepareSaveStorage()
 	# A deterministic vendor seed makes the verified payload reproducible.
 	Vendors.baseSeed = TEST_VENDOR_SEED
 	sceneManager = SceneManagerScene.instantiate()
@@ -148,6 +150,37 @@ func _run() -> void:
 	_check(generatedExitCode == 0, "a fresh process restores the generated resume (exit code %d)" % generatedExitCode)
 	SaveGame.deleteSlot("generated")
 
+	print("\n--- An expedition resume loads the shared scene in a fresh process ---")
+	var expeditionSeed := 918273
+	var expeditionDescriptors: Array = HerbTrailPlanScript.buildDescriptors(expeditionSeed)
+	var expeditionStarted: Dictionary = TrailExpedition.startExpedition("bank_robbery", expeditionSeed, expeditionDescriptors)
+	_check(bool(expeditionStarted.get("success", false)), "an expedition is active for the resume restart")
+	if bool(expeditionStarted.get("success", false)):
+		var expeditionDescriptor: Dictionary = expeditionDescriptors[0]
+		var expeditionLocationId := str(expeditionDescriptor.location_id)
+		var expeditionSession = TrailExpedition.getSession(expeditionLocationId)
+		_check(expeditionSession != null, "the expedition owns its generated session")
+		if expeditionSession != null:
+			var expeditionChunk: Vector2i = expeditionSession.currentChunk
+			var expeditionSource := "%s|%s|3,4" % [
+				str(expeditionSession.instanceId),
+				GeneratedLocationSession.cellKey(expeditionChunk),
+			]
+			expeditionSession.discover(expeditionChunk)
+			_check(expeditionSession.markHarvested(expeditionSource), "the expedition resume records source depletion")
+			Locations.enterNonTownLocation(expeditionLocationId)
+			_check(Locations.captureResumeCheckpoint("wfc_location", Vector2(300, 200)), "the expedition resume captures its runtime context")
+			_check(bool(SaveGame.createSlot("expedition-resume").get("success", false)), "a slot stores the expedition resume")
+			_check(bool(SaveGame.save().get("success", false)), "the expedition resume saves")
+			var expeditionExitCode: int = await _runVerifyProcess(false, {
+				"location_id": expeditionLocationId,
+				"session_id": str(expeditionSession.instanceId),
+				"chunk": expeditionChunk,
+				"harvested": expeditionSource,
+			})
+			_check(expeditionExitCode == 0, "a fresh process loads the expedition scene and restores its session (exit code %d)" % expeditionExitCode)
+	SaveGame.deleteSlot("expedition-resume")
+
 	print("\n--- New Game stays independent of the stored save ---")
 	# Drop the stale active save too: New Game's tutorial start writes no
 	# checkpoint, so the assertion below is about this test's own file state.
@@ -224,6 +257,16 @@ func _playSession() -> void:
 		_check(bool(Party.recruitMember(memberKey).get("success", false)), "%s joins the party for the saved session" % memberKey)
 
 
+## Isolates the restart suite from an interrupted prior run's active slot.
+func _prepareSaveStorage() -> void:
+	SaveGame.activeSlot = ""
+	if FileAccess.file_exists(SaveGame.SLOT_INDEX_PATH):
+		DirAccess.remove_absolute(SaveGame.SLOT_INDEX_PATH)
+	SaveGame.deleteSave()
+	for slotId in ["run a", "run b", "slot1", "generated", "expedition-resume"]:
+		SaveGame.deleteSlot(slotId)
+
+
 func _continueButton(menu: Node) -> Button:
 	return menu.get_node("CenterContainer/VBoxContainer/Continue") as Button
 
@@ -246,7 +289,7 @@ func _awaitSceneKey(sceneKey: String, maxFrames := 900) -> bool:
 ## Runs the second Godot process and returns its exit code. The child's output is
 ## routed into a log file the parent echoes, the same way Tests/RunAll.gd does it
 ## (a `cmd /C` one-liner breaks the quoted Godot path on Windows).
-func _runVerifyProcess(generatedResume := false) -> int:
+func _runVerifyProcess(generatedResume := false, expeditionContext := {}) -> int:
 	var arguments := [
 		"money=%d" % EXPECTED_MONEY,
 		"departure=1",
@@ -265,6 +308,12 @@ func _runVerifyProcess(generatedResume := false) -> int:
 	]
 	if generatedResume:
 		arguments.append("resume=wfc_location")
+	if !expeditionContext.is_empty():
+		arguments.append("resume=expedition")
+		arguments.append("resume_location=%s" % str(expeditionContext.location_id))
+		arguments.append("resume_session=%s" % str(expeditionContext.session_id))
+		arguments.append("resume_chunk=%s" % GeneratedLocationSession.cellKey(expeditionContext.chunk))
+		arguments.append("resume_harvest=%s" % str(expeditionContext.harvested))
 	var logDir := OS.get_user_data_dir() + "/runall"
 	DirAccess.make_dir_recursive_absolute(logDir)
 	var logPath := logDir + "/save_restart_verify.log"

@@ -8,6 +8,7 @@ extends Node
 
 const HerbPickingScene = preload("res://Minigames/Herb Picking/HerbPicking.tscn")
 const HerbTrailPlanScript = preload("res://Data/Herbs/HerbTrailPlan.gd")
+const HerbDataScript = preload("res://Data/Herbs/HerbData.gd")
 const QUEST_ID := "bank_robbery"
 const CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
 const EXPEDITION_IDS := ["Herb Trail 1-01", "Herb Trail 1-02", "Herb Trail 1-03"]
@@ -65,6 +66,13 @@ func _resetSession() -> bool:
 func _startTrail() -> void:
 	Locations.enterTown("Lazysprings")
 	Locations.startTrail()
+
+
+func _herbResultVariant(base: Dictionary, changes: Dictionary) -> Dictionary:
+	var result := base.duplicate(true)
+	for key in changes:
+		result[key] = changes[key]
+	return result
 
 
 func _check(condition: bool, message: String) -> void:
@@ -202,13 +210,26 @@ func _testHerbMinigamePayout() -> void:
 	if session == null:
 		return
 	var sourceId := "%s|0,0|3,4" % session.instanceId
+	session.setChunkRecord(Vector2i.ZERO, {
+		"interactables": {
+			sourceId: {
+				"tile": Vector2i(3, 4),
+				"name": "Golden Alexander",
+				"type": "Herbs",
+				"definitionId": "Golden Alexander",
+				"herbId": "golden_alexander",
+				"harvested": false,
+			},
+		},
+	})
 	var moneyBefore: int = int(Party.money)
 	var fundBefore: int = QuestFund.getFund(QUEST_ID)
 
 	var minigame = HerbPickingScene.instantiate()
+	var sourceSeed := HerbDataScript.sourceSeed(str(session.instanceId), sourceId)
 	minigame.configure({
 		"sourceId": sourceId, "sessionId": session.instanceId, "herbId": "golden_alexander",
-		"questId": QUEST_ID, "seed": 55, "baseYield": 4, "maximumQualityBonus": 8,
+		"questId": QUEST_ID, "seed": sourceSeed, "baseYield": 4, "maximumQualityBonus": 8,
 	})
 	add_child(minigame)
 	await get_tree().process_frame
@@ -224,15 +245,51 @@ func _testHerbMinigamePayout() -> void:
 	var result: Dictionary = results[0] if results.size() == 1 else {}
 	_check(int(result.get("quality", -1)) == 8, "four perfect cuts reach the maximum quality, got %s" % str(result.get("quality")))
 	_check(int(result.get("quantity", 0)) == 12, "the bounded yield is 4 base + 8 quality, got %s" % str(result.get("quantity")))
+	_check(str(result.get("sourceId", "")) == sourceId and str(result.get("sessionId", "")) == str(session.instanceId), "the result carries the persistent source identity")
+	_check(int(result.get("resultSeed", -1)) == sourceSeed, "the result carries the deterministic source seed")
 	_check(int(Party.money) == moneyBefore and QuestFund.getFund(QUEST_ID) == fundBefore, "the minigame never writes money, points or the fund")
 	minigame.queue_free()
 	await get_tree().process_frame
 
-	var committed: Dictionary = TrailExpedition.commitHerbHarvest(locationId, sourceId, QUEST_ID, int(result.get("quantity", 0)))
+	var malformed := [
+		["an unknown source", _herbResultVariant(result, { "sourceId": "%s|0,0|9,9" % session.instanceId })],
+		["a wrong session", _herbResultVariant(result, { "sessionId": "other:session" })],
+		["a wrong quest", _herbResultVariant(result, { "questId": "pistoleros_regroup" })],
+		["a mismatched herb", _herbResultVariant(result, { "herbId": "scarlet_sage" })],
+		["a wrong result seed", _herbResultVariant(result, { "resultSeed": sourceSeed + 1 })],
+		["an excessive quality", _herbResultVariant(result, { "quality": 9 })],
+		["a mismatched quantity", _herbResultVariant(result, { "quantity": 13 })],
+		["a zero quantity", _herbResultVariant(result, { "quantity": 0 })],
+		["a non-integer quality", _herbResultVariant(result, { "quality": 8.0 })],
+		["an extra result field", _herbResultVariant(result, { "extra": true })],
+		["an empty source", _herbResultVariant(result, { "sourceId": "" })],
+	]
+	var pendingBefore: int = TrailExpedition.getPendingLootTotal(QUEST_ID)
+	for caseValue in malformed:
+		var case: Array = caseValue
+		var refused: Dictionary = TrailExpedition.commitHerbHarvest(locationId, case[1])
+		_check(!bool(refused.get("success", true)), "%s is refused" % str(case[0]))
+	_check(TrailExpedition.getPendingLootTotal(QUEST_ID) == pendingBefore, "malformed results queue no loot")
+	_check(!session.isHarvested(sourceId), "malformed results leave the source available")
+	var recordEntry: Dictionary = session.getChunkRecord(Vector2i.ZERO).interactables[sourceId]
+	recordEntry["type"] = "Flowers"
+	var notHerb: Dictionary = TrailExpedition.commitHerbHarvest(locationId, result)
+	_check(!bool(notHerb.get("success", true)), "a non-herb generated source is refused")
+	recordEntry["type"] = "Herbs"
+	recordEntry["herbId"] = "scarlet_sage"
+	var unknownHerb: Dictionary = TrailExpedition.commitHerbHarvest(
+		locationId, _herbResultVariant(result, { "herbId": "scarlet_sage" }))
+	_check(!bool(unknownHerb.get("success", true)), "an unknown herb definition is refused")
+	recordEntry["herbId"] = "golden_alexander"
+	_check(TrailExpedition.getPendingLootTotal(QUEST_ID) == pendingBefore, "an unknown herb queues no loot")
+	var unknownLocation: Dictionary = TrailExpedition.commitHerbHarvest("Unknown Trail", result)
+	_check(str(unknownLocation.get("reason", "")) == "unknown_location", "an unknown expedition Location is refused")
+
+	var committed: Dictionary = TrailExpedition.commitHerbHarvest(locationId, result)
 	_check(bool(committed.get("success", false)), "the owner commits the bounded result: %s" % str(committed))
 	_check(TrailExpedition.getPendingLootTotal(QUEST_ID) == 12, "the harvested units wait for the Trail Return")
 	_check(session.isHarvested(sourceId), "the source is depleted by the same command")
-	var duplicate: Dictionary = TrailExpedition.commitHerbHarvest(locationId, sourceId, QUEST_ID, 12)
+	var duplicate: Dictionary = TrailExpedition.commitHerbHarvest(locationId, result)
 	_check(!bool(duplicate.get("success", true)) and str(duplicate.get("reason", "")) == "already_harvested", "a duplicate result pays nothing")
 	_check(TrailExpedition.getPendingLootTotal(QUEST_ID) == 12, "the duplicate leaves the pending loot unchanged")
 

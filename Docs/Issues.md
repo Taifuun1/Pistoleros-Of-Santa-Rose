@@ -24,9 +24,50 @@ Markdown file for listing issues that pop up.
 - Main party has incorrect classes, see [Actors](Actors.md)
 - Moving a party member has issues, switching to another move still causes the character to move, and using Sharp Shot doesn't allow clicking the enemy target
 - The ranch standoff Shootout is not started by the cutscene; it waits on an icon-only interaction marker with no prompt
-- There is no persistent indicator for whether the party is On or Off Trail; see [Generated Location Polish](System%20Design/Generated%20Location%20Polish.md) and [Implementation gap register](System%20Design/Implementation%20Gaps.md)
 
 ## Fixed
+
+- Fixed — Most expedition herb-tree colliders were disabled
+    - The herb route-clearance pass disabled collision within two tiles of every reachable ground cell, leaving 505 of 596 rendered tree colliders inactive
+    - Every tree now keeps an active collider using the original point-cloud hull, centered on its recorded tile without route-specific scaling
+    - Ground-aligned collision and herb collection were verified manually with every tree collider active
+
+- Fixed — No persistent On/Off Trail indicator or dedicated expedition entrance art
+    - `UI/Trail Status/TrailStatusIndicator.*` uses `Assets/Icons/OnTrailIcon.png` in `SceneManager` layer 4, visible only while `Locations.isOnTrail()` is true and refreshed from the Trail signal
+    - Expedition entrances now use `Assets/Icons/ClearwaterGroveIcon.png`; the generic static-POI and temporary Journal glyph paths are unchanged
+    - `TestTrailStatus.tscn` proves departure/non-town/Town transitions, and `TestExpeditionLocations` asserts the new texture on every active entrance
+
+- Fixed — Entrance/return regression checks did not execute, and return could auto-enter
+    - `TestExpeditionLocations` now runs the real-body overlap probe before entry and restores its temporarily disconnected signal/arm state
+    - Every active entrance is checked for its herb texture, visibility, z-order, authored tile diamond and player-body diamond
+    - The canonical 30-physics-frame return settle proves the Overworld stays active, the generated Location stays closed, and the player remains at the exact entrance tile
+    - The executed gate reproduced automatic re-entry; a returned entrance now stays disarmed until the player leaves it, then re-arms
+
+- Fixed — Clean Cut closed before its result could be read
+    - `finished(result)` remains the single economy emission; the overlay now stays open with the herb name, bounded quality/quantity and `INTERACT to continue`
+    - A one-shot `resultDismissed` signal handles INTERACT, mouse and `ui_cancel`; only acknowledgement closes the overlay, unpauses the player and restores Journal access
+    - `TestHerbPicking` covers accepted, refused, repeated, mouse, INTERACT and cancellation paths; `TestExpeditionLocations` proves the production result is readable, modal and grants nothing on dismissal
+
+- Fixed — Expedition areas did not stream out
+    - Reconciliation now keeps only descriptors whose typed anchor chunk is in the kept set; obsolete areas are detached before free and same-id descriptor changes rebuild with the same exact node name
+    - Areas carry their descriptor and a canonical signature over id, definition, input set, session, anchor and scene path; `removeFarawayObjects()` still delegates dynamic areas to reconciliation
+    - `TestExpeditionLocations` moves the real player out to chunk `8#14` and back to `8#17`, proving stream-out, exact once-only reconstruction, no duplicates, same-id reseed replacement and Trail-end removal
+
+- Fixed — Herb harvest commits accepted unknown sources and unbounded quantities
+    - `TrailExpedition.commitHerbHarvest(locationId, result)` now validates the exact seven-field Clean Cut result, owning session and quest, stable source/chunk/tile, generated source record, authored herb id/definition, deterministic source seed, quality bounds and `baseYield + quality`
+    - `GeneratedLocationSession.findInteractable()` provides read-only runtime source lookup; source records and all three herb tables now carry the authored herb id; `HerbData.sourceSeed()` is shared by the map, owner and tests
+    - `TestTrailExpedition` rejects unknown source/session/location/herb/seed/quest/quality/quantity/type/extra-key cases before one successful commit and duplicate; `TestExpeditionLocations` replays the exact accepted result; `TestBankRobberyFlow` proves the production path
+
+- Fixed — Generated herbs could be unreachable from their chunk entrances
+    - `ChunkReachability` now shares the staggered gameplay adjacency with `AStar`; every required border cell, recorded safe arrival and interactable source must belong to one component
+    - Transformed top/bottom openings are carved completely, ground-only routes preserve active tree colliders, and missing herb capacity is grown deterministically before placement
+    - Post-processing retries up to four times with purpose-scoped attempt RNGs and reports a test-visible error after exhaustion
+    - `TestHerbReachability` covers the recorded departure seed plus six definition/seed cases and deterministic source reconstruction; `TestExpeditionLocations` validates the production seed; `TestChunkReachability` covers adjacency/components/arrivals; `TestBankRobberyFlow` now walks every herb Location and activates each source through real body proximity. The Clearwater scene fixture was intentionally re-recorded
+
+- Fixed — Expedition Continue loaded a nonexistent runtime-id scene
+    - `SceneManager._resolveScenePath()` now resolves an expedition-owned runtime Location through `TrailExpedition.getLocationDescriptor()` and uses its shared `scene_path`; a missing descriptor path fails closed instead of falling back to `{runtime id}/{file}`
+    - `TestExpeditionLocations` now routes through the production Main Menu and requires a newly instantiated `BankRobberyHerb` scene, descriptor path, runtime id, recorded chunk, session and depletion
+    - `TestSaveRestart`/`SaveRestartVerify` now Continue inside a second Godot process and load the shared scene there; the restart test also clears interrupted prior test slots before running
 
 - Fixed — Bank Robbery entry cutscenes loaded their Location before the beat
     - Entry beats are authored on the saloon/bank `SceneDoor.entryBeats` and the Lazysprings/ranch/Snakeflats chunk `locations` entries; `Cutscene.playEntryBeat()` routes to the cutscene before the Location loads, including the confirmed Trail Return, and the in-Location triggers remain as fallbacks
@@ -38,10 +79,10 @@ Markdown file for listing issues that pop up.
     - The Journal map draws temporary "Herb trail" markers from the saved descriptor anchors while the expedition is active, and removes them at Trail end
     - The authored anchors now sit in the three chunks surrounding Lazysprings (`8#16`, `8#18`, `9#17`) instead of beside the town, and the generated-map arrival search falls back to the nearest walkable interior tile so fresh seeds cannot spawn the player in a wall or outside the playable grid
     - The initial entry originally fell back to a whole-chunk walkable scan, which could pick a one-tile pocket surrounded by forest; entry now prefers the authored open-border halfway tile stepped inward and requires at least two walkable cardinal neighbours (also for the fallback), so the first chunk always has a usable entry
-    - Blocking tree collision was built from neighbouring cell centres and sat to the left of its tree; it is now a convex isometric diamond built from the tree tile's own corners, and the generated-tree sprite retains its original `-36` offset. `TestExpeditionLocations` asserts exact polygon geometry, authored-cell alignment and one-tile-gap clearance
+    - Blocking tree collision used the original neighboring-cell point cloud but sat half a tile left of its tree; the same hull is now translated by half a positive isometric X tile-axis vector and half a tile height downward, producing a ground-centered diamond without changing the original geometry. The generated-tree sprite retains its original `-36` offset. `TestExpeditionLocations` retains authored-cell and sprite alignment checks; collision alignment and herb collection were verified manually
     - Small authored layouts generated no side exits because border authoring read the layout-generation node's default tiles instead of the session's `layoutChunks`; openings now come from the session. Border sensors occupy the first tile outside each opening and use the same tile diamond, and crossing requests validate the opening instead of rejecting the player after their center crosses the logical border. `TestGeneratedLocationFlow` drives the real player through all four directions
     - A debug scene jump into a mapped Location now seeds the Overworld spawn to that Location's anchor, so departing to the Overworld lands beside the herb trail instead of the default spawn
-    - `TestExpeditionLocations` covers the authored anchors, entrance markers, real player-body overlap and crossing cleanup; `TestOverworldMapTab` covers the map markers
+    - `TestExpeditionLocations` covers the authored anchors, entrance markers and crossing cleanup, and now executes the real-body overlap and settled-return probes; `TestOverworldMapTab` covers the map markers
 
 - Fixed — General store shopkeeper sprite didn't render
     - The shopkeeper art moved to `Assets/Characters/NPCs/Vendors/GeneralStoreShopkeeper.png`, but the `GeneralStoreShopkeeper` registry entry still pointed at the old `Assets/Characters/NPCs/` path

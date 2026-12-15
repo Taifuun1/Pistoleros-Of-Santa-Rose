@@ -6,12 +6,13 @@ extends Node
 ## Covers the authored descriptor set, the Lazysprings departure preflight and
 ## seeding, the dynamic Overworld areas (spawn, removal, reseed), entry with the
 ## explicit generated context, Clean Cut harvesting through the Location map,
-## persisted depletion, the exact return anchor and Off-Trail refusal.
-## Run as TestExpeditionLocations.tscn.
+## held result acknowledgement, persisted depletion, the exact return anchor and
+## Off-Trail refusal. Run as TestExpeditionLocations.tscn.
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const TrailDepartureScene = preload("res://Location/Entities/Trail/TrailDeparture.tscn")
 const HerbTrailPlan = preload("res://Data/Herbs/HerbTrailPlan.gd")
+const Reachability = preload("res://Location/Location Generation/Chunk Generation/ChunkReachability.gd")
 const CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
 const MAP_MANIFEST := "res://Data/Overworld/OverworldMapData.tres"
 const SAVE_PATH := "user://expedition_locations_test.json"
@@ -88,15 +89,62 @@ func _run() -> void:
 
 	print("\n--- Dynamic Overworld areas ---")
 	await _nextFrames(3)
-	_check(_expeditionAreaCount() == 3, "three dynamic areas spawn at the saved anchors")
-	_check(_expeditionMarkersVisible(), "every dynamic area shows its entrance marker")
 	var overworldScene = sceneManager.get_current_scene()
+	_check(_expeditionAreaCount() == 3, "three dynamic areas spawn at the saved anchors")
+	_check(_expeditionEntranceGeometryValid(overworldScene, TrailExpedition.getLocationDescriptors()), "every active entrance has its marker texture, z-order and both collision diamonds")
 	if overworldScene != null and overworldScene.has_method("removeFarawayObjects"):
 		overworldScene.removeFarawayObjects()
 		await _nextFrames(2)
 	_check(_expeditionAreaCount() == 3, "chunk cleanup never frees expedition areas")
 	var manifest = load(MAP_MANIFEST)
 	_check(manifest.resolveLocation(str(descriptors[0].location_id)).is_empty(), "expedition Locations never enter the map manifest")
+
+	print("\n--- Stream-out and exact reconstruction ---")
+	var overworldStream = sceneManager.get_current_scene()
+	var anchorCoordinates := OverworldCoordinates.makeHeadless()
+	var expectedPositions := {}
+	for value in TrailExpedition.getLocationDescriptors():
+		var saved: Dictionary = value
+		expectedPositions[str(saved.location_id)] = anchorCoordinates.chunkTileToWorld(saved.anchor_chunk, saved.anchor_tile)
+	anchorCoordinates.dispose()
+	var areasBefore: Dictionary = _expeditionAreaMap(overworldStream)
+	_check(areasBefore.size() == 3, "the initial dynamic areas are indexed once by Location id")
+	var streamedOut: bool = await _moveOverworldPlayer(overworldStream, Vector2i(8, 14), Vector2i(22, 38))
+	_check(streamedOut, "the player streams outside every herb anchor")
+	_check(_expeditionAreaCount() == 0, "every expedition area streams out with its anchor chunk")
+	var streamedBack: bool = await _moveOverworldPlayer(overworldStream, Vector2i(8, 17), Vector2i(22, 38))
+	_check(streamedBack, "the player returns to the chunk ring containing all herb anchors")
+	_check(_expeditionAreaCount() == 3, "returning reconstructs exactly one area per kept descriptor")
+	_check(_expeditionEntranceGeometryValid(overworldStream, TrailExpedition.getLocationDescriptors()), "streamed-back entrances restore their complete geometry")
+	var areasAfter: Dictionary = _expeditionAreaMap(overworldStream)
+	var rebuiltExactlyOnce := areasAfter.size() == 3
+	for locationId in expectedPositions:
+		var area = areasAfter.get(locationId, null)
+		if area == null or area.position != expectedPositions[locationId] or area == areasBefore.get(locationId, null):
+			rebuiltExactlyOnce = false
+	_check(rebuiltExactlyOnce, "every streamed-back area is new, correctly anchored and not duplicated")
+
+	print("\n--- Same-id descriptor rebuild ---")
+	var reseedId := str(descriptors[0].location_id)
+	var beforeReseed = _expeditionAreaMap(overworldStream).get(reseedId, null)
+	var state: Dictionary = TrailExpedition.exportState()
+	var exportedExpedition: Dictionary = state.expedition
+	var exportedLocations: Array = exportedExpedition.locations
+	var changedDescriptor: Dictionary = exportedLocations[0]
+	var changedChunk: Dictionary = changedDescriptor.anchor_chunk
+	var changedTile: Dictionary = changedDescriptor.anchor_tile
+	var targetChunk := Vector2i(int(changedChunk.x), int(changedChunk.y))
+	var targetTile := Vector2i(int(changedTile.x) + 1, int(changedTile.y))
+	changedDescriptor["anchor_tile"] = { "x": targetTile.x, "y": targetTile.y }
+	var imported: Dictionary = TrailExpedition.importState(state)
+	_check(bool(imported.get("success", false)), "a same-id descriptor reseed imports")
+	await _nextFrames(2)
+	var afterReseed: Dictionary = _expeditionAreaMap(overworldStream)
+	var rebuilt = afterReseed.get(reseedId, null)
+	var expectedWorld: Vector2 = overworldStream._getCoordinates().chunkTileToWorld(targetChunk, targetTile)
+	_check(afterReseed.size() == 3, "a same-id reseed leaves one area per descriptor")
+	_check(rebuilt != null and rebuilt != beforeReseed and rebuilt.position == expectedWorld, "the same-id area is rebuilt at its new anchor")
+	_check(beforeReseed == null or !is_instance_valid(beforeReseed), "the obsolete same-id area is detached and freed")
 
 	print("\n--- Off-Trail refusal ---")
 	Locations.endTrail()
@@ -123,9 +171,11 @@ func _run() -> void:
 	print("\n--- Entering, harvesting and returning ---")
 	var descriptor: Dictionary = newDescriptors[0]
 	var locationId := str(descriptor.location_id)
+	_check(sceneManager._resolveScenePath("wfc_location", { "location": locationId }) == str(descriptor.scene_path), "the expedition descriptor supplies the shared scene path")
 	var overworld = sceneManager.get_current_scene()
 	var player = overworld.get_node_or_null("Actors/PlayerOverworldActor")
 	_check(player != null, "the Overworld player exists")
+	await _probeEntranceOverlap(descriptor)
 	# The party stands on this area's anchor tile when it enters.
 	var walkCoordinates = load("res://Overworld/OverworldCoordinates.gd").makeHeadless()
 	player.position = walkCoordinates.chunkTileToWorld(descriptor.anchor_chunk, descriptor.anchor_tile)
@@ -142,12 +192,15 @@ func _run() -> void:
 	_check(map._isWalkableTile(spawnCell), "the player spawns on a walkable tile")
 	_check(_borderSensorsOutside(map), "border sensors sit outside the playable grid")
 	_check(_generatedNodeAlignment(map), "generated trees, herbs and the exit align with their tiles")
-	_check(_treePhysicsAlignment(map), "tree bodies collide at the trunk base, not the old tile-origin point")
-	_check(await _treeGapClearance(map), "the player fits through a tight one-tile tree gap")
 	_check(_arrivalClearanceRule(map), "arrival rejects one-tile pockets and accepts corridors")
 	_check(map.session != null and str(map.session.instanceId) == str(descriptor.session_id), "the map is bound to the expedition session")
 	_check(TrailExpedition.isLocationVisited(locationId), "entering the generated Location marks it visited")
 	await _waitForChunk(map, str(descriptor.session_id))
+	_check(str(map.session.instanceId).begins_with("expedition:%d:" % secondSeed), "the recorded reachability regression uses departure seed %d" % secondSeed)
+	var reachability: Dictionary = _herbReachabilityReport(map)
+	_check(bool(reachability.valid), "seed %s keeps every border, arrival and herb reachable: %s" % [
+		str(map.session.sessionSeed), str(reachability.errors),
+	])
 	var source = _firstHerbSource(map)
 	_check(source != null, "a persistent herb source is displayed")
 	var harvestedSourceId := ""
@@ -159,15 +212,31 @@ func _run() -> void:
 		var overlay = map.get_node_or_null("Minigame").get_child(0) if map.get_node_or_null("Minigame").get_child_count() > 0 else null
 		_check(overlay != null, "the Clean Cut overlay is hosted by the Location")
 		if overlay != null:
-			await _drivePerfectCut(overlay)
+			var harvestResult: Dictionary = await _drivePerfectCut(overlay)
 			await _nextFrames(3)
-			_check(TrailExpedition.getPendingLootTotal(QUEST_ID) >= 4, "the harvest queues quest loot for the Trail Return")
+			var lootAfterCommit: int = TrailExpedition.getPendingLootTotal(QUEST_ID)
+			_check(lootAfterCommit >= 4, "the harvest queues quest loot for the Trail Return")
 			_check(map.session.isHarvested(sourceId), "the source is depleted by the owner")
 			_check(_worldHerbSource(map, sourceId) == null, "the depleted plant is removed from the world")
-			var lootBefore: int = TrailExpedition.getPendingLootTotal(QUEST_ID)
-			var duplicateHarvest: Dictionary = TrailExpedition.commitHerbHarvest(locationId, sourceId, QUEST_ID, 4)
-			_check(!bool(duplicateHarvest.get("success", true)), "a duplicate harvest is refused")
-			_check(TrailExpedition.getPendingLootTotal(QUEST_ID) == lootBefore, "the duplicate pays nothing")
+			_check(is_instance_valid(overlay) and map._harvestOverlay == overlay, "the committed result remains open until acknowledged")
+			_check(str(overlay._title.text).contains("Golden Alexander"), "the held result names the harvested herb")
+			_check(str(overlay._status.text).contains("Quality 8 - 12 units"), "the held result shows its bounded quality and quantity")
+			_check(str(overlay._progress.text).contains("INTERACT to continue"), "the held result prompts for acknowledgement")
+			var harvestPlayer = map.getPlayer()
+			_check(harvestPlayer.paused, "the player remains paused while the result is held")
+			_check(!map.requestChunkCrossing("right"), "chunk transitions are blocked while the result is held")
+			_check(!sceneManager.canOpenJournal(), "the Journal is blocked while the result is held")
+			sceneManager.toggleJournal()
+			_check(!sceneManager.journal.isOpen, "Journal activation is ignored while the result is held")
+			overlay._unhandled_input(_actionEvent("INTERACT"))
+			await _nextFrames(2)
+			_check(map._harvestOverlay == null and !is_instance_valid(overlay), "the result closes exactly once after confirmation")
+			_check(!harvestPlayer.paused, "acknowledging the result returns player control")
+			_check(sceneManager.canOpenJournal(), "the Journal reopens after acknowledgement")
+			_check(TrailExpedition.getPendingLootTotal(QUEST_ID) == lootAfterCommit, "acknowledging the result grants nothing again")
+			var duplicateHarvest: Dictionary = TrailExpedition.commitHerbHarvest(locationId, harvestResult)
+			_check(!bool(duplicateHarvest.get("success", true)) and str(duplicateHarvest.get("reason", "")) == "already_harvested", "a duplicate harvest is refused")
+			_check(TrailExpedition.getPendingLootTotal(QUEST_ID) == lootAfterCommit, "the duplicate pays nothing")
 		# Depletion survives leaving and revisiting the chunk.
 		_check(map.requestChunkCrossing("right"), "a crossing away from the chunk is accepted")
 		await _awaitChunk(map, Vector2i(1, 0))
@@ -178,16 +247,22 @@ func _run() -> void:
 	print("\n--- Save and Continue inside the expedition Location ---")
 	var recordedChunk: Vector2i = map.currentChunk
 	var recordedPosition: Vector2 = map.getPlayer().position
+	var previousMapId: int = map.get_instance_id()
 	_check(Locations.captureResumeCheckpoint("wfc_location", recordedPosition), "a safe boundary captures the expedition resume")
 	var saved: Dictionary = SaveGame.save()
 	if !bool(saved.get("success", false)):
 		printerr("  save rejected: %s / %s" % [str(saved.get("reason", "")), SaveGame.getLastError()])
 	_check(bool(saved.get("success", false)), "the expedition-owned session saves")
+	sceneManager.change_scene("main_menu")
+	_check(await _awaitSceneKey("main_menu"), "Continue starts from the production Main Menu")
 	_check(sceneManager.continueGame(), "Continue accepts the expedition resume")
 	var continued = await _awaitCurrentScene()
 	var continuedReady: bool = continued != null and await _awaitReady(continued)
 	if !_check(continuedReady, "the continued herb Location becomes ready"):
 		return
+	_check(continued.get_instance_id() != previousMapId, "Continue replaces the previous Location scene")
+	_check(continued.name == "BankRobberyHerb", "Continue loads the shared herb scene instead of a runtime-id path")
+	_check(str(Locations.currentLocation) == locationId, "Continue restores the runtime Location id")
 	_check(continued.currentChunk == recordedChunk, "Continue restores the recorded herb chunk")
 	_check(continued.session != null and str(continued.session.instanceId) == str(descriptor.session_id), "Continue restores the expedition session")
 	_check(continued.session.isHarvested(harvestedSourceId), "depletion survives Continue")
@@ -197,7 +272,14 @@ func _run() -> void:
 	var anchorChunk: Vector2i = descriptor.anchor_chunk
 	var anchorTile: Vector2i = descriptor.anchor_tile
 	_check(await _leaveThroughExit(map), "the explicit exit returns to the Overworld")
-	_check(sceneManager.currentSceneKey == "overworld", "the Overworld is active again")
+	for _frame in 30:
+		await get_tree().physics_frame
+	var returnedOverworld = sceneManager.get_current_scene()
+	var returnedPlayer = returnedOverworld.get_node_or_null("Actors/PlayerOverworldActor") if returnedOverworld != null else null
+	_check(sceneManager.currentSceneKey == "overworld" and !sceneManager.transitioning, "the Overworld remains active after return physics settle")
+	_check(returnedOverworld != null and returnedOverworld.has_method("removeFarawayObjects"), "return physics settle does not spawn another generated map")
+	_check(!is_instance_valid(map), "the exited generated Location stays closed after physics settle")
+	_check(returnedPlayer != null, "the Overworld player remains present after physics settle")
 	# The Overworld restores the entrance through the shared cell<->tile mapping,
 	# so the returned anchor is the same tile the party entered from.
 	var coordinates = load("res://Overworld/OverworldCoordinates.gd").makeHeadless()
@@ -205,6 +287,19 @@ func _run() -> void:
 	coordinates.dispose()
 	var expectedChunk: Vector2i = mapped.get("chunk", anchorChunk)
 	var expectedTile: Vector2i = mapped.get("tile", anchorTile)
+	_check(returnedOverworld != null and returnedOverworld.currentChunk == expectedChunk, "the returned player stays in the entrance chunk after physics settle")
+	var returnEntranceWorld: Vector2 = returnedOverworld._getCoordinates().chunkTileToWorld(expectedChunk, expectedTile) if returnedOverworld != null else Vector2.ZERO
+	_check(returnedPlayer != null and returnedPlayer.position.distance_to(returnEntranceWorld) < 1.0, "the player remains at the exact entrance tile after physics settle")
+	_check(_expeditionEntranceGeometryValid(returnedOverworld, newDescriptors), "the returned Overworld restores every entrance marker and collision diamond")
+	var returnArea = _expeditionAreaMap(returnedOverworld).get(locationId, null)
+	_check(returnArea != null and !bool(returnArea.get_meta("entry_armed", true)), "the return entrance stays disarmed until the player leaves it")
+	var movedAway: bool = await _moveOverworldPlayer(returnedOverworld, anchorChunk, Vector2i(2, 2))
+	for _frame in 2:
+		await get_tree().physics_frame
+	var armedArea = _expeditionAreaMap(returnedOverworld).get(locationId, null)
+	_check(movedAway, "the player moves clear of the return tile")
+	_check(armedArea != null and armedArea == returnArea, "leaving within the same chunk keeps the return entrance")
+	_check(armedArea != null and bool(armedArea.get_meta("entry_armed", false)), "the entrance re-arms after the player leaves the return tile")
 	if Overworld.spawnChunk != expectedChunk or Overworld.spawnTile != expectedTile:
 		printerr("FAIL: the return anchor is the exact entrance tile (expected %s/%s, got %s/%s)" % [
 			str(expectedChunk), str(expectedTile), str(Overworld.spawnChunk), str(Overworld.spawnTile)
@@ -241,32 +336,99 @@ func _departFromLazysprings() -> bool:
 
 
 func _expeditionAreaCount() -> int:
-	var overworld = sceneManager.get_current_scene()
+	return _expeditionAreaMap(sceneManager.get_current_scene()).size()
+
+
+## Dynamic areas of the live Overworld keyed by exact Location id.
+## param: overworld Node, or null when another scene is active.
+func _expeditionAreaMap(overworld: Node) -> Dictionary:
+	var areas := {}
 	if overworld == null or sceneManager.currentSceneKey != "overworld":
-		return 0
+		return areas
 	var locations = overworld.get_node_or_null("Locations")
 	if locations == null:
-		return 0
-	var count := 0
+		return areas
 	for child in locations.get_children():
 		if child.is_in_group("expedition_locations"):
-			count += 1
-	return count
+			areas[str(child.name)] = child
+	return areas
 
 
-## Every active dynamic area must carry the visible entrance marker.
-func _expeditionMarkersVisible() -> bool:
-	var overworld = sceneManager.get_current_scene()
+## Teleports the real Overworld player and waits for the chunk stream to settle.
+## param: overworld Node; chunk/tile Vector2i destination.
+func _moveOverworldPlayer(overworld: Node, chunk: Vector2i, tile: Vector2i) -> bool:
+	if overworld == null:
+		return false
+	var player = overworld.get_node_or_null("Actors/PlayerOverworldActor")
+	if player == null:
+		return false
+	player.position = overworld._getCoordinates().chunkTileToWorld(chunk, tile)
+	var deadline := Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < deadline:
+		if overworld.currentChunk == chunk and !overworld.loadingChunk:
+			return true
+		await get_tree().process_frame
+	return false
+
+
+## Every active descriptor must own a correctly anchored entrance marker plus the
+## authored tile diamond and the player-body-level diamond. The real-body overlap
+## probe remains focused on one descriptor.
+## param: overworld Node; descriptors Array of saved descriptor Dictionaries.
+func _expeditionEntranceGeometryValid(overworld: Node, descriptors: Array) -> bool:
 	if overworld == null or sceneManager.currentSceneKey != "overworld":
 		return false
-	var locations = overworld.get_node_or_null("Locations")
-	if locations == null:
-		return false
-	for child in locations.get_children():
-		if !child.is_in_group("expedition_locations"):
+	var areas: Dictionary = _expeditionAreaMap(overworld)
+	var activeDescriptors := []
+	for value in descriptors:
+		if !(value is Dictionary):
 			continue
-		var marker = child.get_node_or_null("Marker")
-		if marker == null or marker.get("icon") == null:
+		var candidate: Dictionary = value
+		var chunk = candidate.get("anchor_chunk", null)
+		if chunk is Vector2i and OverworldChunkStreamCache.isKept(chunk, overworld.currentChunk, overworld.currentlyLoadedChunks):
+			activeDescriptors.append(candidate)
+	if areas.size() != activeDescriptors.size():
+		return false
+	var bodyOffset: Vector2 = overworld._playerBodyOffset()
+	for value in activeDescriptors:
+		var descriptor: Dictionary = value
+		var locationId := str(descriptor.get("location_id", ""))
+		var area = areas.get(locationId, null)
+		if area == null:
+			return false
+		var expectedPosition: Vector2 = overworld._getCoordinates().chunkTileToWorld(
+			descriptor.anchor_chunk, descriptor.anchor_tile)
+		if area.position != expectedPosition:
+			return false
+		var marker = area.get_node_or_null("Marker")
+		var markerSprite = marker.get_node_or_null("Sprite2D") if marker != null else null
+		if marker == null or !marker.is_visible_in_tree() or marker.z_index <= 0:
+			return false
+		if marker.get("icon") == null or markerSprite == null or markerSprite.texture == null:
+			return false
+		if markerSprite.texture.resource_path != "res://Assets/Icons/ClearwaterGroveIcon.png":
+			return false
+		var authoredDiamond := false
+		var bodyDiamond := false
+		var diamondCount := 0
+		for child in area.get_children():
+			if !(child is CollisionShape2D):
+				continue
+			diamondCount += 1
+			if child.disabled or !(child.shape is ConvexPolygonShape2D) or child.shape.points.size() < 4:
+				return false
+			if child.position.is_zero_approx():
+				authoredDiamond = true
+			elif !bodyOffset.is_zero_approx() and child.position.is_equal_approx(bodyOffset):
+				bodyDiamond = true
+			else:
+				return false
+		if !authoredDiamond:
+			return false
+		if bodyOffset.is_zero_approx():
+			if diamondCount != 1:
+				return false
+		elif diamondCount != 2 or !bodyDiamond:
 			return false
 	return true
 
@@ -329,6 +491,8 @@ func _probeEntranceOverlap(descriptor: Dictionary) -> void:
 	var connections: Array = area.body_entered.get_connections()
 	for connection in connections:
 		area.body_entered.disconnect(connection.callable)
+	var originalArmed := bool(area.get_meta("entry_armed", true))
+	area.set_meta("entry_armed", false)
 	var coordinates := OverworldCoordinates.makeHeadless()
 	var anchorWorld: Vector2 = coordinates.chunkTileToWorld(descriptor.anchor_chunk, descriptor.anchor_tile)
 	coordinates.dispose()
@@ -349,8 +513,10 @@ func _probeEntranceOverlap(descriptor: Dictionary) -> void:
 	player.position = originalPosition
 	for _frame in 2:
 		await get_tree().physics_frame
-	for connection in connections:
-		area.body_entered.connect(connection.callable)
+	if is_instance_valid(area):
+		for connection in connections:
+			area.body_entered.connect(connection.callable)
+		area.set_meta("entry_armed", originalArmed)
 
 
 ## The Off-Trail entry path must refuse without a scene change.
@@ -372,6 +538,14 @@ func _awaitSceneKey(sceneKey: String) -> bool:
 			return true
 		await get_tree().process_frame
 	return false
+
+
+## Every required opening, recorded safe arrival and herb must share one gameplay
+## component in each generated chunk. This is the production-seed reachability gate.
+func _herbReachabilityReport(map) -> Dictionary:
+	var errors: Array[String] = Reachability.layoutErrors(
+		map.generatedChunks, map.session.layoutChunks, map.chunkSize)
+	return { "valid": errors.is_empty(), "errors": errors }
 
 
 ## Each generated border sensor must sit outside the playable grid; a sensor
@@ -424,97 +598,12 @@ func _generatedNodeAlignment(map) -> bool:
 		if !vegetationByTile.has(treeCell) or tree.position != tileMap.map_to_local(treeCell):
 			print("ALIGN MISMATCH tree=", tree.name, " cell=", treeCell, " position=", tree.position)
 			return false
-		var collision = tree.get_node_or_null("CollisionShape2D")
-		if collision == null or !(collision.shape is ConvexPolygonShape2D):
-			print("ALIGN MISMATCH tree=", tree.name, " has no convex tile footprint")
-			return false
-		var halfTile := Vector2(tileMap.tile_set.tile_size) * 0.5
-		var expectedPoints := PackedVector2Array([
-			Vector2.ZERO,
-			Vector2(-halfTile.x, halfTile.y),
-			Vector2(0, tileMap.tile_set.tile_size.y),
-			Vector2(halfTile.x, halfTile.y),
-		])
-		var entry: Dictionary = vegetationByTile[treeCell]
-		if collision.position != Vector2.ZERO or collision.shape.points != expectedPoints:
-			print("ALIGN MISMATCH tree=", tree.name, " collision_pos=", collision.position, " points=", collision.shape.points, " expected=", expectedPoints)
-			return false
-		if collision.disabled == bool(entry.get("blocking", true)):
-			print("ALIGN MISMATCH tree=", tree.name, " blocking=", entry.get("blocking", true), " disabled=", collision.disabled)
-			return false
 		var sprite = tree.get_node_or_null("Sprite2D")
 		if sprite == null or sprite.offset != Vector2(0, -36):
 			print("ALIGN MISMATCH tree=", tree.name, " sprite_offset=", sprite.offset if sprite != null else "missing")
 			return false
 		checked += 1
 	return checked > 0
-
-
-func _treePhysicsAlignment(map) -> bool:
-	var space = map.get_world_2d().direct_space_state
-	var tileMap = map._map()
-	for tree in map.get_node("Entities/OutdoorObjects").get_children():
-		var collision = tree.get_node_or_null("CollisionShape2D")
-		if collision == null or collision.disabled:
-			continue
-		var groundCenter: Vector2 = tree.global_position + Vector2(0, tileMap.tile_set.tile_size.y * 0.5)
-		var baseHit := _pointQueryHits(space, groundCenter, tree)
-		var oldOriginHit := _pointQueryHits(space, tree.global_position + Vector2(0, -2), tree)
-		if !baseHit or oldOriginHit:
-			print("PHYSICS ALIGN MISMATCH tree=", tree.name, " base_hit=", baseHit, " old_origin_hit=", oldOriginHit, " center=", groundCenter)
-			return false
-		return true
-	return false
-
-
-func _treeGapClearance(map) -> bool:
-	var tileMap = map._map()
-	var tree = load("res://Location/Outdoor Object/OutdoorObject.tscn").instantiate()
-	tree.collisionOffset = Vector2.ZERO
-	tree.get_node("CollisionShape2D").shape = map._tileCollisionShape()
-	tree.collision_layer = 2
-	tree.collision_mask = 7
-	map.add_child(tree)
-	var treeCell := Vector2i(100, 100)
-	tree.position = tileMap.map_to_local(treeCell)
-	await get_tree().physics_frame
-	var groundOffset := Vector2(0, tileMap.tile_set.tile_size.y * 0.5)
-	var midpoint: Vector2 = (tileMap.map_to_local(treeCell + Vector2i(0, 1)) + tileMap.map_to_local(treeCell + Vector2i(0, 2))) * 0.5 + groundOffset
-	var playerShape := CircleShape2D.new()
-	playerShape.radius = 5.0
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = playerShape
-	query.transform = Transform2D(0, midpoint)
-	query.collision_mask = 2
-	query.collide_with_areas = false
-	query.collide_with_bodies = true
-	var space = map.get_world_2d().direct_space_state
-	var gapBlocked := false
-	for hit in space.intersect_shape(query):
-		if hit.get("collider") == tree:
-			gapBlocked = true
-	query.transform = Transform2D(0, tree.global_position + groundOffset)
-	var trunkHit := false
-	for hit in space.intersect_shape(query):
-		if hit.get("collider") == tree:
-			trunkHit = true
-	if gapBlocked or !trunkHit:
-		print("GAP CLEARANCE MISMATCH blocked=", gapBlocked, " trunk_hit=", trunkHit, " midpoint=", midpoint, " tree=", tree.position, " points=", tree.get_node("CollisionShape2D").shape.points)
-	tree.queue_free()
-	await get_tree().physics_frame
-	return !gapBlocked and trunkHit
-
-
-func _pointQueryHits(space: PhysicsDirectSpaceState2D, point: Vector2, collider: Object) -> bool:
-	var query := PhysicsPointQueryParameters2D.new()
-	query.position = point
-	query.collision_mask = 2
-	query.collide_with_areas = false
-	query.collide_with_bodies = true
-	for hit in space.intersect_point(query):
-		if hit.get("collider") == collider:
-			return true
-	return false
 
 
 ## The arrival rule must reject a walkable tile with no second walkable
@@ -579,14 +668,17 @@ func _worldHerbSource(map, sourceId: String):
 	return null
 
 
-## Four perfect cuts through the real overlay so the owner commits the result.
-func _drivePerfectCut(overlay) -> void:
+## Four perfect cuts through the real overlay; returns the one owner result.
+func _drivePerfectCut(overlay) -> Dictionary:
+	var results := []
+	overlay.finished.connect(func(result): results.append(result))
 	for index in 4:
 		overlay._marker = float(overlay._bands[overlay._cutIndex])
 		overlay._resolveCut()
 		if index < 3:
 			overlay._startCut()
 	await get_tree().process_frame
+	return results[0] if results.size() == 1 else {}
 
 
 func _awaitChunk(map, chunk: Vector2i) -> bool:
@@ -596,6 +688,13 @@ func _awaitChunk(map, chunk: Vector2i) -> bool:
 			return true
 		await get_tree().physics_frame
 	return false
+
+
+func _actionEvent(action: String) -> InputEventAction:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	return event
 
 
 func _leaveThroughExit(map) -> bool:

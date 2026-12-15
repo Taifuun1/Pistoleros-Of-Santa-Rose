@@ -577,7 +577,16 @@ func _resolveScenePath(sceneKey: String, context: Dictionary) -> String:
 		if !explicitPath.is_empty() and ResourceLoader.exists(explicitPath):
 			scenePath = explicitPath
 		else:
-			var locationName: String = context.get("location", Locations.currentLocation)
+			var locationName := str(context.get("location", Locations.currentLocation)).strip_edges()
+			var expedition = get_node_or_null("/root/TrailExpedition")
+			if expedition != null and expedition.has_method("getLocationDescriptor"):
+				var descriptor: Dictionary = expedition.getLocationDescriptor(locationName)
+				if !descriptor.is_empty():
+					var descriptorPath := str(descriptor.get("scene_path", "")).strip_edges()
+					if descriptorPath.is_empty() or !ResourceLoader.exists(descriptorPath):
+						push_error("SceneManager: expedition Location '%s' has no loadable shared scene." % locationName)
+						return ""
+					return descriptorPath
 			scenePath = scenePath.format({ "location": locationName, "file": locationName.replace(" ", "") })
 	return scenePath
 
@@ -716,7 +725,12 @@ func _syncInventoryPolicy() -> void:
 
 
 func canOpenJournal() -> bool:
-	return !transitioning and journalAllowedScenes.has(currentSceneKey) and !vendorMenu.isOpen
+	if transitioning or !journalAllowedScenes.has(currentSceneKey) or vendorMenu.isOpen:
+		return false
+	var scene = get_current_scene()
+	if scene != null and scene.has_method("blocksJournal") and bool(scene.blocksJournal()):
+		return false
+	return true
 
 
 func toggleJournal() -> void:
