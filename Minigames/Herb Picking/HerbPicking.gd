@@ -10,6 +10,9 @@ extends Control
 
 signal finished(result: Dictionary)
 signal cancelled
+## One-shot acknowledgement after the owner accepted/refused the completed
+## result. Only this signal closes the overlay and resumes the player.
+signal resultDismissed
 
 const CUT_COUNT := 4
 ## Seconds the marker needs for one pass across the track.
@@ -31,6 +34,8 @@ var questId := ""
 var baseYield := 4
 var maximumQualityBonus := 8
 var seedValue := 0
+## Owner refusal reason shown on the held result, or "" after an accepted result.
+var resultRefusal := ""
 
 var _bands: Array = []
 var _scores: Array = []
@@ -38,6 +43,10 @@ var _cutIndex := 0
 var _marker := 0.0
 var _playing := false
 var _emitted := false
+var _completed := false
+var _resultPresented := false
+var _dismissed := false
+var _result := {}
 
 var _title: Label
 var _herbArt: TextureRect
@@ -174,10 +183,18 @@ func _updateVisuals() -> void:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
-		_resolveCut()
+		if _resultPresented:
+			_dismiss()
+		else:
+			_resolveCut()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _completed:
+		if event.is_action_pressed("ui_cancel") or (event.is_action_pressed("INTERACT") and !event.is_echo()):
+			get_viewport().set_input_as_handled()
+			_dismiss()
+		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		cancel()
@@ -212,15 +229,14 @@ func _finish() -> void:
 	if _emitted:
 		return
 	_emitted = true
+	_completed = true
 	_playing = false
 	var quality := 0
 	for score in _scores:
 		quality += int(score)
 	quality = mini(quality, maximumQualityBonus)
 	var quantity := baseYield + quality
-	_status.text = "Quality %d - %d units" % [quality, quantity]
-	_progress.text = "Harvested"
-	finished.emit({
+	_result = {
 		"sourceId": sourceId,
 		"sessionId": sessionId,
 		"herbId": herbId,
@@ -228,7 +244,44 @@ func _finish() -> void:
 		"quality": quality,
 		"quantity": quantity,
 		"resultSeed": seedValue,
-	})
+	}
+	_track.visible = false
+	_band.visible = false
+	_markerRect.visible = false
+	_status.text = "Quality %d - %d units" % [quality, quantity]
+	_progress.text = "Finalizing harvest..."
+	finished.emit(_result)
+
+
+## Owner acceptance: hold the readable bounded result until acknowledgement.
+## param: result Dictionary returned by the owner commit.
+func presentResult(result: Dictionary) -> void:
+	if !_completed || _resultPresented || _dismissed:
+		return
+	_resultPresented = true
+	resultRefusal = ""
+	var quality := int(result.get("quality", _result.get("quality", 0)))
+	var quantity := int(result.get("quantity", _result.get("quantity", 0)))
+	_status.text = "Quality %d - %d units" % [quality, quantity]
+	_progress.text = "INTERACT to continue"
+
+
+## Owner refusal: keep the plant available and return control on acknowledgement.
+## param: reason String owner failure code.
+func presentRefusal(reason: String) -> void:
+	if !_completed || _resultPresented || _dismissed:
+		return
+	_resultPresented = true
+	resultRefusal = reason.strip_edges()
+	_status.text = "Harvest unavailable"
+	_progress.text = "INTERACT to continue"
+
+
+func _dismiss() -> void:
+	if !_completed || !_resultPresented || _dismissed:
+		return
+	_dismissed = true
+	resultDismissed.emit()
 
 
 ## Cancelling before completion consumes nothing; the owner closes the overlay.

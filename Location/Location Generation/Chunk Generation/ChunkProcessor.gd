@@ -5,6 +5,14 @@ var rng: RandomNumberGenerator = null
 var session = null
 var chunkSize := Vector2i(24, 48)
 
+## B3.5c-2 post-processing validation for this attempt.
+var reachabilityValid := true
+var reachabilityReason := ""
+var reachableGround := {}
+## Vector2i border name -> safe arrival tile; runtime chunk data, never saved.
+var arrivalTiles := {}
+var _reachabilityAnchor := Vector2i(-1, -1)
+
 var selectedOpenBorderTiles = {
 	"left": [],
 	"right": [],
@@ -24,6 +32,11 @@ var nonSelectedOpenBorderTiles = {
 func resetChunkState() -> void:
 	selectedOpenBorderTiles = { "left": [], "right": [], "top": [], "bottom": [] }
 	nonSelectedOpenBorderTiles = { "left": [], "right": [], "top": [], "bottom": [] }
+	reachabilityValid = true
+	reachabilityReason = ""
+	reachableGround = {}
+	arrivalTiles = {}
+	_reachabilityAnchor = Vector2i(-1, -1)
 
 
 func _randi() -> int:
@@ -245,15 +258,171 @@ func countTileTypes():
 			elif $"..".generatedChunk.tiles[Vector2i(x, y)] == 2:
 				$"..".tileTypes.forest.append(Vector2i(x, y))
 
+## Validates that every required opening and safe arrival belongs to one gameplay
+## component. Called from addInteractables after the final ground transformations.
+func validateReachability() -> bool:
+	reachabilityValid = true
+	reachabilityReason = ""
+	reachableGround = {}
+	arrivalTiles = {}
+	var tiles: Dictionary = $"..".generatedChunk.tiles
+	var anchors := []
+	var openBorders: Dictionary = $"..".generatedChunk.get("openBorders", {})
+	for border in openBorders:
+		var openBorder = openBorders[border]
+		if openBorder == null:
+			continue
+		for tileValue in openBorder.get("tiles", []):
+			var tile := Vector2i(tileValue)
+			if !anchors.has(tile):
+				anchors.append(tile)
+		var halfway := Vector2i(openBorder.get("halfwayTile", Vector2i(-1, -1)))
+		if !anchors.has(halfway):
+			anchors.append(halfway)
+	if anchors.is_empty():
+		return true
+	anchors.sort_custom(_cellOrder)
+	_reachabilityAnchor = anchors[0]
+	reachableGround = Reachability.reachableGround(tiles, [anchors[0]])
+	for anchor in anchors:
+		if !reachableGround.has(anchor):
+			return _failReachability("required border cell %s is not reachable from %s" % [str(anchor), str(anchors[0])])
+	for border in openBorders:
+		var openBorder = openBorders[border]
+		if openBorder == null:
+			continue
+		var halfway := Vector2i(openBorder.get("halfwayTile", Vector2i(-1, -1)))
+		var target := halfway + _borderInward(border) * Reachability.ARRIVAL_INSET
+		var arrival := Reachability.nearestSafeArrival(reachableGround, target, tiles, chunkSize)
+		if arrival.x < 0:
+			return _failReachability("border %s has no safe reachable arrival near %s" % [border, str(target)])
+		arrivalTiles[border] = arrival
+	$"..".generatedChunk.arrivalTiles = arrivalTiles.duplicate()
+	return true
+
+
+func _failReachability(reason: String) -> bool:
+	reachabilityValid = false
+	if reachabilityReason.is_empty():
+		reachabilityReason = reason
+	return false
+
+
+func _borderInward(border: String) -> Vector2i:
+	match border:
+		"left":
+			return Vector2i(1, 0)
+		"right":
+			return Vector2i(-1, 0)
+		"top":
+			return Vector2i(0, 1)
+		"bottom":
+			return Vector2i(0, -1)
+	return Vector2i.ZERO
+
+
+func _interactableReachable(tile: Vector2i, allowedTile: int) -> bool:
+	if reachableGround.has(tile):
+		return true
+	if allowedTile == 1:
+		return false
+	for neighbor in Reachability.gameplayNeighbors(tile):
+		if reachableGround.has(neighbor):
+			return true
+	return false
+
+
+func _ensureReachableInteractableCapacity(interactables: Array) -> void:
+	var required := 0
+	for interactable in interactables:
+		required += int(interactable.count[1])
+	if required <= 0:
+		return
+	var guard := 0
+	while _eligibleCapacityCount() < required and guard < required * 4:
+		guard += 1
+		var frontier := _clearableCapacityFrontier()
+		if frontier.is_empty():
+			_failReachability("could not grow enough reachable ground for %d interactables" % required)
+			return
+		var cleared: Vector2i = frontier[0]
+		$"..".generatedChunk.tiles[cleared] = 1
+		reachableGround = Reachability.reachableGround(
+			$"..".generatedChunk.tiles, [_reachabilityAnchor])
+	if _eligibleCapacityCount() < required:
+		_failReachability("reachable ground has %d candidates but interactables need %d" % [
+			_eligibleCapacityCount(), required,
+		])
+
+
+func _eligibleCapacityCount() -> int:
+	var count := 0
+	for x in range(1, chunkSize.x - 1):
+		for y in range(2, chunkSize.y - 2):
+			var cell := Vector2i(x, y)
+			if reachableGround.has(cell) and !isTileInOpenBorder(cell) and !arrivalTiles.values().has(cell):
+				count += 1
+	return count
+
+
+func _clearableCapacityFrontier() -> Array:
+	var trees := []
+	var water := []
+	for x in range(1, chunkSize.x - 1):
+		for y in range(2, chunkSize.y - 2):
+			var cell := Vector2i(x, y)
+			var tile := int($"..".generatedChunk.tiles.get(cell, -1))
+			if tile != 0 and tile != 2:
+				continue
+			if isTileInOpenBorder(cell):
+				continue
+			var touchesReachable := false
+			for neighbor in Reachability.gameplayNeighbors(cell):
+				if reachableGround.has(neighbor):
+					touchesReachable = true
+					break
+			if !touchesReachable:
+				continue
+			if tile == 2:
+				trees.append(cell)
+			else:
+				water.append(cell)
+	trees.sort_custom(_cellOrder)
+	water.sort_custom(_cellOrder)
+	if trees.is_empty():
+		return trees + water
+	return trees
+
+
+func _filterClearedVegetation() -> void:
+	var kept := []
+	for entryValue in $"..".generatedChunk.get("vegetation", []):
+		var entry: Dictionary = entryValue
+		var tile: Vector2i = entry.get("tile", Vector2i(-1, -1))
+		if int($"..".generatedChunk.tiles.get(tile, -1)) == 2:
+			kept.append(entry)
+	$"..".generatedChunk.vegetation = kept
+
+
 func addInteractables(interactables):
 	var placed: Dictionary = $"..".generatedChunk.get("interactables", {})
 	var used := {}
 	for record in placed.values():
 		used[record.tile] = true
+	if reachableGround.is_empty() or arrivalTiles.is_empty():
+		validateReachability()
+	if $"..".generationVariables.get("ensureInteractableCapacity", false):
+		_ensureReachableInteractableCapacity(interactables)
+	for arrivalValue in arrivalTiles.values():
+		used[Vector2i(arrivalValue)] = true
 	var chunkKey := GeneratedLocationSession.cellKey($"..".generatedChunkPosition)
 	for interactable in interactables:
 		var amount := _randiRange(int(interactable.count[0]), int(interactable.count[1]))
 		var candidates := _interactableCandidates(interactable.tileType, used)
+		if candidates.size() < amount:
+			_failReachability("interactable '%s' needs %d reachable candidates, found %d" % [
+				str(interactable.name), amount, candidates.size(),
+			])
 		if candidates.is_empty():
 			continue
 		_shuffle(candidates)
@@ -263,18 +432,24 @@ func addInteractables(interactables):
 			var tile: Vector2i = tileValue
 			used[tile] = true
 			var sourceId := "%s|%s|%d,%d" % [_sessionKey(), chunkKey, tile.x, tile.y]
+			var herbId := str(interactable.get("herbId", ""))
+			if herbId.is_empty() and str(interactable.type) == "Herbs":
+				herbId = str($"..".generationVariables.get("herbId", ""))
 			placed[sourceId] = {
 				"tile": tile,
 				"name": interactable.name,
 				"type": interactable.type,
 				"definitionId": interactable.name,
+				"herbId": herbId,
 				"harvested": false,
 			}
+	_filterClearedVegetation()
 	$"..".generatedChunk.interactables = placed
 
 
 ## Ground tiles a generated interactable may occupy, in a stable order. Border
-## bands and open-border tiles stay clear so edges and arrivals remain passable.
+## bands, arrival tiles and open-border tiles stay clear, and every selected cell
+## must belong to the validated gameplay component.
 func _interactableCandidates(tileType: String, used: Dictionary) -> Array:
 	var tiles: Dictionary = $"..".generatedChunk.tiles
 	var allowedTile := 1
@@ -289,6 +464,8 @@ func _interactableCandidates(tileType: String, used: Dictionary) -> Array:
 			if used.has(cell) or isTileInOpenBorder(cell):
 				continue
 			if int(tiles.get(cell, -1)) != allowedTile:
+				continue
+			if !_interactableReachable(cell, allowedTile):
 				continue
 			candidates.append(cell)
 	return candidates
@@ -344,7 +521,10 @@ func transformOpenBordersToTiles():
 		if selectedOpenBorderTiles[openBorder] == null:
 			borderTiles[openBorder] = null
 			continue
-		borderTiles[openBorder] = transformOpenBorderToTiles(openBorder, selectedOpenBorderTiles[openBorder])
+		var transformed = transformOpenBorderToTiles(openBorder, selectedOpenBorderTiles[openBorder])
+		for tileValue in transformed.tiles:
+			$"..".generatedChunk.tiles[Vector2i(tileValue)] = 1
+		borderTiles[openBorder] = transformed
 	
 	$"..".generatedChunk.openBorders = borderTiles
 

@@ -15,6 +15,7 @@ var generationVariables = {
 	"definitionId": "BankRobberyHerb3",
 	"inputSetId": "Clearwater Grove",
 	"herbId": "golden_alexander",
+	"ensureInteractableCapacity": true,
 	"layout": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)],
 	"vegetation": {
 		"trees": { "type": "Outdoor Objects", "sprites": ["Birch1", "Birch2", "Birch3", "Birch4"] },
@@ -45,6 +46,7 @@ var chunkGenerationTypes = {
 			"addInteractables": [
 				{
 					"name": "Golden Alexander",
+					"herbId": "golden_alexander",
 					"type": "Herbs",
 					"count": [4, 6],
 					"tileType": "ground"
@@ -74,6 +76,7 @@ var chunkGenerationTypes = {
 			"addInteractables": [
 				{
 					"name": "Golden Alexander",
+					"herbId": "golden_alexander",
 					"type": "Herbs",
 					"count": [4, 6],
 					"tileType": "ground"

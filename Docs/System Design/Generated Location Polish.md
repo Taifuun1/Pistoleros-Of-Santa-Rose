@@ -1,6 +1,6 @@
 # Generated Location polish — high- and code-level design
 
-**Status: scheduled implementation contract (revised 2026-12-10). Phases 0–1 are Bank Robbery B3.5a, Phase 2 plus the production expedition authoring is B3.5b, and Phases 3–5 remain Phase E work. Phases 0–2 are implemented: generation is characterized, session-owned and deterministic with safe transitions, camera limits and the explicit Overworld exit, and the production herb-trail slice (shared-input herb Locations, departure seeding, dynamic Overworld lifecycle with visible entrance markers and temporary Journal map markers, persistent herbs, Clean Cut and atomic harvest commits) is playable. Open within that slice: the persistent Trail status indicator and dedicated entrance-marker art. No implementation in this document is complete merely by being described here.** The B3.5b Trail Return/join flow assumes the Lazysprings saloon building entrance repair from the [Bank Robbery Implementation Plan](Bank%20Robbery%20Implementation%20Plan.md) B3 item 11; the repaired door is now the production entrance.
+**Status: scheduled implementation contract (revised 2026-12-14). Phases 0–1 are Bank Robbery B3.5a, Phase 2 plus production expedition authoring is B3.5b, and Phases 3–5 remain Phase E. B3.5a/B3.5b code is present. B3.5c-1 (descriptor-based expedition Continue), B3.5c-2 (required-border, safe-arrival and herb reachability with deterministic retries and real traversal), B3.5c-3 (complete result/source validation before atomic harvest), B3.5c-4 (stream-out/stream-in area reconciliation with same-id reseed rebuilds), B3.5c-5 (held result acknowledgement) and B3.5c-6 (executed entrance and stable-return checks) are fixed. The B3.5b production herb slice and its B5 player-driven herb loop are accepted by the completed remediation gates. The persistent Trail status indicator and dedicated Clearwater Grove entrance art are implemented. No implementation in this document or the remediation plan is complete merely by being described.** The B3.5b Trail Return/join flow assumes the Lazysprings saloon building entrance repair from the [Bank Robbery Implementation Plan](Bank%20Robbery%20Implementation%20Plan.md) B3 item 11; the repaired door is now the production entrance.
 
 This document turns the Generated Location polish backlog into an implementation contract for WFC-generated Locations. It covers larger chunks, generation and revisit state, transition and camera fixes, an explicit Overworld exit, explored-chunk mapping, vegetation, passability and herb-picking minigames.
 
@@ -115,6 +115,7 @@ A runtime chunk record becomes:
 {
     "tiles": Dictionary, # Vector2i -> semantic tile id
     "openBorders": Dictionary,
+    "arrivalTiles": Dictionary, # border name -> validated safe arrival; runtime only
     "generationType": String,
     "vegetation": [
         {
@@ -130,6 +131,7 @@ A runtime chunk record becomes:
             "tile": Vector2i,
             "type": String,
             "definitionId": String,
+            "herbId": String, # Authored herb id; empty for non-herb types.
             "harvested": bool,
         }
     },
@@ -209,11 +211,11 @@ Author a validated candidate set of nearby Overworld anchors in the three chunks
 
 **Departure conditioning (documented behavior, easy to misread).** The expedition is seeded only for a Lazysprings departure while `raise_robbery_funds` is available and no expedition is active; every other departure is an ordinary Trail start with no message. Debug milestones that already completed the fund (`funds_raised`, `join_ready`, `joined`, …) therefore seed nothing, and a second departure while an expedition exists is refused silently. Use `--debug-quest=bank_robbery:planned` (fund still open) when testing the trail.
 
-**Discoverability and lifecycle (implemented).** Each dynamic area carries a `FloatingIcon` marker with the shared herb texture, drawn above the map (z 20, scaled) so it is not lost in the terrain; the authored anchors are linted as in-chunk and walkable, and `removeFarawayObjects()` leaves expedition areas to `reconcileExpeditionLocations()` so a chunk crossing cannot free them. Because the Overworld wagon's collision shape sits above its origin, each entrance carries a second one-tile diamond at that body offset, so standing on the marked tile triggers the entrance instead of requiring the player to stand several rows south. `TestExpeditionLocations` covers the anchors, markers, real player-body overlap and crossing cleanup. Remaining polish: dedicated entrance art instead of the shared herb texture, and a prompt if auto-entry ever changes.
+**Discoverability and entrance art (implemented).** Each dynamic Overworld entrance uses `Assets/Icons/ClearwaterGroveIcon.png` in its `FloatingIcon`, drawn above the map (z 20, scaled). The static Clearwater Grove POI instead uses the generic manifest-Location diamond in `MapTab`; active expedition Locations are a separate case: `MapTab._refreshExpeditionMarkers()` draws temporary round-green glyphs from descriptor anchors, not generic quest badges or permanent Location markers. The Overworld entrance icon and Journal glyph remain separate.
 
-**Trail status indicator (required).** There is no persistent HUD, so the party cannot see whether it is On or Off Trail, and the Journal does not show it either. Add a persistent icon/chip outside the Journal driven only by `Locations.trailStateChanged`/`isOnTrail()` — never by scene presence or an expedition read — and cover its transitions in the Trail-state suite. Own it in a `SceneManager` layer (like the Journal and vendor layers) so it survives every scene instead of being re-authored per Location. It is also what makes the expedition's disappearance at Trail end legible.
+**Expedition area lifecycle (implemented).** `removeFarawayObjects()` leaves expedition areas to `reconcileExpeditionLocations()`. Reconciliation creates only descriptors whose anchors are in the kept chunk set, streams areas out and back with the chunks, stores descriptor signatures and rebuilds same-id changes without duplicates. Entrances include both tile/body diamonds; a newly created entrance under the returning player stays disarmed until the player leaves, then re-arms. `TestExpeditionLocations` covers the anchors, `ClearwaterGroveIcon.png` texture, marker geometry, real player-body overlap, stream round trips and stable return.
 
-**Expedition area lifecycle (implemented).** `removeFarawayObjects()` skips `expedition_locations`; `reconcileExpeditionLocations()` owns their creation and removal, before a Trail end or a reseed can leave a stale area. `TestExpeditionLocations` calls the cleanup directly and asserts the three areas survive.
+**Trail status indicator (implemented).** `UI/Trail Status/TrailStatusIndicator.*` uses `Assets/Icons/OnTrailIcon.png` and lives in `SceneManager`'s layer 4 below the Journal/vendor layers. It is visible only while `Locations.isOnTrail()` is true and refreshes only from `trailStateChanged`/`isOnTrail()`, never scene presence or expedition state. `TestTrailStatus.tscn` proves the SceneManager-owned indicator hides Off Trail, shows on departure, stays visible through a non-town Location and hides on Town entry.
 
 **Lazysprings saloon access:** the B3.5b Trail Return/join flow enters the saloon through the saloon-building door at `(294, 266)`. The Bank Robbery plan's B3 item 11 replaces the placeholder General Store vendor door there with the `SceneDoor` to `Lazysprings Saloon` and removes the temporary `Entities/SaloonEntrance` at `(150, 43)`. Do not build the join flow around the spawn-edge placeholder.
 
@@ -315,7 +317,7 @@ For a crossing:
 2. Read that border's halfway tile.
 3. Move inward by two tiles.
 4. Validate that the tile is walkable and within the playable grid.
-5. If invalid, find the nearest valid tile through a deterministic bounded search. A valid arrival is a walkable interior tile with at least two walkable cardinal neighbours, so a fresh seed can never place the player in a one-tile pocket; the whole-chunk fallback uses the same clearance rule. Once the displayed chunk's physics bodies have synchronized, initial and crossing placement also reject any candidate that overlaps the player's collision shape.
+5. If invalid, find the nearest valid tile through a deterministic bounded search. A valid arrival is a walkable interior tile with at least two walkable cardinal neighbours, so a fresh seed can never place the player in a one-tile pocket; the whole-chunk fallback uses the same clearance rule. Once the displayed chunk's physics bodies have synchronized, initial and crossing placement also reject any candidate that overlaps the player's collision shape. Generation records the nearest safe arrival inside the validated border component for each opening; the runtime prefers that recorded tile and still applies the physics check. **B3.5c-2 implements this recorded-arrival half and its validation.**
 6. Place the player before enabling destination border sensors. Each sensor occupies the first tile outside its authored opening and uses that tile's own isometric diamond, so the player can trigger it while crossing the logical border. Border authoring reads the owning session's `layoutChunks`, including small authored layouts, and crossing requests validate the authored opening and destination rather than requiring the player's center to remain inside the grid after it has crossed the border.
 7. Keep the transition lock until the player is inside the grid and outside all border sensors.
 8. Unpause only after sensor state has settled on a physics frame.
@@ -398,7 +400,7 @@ Example for Clearwater Grove:
 
 Initial behavior:
 
-- **Trees:** blocking, revealable, existing tall-sprite treatment. Generated and authored trees both use `OutdoorObject`; the generated node stays exactly at `map_to_local(tile)` for tile identity and the Birch sprite uses offset `-36`. Blocking trees use a `ConvexPolygonShape2D` built from their own tile corners: `(0, 0)`, `(-tile_width / 2, tile_height / 2)`, `(0, tile_height)`, `(tile_width / 2, tile_height / 2)`. The resulting isometric tile diamond matches the rendered walkable surface and preserves predictable sliding and one-tile-gap movement. Polygons built from neighbouring cell centres and circular trunk approximations are not used for generated trees.
+- **Trees:** blocking, revealable, existing tall-sprite treatment. Generated and authored trees both use `OutdoorObject`; the generated node stays exactly at `map_to_local(tile)` for tile identity and the Birch sprite uses offset `-36`. Blocking trees preserve the original generated-tree `ConvexPolygonShape2D` point cloud from offsets `(0, 0)`, `(-1, -1)`, `(-1, 0)` and `(-1, 1)`, translated by half a positive isometric X tile-axis vector and half a tile height downward to center its bounding box on the recorded tile's ground surface. On the 24×12 stacked-isometric map, the resulting hull is the diamond `(0, 0)`, `(-12, 6)`, `(0, 12)`, `(12, 6)`. Every blocking tree retains an active collider; there is no route-dependent shape scaling, circular trunk approximation or collider disabling.
 - **Bushes:** small bushes decorative; selected large bushes may block only outside required corridors.
 - **Clearings:** semantic tree tile becomes ground; no outdoor object is instantiated.
 - **Flowers:** non-blocking decorative sprites on eligible ground tiles.
@@ -419,6 +421,7 @@ Apply the existing reveal group/material setup to blocking trees, large bushes a
 - Assign each interactable a stable id based on session, chunk and tile.
 - Sample eligible tiles without replacement.
 - Exclude border arrivals, required path tiles, blocking vegetation and other interactables.
+- **B3.5c-2:** sample only from the validated gameplay component reachable from the chunk's required openings; herb definitions grow missing reachable capacity deterministically before placement. Every tree keeps an active collider using the original point-cloud hull centered on its recorded tile; traversal never requires disabling collision or assigning route-specific shapes. A failed capacity/connectivity attempt retries purpose-seeded post-processing (maximum four) and then surfaces an error.
 - Store selected positions in chunk state.
 - Do not free the world interactable merely because its minigame opened.
 - Remove/deplete it only after the reward owner accepts the result.
@@ -607,6 +610,7 @@ Implement **Clean Cut** for Bank Robbery, keeping the result contract generic en
 ```gdscript
 signal finished(result: Dictionary)
 signal cancelled
+signal resultDismissed
 
 func configure(config: Dictionary) -> void
 ```
@@ -646,16 +650,17 @@ The minigame:
 - Emits `finished` exactly once.
 - Does not write Party inventory, `Party.money`, `Locations.minigamePoints`, quest funds or expedition state.
 - Allows cancellation before completion without consuming the plant.
+- Holds the owner-accepted/refused result with its herb name, bounded quality/quantity and an acknowledgement prompt. A separate one-shot `resultDismissed` (INTERACT, mouse or `ui_cancel`) is the only event that closes the overlay and resumes control; dismissal never grants again.
 
 ### 13.2 Commit path
 
 The Location passes the result to the active harvest/reward owner:
 
-- **Bank Robbery:** validate On-Trail eligibility and an unharvested source, append quest-tagged loot to pending Trail Return loot, and mark the source harvested in one synchronous, idempotent command.
+- **Bank Robbery:** validate On-Trail eligibility and an unharvested source, append quest-tagged loot to pending Trail Return loot, and mark the source harvested in one synchronous, idempotent command. **B3.5c-3:** the command consumes the complete Clean Cut result, verifies its exact fields/types, owning session/quest, generated source record and herb id, deterministic source seed, quality bounds and `baseYield + quality`, then commits loot and depletion atomically.
 - **Ordinary herbs:** remain unavailable until the Phase D shared resource owner exists; then route to `ItemCatalog.resources`/Party inventory.
 - **No eligible owner:** refuse to launch or return `gathering_unavailable` without consuming the plant.
 
-A repeated result for the same `sourceId` returns `already_harvested` and grants nothing. Trail Return conversion remains the only path from quest loot to the Bank Robbery fund.
+A repeated result for the same `sourceId` returns `already_harvested` and grants nothing. Trail Return conversion remains the only path from quest loot to the Bank Robbery fund. Until acknowledgement, the Location keeps the player paused, blocks chunk transitions and Journal activation, and keeps the single-result overlay open; refused commits leave the plant available and present a readable refusal.
 
 ## 14. File-level plan
 
@@ -665,7 +670,8 @@ A repeated result for the same `sourceId` returns `already_harvested` and grants
 |---|---|
 | `Globals/GeneratedLocations.gd` | Static session ownership, snapshots/reset |
 | `Location/Location Generation/GeneratedLocationSession.gd` | Seeds, layout, discovery, depletion, runtime chunk cache |
-| `Location/Location Generation/Chunk Generation/ChunkGeometry.gd` | Shared grid/border/neighbor helpers |
+| `Location/Location Generation/Chunk Generation/ChunkReachability.gd` | B3.5c-2 shared gameplay adjacency and required-border/arrival/source reachability |
+| `Location/Location Generation/Chunk Generation/ChunkGeometry.gd` | Shared grid/border/neighbor helpers for the later generalized geometry pass |
 | `Location/Location Generation/Chunk Generation/ChunkPostProcessor.gd` | Pure worker-safe post-processing |
 | `Location/Entities/Interactable/GeneratedLocationExit.*` | Explicit Overworld exit |
 | `Location/Entities/Interactable/HerbInteractable.*` | Persistent proximity herb interaction |
@@ -675,6 +681,8 @@ A repeated result for the same `sourceId` returns `already_harvested` and grants
 | `UI/Locations/LocationOverviewMap.*` | Overview overlay |
 | `UI/Locations/LocationOverviewProjection.gd` | Deterministic graph layout/projection |
 | `Tests/TestGeneratedLocationSession.gd` | Seeds, snapshots, discovery, depletion |
+| `Tests/TestChunkReachability.gd` | Shared gameplay adjacency, component and safe-arrival validation |
+| `Tests/TestHerbReachability.tscn` | Production-definition herb source reachability across deterministic seeds |
 | `Tests/TestChunkPostProcessor.gd` | Geometry, paths, vegetation, validation |
 | `Tests/TestGeneratedLocationFlow.tscn` | Crossing, camera, exit, resume |
 | `Tests/TestExpeditionLocations.tscn` | Departure descriptors, dynamic Overworld lifecycle, generated entry/return and reseeding |
@@ -770,7 +778,7 @@ Findings recorded for the later phases; none of them is fixed by this characteri
 - **Content cleanup.** The debug `LocationActor`, `AI/Pathfinding`/`NavigationRegion2D`/`Timer` and the apple-pie navigation glue are removed from Clearwater Grove, Donnafolk Cave and West Field Mines; each scene now carries the `LocationInteractionDirector`.
 - **Coverage.** `TestGeneratedLocationSession` (seeds, snapshots, ownership), `TestGeneratedLocationFlow` (deferred init, checkpoint readiness, 20 crossings, camera, discovery, depletion, explicit exit, Continue into the recorded chunk), plus real-restart session/resume proof in `TestSaveRestart`/`SaveRestartVerify`, reset proof in `TestNewGameReset` and save-domain/migration proof in `TestSaveGame`. The Phase 0 fixtures were re-recorded for the new pipeline: 77 generated chunks, 406 recorded tree sprites and 4 interactables in the displayed entry chunk, and arrivals two tiles inside the destination border.
 
-Remaining for Phase E: the 32×64 conversion, demand-based scheduling, worker-side post-processing, route clearance/reachability validation, decorative vegetation variety and the discovered-chunk overview.
+Remaining for Phase E: the 32×64 conversion, demand-based scheduling, worker-side post-processing, full weighted-route/two-cell clearance, decorative vegetation variety and the discovered-chunk overview. B3.5c-2 already covers required-border, safe-arrival and herb-source reachability for the 24×48 herb slice.
 
 **Exit gate:** deterministic regeneration, safe repeated crossings, correct camera/Overworld return, persisted discovery/depletion and a real-restart Continue that never captures an uninitialized generated Location.
 
@@ -786,19 +794,19 @@ Remaining for Phase E: the 32×64 conversion, demand-based scheduling, worker-si
 - Test duplicate completion, cancellation, restart, Off-Trail refusal, stream-safe lifecycle, reseeding and the complete Trail Return/join flow.
 - Do not add an ordinary herb economy before Phase D.
 
-**Phase 2 status: implemented 2026-12-10 (B3.5b).** The production herb vertical slice is playable end to end.
+**Phase 2 status: code present and B3.5b accepted as of 2026-12-14.** B3.5c-1 fixed expedition Continue with descriptor-based scene resolution and in-process/fresh-process scene proof. B3.5c-2 fixed generated herb reachability with shared gameplay adjacency, deterministic post-processing retries, validated arrivals/sources and real player traversal. B3.5c-3 validates the complete Clean Cut result against the generated source before one atomic loot/depletion commit. B3.5c-4 streams dynamic areas out and back with exact once-only reconstruction and rebuilds same-id descriptor changes. B3.5c-5 holds accepted/refused results until explicit acknowledgement and blocks Journal/transition access meanwhile. B3.5c-6 executes the real-body entrance probe and the 30-physics-frame stable-return gate. See [Generated Location B3.5 Remediation](Generated%20Location%20B3.5%20Remediation.md).
 
 - **Shared inputs, small definitions.** `Data/Location Generation/BankRobberyHerb1..3.gd` share Clearwater Grove's WFC input set/model and one shared scene (`Location/Location Generation/BankRobberyHerb/BankRobberyHerb.tscn`). Each definition authors a three-chunk 24×48 layout, one herb table (`golden_alexander`) and its own definition id; no inputs or 75-chunk layout are copied.
 - **Descriptors and sessions.** `TrailExpedition` (state format 2) saves one descriptor per herb Location (`location_id`, `definition_id`, `input_set_id`, `session_id`, `anchor_chunk`, `anchor_tile`, `scene_path`) plus the expedition-owned session snapshots. Session seeds derive from the expedition seed; a fresh departure reseeds anchors/sessions and never reuses cleared state. Version 1 payloads still import (descriptor-less legacy shapes).
 - **Departure preflight.** `HerbTrailPlan` authors the candidate anchors near Lazysprings and samples them without replacement from the departure cycle seed. `TrailDeparture` preflights the three definitions/sessions only for an eligible Lazysprings departure while `raise_robbery_funds` is available, starts the Trail and installs the expedition; a failed seed rolls the Trail back and leaves the party in Town.
-- **Dynamic Overworld lifecycle.** `Overworld.reconcileExpeditionLocations()` spawns one area per saved descriptor at its deterministic anchor while the chunk is streamed, removes areas when the expedition ends or reseeds, and re-adds them after streaming/save-Continue. Each area carries a visible entrance marker; nothing enters the map manifest, and the Journal map draws temporary herb markers from the saved anchors. Entry passes the explicit definition/input-set/session/scene context; `SceneManager` honours the explicit scene path instead of formatting a runtime id into a path.
+- **Dynamic Overworld lifecycle.** `Overworld.reconcileExpeditionLocations()` spawns one area per saved descriptor at its deterministic anchor while the chunk is streamed, streams areas out with their anchors, rebuilds same-id descriptor changes, removes areas when the expedition ends or reseeds, and re-adds them after streaming/save-Continue. Each area carries a visible entrance marker and both tile/body diamonds; a newly created entrance under the player stays disarmed until the player leaves it, preventing automatic re-entry on return. Nothing enters the map manifest, and the Journal map draws temporary herb markers from the saved anchors. Entry passes the explicit definition/input-set/session/scene context; `SceneManager` honours the explicit scene path instead of formatting a runtime id into a path.
 - **Persistent herbs and Clean Cut.** Generated herb records render as `HerbInteractable` proximity targets. Activating one opens `Minigames/Herb Picking/HerbPicking.tscn` (four seeded, bounded cuts; base 4 + 0–8 quality). The plant is untouched until `TrailExpedition.commitHerbHarvest()` accepts the result and depletes the stable source in one synchronous command; cancellation or a refused result leaves it. Duplicate results return `already_harvested` and pay nothing. A Location is marked cleared only after every authored source in every generated chunk is depleted.
 - **Retired prototype.** `Minigames/Herb Trail/HerbGathering.*` is deleted; its test was migrated to Clean Cut + the harvest command. No ordinary herb economy was added (Phase D).
-- **Coverage.** `TestHerbPicking` (seeded tracks, bounded results, one emission, cancellation, no economy writes), `TestExpeditionLocations` (descriptor preflight, departure seeding/reseeding, dynamic area spawn/removal, entrance markers, Off-Trail refusal, entry with explicit context, harvest through the map, depletion persistence, save/Continue inside the Location, exact return anchor), `TestOverworldMapTab` (temporary Journal herb markers), plus migrated `TestTrailExpedition`, `TestBankRobberyContent` (repaired saloon door), `TestSaveGame` (expedition format 2) and the restart/reset suites.
+- **Coverage and its limits.** `TestHerbPicking`, `TestExpeditionLocations`, `TestOverworldMapTab`, `TestTrailExpedition`, `TestBankRobberyContent`, `TestSaveGame` and restart/reset suites cover substantial domain behavior. B3.5c-1 now proves the descriptor scene path and a new scene after Main Menu Continue and a real restart. B3.5c-2 adds the generated-seed reachability sweep, required-boundary/arrival validation and real player traversal through every herb Location. B3.5c-3 covers the full valid/malformed result matrix and atomic duplicate-safe commit. B3.5c-4 moves the real Overworld player out of every anchor chunk and back, proving stream-out, uniquely reconstructed areas and same-id reseed replacement. B3.5c-5 proves the committed/refused result remains readable, blocks movement/Journal/transitions and closes once on real confirmation without another payout. B3.5c-6 executes the real-body overlap probe and proves the 30-physics-frame return remains on the Overworld at the exact entrance with complete entrance geometry and no automatic re-entry. See [Generated Location B3.5 Remediation](Generated%20Location%20B3.5%20Remediation.md).
 
 Remaining for Phase E: larger chunks, demand scheduling, worker post-processing, full two-cell path clearance, decorative vegetation variety and the discovered-chunk overview.
 
-**Exit gate (met):** Lazysprings departure → three explorable herb Locations → Clean Cut → save/restart → exact Overworld return → Trail Return → fund completion and join through the repaired Lazysprings saloon building entrance works in production with no duplicate payout, stranded area or carried-over cleared state. B4 starts after B3.5a and B3.5b.
+**Exit gate (met 2026-12-14):** the intended chain is Lazysprings departure → three explorable herb Locations → Clean Cut → save/restart → exact Overworld return → Trail Return → fund completion and join through the repaired saloon entrance, with no duplicate payout, stranded area or carried-over cleared state. B3.5c-1 fixed the Continue/save-restart leg, B3.5c-2 fixed required-border/arrival/source reachability with real player traversal, B3.5c-3 fixed full result/source validation and atomic depletion, B3.5c-4 fixed stream-out/stream-in reconciliation and same-id reseed replacement, B3.5c-5 fixed readable result acknowledgement and modal control, and B3.5c-6 executes the entrance/stable-return gates. The canonical suites pass; [B3.5c remediation](Generated%20Location%20B3.5%20Remediation.md) is complete.
 
 ### Phase E — Larger chunks and worker isolation (Polish Phase 3)
 

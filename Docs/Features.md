@@ -45,6 +45,7 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
 - On the Trail and attrition gates: [First Steps Implementation Plan](System%20Design/First%20Steps%20Implementation%20Plan.md), [System Coherence](System%20Design/System%20Coherence.md)
 - WFC generation architecture: [WFC Improvement Plan](System%20Design/WFC%20Improvement%20Plan.md), [WFC Review](System%20Design/WFC%20Review.md)
 - Generated Location polish: [Generated Location Polish](System%20Design/Generated%20Location%20Polish.md)
+- Generated Location B3.5 review corrections: [Generated Location B3.5 Remediation](System%20Design/Generated%20Location%20B3.5%20Remediation.md)
 
 ## Next ordered work
 

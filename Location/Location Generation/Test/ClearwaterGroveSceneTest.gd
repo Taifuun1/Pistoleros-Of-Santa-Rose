@@ -335,6 +335,15 @@ func _displayRecord() -> Dictionary:
 	_check(!_isOnEntryBorderBand(playerCell), "the initial player does not spawn in a border band")
 
 	var vegetation: Array = _map.generatedChunks[ENTRY_CHUNK].get("vegetation", [])
+	var disabledTreeColliders := 0
+	var missingTreeColliders := 0
+	for tree in _map.get_node("Entities/OutdoorObjects").get_children():
+		var collision = tree.get_node_or_null("CollisionShape2D")
+		if collision == null:
+			missingTreeColliders += 1
+		elif collision.disabled:
+			disabledTreeColliders += 1
+	_check(missingTreeColliders == 0 and disabledTreeColliders == 0, "every displayed Clearwater Grove tree has an active collision shape")
 	var treeSprites := _treeSpriteNames()
 	_check(treeSprites.size() == vegetation.size(), "the displayed vegetation matches the records (%d sprites, %d records)" % [
 		treeSprites.size(), vegetation.size()

@@ -36,6 +36,8 @@ class ChunkSolveTask:
 		_mutex.unlock()
 		return solvedTiles
 
+const MAX_POST_PROCESS_ATTEMPTS := 4
+
 var chunkGenerationTypes
 
 var generatedChunkPosition
@@ -85,9 +87,7 @@ func initGeneration(selectedChunk: Vector2i, generatedLocation: String, activeSe
 		definition.free()
 
 	var processor = $ChunkProcessor
-	processor.resetChunkState()
 	processor.session = session
-	processor.rng = session.rngFor("post", selectedChunk) if session != null else null
 	processor.chunkSize = session.chunkSize if session != null else HelperVariables.locationChunkSize
 
 	var model: WFCModel = WaveFunctionCollapse.models[inputSetId]
@@ -113,23 +113,53 @@ func _process(_delta: float) -> void:
 
 
 func processTiles(tiles: Dictionary):
-	generatedChunk.tiles = tiles
-	generatedChunk.vegetation = []
-	generatedChunk.interactables = {}
-
+	var baseTiles := tiles.duplicate(true)
 	var chanceTable = []
 	for type in chunkGenerationTypes.chance:
 		for tableItem in chunkGenerationTypes.chance[type]:
 			chanceTable.append(type)
 
 	var generationType = chanceTable[_typeRng.randi() % chanceTable.size()]
-	generatedChunk.generationType = generationType
 	var generationCommands = chunkGenerationTypes.types[generationType]
-	
-	for generationCommand in generationCommands:
-		if generationCommands[generationCommand] == null:
-			Callable($ChunkProcessor, generationCommand).call()
-			continue
-		Callable($ChunkProcessor, generationCommand).call(generationCommands[generationCommand])
+	var processor = $ChunkProcessor
+	var attempt := 0
+	while attempt < MAX_POST_PROCESS_ATTEMPTS:
+		generatedChunk = {
+			"tiles": baseTiles.duplicate(true),
+			"vegetation": [],
+			"interactables": {},
+			"generationType": generationType,
+		}
+		tileTypes = {
+			"water": [],
+			"grass": [],
+			"forest": []
+		}
+		processor.resetChunkState()
+		processor.rng = _postProcessRng(attempt)
+		for generationCommand in generationCommands:
+			if generationCommands[generationCommand] == null:
+				Callable(processor, generationCommand).call()
+				continue
+			Callable(processor, generationCommand).call(generationCommands[generationCommand])
+		if processor.reachabilityValid:
+			break
+		push_warning("LocationGeneration: chunk %s post-processing attempt %d failed reachability (%s)." % [
+			str(generatedChunkPosition), attempt, str(processor.reachabilityReason),
+		])
+		attempt += 1
+	if !processor.reachabilityValid:
+		push_error("LocationGeneration: chunk %s has no reachable post-processing result after %d attempts (%s; session=%s)." % [
+			str(generatedChunkPosition), MAX_POST_PROCESS_ATTEMPTS,
+			str(processor.reachabilityReason), str(session.instanceId) if session != null else "unbound",
+		])
 
 	$"../..".call_thread_safe("chunkFinished", generatedChunkPosition, generatedChunk.duplicate(true), name)
+
+
+func _postProcessRng(attempt: int) -> RandomNumberGenerator:
+	if session == null:
+		return null
+	if attempt == 0:
+		return session.rngFor("post", generatedChunkPosition)
+	return session.rngFor("post:attempt:%d" % attempt, generatedChunkPosition)

@@ -241,7 +241,7 @@ func _renderVegetation(record: Dictionary) -> void:
 		tree.texture = load("res://Assets/%s/%s.png" % [spriteType, spriteName])
 		tree.spriteOffset = TREE_SPRITE_OFFSET
 		tree.collisionOffset = Vector2.ZERO
-		tree.get_node("CollisionShape2D").shape = _tileCollisionShape()
+		tree.get_node("CollisionShape2D").shape = _treeCollisionShape()
 		tree.hitboxEnabled = bool(entry.get("blocking", true))
 		tree.collision_layer = 2
 		tree.collision_mask = 7
@@ -263,6 +263,20 @@ func _tileCollisionShape() -> ConvexPolygonShape2D:
 		Vector2(0, tileSize.y),
 		Vector2(halfTile.x, halfTile.y),
 	])
+	return polygon
+
+
+## Preserve the original generated-tree convex hull, centering it horizontally
+## and aligning its vertical center with the tile's ground surface.
+func _treeCollisionShape() -> ConvexPolygonShape2D:
+	var polygon := ConvexPolygonShape2D.new()
+	var points := PackedVector2Array()
+	var origin := _map().map_to_local(Vector2i.ZERO)
+	var alignmentOffset := (_map().map_to_local(Vector2i(1, 0)) - origin) * 0.5
+	alignmentOffset.y += _map().tile_set.tile_size.y * 0.5
+	for offset in [Vector2i(0, 0), Vector2i(-1, -1), Vector2i(-1, 0), Vector2i(-1, 1)]:
+		points.append(_map().map_to_local(offset) - origin + alignmentOffset)
+	polygon.set_point_cloud(points)
 	return polygon
 
 
@@ -356,7 +370,7 @@ func requestHerbHarvest(interactable) -> bool:
 		"sessionId": str(session.instanceId),
 		"herbId": str(interactable.herbId),
 		"questId": owner.getExpeditionQuestId(),
-		"seed": hash([session.instanceId, str(interactable.sourceId)]),
+		"seed": HERB_DATA.sourceSeed(str(session.instanceId), str(interactable.sourceId)),
 		"baseYield": int(herb.get("baseYield", 4)),
 		"maximumQualityBonus": int(herb.get("maximumQualityBonus", 8)),
 	})
@@ -367,34 +381,56 @@ func requestHerbHarvest(interactable) -> bool:
 		player.paused = true
 	overlay.finished.connect(_onHerbHarvestFinished.bind(interactable))
 	overlay.cancelled.connect(_onHerbHarvestCancelled)
+	overlay.resultDismissed.connect(_onHerbHarvestResultDismissed)
 	return true
 
 
 func _onHerbHarvestFinished(result: Dictionary, interactable) -> void:
-	_closeHarvestOverlay()
 	if session == null:
+		_presentHarvestRefusal("missing_session")
 		return
 	if str(result.get("sourceId", "")) != str(interactable.sourceId) or str(result.get("sessionId", "")) != str(session.instanceId):
 		push_warning("LocationMap: herb result does not belong to this source.")
+		_presentHarvestRefusal("source_mismatch")
 		return
 	var owner = _harvestOwner()
 	if owner == null:
+		_presentHarvestRefusal("gathering_unavailable")
 		return
-	var outcome: Dictionary = owner.commitHerbHarvest(
-		session.locationId,
-		str(result.get("sourceId", "")),
-		str(result.get("questId", "")),
-		int(result.get("quantity", 0)))
+	var outcome: Dictionary = owner.commitHerbHarvest(session.locationId, result)
 	if !bool(outcome.get("success", false)):
 		push_warning("LocationMap: herb harvest refused (%s)." % str(outcome.get("reason", "")))
+		_presentHarvestRefusal(str(outcome.get("reason", "harvest_refused")))
 		return
 	if is_instance_valid(interactable):
 		interactable.queue_free()
 	_markClearedIfDepleted()
+	_presentHarvestResult(outcome)
+
+
+## Owner acceptance moves the overlay into its held, readable result state.
+func _presentHarvestResult(outcome: Dictionary) -> void:
+	if _harvestOverlay != null and is_instance_valid(_harvestOverlay) and _harvestOverlay.has_method("presentResult"):
+		_harvestOverlay.presentResult(outcome)
+
+
+## Refused completions stay readable and leave the plant available.
+func _presentHarvestRefusal(reason: String) -> void:
+	if _harvestOverlay != null and is_instance_valid(_harvestOverlay) and _harvestOverlay.has_method("presentRefusal"):
+		_harvestOverlay.presentRefusal(reason)
 
 
 func _onHerbHarvestCancelled() -> void:
 	_closeHarvestOverlay()
+
+
+func _onHerbHarvestResultDismissed() -> void:
+	_closeHarvestOverlay()
+
+
+## True while Clean Cut holds the player for the result/refusal acknowledgement.
+func blocksJournal() -> bool:
+	return _harvestOverlay != null and is_instance_valid(_harvestOverlay)
 
 
 func _closeHarvestOverlay() -> void:
@@ -541,6 +577,9 @@ func _setSensorsEnabled(enabled: bool) -> void:
 ## an unwalkable result falls back to a deterministic bounded search.
 func _arrivalTile(border: String) -> Vector2i:
 	var record: Dictionary = generatedChunks.get(currentChunk, {})
+	var recordedArrival = record.get("arrivalTiles", {}).get(border, null)
+	if recordedArrival is Vector2i and _isValidArrivalTile(recordedArrival, true):
+		return recordedArrival
 	var openBorder = record.get("openBorders", {}).get(border, null)
 	# The authored open border is the guaranteed entry; fall back to the border
 	# midpoint only when the record has no opening.

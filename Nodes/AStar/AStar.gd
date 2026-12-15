@@ -1,6 +1,8 @@
 extends Node2D
 class_name AStar
 
+const Reachability = preload("res://Location/Location Generation/Chunk Generation/ChunkReachability.gd")
+
 @onready var pathfindingAstarNode = AStar2D.new()
 @onready var weightedAstarNode = AStar2D.new()
 
@@ -53,21 +55,14 @@ func addWalkableTiles(astarNode, tiles, illegibleIds = null):
 func connectWalkableCells(astarNode, points):
 	for point in points:
 		var pointIndex = id(point)
-		var pointsRelative
 		# Connect only toward the next row and make those edges bidirectional.
 		# The previous four-direction loop visited every edge twice and created two
 		# directed connections, doubling the expensive AStar graph setup performed
 		# several times during chunk post-processing.
-		if int(point.y) % 2 == 0:
-			pointsRelative = PackedVector2Array([
-				Vector2i(point.x, point.y + 1),
-				Vector2i(point.x - 1, point.y + 1)
-			])
-		else:
-			pointsRelative = PackedVector2Array([
-				Vector2i(point.x, point.y + 1),
-				Vector2i(point.x + 1, point.y + 1)
-			])
+		var pointsRelative: Array[Vector2i] = []
+		for neighbor in Reachability.gameplayNeighbors(point):
+			if neighbor.y == point.y + 1:
+				pointsRelative.append(neighbor)
 		for pointRelative in pointsRelative:
 			var pointRelativeIndex = id(pointRelative)
 			if HelperFunctions.isOutSideTileMap(pointRelative):
@@ -81,22 +76,7 @@ func addWalkablePoint(astarNode: AStar2D, point: Vector2i) -> void:
 	if astarNode.has_point(pointIndex):
 		return
 	astarNode.add_point(pointIndex, point, 1.0)
-	var pointsRelative: PackedVector2Array
-	if point.y % 2 == 0:
-		pointsRelative = PackedVector2Array([
-			Vector2i(point.x, point.y - 1),
-			Vector2i(point.x, point.y + 1),
-			Vector2i(point.x - 1, point.y + 1),
-			Vector2i(point.x - 1, point.y - 1)
-		])
-	else:
-		pointsRelative = PackedVector2Array([
-			Vector2i(point.x, point.y - 1),
-			Vector2i(point.x, point.y + 1),
-			Vector2i(point.x + 1, point.y + 1),
-			Vector2i(point.x + 1, point.y - 1)
-		])
-	for pointRelative in pointsRelative:
+	for pointRelative in Reachability.gameplayNeighbors(point):
 		var relativeIndex = id(pointRelative)
 		if astarNode.has_point(relativeIndex):
 			astarNode.connect_points(pointIndex, relativeIndex, true)

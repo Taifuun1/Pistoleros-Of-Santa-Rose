@@ -16,6 +16,7 @@ const PROLOGUE_ID := "pistoleros_regroup"
 const LAZYSPRINGS_CHUNK := Vector2i(8, 17)
 const LAZYSPRINGS_TILE := Vector2i(22, 38)
 const FUND_TARGET := 200
+const Reachability = preload("res://Location/Location Generation/Chunk Generation/ChunkReachability.gd")
 
 var failures := 0
 var sceneManager: Node
@@ -236,17 +237,98 @@ func _harvestLocation(map) -> bool:
 
 
 func _harvestChunk(map) -> bool:
+	map._setSensorsEnabled(false)
+	await get_tree().physics_frame
 	for node in _herbNodes(map):
 		if !is_instance_valid(node):
 			continue
-		if !map.requestHerbHarvest(node):
-			continue
+		var targetCell: Vector2i = map._map().local_to_map(node.position)
+		if !await _walkToCell(map, targetCell):
+			printerr("  herb traversal failed for ", _sourceIdForNode(node), " at ", targetCell)
+			map._setSensorsEnabled(true)
+			await get_tree().physics_frame
+			return false
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		if !is_instance_valid(node) or !node.canActivate():
+			printerr("  herb proximity failed for ", _sourceIdForNode(node), " player=", map.getPlayer().position, " herb=", node.position if is_instance_valid(node) else Vector2.ZERO)
+			map._setSensorsEnabled(true)
+			await get_tree().physics_frame
+			return false
+		node.activate()
 		await get_tree().process_frame
 		var overlay = _harvestOverlay(map)
 		if overlay == null:
+			printerr("  herb overlay failed for ", _sourceIdForNode(node))
 			continue
 		await _drivePerfectCuts(overlay)
 		await get_tree().process_frame
+		if !is_instance_valid(overlay) or map._harvestOverlay != overlay:
+			printerr("  held herb result missing for ", _sourceIdForNode(node))
+			map._setSensorsEnabled(true)
+			await get_tree().physics_frame
+			return false
+		overlay._unhandled_input(_actionEvent("INTERACT"))
+		await get_tree().process_frame
+		if map._harvestOverlay != null or map.getPlayer().paused:
+			printerr("  herb result did not acknowledge for ", _sourceIdForNode(node))
+			map._setSensorsEnabled(true)
+			await get_tree().physics_frame
+			return false
+	map._setSensorsEnabled(true)
+	await get_tree().physics_frame
+	return true
+
+
+func _sourceIdForNode(node) -> String:
+	return str(node.get("sourceId")) if is_instance_valid(node) else "invalid"
+
+
+## Follows the gameplay ground path with the real CharacterBody2D and Input
+## actions, so herb proximity is reached through player movement rather than a
+## direct harvest request.
+func _walkToCell(map, targetCell: Vector2i) -> bool:
+	var tileMap: TileMap = map._map()
+	var tiles: Dictionary = map.generatedChunks[map.currentChunk].tiles
+	var startCell: Vector2i = tileMap.local_to_map(map.getPlayer().position)
+	var path := Reachability.groundPath(tiles, startCell, targetCell)
+	if path.is_empty():
+		printerr("  walk path missing from ", startCell, " to ", targetCell)
+		return false
+	var player = map.getPlayer()
+	for cell in path:
+		if cell == startCell:
+			continue
+		var targetPosition: Vector2 = tileMap.map_to_local(cell)
+		var frames := 0
+		while player.position.distance_to(targetPosition) > 2.0 and frames < 120:
+			frames += 1
+			var delta: Vector2 = targetPosition - player.position
+			var pressed := []
+			if delta.x > 1.0:
+				pressed.append("MOVE_RIGHT")
+			elif delta.x < -1.0:
+				pressed.append("MOVE_LEFT")
+			if delta.y > 1.0:
+				pressed.append("MOVE_DOWN")
+			elif delta.y < -1.0:
+				pressed.append("MOVE_UP")
+			for action in pressed:
+				Input.action_press(action)
+			await get_tree().physics_frame
+			for action in pressed:
+				Input.action_release(action)
+		if player.position.distance_to(targetPosition) > 8.0:
+			var colliders := []
+			for index in player.get_slide_collision_count():
+				var collision = player.get_slide_collision(index)
+				var collider = collision.get_collider()
+				colliders.append("%s:%s" % [collider.name if collider != null else "null", collider.get_class() if collider != null else "null"])
+			printerr("  walk stopped ", player.position, " target ", targetPosition, " cell ", cell, " frames ", frames,
+				" current=", tileMap.local_to_map(player.position), " paused=", player.paused,
+				" slideCollisions=", colliders)
+			return false
+		startCell = cell
 	return true
 
 
@@ -524,6 +606,13 @@ func _drivePerfectCuts(overlay) -> void:
 		if index < 3:
 			overlay._startCut()
 	await get_tree().process_frame
+
+
+func _actionEvent(action: String) -> InputEventAction:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	return event
 
 
 func _trailReturnScreen(overworld):

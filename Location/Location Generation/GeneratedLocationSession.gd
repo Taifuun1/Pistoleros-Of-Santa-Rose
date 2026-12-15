@@ -120,6 +120,23 @@ func hasChunkRecord(chunk: Vector2i) -> bool:
 	return chunks.has(chunk)
 
 
+## Read-only runtime lookup for one stable interactable source. Returns a copy
+## with its owning chunk, or {} when no generated chunk has recorded the source.
+func findInteractable(sourceId: String) -> Dictionary:
+	var id := sourceId.strip_edges()
+	if id.is_empty():
+		return {}
+	for chunkValue in chunks:
+		var chunk: Vector2i = chunkValue
+		var placements: Dictionary = (chunks[chunk] as Dictionary).get("interactables", {})
+		if !placements.has(id):
+			continue
+		var entry: Dictionary = (placements[id] as Dictionary).duplicate(true)
+		entry["chunk"] = chunk
+		return entry
+	return {}
+
+
 ## Records discovery. Generation alone never reveals a chunk; only a successful
 ## display calls this.
 func discover(chunk: Vector2i) -> bool:

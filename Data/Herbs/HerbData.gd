@@ -25,3 +25,8 @@ static func getHerb(herbId: String) -> Dictionary:
 
 static func hasHerb(herbId: String) -> bool:
 	return HERBS.has(herbId.strip_edges())
+
+
+## Deterministic Clean Cut track seed for one persistent source.
+static func sourceSeed(sessionId: String, sourceId: String) -> int:
+	return hash([sessionId, sourceId])
