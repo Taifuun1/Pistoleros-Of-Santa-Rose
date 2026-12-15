@@ -1,7 +1,7 @@
 extends Node
 
 ## Scene-run validation for Clean Cut
-## (Docs/System Design/Generated Location Polish.md §12.2, §13).
+## (Docs/System Design/Iterative/Generated Location Polish.md §12.2, §13).
 ## The minigame owns timing/results only: bounded deterministic yields, exactly
 ## one result, held acknowledgement and cancellation before completion. No
 ## economy writes. Run as TestHerbPicking.tscn.

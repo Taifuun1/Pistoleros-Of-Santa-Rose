@@ -1,7 +1,7 @@
 extends Node
 
 ## End-to-end characterization of the production Clearwater Grove scene at the
-## characterized 24x48 chunk size (Docs/System Design/Generated Location
+## characterized 24x48 chunk size (Docs/System Design/Iterative/Generated Location
 ## Polish.md, Phase 0).
 ##
 ## Drives the real scene: WFC input extraction, the worker-pool solve, chunk

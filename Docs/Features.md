@@ -41,12 +41,12 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
 
 - Dynamic Overworld spawn parties: [Overworld Spawns](System%20Design/Overworld%20Spawns.md)
 - Journal and its tabs: [Journal](System%20Design/Journal/Journal.md), [Overworld Map](System%20Design/Journal/Overworld%20Map.md), [Quests](System%20Design/Journal/Quests.md), [Character](System%20Design/Journal/Character.md), [Inventory and Equipment](System%20Design/Journal/Inventory%20and%20Equipment.md)
-- Location vendors: [Location Vendors](System%20Design/Location%20Vendors.md), [Location Vendors Implementation](System%20Design/Location%20Vendors%20Implementation.md)
-- On the Trail and attrition gates: [First Steps Implementation Plan](System%20Design/First%20Steps%20Implementation%20Plan.md), [System Coherence](System%20Design/System%20Coherence.md)
-- WFC generation architecture: [WFC Improvement Plan](System%20Design/WFC%20Improvement%20Plan.md), [WFC Review](System%20Design/WFC%20Review.md)
-- Generated Location polish: [Generated Location Polish](System%20Design/Generated%20Location%20Polish.md)
-- Generated Location B3.5 review corrections: [Generated Location B3.5 Remediation](System%20Design/Generated%20Location%20B3.5%20Remediation.md)
+- Location vendors: [Location Vendors](System%20Design/Location%20Vendors.md), [Location Vendors Implementation](System%20Design/Iterative/Location%20Vendors%20Implementation.md)
+- On the Trail and attrition gates: [First Steps Implementation Plan](System%20Design/Iterative/First%20Steps%20Implementation%20Plan.md), [System Coherence](System%20Design/System%20Coherence.md)
+- WFC generation architecture: [WFC Improvement Plan](System%20Design/Iterative/WFC%20Improvement%20Plan.md), [WFC Review](System%20Design/Iterative/WFC%20Review.md)
+- Generated Location polish: [Generated Location Polish](System%20Design/Iterative/Generated%20Location%20Polish.md)
+- Generated Location B3.5 review corrections: [Generated Location B3.5 Remediation](System%20Design/Iterative/Generated%20Location%20B3.5%20Remediation.md)
 
 ## Next ordered work
 
-See [Post-Issues next steps](System%20Design/Next%20Steps%20Implementation%20Plan.md#post-issues-next-steps-current-plan) for the prioritized canonical quest rewards/progression, combat closure, shared economy/content and QA phases. Phase A scene ownership/failure hardening is complete; the open feature list above is not an instruction to bypass the remaining prerequisites.
+See [Post-Issues next steps](System%20Design/Iterative/Next%20Steps%20Implementation%20Plan.md#post-issues-next-steps-current-plan) for the prioritized canonical quest rewards/progression, combat closure, shared economy/content and QA phases. Phase A scene ownership/failure hardening is complete; the open feature list above is not an instruction to bypass the remaining prerequisites.

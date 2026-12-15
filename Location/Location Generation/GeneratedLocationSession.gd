@@ -2,7 +2,7 @@ class_name GeneratedLocationSession
 extends RefCounted
 
 ## Deterministic generated-Location session
-## (Docs/System Design/Generated Location Polish.md §5).
+## (Docs/System Design/Iterative/Generated Location Polish.md §5).
 ##
 ## Pure data: it owns the session seed, the logical layout, discovery and
 ## depletion state, and the runtime chunk cache. It never renders nodes, writes

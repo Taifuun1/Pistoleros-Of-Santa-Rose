@@ -1,7 +1,7 @@
 extends Node
 
 ## Bank Robbery herb-trail generation definition 2
-## (Docs/System Design/Generated Location Polish.md §5.5).
+## (Docs/System Design/Iterative/Generated Location Polish.md §5.5).
 ##
 ## Shares Clearwater Grove's WFC input set and model; the small authored layout
 ## keeps the expedition slice at 24x48 until the Phase E chunk conversion.

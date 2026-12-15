@@ -1,7 +1,7 @@
 extends Node
 
 ## Static generated-Location session owner
-## (Docs/System Design/Generated Location Polish.md §5.2).
+## (Docs/System Design/Iterative/Generated Location Polish.md §5.2).
 ##
 ## Owns sessions for ordinary static generated Locations only. Bank Robbery
 ## expedition sessions belong exclusively to TrailExpedition; this service

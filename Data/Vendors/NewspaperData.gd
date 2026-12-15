@@ -1,7 +1,7 @@
 extends RefCounted
 class_name NewspaperData
 
-## Authored newspaper copy per Overworld Zone (Docs/System Design/Location
+## Authored newspaper copy per Overworld Zone (Docs/System Design/Iterative/Location
 ## Vendors Implementation.md, Newspaper data). It supplies only text: headline,
 ## editorial, per-encounter tips and general tips. Enemy compositions are never
 ## copied here — the report builder projects those from the shared encounter

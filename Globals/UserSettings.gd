@@ -1,6 +1,6 @@
 extends Node
 
-## Persisted user settings (Docs/System Design/Next Steps Implementation
+## Persisted user settings (Docs/System Design/Iterative/Next Steps Implementation
 ## Plan.md): music volume and fullscreen, stored in
 ## user://settings.json separately from any save slot. Defaults, validation,
 ## clamped writes and an atomic replacement; a malformed payload falls back to

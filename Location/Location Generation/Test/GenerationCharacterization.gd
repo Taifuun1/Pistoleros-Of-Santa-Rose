@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## Fixture helpers for the generated-Location characterization suites
-## (Docs/System Design/Generated Location Polish.md, Phase 0).
+## (Docs/System Design/Iterative/Generated Location Polish.md, Phase 0).
 
 const FORMAT_VERSION := 1
 

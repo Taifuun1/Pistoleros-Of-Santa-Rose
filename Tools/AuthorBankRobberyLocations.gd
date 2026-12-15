@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Authoring pass for the Bank Robbery stages and Locations
-## (Docs/System Design/Bank Robbery Implementation Plan.md, B3.3/B3.4).
+## (Docs/System Design/Iterative/Bank Robbery Implementation Plan.md, B3.3/B3.4).
 ## Builds the 12 cutscene setting scenes under Location/Locations/Bank Robbery/
 ## and the saloon, ranch, Snakeflats and bank Locations, with their triggers and
 ## doors. Placeholder blockout art on purpose: the art pass is B4.

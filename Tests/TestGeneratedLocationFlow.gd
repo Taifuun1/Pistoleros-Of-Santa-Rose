@@ -1,7 +1,7 @@
 extends Node
 
 ## Scene-run proof of the generated-Location flow
-## (Docs/System Design/Generated Location Polish.md §15 Phase 1 exit gate).
+## (Docs/System Design/Iterative/Generated Location Polish.md §15 Phase 1 exit gate).
 ##
 ## Covers deferred initialization, checkpoint readiness, discovery, camera
 ## limits, repeated safe crossings, persistent depletion, the explicit Overworld

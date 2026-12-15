@@ -1,6 +1,6 @@
 extends "res://Nodes/Interaction/LocationInteractable.gd"
 
-## Interactive vendor character (Docs/System Design/Location Vendors
+## Interactive vendor character (Docs/System Design/Iterative/Location Vendors
 ## Implementation.md). The actor persists in the room and only opens the
 ## persistent VendorMenu on interaction.
 

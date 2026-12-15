@@ -4,7 +4,7 @@
 
 This document turns the Generated Location polish backlog into an implementation contract for WFC-generated Locations. It covers larger chunks, generation and revisit state, transition and camera fixes, an explicit Overworld exit, explored-chunk mapping, vegetation, passability and herb-picking minigames.
 
-Related documents: [Bank Robbery Implementation Plan](Bank%20Robbery%20Implementation%20Plan.md), [Next Steps Implementation Plan](Next%20Steps%20Implementation%20Plan.md), [WFC Improvement Plan](WFC%20Improvement%20Plan.md), [WFC Review](WFC%20Review.md), [PlayerReveal](PlayerReveal.md) and [Testing](Testing.md).
+Related documents: [Bank Robbery Implementation Plan](Bank%20Robbery%20Implementation%20Plan.md), [Next Steps Implementation Plan](Next%20Steps%20Implementation%20Plan.md), [WFC Improvement Plan](WFC%20Improvement%20Plan.md), [WFC Review](WFC%20Review.md), [PlayerReveal](../PlayerReveal.md) and [Testing](../Testing.md).
 
 ## 1. Goals
 

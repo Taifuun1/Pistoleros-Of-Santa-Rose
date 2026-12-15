@@ -1,7 +1,7 @@
 extends "res://Nodes/Interaction/LocationInteractable.gd"
 
 ## Explicit Overworld exit for generated Locations
-## (Docs/System Design/Generated Location Polish.md §8.1).
+## (Docs/System Design/Iterative/Generated Location Polish.md §8.1).
 ##
 ## No automatic border transition leaves a generated Location: the party leaves
 ## only through this interaction. The Overworld autoload already records the

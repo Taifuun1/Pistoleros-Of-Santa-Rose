@@ -1,7 +1,7 @@
 extends Control
 
 ## Clean Cut herb-picking minigame
-## (Docs/System Design/Generated Location Polish.md §12.2, §13).
+## (Docs/System Design/Iterative/Generated Location Polish.md §12.2, §13).
 ##
 ## Four cuts on a seeded timing band. The minigame owns presentation, timing,
 ## input and the bounded result only: it never touches Party, quest funds,

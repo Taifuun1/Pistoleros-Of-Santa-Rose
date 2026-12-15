@@ -1,6 +1,6 @@
 extends Node
 
-## Scene-run validation for secret reward claims (Docs/System Design/Next Steps
+## Scene-run validation for secret reward claims (Docs/System Design/Iterative/Next Steps
 ## Implementation Plan.md): the service chain runs against the real
 ## autoloads, and the real Overworld enterLocation handler claims the revealed
 ## Gold Run cache in place — the player stays on the Overworld and a spent cache

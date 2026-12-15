@@ -1,7 +1,7 @@
 extends Button
 class_name VendorItemRow
 
-## One selectable vendor list row (Docs/System Design/Location Vendors
+## One selectable vendor list row (Docs/System Design/Iterative/Location Vendors
 ## Implementation.md). The row carries the stable command id it stands
 ## for (offerId or instanceId); the menu never uses an array index as identity.
 

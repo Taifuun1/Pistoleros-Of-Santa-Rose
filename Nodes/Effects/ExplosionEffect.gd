@@ -1,7 +1,7 @@
 extends Node2D
 
 ## Layered particle explosion for staged cutscene beats
-## (Docs/System Design/Bank Robbery Implementation Plan.md, B4).
+## (Docs/System Design/Iterative/Bank Robbery Implementation Plan.md, B4).
 ##
 ## The cutscene particle shot requires only `restart()` and `emitting`; this node
 ## builds its own emitters, so no explosion art or per-stage particle setup is

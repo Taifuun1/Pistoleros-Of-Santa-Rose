@@ -4,7 +4,7 @@
 
 Review evidence came from production scenes and focused suites plus temporary headless probes, which were removed after use. Passing static-Location, WFC, Clean Cut domain, save-domain and Journal-map tests did not cover the failures below.
 
-Related documents: [Generated Location Polish](Generated%20Location%20Polish.md), [Bank Robbery Implementation Plan](Bank%20Robbery%20Implementation%20Plan.md), [Next Steps Implementation Plan](Next%20Steps%20Implementation%20Plan.md), [Testing](Testing.md) and [Issues](../Issues.md).
+Related documents: [Generated Location Polish](Generated%20Location%20Polish.md), [Bank Robbery Implementation Plan](Bank%20Robbery%20Implementation%20Plan.md), [Next Steps Implementation Plan](Next%20Steps%20Implementation%20Plan.md), [Testing](../Testing.md) and [Issues](../../Issues.md).
 
 ## B3.5c-1 — Restore expedition Continue through the saved descriptor — ✅ fixed 2026-12-14
 
@@ -191,4 +191,4 @@ godot --headless --path . "res://Location/Location Generation/Test/ClearwaterGro
 
 Also run `WFCIntegrationTest` after any generation-order change and re-record baselines only for a reviewed deterministic-output change. The unfiltered `RunAll` remains the merge gate. Complete the 640×360 manual pass for real herb traversal, Clean Cut result acknowledgement, Continue, stream-out/stream-in and stable Overworld return.
 
-When a fix lands, update this plan, [Generated Location Polish](Generated%20Location%20Polish.md), [Testing](Testing.md), [Implementation Gaps](Implementation%20Gaps.md), [Next Steps Implementation Plan](Next%20Steps%20Implementation%20Plan.md) and [Issues](../Issues.md). B3.5c-1..6 are complete; the B3.5b and B5 acceptance claims are restored on the canonical suites.
+When a fix lands, update this plan, [Generated Location Polish](Generated%20Location%20Polish.md), [Testing](../Testing.md), [Implementation Gaps](Implementation%20Gaps.md), [Next Steps Implementation Plan](Next%20Steps%20Implementation%20Plan.md) and [Issues](../../Issues.md). B3.5c-1..6 are complete; the B3.5b and B5 acceptance claims are restored on the canonical suites.

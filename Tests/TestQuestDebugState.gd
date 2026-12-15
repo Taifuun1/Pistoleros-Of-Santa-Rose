@@ -1,7 +1,7 @@
 extends Node
 
 ## Headless validation for the debug quest-state engine
-## (Docs/System Design/Debug Quest State.md, Phase 1).
+## (Docs/System Design/Iterative/Debug Quest State.md, Phase 1).
 ## Every authored milestone is applied through the real domains and must pass
 ## the save audit; invalid and disabled calls change nothing.
 

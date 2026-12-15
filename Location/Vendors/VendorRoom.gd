@@ -1,6 +1,6 @@
 extends Node2D
 
-## Generic vendor room shell (Docs/System Design/Location Vendors
+## Generic vendor room shell (Docs/System Design/Iterative/Location Vendors
 ## Implementation.md). It owns the persistent player/director/exit and loads the
 ## authored interior from VendorCatalog for the requested vendorId.
 ## The exit moves onto the interior's `ExitMarker`, so each room places its own

@@ -1,7 +1,7 @@
 extends Node
 
 ## Scene-run validation for the authored Bank Robbery content
-## (Docs/System Design/Bank Robbery Implementation Plan.md, B3): the 12 cutscene
+## (Docs/System Design/Iterative/Bank Robbery Implementation Plan.md, B3): the 12 cutscene
 ## data contracts (names, positions, speakers, quest ownership, chains), their
 ## setting scenes, the gameplay Locations and their triggers, the two encounters
 ## and the Trail Return screen.

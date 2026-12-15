@@ -1,7 +1,7 @@
 extends Control
 
 ## Persistent vendor modal
-## (Docs/System Design/Location Vendors Implementation.md). The shell owns
+## (Docs/System Design/Iterative/Location Vendors Implementation.md). The shell owns
 ## pause/music/focus, the per-kind views, selection,
 ## quantity, confirmations and command dispatch. Prices, stock and money always
 ## come from Vendors/Party snapshots, so UI totals stay display-only and every

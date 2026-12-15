@@ -2,7 +2,7 @@ class_name ChunkReachability
 extends RefCounted
 
 ## Pure gameplay-grid reachability helpers
-## (Docs/System Design/Generated Location B3.5 Remediation.md, B3.5c-2).
+## (Docs/System Design/Iterative/Generated Location B3.5 Remediation.md, B3.5c-2).
 ##
 ## WFC propagates patterns in four rectangular directions. Gameplay movement on
 ## the staggered isometric grid uses a different adjacency, shared here with

@@ -276,7 +276,7 @@ func getCurrentObjectiveTarget() -> String:
 
 
 ## The authored separate-fund target for a known quest, or 0 when the quest owns
-## no fund (Docs/System Design/Bank Robbery Implementation Plan.md). The target
+## no fund (Docs/System Design/Iterative/Bank Robbery Implementation Plan.md). The target
 ## lives in the quest definition; the balance lives in the QuestFund service.
 func getQuestFundTarget(questId: String) -> int:
 	if !_dataAvailable or !_definitions.has(questId):

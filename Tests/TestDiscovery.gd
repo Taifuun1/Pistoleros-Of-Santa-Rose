@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Headless validation for map discovery (Docs/System Design/Location Vendors
+## Headless validation for map discovery (Docs/System Design/Iterative/Location Vendors
 ## Implementation.md): atomic map use, duplicate/invalid reveals,
 ## marker payloads, snapshot isolation and the production reveal data.
 ## Run with: godot --headless --script res://Tests/TestDiscovery.gd

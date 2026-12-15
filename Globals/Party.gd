@@ -39,7 +39,7 @@ const VAMOOSE_STACK_LOSS_FRACTION := 0.15
 
 var level = 1
 ## Provisional New Game balance used for vertical-slice acceptance
-## (Docs/System Design/Bank Robbery Implementation Plan.md, starting money).
+## (Docs/System Design/Iterative/Bank Robbery Implementation Plan.md, starting money).
 ## Reset tests compare against the canonical Party baseline, not this value.
 var money = 25
 var inventory = [{

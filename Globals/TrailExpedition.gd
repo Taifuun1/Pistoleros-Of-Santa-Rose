@@ -1,6 +1,6 @@
 extends Node
 
-## Active Trail expedition owner (Docs/System Design/Bank Robbery Implementation
+## Active Trail expedition owner (Docs/System Design/Iterative/Bank Robbery Implementation
 ## Plan.md, herb trail loop). An expedition is the trail-scoped world state for a
 ## quest fund: its deterministic seed, the generated Location ids it seeded, the
 ## visited/cleared flags and the pending Trail Return loot. All of it exists only

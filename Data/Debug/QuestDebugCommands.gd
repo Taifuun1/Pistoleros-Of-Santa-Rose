@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Debug milestone state commands (Docs/System Design/Debug Quest State.md).
+## Debug milestone state commands (Docs/System Design/Iterative/Debug Quest State.md).
 ##
 ## Milestones reference these by type, so later quest mechanics add one branch
 ## here instead of quest-specific debug code. Validation is pure; apply mutates

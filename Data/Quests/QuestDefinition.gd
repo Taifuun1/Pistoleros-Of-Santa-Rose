@@ -10,7 +10,7 @@ class_name QuestDefinition
 @export var title: String = ""
 @export_multiline var summary: String = ""
 @export var sort_order: int = 0
-## Separate quest-fund target in fund units (Docs/System Design/Bank Robbery
+## Separate quest-fund target in fund units (Docs/System Design/Iterative/Bank Robbery
 ## Implementation Plan.md). Zero means the quest owns no fund, so the Journal
 ## renders no fund row for it.
 @export var fund_target: int = 0

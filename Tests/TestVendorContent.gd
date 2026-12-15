@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Gate evidence for the vendor plan (Docs/System Design/Location Vendors
+## Gate evidence for the vendor plan (Docs/System Design/Iterative/Location Vendors
 ## Implementation.md gate): production content must be complete and
 ## functional. No catalog offer may claim an effect nothing implements, every
 ## placed vendor must have an authored room with a safe return, and every

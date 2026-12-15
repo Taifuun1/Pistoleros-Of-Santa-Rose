@@ -1,6 +1,6 @@
 extends Node2D
 
-## Shared initializer for pregenerated Locations (Docs/System Design/Location
+## Shared initializer for pregenerated Locations (Docs/System Design/Iterative/Location
 ## Vendors Implementation.md). SceneManager passes an explicit
 ## playerPosition when returning from a vendor room; ordinary entries leave the
 ## authored static player position untouched.

@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Headless validation for the deterministic generated-Location session and its
-## static owner (Docs/System Design/Generated Location Polish.md §5).
+## static owner (Docs/System Design/Iterative/Generated Location Polish.md §5).
 ## Run with: godot --headless --script res://Tests/TestGeneratedLocationSession.gd
 
 const SessionScript = preload("res://Location/Location Generation/GeneratedLocationSession.gd")

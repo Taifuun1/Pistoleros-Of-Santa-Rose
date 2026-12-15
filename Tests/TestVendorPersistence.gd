@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Headless audit of the vendor-domain save seams (Docs/System Design/Location
+## Headless audit of the vendor-domain save seams (Docs/System Design/Iterative/Location
 ## Vendors Implementation.md): the ordered coordinator contract, a full
 ## cross-service round-trip, cycle stability, whole-payload rollback and the New
 ## Game resets. The suite pins the contract SaveGame validates and restores.

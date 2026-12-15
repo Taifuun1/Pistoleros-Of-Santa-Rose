@@ -1,6 +1,6 @@
 extends Node
 
-## Pistoleros Regroup debug milestones (Docs/System Design/Debug Quest State.md).
+## Pistoleros Regroup debug milestones (Docs/System Design/Iterative/Debug Quest State.md).
 ## Scene jumps are intentionally omitted for the tutorial (its Locations use the
 ## legacy generic loader); Phase 1 applies state only.
 

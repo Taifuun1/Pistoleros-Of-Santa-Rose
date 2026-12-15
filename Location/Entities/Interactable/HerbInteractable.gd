@@ -1,7 +1,7 @@
 extends "res://Nodes/Interaction/LocationInteractable.gd"
 
 ## Persistent generated herb
-## (Docs/System Design/Generated Location Polish.md §12.2, §13).
+## (Docs/System Design/Iterative/Generated Location Polish.md §12.2, §13).
 ##
 ## The world plant is the interaction target; the Location map launches Clean Cut
 ## and the active expedition accepts the result. The node is removed only after

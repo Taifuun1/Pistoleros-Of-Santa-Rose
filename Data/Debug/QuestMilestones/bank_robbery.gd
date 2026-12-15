@@ -1,6 +1,6 @@
 extends Node
 
-## Bank Robbery debug milestones (Docs/System Design/Debug Quest State.md).
+## Bank Robbery debug milestones (Docs/System Design/Iterative/Debug Quest State.md).
 ## Only Bank Robbery cutscenes are flagged: the save audit resolves every played
 ## name under the milestone's single arc.
 

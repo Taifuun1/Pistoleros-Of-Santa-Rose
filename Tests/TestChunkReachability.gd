@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Pure validation for the shared staggered gameplay adjacency and reachability
-## contract (Docs/System Design/Generated Location B3.5 Remediation.md, B3.5c-2).
+## contract (Docs/System Design/Iterative/Generated Location B3.5 Remediation.md, B3.5c-2).
 
 const Reachability = preload("res://Location/Location Generation/Chunk Generation/ChunkReachability.gd")
 const SIZE := Vector2i(8, 10)

@@ -1,7 +1,7 @@
 extends RefCounted
 class_name VendorCatalog
 
-## Stable vendor definitions (Docs/System Design/Location Vendors
+## Stable vendor definitions (Docs/System Design/Iterative/Location Vendors
 ## Implementation.md, Vendor catalog). Production vendors cover the Lazysprings
 ## resupply street; later towns add their own entries, and tests inject fixtures.
 ## Display names are never keys, and stock rules reference only known Zone ids,

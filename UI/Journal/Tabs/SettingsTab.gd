@@ -1,6 +1,6 @@
 extends JournalTab
 
-## Settings tab (Docs/System Design/Next Steps Implementation Plan.md, commit
+## Settings tab (Docs/System Design/Iterative/Next Steps Implementation Plan.md, commit
 ## 15): music volume and fullscreen with immediate effect, persisted through
 ## the UserSettings service — never through a save slot — plus the production
 ## route back to the main menu. Confirmation prevents an accidental loss of the

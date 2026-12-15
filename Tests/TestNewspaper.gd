@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Headless validation for newspaper reports (Docs/System Design/Location
+## Headless validation for newspaper reports (Docs/System Design/Iterative/Location
 ## Vendors Implementation.md): exact-Zone resolution, composition
 ## aggregation, damage/mechanics/tips projection, quest exclusion, empty and
 ## malformed data, and the production pool/copy lint.

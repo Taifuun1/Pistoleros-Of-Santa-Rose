@@ -1,7 +1,7 @@
 extends RefCounted
 class_name VendorPricing
 
-## Pure integer gear valuation for vendors (Docs/System Design/Location Vendors
+## Pure integer gear valuation for vendors (Docs/System Design/Iterative/Location Vendors
 ## Implementation.md, Pricing). Authored base values live with the item data;
 ## affix value is derived from each rolled affix's stat kind. Missing or invalid
 ## value data fails closed instead of inventing a price.

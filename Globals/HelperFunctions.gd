@@ -63,7 +63,7 @@ func changeSceneWhenReady(sceneKey: String, context := {}) -> void:
 
 
 ## Vendor navigation needs the SceneManager's captured return context (see
-## Docs/System Design/Location Vendors Implementation.md). Running a vendor
+## Docs/System Design/Iterative/Location Vendors Implementation.md). Running a vendor
 ## scene directly (F6) has no way back, so report that instead of loading the
 ## room without a return path.
 func enterVendorRoom(vendorId: String, returnPosition := Vector2.ZERO) -> bool:

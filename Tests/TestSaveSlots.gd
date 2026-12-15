@@ -1,6 +1,6 @@
 extends Node
 
-## Menu-flow validation for save slots (Docs/System Design/Next Steps
+## Menu-flow validation for save slots (Docs/System Design/Iterative/Next Steps
 ## Implementation Plan.md). Drives the real Main Menu slots overlay
 ## against the real SaveGame autoload with an isolated save path. The Scene
 ## Manager is lifted out of the tree so "Play" proves the slot selection without

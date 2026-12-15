@@ -1,6 +1,6 @@
 # Location vendors — code-level design and implementation plan
 
-This document implements [Location vendors](Location%20Vendors.md). It describes intended code, not existing behavior. **Status: patches 1–6 implemented and patch 7 partially implemented (shared Zone catalog, deterministic item RNG, pricing/data schemas, atomic Party commerce, deterministic vendor stock, shared Bank and save snapshots, the proximity interaction layer, vendor rooms with safe return navigation, the persistent VendorMenu modal shell, the shop/Bank views with their production interiors, map discovery with Inventory map use plus hidden/revealed Overworld markers, Zone newspaper reports projected from the shared encounter pools, and the patch 7 persistence audit plus content-gate lint). The full `Tests/RunAll.gd` suite passes 50/50.** Patch 7's remaining work is content blocked on art/world data (vendor NPC art, further Zone encounters, reachable secret caches) plus the manual 640×360 acceptance pass, and both are recorded in the patch 7 section below.
+This document implements [Location vendors](../Location%20Vendors.md). It describes intended code, not existing behavior. **Status: patches 1–6 implemented and patch 7 partially implemented (shared Zone catalog, deterministic item RNG, pricing/data schemas, atomic Party commerce, deterministic vendor stock, shared Bank and save snapshots, the proximity interaction layer, vendor rooms with safe return navigation, the persistent VendorMenu modal shell, the shop/Bank views with their production interiors, map discovery with Inventory map use plus hidden/revealed Overworld markers, Zone newspaper reports projected from the shared encounter pools, and the patch 7 persistence audit plus content-gate lint). The full `Tests/RunAll.gd` suite passes 50/50.** Patch 7's remaining work is content blocked on art/world data (vendor NPC art, further Zone encounters, reachable secret caches) plus the manual 640×360 acceptance pass, and both are recorded in the patch 7 section below.
 
 ## Current state and constraints
 
@@ -13,7 +13,7 @@ This document implements [Location vendors](Location%20Vendors.md). It describes
 - `Location/Entities/Interactable/Interactable.gd` polls `INTERACT`, assumes `PlayerActor`, pauses that player, and frees itself. It is gathering/minigame-specific and must not be reused unchanged for persistent vendor actors or doors.
 - Pregenerated Locations such as `Location/Locations/Lazysprings/Lazysprings.tscn` contain a static `Entities/Actors/PlayerActor` and currently have no vendor-return initializer. Quest Locations use `BaseLocation.gd` and a Dictionary `Locations.currentLocation`; Overworld/pregenerated entry uses a String. Vendor navigation must preserve both forms rather than introduce a third.
 - The shared `Data/Overworld/ZoneData.gd`/`OverworldZoneCatalog` catalog is implemented (patch 1); `MusicData` now contains only Zone-id-keyed track lists and vendor code consumes canonical ids rather than its own geometry.
-- Region encounter pools: the shared pool loader, the real `wild_west` pool with its `CanyonRaiders`/`CanyonRaiderCamp` encounters (patch 6), the `kipley_wilds` pool with its `PinesPatrol`/`PinesWaylay`/`PinesStandoff` encounters plus authored newspaper copy (commit 18) and the `cassidy_hills` pool with its `CassidyHillsPatrol`/`CassidyHillsWaylay`/`CassidyHillsStandoff` encounters plus authored newspaper copy (commit 20) landed, so three Zone reports are now projected from production data. The remaining Zones still have no authored pool/copy and are reported as unavailable rather than fabricated; the section in [Encounters](Shootout/Encounters.md) tracks that.
+- Region encounter pools: the shared pool loader, the real `wild_west` pool with its `CanyonRaiders`/`CanyonRaiderCamp` encounters (patch 6), the `kipley_wilds` pool with its `PinesPatrol`/`PinesWaylay`/`PinesStandoff` encounters plus authored newspaper copy (commit 18) and the `cassidy_hills` pool with its `CassidyHillsPatrol`/`CassidyHillsWaylay`/`CassidyHillsStandoff` encounters plus authored newspaper copy (commit 20) landed, so three Zone reports are now projected from production data. The remaining Zones still have no authored pool/copy and are reported as unavailable rather than fabricated; the section in [Encounters](../Shootout/Encounters.md) tracks that.
 - `Overworld Map` currently treats all manifest Locations as visible and has only Location, player, and quest overlays. Hidden/revealed markers require additive manifest metadata and a discovery provider.
 - Save support does not exist yet. All new state lives in domain services and `Vendors`/`Locations` already expose validated export/import/reset snapshots rather than hiding state in menu nodes.
 
@@ -542,7 +542,7 @@ Land the following as reviewable patches. Run focused tests and the existing ful
 
 ### Save coordinator contract
 
-The shipped `Globals/SaveGame.gd` autoload owns this contract; see [System Coherence §8](System%20Coherence.md#8-save-continue-and-new-game-contract). `TestVendorPersistence` still guards the vendor/discovery seams, and `TestSaveGame`/`TestSaveRestart` check the coordinated disk save and real application restart.
+The shipped `Globals/SaveGame.gd` autoload owns this contract; see [System Coherence §8](../System%20Coherence.md#8-save-continue-and-new-game-contract). `TestVendorPersistence` still guards the vendor/discovery seams, and `TestSaveGame`/`TestSaveRestart` check the coordinated disk save and real application restart.
 
 1. **Collect** one payload per domain through each domain's `exportState()`: Party (including equipment, reservations and next instance number), Quests, Locations/Trail, Cutscene, Vendors/stock/Bank, Discovery and the Overworld provider position. Bank id, reveal-target and stock-cycle references must be consistent with Party and the Trail state, not restored independently.
 2. **Validate before committing anything.** `SaveGame.validatePayload()` audits the whole key set and JSON-safe values, cross-resolves ids and verifies that `vendors.activeDepartureId` and every rolled stock entry use `locations.trailDepartureId`. Domain importers remain the validators for their own shapes and content references. A failure during commit rolls the already-committed domains back from captured snapshots.
@@ -582,7 +582,7 @@ Use deep state snapshots in failure assertions: money, inventory, equipment, Ban
 
 ### Acceptance evidence
 
-Mapping of [Location Vendors](Location%20Vendors.md) acceptance criteria to what proves them today.
+Mapping of [Location Vendors](../Location%20Vendors.md) acceptance criteria to what proves them today.
 
 | # | Criterion | Evidence |
 |---|---|---|

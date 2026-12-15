@@ -97,7 +97,7 @@ Controller/navigation polish, dynamic visual parties and Flair, vendor schedules
 
 **Goal:** replace the per-actor hand-authored `*Animations.tscn` scenes with one data-driven animation service, so commit 17's new actors need only small data entries instead of duplicated scene editing.
 
-**Implemented as designed**, with two honest scope cuts (see [Actor Animations](Actor%20Animations.md) §Scope):
+**Implemented as designed**, with two honest scope cuts (see [Actor Animations](../Actor%20Animations.md) §Scope):
 - The Shootout spawn routes through the service; the Overworld animal scenes (they carry `CanvasTexture` normal maps and their own `OverworldAnimations.gd` runtime) and the player actors (directional Move states + shadow contract, mid-art-rework) stay on their runtimes and migrate in a follow-up.
 - The registry initially covers the committed Walker Langley sheets plus all Pistolero states; the service's legacy merge supplies every state the registry does not cover, so conversion can land as the art lands. Spawn-index suffixes ("Pistolero0") are stripped for the registry lookup — the old code silently failed its indexed scene load, so this also fixes fighters spawning without visuals.
 
@@ -107,7 +107,7 @@ Controller/navigation polish, dynamic visual parties and Flair, vendor schedules
 4. ✅ `Tests/TestActorAnimations.gd` (built frames counts/loop/speed, generated playback library, weapon-idle selection and default fallback, indexed-id resolution, cache sharing, unknown-actor degradation, legacy fallback) and `Tests/TestContentLint` registry checks (sheet paths exist, positive frames/step, idle selections point at authored states, broken-entry fixture proof).
 5. ✅ Exit gate: registry-authored actors animate identically to their old scenes; legacy scenes fall back cleanly; no per-actor `.tscn` is needed for new content. Legacy scenes are deleted only in a later cleanup commit.
 
-Design doc: [Actor Animations](Actor%20Animations.md).
+Design doc: [Actor Animations](../Actor%20Animations.md).
 
 ## Commit 17 — Combat content breadth ✅ **implemented**
 

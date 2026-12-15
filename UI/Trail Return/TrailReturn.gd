@@ -1,6 +1,6 @@
 extends CanvasLayer
 
-## Trail Return screen (Docs/System Design/Bank Robbery Implementation Plan.md).
+## Trail Return screen (Docs/System Design/Iterative/Bank Robbery Implementation Plan.md).
 ## Shown when the player walks into the expedition's return Town while the Trail
 ## is still active and loot is pending. Confirming converts the expedition loot
 ## exactly once: quest-tagged units become quest-fund units and normal loot

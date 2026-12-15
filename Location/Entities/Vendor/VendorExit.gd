@@ -1,6 +1,6 @@
 extends "res://Nodes/Interaction/LocationInteractable.gd"
 
-## Vendor room exit (Docs/System Design/Location Vendors Implementation.md).
+## Vendor room exit (Docs/System Design/Iterative/Location Vendors Implementation.md).
 ## SceneManager restores the captured parent Location and safe door spawn
 ## position.
 

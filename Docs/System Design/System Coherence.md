@@ -1,6 +1,6 @@
 # System coherence and integration requirements
 
-This document defines what the implemented systems need in order to function as one game rather than independent prototypes. It is based on the current code and the [Implementation gap register](Implementation%20Gaps.md) as of 2026-11-16. Authoring locations are in the [Content and balance catalog](Content%20and%20Balance%20Catalog.md).
+This document defines what the implemented systems need in order to function as one game rather than independent prototypes. It is based on the current code and the [Implementation gap register](Iterative/Implementation%20Gaps.md) as of 2026-11-16. Authoring locations are in the [Content and balance catalog](Content%20and%20Balance%20Catalog.md).
 
 ## 1. Coherence goals
 
@@ -143,7 +143,7 @@ Reward application first checks Trail eligibility, then inventory capacity. Off 
 
 The prologue continuation contract is implemented: the tutorial quest runs only inside the five premade Pistoleros Regroup Locations and keeps no quest map markers; the four main-party members are recruited into `Globals/Party.gd` as the chain finds them (their membership is part of the Party snapshot); the Finch Pond cutscene and Littlehill Grove Overworld exit are authored; the final cutscene completes the quest with no post-prologue travel quest; and the last Location exits onto the Overworld in chunk #8#18 through the shared entry anchor. Cutscene triggers are story-gated (live only while their quest completion applies) and tutorial exits carry `requiresCutscene`, so no beat can be consumed out of order or skipped. `Locations.currentQuest` stays a cutscene/setting selector, never quest state, and quest rewards remain deferred.
 
-The narrative/session contract in [Narrative and Session Coherence](Narrative%20and%20Session%20Coherence.md) is implemented: a cutscene is one narrative transaction; silent story gates read committed progress; Save format 4 carries a typed safe Location/Overworld resume; contradictory narrative payloads are rejected before domain imports; production narrative/scene lint covers all cutscene schemas and the prologue chain; and `TestPrologueFlow` proves the real scene flow plus a fresh-process mid-prologue resume.
+The narrative/session contract in [Narrative and Session Coherence](Iterative/Narrative%20and%20Session%20Coherence.md) is implemented: a cutscene is one narrative transaction; silent story gates read committed progress; Save format 4 carries a typed safe Location/Overworld resume; contradictory narrative payloads are rejected before domain imports; production narrative/scene lint covers all cutscene schemas and the prologue chain; and `TestPrologueFlow` proves the real scene flow plus a fresh-process mid-prologue resume.
 
 ## 7. Stats, effects, and combat-content coherence
 
@@ -248,11 +248,11 @@ Production should fail closed for malformed content. Warn-and-skip remains usefu
 
 ## 11. Dependency-ordered implementation plan
 
-The concrete first delivery slice for phases 0–2 (authoritative Trail state, the encounter request/router, shared belt ownership, the decided combat rules, Vamoose/New Game, and the content lint and documentation closure) is tracked in the [First steps implementation plan](First%20Steps%20Implementation%20Plan.md).
+The concrete first delivery slice for phases 0–2 (authoritative Trail state, the encounter request/router, shared belt ownership, the decided combat rules, Vamoose/New Game, and the content lint and documentation closure) is tracked in the [First steps implementation plan](Iterative/First%20Steps%20Implementation%20Plan.md).
 
 **Current delivery status:** The production quest-encounter launch/result route, return-to-menu flow, standard controller bindings and Overworld Zone invalidation are implemented. Multi-target acts share one target-set pipeline; effect/stat reads use the supported-stat registry; the versioned save service provides validated restore, Overworld checkpoints and the second-process restart proof. Class/equipment Move grants, supported-affix contracts and differentiated encounter AI are live, with reproducible metrics recording the measured CanyonRaiders deviation (~1 round against the 5–10-round target) rather than masking it. Physical-controller and visual acceptance still require manual review; automated tests establish production paths but not feel.
 
-The phase table below remains the capability boundary for future work. Historical delivery sequences and exit-gate detail live in the [First steps implementation plan](First%20Steps%20Implementation%20Plan.md), not in this status paragraph.
+The phase table below remains the capability boundary for future work. Historical delivery sequences and exit-gate detail live in the [First steps implementation plan](Iterative/First%20Steps%20Implementation%20Plan.md), not in this status paragraph.
 
 | Phase | Work | Exit gate |
 |---|---|---|

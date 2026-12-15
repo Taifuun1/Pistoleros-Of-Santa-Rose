@@ -336,7 +336,7 @@ Iterate in the same deterministic quest order. Include only active current objec
 ## Quest fund, Trail expedition and rewards
 
 Bank Robbery raises its own money, so quest progress owns three additional
-contracts (implementation: [Bank Robbery Implementation Plan](../Bank%20Robbery%20Implementation%20Plan.md)):
+contracts (implementation: [Bank Robbery Implementation Plan](../Iterative/Bank%20Robbery%20Implementation%20Plan.md)):
 
 - **`Quests`** authors the reward and the fund target: `QuestDefinition.fund_target`
   (200 for Bank Robbery, 0 means no fund), `QuestDefinition.fund_objective_id`
@@ -487,7 +487,7 @@ Inspect a real active quest before and after several objective transitions, then
 - **Tutorial markers:** all five tutorial objectives intentionally keep an empty `map_target_id` because the quest is confined to premade Locations. Markers remain available to later quests with manifest targets.
 - **Tracking:** all targeted available objectives appear on Map. If marker clutter becomes a problem, design quest tracking separately rather than overloading list selection.
 - **History granularity:** completed objectives are the only history entries. Narrative-only events require a later design and must not be inferred from played cutscenes.
-- **Bank Robbery continuation:** the fork/join definition, its 200-unit fund, the 500-money bank reward, the Trail expedition/Trail Return contract and multiple Next rows are implemented. Production triggers, quest Locations/cutscenes/encounters and the Trail Return screen are also implemented. B3.5a generated-Location correctness and the B3.5b shared-input herb Locations, production expedition lifecycle, persistent herbs and Clean Cut are implemented in [Bank Robbery Implementation Plan](../Bank%20Robbery%20Implementation%20Plan.md); the `HerbGathering` prototype is retired.
+- **Bank Robbery continuation:** the fork/join definition, its 200-unit fund, the 500-money bank reward, the Trail expedition/Trail Return contract and multiple Next rows are implemented. Production triggers, quest Locations/cutscenes/encounters and the Trail Return screen are also implemented. B3.5a generated-Location correctness and the B3.5b shared-input herb Locations, production expedition lifecycle, persistent herbs and Clean Cut are implemented in [Bank Robbery Implementation Plan](../Iterative/Bank%20Robbery%20Implementation%20Plan.md); the `HerbGathering` prototype is retired.
 - **Persistence growth:** quest progress, the quest fund and the active Trail expedition each have a versioned save/reset snapshot (`SaveGame` format version 5). New fund, expedition or Trail Return state must extend those snapshots with validation and migration rather than bypassing `SaveGame`.
 - **Reward breadth:** money is the only authored objective reward. Items/resources need the capacity-sensitive transaction rules before they can be authored.
 

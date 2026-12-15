@@ -1,7 +1,7 @@
 extends Node
 
 ## Drives the complete production Bank Robbery path
-## (Docs/System Design/Bank Robbery Implementation Plan.md, B5):
+## (Docs/System Design/Iterative/Bank Robbery Implementation Plan.md, B5):
 ## Lazysprings arrival -> saloon plan -> Trail departure -> Texas Freedom ranch
 ## fight -> three herb Locations -> Trail Return (fund objective) -> Lazysprings
 ## join -> Snakeflats travel -> bank robbery -> Sheriff escape -> saloon return.

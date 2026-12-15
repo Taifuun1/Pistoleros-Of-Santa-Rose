@@ -1,7 +1,7 @@
 extends Node
 
 ## Authored herb definitions
-## (Docs/System Design/Generated Location Polish.md §13).
+## (Docs/System Design/Iterative/Generated Location Polish.md §13).
 ##
 ## Presentation and yield data only: the minigame owns timing and results, and
 ## the active owner (a Trail expedition today) commits loot and depletion.

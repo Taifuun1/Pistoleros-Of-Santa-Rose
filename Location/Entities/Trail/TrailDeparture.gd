@@ -1,6 +1,6 @@
 extends "res://Nodes/Interaction/LocationInteractable.gd"
 
-## The town's explicit Trail start (Docs/System Design/First Steps
+## The town's explicit Trail start (Docs/System Design/Iterative/First Steps
 ## Implementation Plan.md). Only this interaction starts a Trail and
 ## resets rolled stock; ordinary scene changes never do. Like vendor doors, the
 ## marker is the tile the floating arrow points at and the activation circle is

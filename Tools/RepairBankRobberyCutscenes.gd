@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## One-off authoring pass for the Bank Robbery cutscene data
-## (Docs/System Design/Bank Robbery Implementation Plan.md, Cutscene trigger
+## (Docs/System Design/Iterative/Bank Robbery Implementation Plan.md, Cutscene trigger
 ## contract). Rewrites the 12 scripts with:
 ##   - canonical actor names, types and stage positions;
 ##   - staged `animation`/`move`/`particles` shots in place of prose actions;

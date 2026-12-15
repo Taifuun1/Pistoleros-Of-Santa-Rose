@@ -1,7 +1,7 @@
 extends LocationMapBase
 
 ## WFC-generated Location entry point
-## (Docs/System Design/Generated Location Polish.md §5, §6.3).
+## (Docs/System Design/Iterative/Generated Location Polish.md §5, §6.3).
 ##
 ## Resolves the authored definition and the owning session after the deferred
 ## context is applied, then generates the current chunk first and its logical

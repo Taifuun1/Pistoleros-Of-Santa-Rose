@@ -1,6 +1,6 @@
 extends Node
 
-## Scene-run validation of the persistent VendorMenu (Docs/System Design/Location
+## Scene-run validation of the persistent VendorMenu (Docs/System Design/Iterative/Location
 ## Vendors Implementation.md): layer ownership, open policy,
 ## pause/music balancing, Journal exclusion, cancel/close, scene-change cleanup,
 ## and the shop/Bank/newspaper views driven by an injected vendor service.

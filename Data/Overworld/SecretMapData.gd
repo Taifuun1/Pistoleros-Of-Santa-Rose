@@ -1,7 +1,7 @@
 extends RefCounted
 class_name SecretMapData
 
-## Authored map reveals (Docs/System Design/Location Vendors Implementation.md,
+## Authored map reveals (Docs/System Design/Iterative/Location Vendors Implementation.md,
 ## Secrets). A map reveals stable target ids; Location targets resolve through
 ## the generated Overworld map manifest by id and must be authored as secret
 ## there, while secret-item targets carry an authored chunk+tile for projection.

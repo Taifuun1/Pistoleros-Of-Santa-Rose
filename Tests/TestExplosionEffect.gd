@@ -1,7 +1,7 @@
 extends Node
 
 ## Scene-run validation for the B4 particle explosion
-## (Docs/System Design/Bank Robbery Implementation Plan.md, B4).
+## (Docs/System Design/Iterative/Bank Robbery Implementation Plan.md, B4).
 ## The effect is the cutscene particle contract: silent until restarted, layered
 ## emitters, one `finished` per burst and replayable without new art.
 

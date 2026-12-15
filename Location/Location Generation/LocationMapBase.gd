@@ -2,7 +2,7 @@ extends Node2D
 class_name LocationMapBase
 
 ## Session-driven generated Location
-## (Docs/System Design/Generated Location Polish.md §5, §7, §8).
+## (Docs/System Design/Iterative/Generated Location Polish.md §5, §7, §8).
 ##
 ## The map owns rendering and transitions; the GeneratedLocationSession owns
 ## deterministic content, discovery and depletion. Generation starts deferred so

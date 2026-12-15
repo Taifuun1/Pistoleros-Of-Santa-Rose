@@ -1,6 +1,6 @@
 # Issues Implementation Plan
 
-This plan covers every open item in [Issues](../Issues.md). It is ordered by dependency and risk: narrative/session correctness first, then deterministic content/economy fixes, then Shootout UI feedback, then audio/manual acceptance.
+This plan covers every open item in [Issues](../../Issues.md). It is ordered by dependency and risk: narrative/session correctness first, then deterministic content/economy fixes, then Shootout UI feedback, then audio/manual acceptance.
 
 Working rules:
 

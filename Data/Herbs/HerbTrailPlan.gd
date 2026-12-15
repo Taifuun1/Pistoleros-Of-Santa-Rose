@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## Authored Bank Robbery herb-trail plan
-## (Docs/System Design/Generated Location Polish.md §5.5, §15 B3.5b).
+## (Docs/System Design/Iterative/Generated Location Polish.md §5.5, §15 B3.5b).
 ##
 ## One shared scene and one shared WFC input set serve three small authored
 ## herb-generation definitions. A Lazysprings departure samples the authored

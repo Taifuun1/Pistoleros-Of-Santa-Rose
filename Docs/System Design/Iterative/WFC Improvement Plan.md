@@ -1,8 +1,8 @@
 # Wave Function Collapse — Improvement Plan
 
-Companion to `Docs/WFC Review.md`. That document catalogues the bugs and
-inefficiencies in the current implementation; this one is the concrete,
-phased plan for getting the WFC to the best state it can be.
+Companion to `Docs/System Design/Iterative/WFC Review.md`. That document
+catalogues the bugs and inefficiencies in the current implementation; this one
+is the concrete, phased plan for getting the WFC to the best state it can be.
 
 **Recommendation:** replace the current custom "grow-a-region + rescan-all-inputs"
 solver with a **conventional overlapping-model WFC** (precomputed adjacency +

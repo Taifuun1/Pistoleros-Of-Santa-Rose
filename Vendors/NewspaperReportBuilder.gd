@@ -1,7 +1,7 @@
 extends RefCounted
 class_name NewspaperReportBuilder
 
-## Read-only newspaper projection (Docs/System Design/Location Vendors
+## Read-only newspaper projection (Docs/System Design/Iterative/Location Vendors
 ## Implementation.md, Newspaper reports). It reads exactly one Zone's shared
 ## encounter pool, resolves each encounter's enemy team against the authored
 ## actor data, and projects only human-readable combat information. It never

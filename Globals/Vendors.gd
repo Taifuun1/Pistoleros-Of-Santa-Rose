@@ -1,6 +1,6 @@
 extends Node
 
-## Vendor domain service (Docs/System Design/Location Vendors Implementation.md):
+## Vendor domain service (Docs/System Design/Iterative/Location Vendors Implementation.md):
 ## deterministic rolled stock, atomic shop commands, the shared Bank, and
 ## validated save snapshots. It never renders or edits Party internals; all
 ## money/inventory changes go through Party commands.

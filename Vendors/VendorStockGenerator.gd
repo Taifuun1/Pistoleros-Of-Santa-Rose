@@ -1,7 +1,7 @@
 extends RefCounted
 class_name VendorStockGenerator
 
-## Deterministic rolled vendor stock (Docs/System Design/Location Vendors
+## Deterministic rolled vendor stock (Docs/System Design/Iterative/Location Vendors
 ## Implementation.md, Stock generation and trail departure). The seed derives
 ## only from the injected base seed, the departure id and the stable vendor id;
 ## generation uses a local RandomNumberGenerator and never the global RNG.

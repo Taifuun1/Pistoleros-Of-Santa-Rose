@@ -1,6 +1,6 @@
 extends Node
 
-## Secret discovery service (Docs/System Design/Location Vendors
+## Secret discovery service (Docs/System Design/Iterative/Location Vendors
 ## Implementation.md / Map discovery). It owns the revealed target ids
 ## and map use. Validation completes before any mutation, so a rejected map is
 ## never consumed, and using a map never grants loot or moves the player.

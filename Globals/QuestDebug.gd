@@ -1,6 +1,6 @@
 extends Node
 
-## Debug-only quest-state engine (Docs/System Design/Debug Quest State.md).
+## Debug-only quest-state engine (Docs/System Design/Iterative/Debug Quest State.md).
 ##
 ## Applies authored milestones and ad-hoc objective states through the domain
 ## commands, then proves the result against the save audit. Inert in release

@@ -1,6 +1,6 @@
 extends Node
 
-## Dedicated quest-fund owner (Docs/System Design/Bank Robbery Implementation
+## Dedicated quest-fund owner (Docs/System Design/Iterative/Bank Robbery Implementation
 ## Plan.md). A quest fund is not Party money: it is raised only from that quest's
 ## own trail/minigame loot, it cannot be spent through vendors, and it is saved
 ## and reset with the session. Quests author the target
@@ -57,7 +57,7 @@ func addFromTrailLoot(questId: String, amount: int, sourceId: String) -> Diction
 	}
 
 
-## Debug-only balance override (Docs/System Design/Debug Quest State.md).
+## Debug-only balance override (Docs/System Design/Iterative/Debug Quest State.md).
 ## Production has no writer other than trail loot and spending; milestones need
 ## an exact balance without faking a Trail history.
 func debugSetFund(questId: String, amount: int) -> Dictionary:

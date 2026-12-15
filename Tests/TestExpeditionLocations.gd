@@ -1,7 +1,7 @@
 extends Node
 
 ## Scene-run proof of the production herb-trail slice
-## (Docs/System Design/Generated Location Polish.md §15 B3.5b).
+## (Docs/System Design/Iterative/Generated Location Polish.md §15 B3.5b).
 ##
 ## Covers the authored descriptor set, the Lazysprings departure preflight and
 ## seeding, the dynamic Overworld areas (spawn, removal, reseed), entry with the
