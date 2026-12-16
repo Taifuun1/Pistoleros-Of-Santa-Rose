@@ -32,6 +32,7 @@ Markdown file for listing issues that pop up.
 - Fixed — Vendor shop content was stacked and its action row floated
     - `ShopView` stacked the tab bar, item list, item card and actions in one column inside a 300px panel, so the list showed 2.5 rows and the Buy button ended 34px above the panel edge, under an empty status label
     - `ShopView` is now `Tabs` → `Body` (`HBoxContainer`): the item list fills the left column and the `ItemStats` card sits beside it in its own scroll; the panel is 600px wide and the empty status label is hidden instead of reserving 22px, so the actions sit on the bottom edge (list 544×57 → 340×180, gap under the button 34px → 10px)
+    - The Bank view follows the same shape: the carried and stored lists share the left column and the gear card sits beside them, so its action row reaches the bottom edge as well
 
 - Fixed — ItemStats hid the colour-coded item names in stores
     - `VendorMenu` sets `allowNameTruncation = false` on the shop and Bank cards, and `ItemStats` used that same flag to skip the per-part name runs, so the whole name rendered in a single rarity colour

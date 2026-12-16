@@ -176,51 +176,71 @@ text = "Buy"
 visible = false
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 2
+theme_override_constants/separation = 3
 
-[node name="CarriedHeader" type="Label" parent="Center/Panel/Margin/Layout/Content/BankView"]
+[node name="Body" type="HBoxContainer" parent="Center/Panel/Margin/Layout/Content/BankView"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 4
+
+[node name="ListsColumn" type="VBoxContainer" parent="Center/Panel/Margin/Layout/Content/BankView/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 1
+
+[node name="CarriedHeader" type="Label" parent="Center/Panel/Margin/Layout/Content/BankView/Body/ListsColumn"]
 custom_minimum_size = Vector2(0, 20)
 layout_mode = 2
 text = "Carried gear"
 
-[node name="CarriedScroll" type="ScrollContainer" parent="Center/Panel/Margin/Layout/Content/BankView"]
+[node name="CarriedScroll" type="ScrollContainer" parent="Center/Panel/Margin/Layout/Content/BankView/Body/ListsColumn"]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
 focus_mode = 2
 horizontal_scroll_mode = 0
 
-[node name="CarriedList" type="VBoxContainer" parent="Center/Panel/Margin/Layout/Content/BankView/CarriedScroll"]
+[node name="CarriedList" type="VBoxContainer" parent="Center/Panel/Margin/Layout/Content/BankView/Body/ListsColumn/CarriedScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 1
 
-[node name="StoredHeader" type="Label" parent="Center/Panel/Margin/Layout/Content/BankView"]
+[node name="StoredHeader" type="Label" parent="Center/Panel/Margin/Layout/Content/BankView/Body/ListsColumn"]
 custom_minimum_size = Vector2(0, 20)
 layout_mode = 2
 text = "Stored gear"
 
-[node name="StoredScroll" type="ScrollContainer" parent="Center/Panel/Margin/Layout/Content/BankView"]
+[node name="StoredScroll" type="ScrollContainer" parent="Center/Panel/Margin/Layout/Content/BankView/Body/ListsColumn"]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
 focus_mode = 2
 horizontal_scroll_mode = 0
 
-[node name="StoredList" type="VBoxContainer" parent="Center/Panel/Margin/Layout/Content/BankView/StoredScroll"]
+[node name="StoredList" type="VBoxContainer" parent="Center/Panel/Margin/Layout/Content/BankView/Body/ListsColumn/StoredScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 1
 
-[node name="BankEmpty" type="Label" parent="Center/Panel/Margin/Layout/Content/BankView"]
+[node name="BankEmpty" type="Label" parent="Center/Panel/Margin/Layout/Content/BankView/Body/ListsColumn"]
 visible = false
 custom_minimum_size = Vector2(0, 20)
 layout_mode = 2
 text = "Nothing stored."
 
-[node name="BankDetailHost" type="MarginContainer" parent="Center/Panel/Margin/Layout/Content/BankView"]
-custom_minimum_size = Vector2(0, 62)
+[node name="DetailScroll" type="ScrollContainer" parent="Center/Panel/Margin/Layout/Content/BankView/Body"]
+custom_minimum_size = Vector2(240, 0)
 layout_mode = 2
+size_flags_vertical = 3
+focus_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="BankDetailHost" type="MarginContainer" parent="Center/Panel/Margin/Layout/Content/BankView/Body/DetailScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
 
 [node name="ActionsMargin" type="MarginContainer" parent="Center/Panel/Margin/Layout/Content/BankView"]
 layout_mode = 2
