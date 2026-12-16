@@ -142,7 +142,23 @@ func _testCutsceneData() -> void:
 			_check(!data.has("nextLocation"), "'%s' chained beat authors no hand-off" % displayName)
 		else:
 			_check(!data.has("nextCutscene"), "'%s' does not chain" % displayName)
-			_check(data.get("nextLocation", null) is Dictionary, "'%s' authors a hand-off" % displayName)
+			_check(_handoff(data) != null, "'%s' authors a hand-off" % displayName)
+		if displayName == "Texas Freedom Ranch":
+			var encounter: Dictionary = data.get("nextEncounter", {})
+			_check(str(encounter.get("objectiveId", "")) == "get_horses_from_texas_freedom", "the confrontation beat hands off to the horses fight")
+			_check(ResourceLoader.exists(str(encounter.get("encounterPath", ""))), "the hand-off names the authored standoff encounter")
+			_check(str(encounter.get("origin", {}).get("sceneKey", "")) == "overworld", "the standoff returns to the Overworld")
+
+
+## The authored hand-off block of a terminating beat: a scene/Location
+## `nextLocation` or the ranch's `nextEncounter` Shootout hand-off.
+## @return Dictionary the hand-off, or null when the beat authors neither
+func _handoff(data: Dictionary):
+	if data.get("nextLocation", null) is Dictionary:
+		return data.get("nextLocation")
+	if data.get("nextEncounter", null) is Dictionary:
+		return data.get("nextEncounter")
+	return null
 
 
 
@@ -206,14 +222,7 @@ func _testGameplayLocations() -> void:
 	_check(doorIcon != null and doorIcon.icon != null, "scene doors show the floating marker")
 	doorScene.free()
 
-	var ranch = (load(LOCATIONS_ROOT + "Texas Freedom Ranch/Texas Freedom Ranch.tscn") as PackedScene).instantiate()
-	_check(_has_cutscene(ranch, "Texas Freedom Ranch"), "the ranch hosts the confrontation cutscene")
-	_check(_has_cutscene(ranch, "Texas Freedom Fight End"), "the ranch hosts the after-fight cutscene")
-	_check(_trigger_has_gate(ranch, "Texas Freedom Fight End", "requiresObjectiveCompleted", "bank_robbery:get_horses_from_texas_freedom"), "the after-fight beat is victory-gated")
-	var ranchEncounter = ranch.get_node_or_null("Ranch Showdown")
-	_check(ranchEncounter != null and str(ranchEncounter.objectiveId) == "get_horses_from_texas_freedom", "the ranch encounter owns its objective")
-	_check(ranch.get_node_or_null("Trail Out") != null, "the ranch exits to the trail")
-	ranch.free()
+	_check(!ResourceLoader.exists(LOCATIONS_ROOT + "Texas Freedom Ranch/Texas Freedom Ranch.tscn"), "the ranch authors no enterable Location")
 
 	var snakeflats = (load(LOCATIONS_ROOT + "Snakeflats/Snakeflats.tscn") as PackedScene).instantiate()
 	_check(_has_cutscene(snakeflats, "Arrival at Snakeflats"), "Snakeflats hosts the arrival cutscene")
@@ -262,7 +271,15 @@ func _testGameplayLocations() -> void:
 
 	var ranchChunk = (load("res://Overworld/Overworld Chunks/#8#16.gd") as GDScript).new()
 	var ranchEntry: Dictionary = (ranchChunk.locations as Dictionary).get("Texas Freedom Ranch", {})
-	_check(_entry_beat(ranchEntry.get("entryBeats"), "Texas Freedom Ranch") != null, "the ranch Overworld entry plays its beat before loading")
+	_check(_entry_beat(ranchEntry.get("entryBeats"), "Texas Freedom Ranch") != null, "the ranch Overworld entry plays its beat before the hand-off")
+	_check(!ranchEntry.has("pregenerated"), "the ranch entry loads no Location")
+	var ranchEncounter: Dictionary = ranchEntry.get("encounter", {})
+	_check(str(ranchEncounter.get("objectiveId", "")) == "get_horses_from_texas_freedom", "the ranch anchor advances the horses objective")
+	_check(ResourceLoader.exists(str(ranchEncounter.get("encounterPath", ""))), "the ranch anchor launches the authored standoff")
+	var ranchAfterFight: Dictionary = (ranchChunk.triggers as Dictionary).get("Ranch After Fight", {})
+	_check(str(ranchAfterFight.get("cutscene", "")) == "Texas Freedom Fight End", "the anchor plays the after-fight beat on return")
+	_check(str(ranchAfterFight.get("requiresCutscene", "")) == "Texas Freedom Ranch", "the after-fight beat follows the confrontation")
+	_check(str(ranchAfterFight.get("requiresObjectiveCompleted", "")) == "bank_robbery:get_horses_from_texas_freedom", "the after-fight beat is victory-gated")
 	ranchChunk.free()
 	var snakeChunk = (load("res://Overworld/Overworld Chunks/#9#17.gd") as GDScript).new()
 	var snakeEntry: Dictionary = (snakeChunk.locations as Dictionary).get("Snakeflats", {})

@@ -144,7 +144,7 @@ func setChunk(chunkLocation: Vector2i = currentChunk) -> bool:
 	var locations = chunkRead["locations"]
 	for location in locations:
 		if !isOverworldObjectLoaded(location, "Locations"):
-			createLocation(location, chunkLocation, locations[location].tiles, locations[location].pregenerated, bool(locations[location].get("isTown", false)), str(locations[location].get("secret_id", "")), locations[location])
+			createLocation(location, chunkLocation, locations[location].tiles, bool(locations[location].get("pregenerated", false)), bool(locations[location].get("isTown", false)), str(locations[location].get("secret_id", "")), locations[location])
 	var spawnPoints = chunkRead["spawnPoints"]
 	for actorName in spawnPoints:
 		if !isOverworldObjectLoaded(actorName, "Spawnpoints"):
@@ -470,6 +470,12 @@ func enterLocation(body: Node2D, locationName: String, pregenerated: bool, isTow
 	if secretId != "":
 		_enterSecretCache(locationName, secretId)
 		return
+	# An entry that authors `encounter` is a cutscene hand-off, not an enterable
+	# Location: the beat plays on the anchor and its `nextEncounter` launches the
+	# Shootout, which completes the objective and returns to this tile.
+	if arrival.has("encounter"):
+		_enterEncounterLocation(arrival)
+		return
 	# A Town may author a one-shot arrival beat; every approach then plays it
 	# before the town loads, instead of depending on one approach tile.
 	if _tryArrivalBeat(arrival):
@@ -519,6 +525,38 @@ func _enterDestination(locationName: String, pregenerated: bool, isTown: bool) -
 		HelperFunctions.changeScene("pregenerated_location", { "location": locationName })
 	else:
 		HelperFunctions.changeScene("wfc_location", { "location": locationName })
+
+
+## Cutscene hand-off entry:
+## `{ "encounter": { questId, objectiveId, encounterPath, zoneId }, "entryBeats": [...] }`.
+## The objective identity gates the entry, so an unstarted branch or a completed
+## one never starts a fight. Once the beat is played the anchor arms the authored
+## encounter directly, which is how the branch is retried after a loss.
+## @param entry Dictionary the authored chunk `locations` entry
+func _enterEncounterLocation(entry: Dictionary) -> void:
+	var encounterValue = entry.get("encounter", {})
+	if !(encounterValue is Dictionary):
+		return
+	var encounter: Dictionary = encounterValue
+	var questId := str(encounter.get("questId", ""))
+	var objectiveId := str(encounter.get("objectiveId", ""))
+	if !Quests.isObjectiveAvailable(questId, objectiveId):
+		return
+	if _tryEntryBeats(entry):
+		return
+	var sceneManager := HelperFunctions.sceneManagerNode()
+	if sceneManager == null or !sceneManager.has_method("launchShootout"):
+		push_warning("Overworld: SceneManager is unavailable.")
+		return
+	var options: Dictionary = EncounterRequest.questOptions(
+		questId,
+		objectiveId,
+		str(encounter.get("encounterPath", "")),
+		str(encounter.get("zoneId", "")),
+		str(encounter.get("band", "early"))
+	)
+	if !bool(sceneManager.call("launchShootout", options)):
+		push_warning("Overworld: '%s:%s' encounter was rejected." % [questId, objectiveId])
 
 
 ## A Trail Return is offered only at the expedition's own return Town, while the

@@ -7,7 +7,8 @@ extends SceneTree
 ##   - staged `animation`/`move`/`particles` shots in place of prose actions;
 ##   - the authored quest shots (one completion owner per objective);
 ##   - `????` speaker labels for Wyatt Garrett before his introduction;
-##   - `nextCutscene` chains and scene-key `nextLocation` hand-offs.
+##   - `nextCutscene` chains, scene-key `nextLocation` hand-offs and the ranch's
+##     `nextEncounter` Shootout hand-off.
 ##
 ##   godot --headless --path . --script res://Tools/RepairBankRobberyCutscenes.gd
 
@@ -274,19 +275,31 @@ func _chains() -> Dictionary:
 func _handoffs() -> Dictionary:
 	var town := {"sceneKey": "pregenerated_location", "location": "Lazysprings", "playerPosition": Vector2i(320, 320), "isTown": true}
 	var saloon := {"sceneKey": "pregenerated_location", "location": "Lazysprings Saloon", "playerPosition": Vector2i(320, 330)}
-	var ranch := {"sceneKey": "pregenerated_location", "location": "Texas Freedom Ranch", "playerPosition": Vector2i(320, 330)}
 	var snakeflats := {"sceneKey": "pregenerated_location", "location": "Snakeflats", "playerPosition": Vector2i(320, 330)}
 	var street := {"sceneKey": "pregenerated_location", "location": "Snakeflats", "playerPosition": Vector2i(340, 300)}
 	return {
 		"ArrivalToLazysprings": town,
 		"TalkAtSaloon": saloon,
-		"TexasFreedomRanch": ranch,
 		"TexasFreedomEscape": {"overworld": true},
 		"BreweryAfterMoney": town,
 		"ArrivalAtSnakeflats": snakeflats,
 		"OutsideBank": street,
 		"WGLeavesWithGwyneth": {"overworld": true},
 		"AfterRobberySaloon": town,
+	}
+
+
+## Beats whose hand-off is a quest Shootout instead of a Location.
+func _encounterHandoffs() -> Dictionary:
+	return {
+		"TexasFreedomRanch": {
+			"encounterPath": "res://Data/Shootout/Encounters/TexasFreedomStandoff.gd",
+			"zoneId": "wild_west",
+			"questId": "bank_robbery",
+			"objectiveId": "get_horses_from_texas_freedom",
+			"band": "early",
+			"origin": {"sceneKey": "overworld"},
+		},
 	}
 
 
@@ -368,6 +381,10 @@ func _repair(base: String) -> void:
 	var handoffs := _handoffs()
 	if handoffs.has(base):
 		data["nextLocation"] = handoffs[base]
+	var encounters := _encounterHandoffs()
+	if encounters.has(base):
+		data.erase("nextLocation")
+		data["nextEncounter"] = encounters[base]
 
 	_write(path, data)
 	print("Repaired ", base)

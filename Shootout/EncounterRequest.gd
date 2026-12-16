@@ -116,6 +116,25 @@ func toDictionary() -> Dictionary:
 	}
 
 
+## Quest encounters share one request shape: the Location trigger, the cutscene
+## hand-off and the Overworld encounter entry all build their options here, so
+## the objective identity and its band stay identical across entry points.
+## @param band String progression band the Shootout scales the encounter with
+## @return Dictionary launch options for SceneManager.launchShootout()
+static func questOptions(questId: String, objectiveId: String, encounterPath: String, zoneId: String, band := "early") -> Dictionary:
+	return {
+		"encounterPath": encounterPath,
+		"zoneId": zoneId,
+		"source": "quest",
+		"sourceId": "%s:%s" % [questId, objectiveId],
+		"progression": {
+			"questId": questId,
+			"objectiveId": objectiveId,
+			"band": band,
+		},
+	}
+
+
 func _dictionaryValue(value) -> Dictionary:
 	return value.duplicate(true) if value is Dictionary else {}
 

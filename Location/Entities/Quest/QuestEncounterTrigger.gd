@@ -26,17 +26,7 @@ func activate() -> void:
 	if sceneManager == null or !sceneManager.has_method("launchShootout"):
 		push_warning("QuestEncounterTrigger: SceneManager is unavailable.")
 		return
-	var launched: bool = sceneManager.call("launchShootout", {
-		"encounterPath": encounterPath,
-		"zoneId": zoneId,
-		"source": "quest",
-		"sourceId": "%s:%s" % [questId, objectiveId],
-		"progression": {
-			"questId": questId,
-			"objectiveId": objectiveId,
-			"band": "early",
-		},
-	})
+	var launched: bool = sceneManager.call("launchShootout", EncounterRequest.questOptions(questId, objectiveId, encounterPath, zoneId))
 	if launched:
 		enabled = false
 		activated.emit(self)

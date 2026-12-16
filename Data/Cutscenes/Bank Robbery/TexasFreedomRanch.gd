@@ -5,10 +5,13 @@ var data = {
 		"quest": "Bank Robbery",
 		"location": "Talk at Texas Freedoms ranch"
 	},
-	"nextLocation": {
-		"sceneKey": "pregenerated_location",
-		"location": "Texas Freedom Ranch",
-		"playerPosition": Vector2i(320, 330)
+	"nextEncounter": {
+		"encounterPath": "res://Data/Shootout/Encounters/TexasFreedomStandoff.gd",
+		"zoneId": "wild_west",
+		"questId": "bank_robbery",
+		"objectiveId": "get_horses_from_texas_freedom",
+		"band": "early",
+		"origin": { "sceneKey": "overworld" }
 	},
 	"initialCameraPosition": Vector2i(320, 220),
 	"actors": [

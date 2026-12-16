@@ -146,8 +146,13 @@ func _startChainedCutscene(link: Dictionary) -> void:
 
 ## Lands the player after the last beat. `nextLocation` supports the legacy arc
 ## Location form, a pre-generated Location (Town or WFC) hand-off and an
-## Overworld exit, so a cutscene can end anywhere the beat requires.
+## Overworld exit; `nextEncounter` hands the beat off to an authored quest
+## Shootout instead, so a cutscene can end anywhere the beat requires.
 func _leaveCutscene() -> void:
+	var encounter = cutscene.get("nextEncounter", {})
+	if encounter is Dictionary and !(encounter as Dictionary).is_empty():
+		_leaveToEncounter(encounter)
+		return
 	var destination = cutscene.get("nextLocation", {})
 	if !(destination is Dictionary):
 		HelperFunctions.changeSceneWhenReady("location")
@@ -178,6 +183,31 @@ func _leaveCutscene() -> void:
 	Locations.currentLocation = next
 	await get_tree().create_timer(END_HOLD_SECONDS).timeout
 	HelperFunctions.changeSceneWhenReady("location")
+
+
+## Shootout hand-off: a beat whose gameplay aftermath is a quest fight declares
+## `{ "nextEncounter": { encounterPath, zoneId, questId, objectiveId, band,
+## origin } }` instead of a `nextLocation`. SceneManager validates the request
+## and owns the return context; the objective completes from the acknowledged
+## Shootout result, never from the cutscene.
+## @param encounter Dictionary authored hand-off; `origin` defaults to the
+##        Overworld the beat was triggered from
+func _leaveToEncounter(encounter: Dictionary) -> void:
+	var options: Dictionary = EncounterRequest.questOptions(
+		str(encounter.get("questId", "")),
+		str(encounter.get("objectiveId", "")),
+		str(encounter.get("encounterPath", "")),
+		str(encounter.get("zoneId", "")),
+		str(encounter.get("band", "early"))
+	)
+	options["origin"] = encounter.get("origin", { "sceneKey": "overworld" })
+	var sceneManager := HelperFunctions.sceneManagerNode()
+	if sceneManager != null and sceneManager.has_method("launchShootout") and bool(sceneManager.call("launchShootout", options)):
+		return
+	push_warning("Cutscene: '%s' could not hand off to its Shootout; returning to the Overworld." % Cutscene.cutsceneName)
+	Locations.currentQuest = ""
+	Locations.enterOverworld()
+	HelperFunctions.changeSceneWhenReady("overworld")
 
 # ── Animation shot ────────────────────────────────────────────────────────────
 

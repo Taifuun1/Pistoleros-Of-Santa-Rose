@@ -3,8 +3,9 @@ extends SceneTree
 ## Authoring pass for the Bank Robbery stages and Locations
 ## (Docs/System Design/Iterative/Bank Robbery Implementation Plan.md, B3.3/B3.4).
 ## Builds the 12 cutscene setting scenes under Location/Locations/Bank Robbery/
-## and the saloon, ranch, Snakeflats and bank Locations, with their triggers and
-## doors. Placeholder blockout art on purpose: the art pass is B4.
+## and the saloon, Snakeflats and bank Locations, with their triggers and
+## doors. The ranch is a cutscene hand-off with no enterable Location.
+## Placeholder blockout art on purpose: the art pass is B4.
 ##
 ##   godot --headless --path . --script res://Tools/AuthorBankRobberyLocations.gd
 
@@ -50,7 +51,6 @@ func _run() -> void:
 	for displayName in STAGES:
 		_build_stage(displayName, STAGES[displayName])
 	_build_saloon()
-	_build_ranch()
 	_build_snakeflats()
 	_build_bank()
 	print("Bank Robbery stages and Locations authored.")
@@ -111,22 +111,6 @@ func _build_saloon() -> void:
 		"requiresObjectiveCompleted": "bank_robbery:escape_snakeflats",
 	})
 	_save(root, "res://Location/Locations/Lazysprings Saloon/Lazysprings Saloon.tscn")
-
-
-func _build_ranch() -> void:
-	var root := _new_location("TexasFreedomRanch", PREGENERATED)
-	_add_ground(root, Vector2(320, 240))
-	_add_house(root, "Ranch House", HOUSE_ART, Vector2(520, 120))
-	_add_house(root, "Barn", SALOON_ART, Vector2(140, 120))
-	_add_player(root, Vector2(320, 330))
-	_add_director(root)
-	_add_cutscene_trigger(root, "Texas Freedom Ranch", Vector2(320, 330))
-	_add_encounter(root, "Ranch Showdown", Vector2(520, 300), "get_horses_from_texas_freedom", "res://Data/Shootout/Encounters/TexasFreedomStandoff.gd")
-	_add_cutscene_trigger(root, "Texas Freedom Fight End", Vector2(520, 300), {
-		"requiresObjectiveCompleted": "bank_robbery:get_horses_from_texas_freedom",
-	})
-	_add_scene_door(root, "Trail Out", Vector2(320, 380), {"useOverworld": true})
-	_save(root, "res://Location/Locations/Texas Freedom Ranch/Texas Freedom Ranch.tscn")
 
 
 func _build_snakeflats() -> void:

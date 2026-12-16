@@ -167,31 +167,22 @@ func _departOnTrail() -> bool:
 func _ranchBranch() -> bool:
 	var overworld = sceneManager.get_current_scene()
 	var area = overworld.get_node_or_null("Locations/Texas Freedom Ranch")
-	if !_check(area != null, "the Overworld has the Texas Freedom Ranch entrance"):
+	if !_check(area != null, "the Overworld has the Texas Freedom Ranch anchor"):
 		return false
 	_enterArea(area)
-	if !_check(await _awaitNextSceneKey() == "cutscene", "the ranch beat plays before the ranch loads"):
+	if !_check(await _awaitNextSceneKey() == "cutscene", "the ranch beat plays on the Overworld anchor"):
 		return false
 	if !_check(await _finishCutscene(), "the ranch beat finishes"):
 		return false
-	if !_check(await _awaitLocation("Texas Freedom Ranch"), "the ranch beat hands off to the yard"):
-		return false
-	var showdown = _findNode("Ranch Showdown")
-	if !_check(showdown != null, "the ranch standoff trigger exists"):
-		return false
-	_enterArea(showdown)
-	if !_check(showdown.canActivate(), "the standoff opens for the horses objective"):
-		return false
-	showdown.activate()
-	if !_check(await _awaitSceneKey("shootout"), "the standoff launches the Shootout"):
+	if !_check(await _awaitSceneKey("shootout"), "the ranch beat hands straight off to the standoff"):
 		return false
 	if !_check(await _resolveShootout(), "the standoff Shootout resolves"):
 		return false
-	if !_check(await _awaitLocation("Texas Freedom Ranch"), "the Shootout returns to the ranch"):
+	if !_check(await _awaitSceneKey("overworld"), "the Shootout returns to the Overworld"):
 		return false
 	if !_check(Quests.isObjectiveCompleted(QUEST_ID, "get_horses_from_texas_freedom"), "the standoff completes the horses objective"):
 		return false
-	if !_check(await _ensureCutscene("Texas Freedom Fight End"), "the after-fight beat opens"):
+	if !_check(await _ensureCutscene("Texas Freedom Fight End"), "the after-fight beat opens on the anchor"):
 		return false
 	if !_check(await _finishCutscene(), "the after-fight chain finishes"):
 		return false

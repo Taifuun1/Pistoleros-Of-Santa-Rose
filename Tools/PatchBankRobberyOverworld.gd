@@ -29,7 +29,27 @@ var locations = {
 		"tiles": PackedVector2Array([
 			Vector2i(3, 4)
 		]),
-		"pregenerated": true
+		"encounter": {
+			"questId": "bank_robbery",
+			"objectiveId": "get_horses_from_texas_freedom",
+			"encounterPath": "res://Data/Shootout/Encounters/TexasFreedomStandoff.gd",
+			"zoneId": "wild_west"
+		},
+		"entryBeats": [
+			{ "arc": "Bank Robbery", "name": "Texas Freedom Ranch" }
+		]
+	}
+}
+
+var triggers = {
+	"Ranch After Fight": {
+		"tiles": PackedVector2Array([
+			Vector2i(3, 4)
+		]),
+		"cutscene": "Texas Freedom Fight End",
+		"arc": "Bank Robbery",
+		"requiresCutscene": "Texas Freedom Ranch",
+		"requiresObjectiveCompleted": "bank_robbery:get_horses_from_texas_freedom"
 	}
 }
 
