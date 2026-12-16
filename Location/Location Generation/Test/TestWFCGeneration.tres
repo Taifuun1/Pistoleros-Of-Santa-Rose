@@ -1,8 +1,8 @@
-[gd_resource type="TileSet" load_steps=7 format=3 uid="uid://bdus6wjm4q20w"]
+[gd_resource type="TileSet" format=3 uid="uid://bdus6wjm4q20w"]
 
-[ext_resource type="Texture2D" uid="uid://bnfbp4phgb4gu" path="res://Assets/Tilesets/Test/Grass1.png" id="1_jrqa6"]
-[ext_resource type="Texture2D" uid="uid://du2yvjm6tnxbv" path="res://Assets/Tilesets/Test/Grass2.png" id="2_wgv82"]
-[ext_resource type="Texture2D" uid="uid://b0l4cmfgv2jyl" path="res://Assets/Tilesets/Test/ShadowTile.png" id="3_3kd0w"]
+[ext_resource type="Texture2D" uid="uid://bnfbp4phgb4gu" path="res://Assets/Tilesets/Legacy/Grass1.png" id="1_jrqa6"]
+[ext_resource type="Texture2D" uid="uid://du2yvjm6tnxbv" path="res://Assets/Tilesets/Legacy/Grass2.png" id="2_wgv82"]
+[ext_resource type="Texture2D" uid="uid://b0l4cmfgv2jyl" path="res://Assets/Tilesets/Legacy/ShadowTile.png" id="3_3kd0w"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_r70q4"]
 texture = ExtResource("1_jrqa6")
