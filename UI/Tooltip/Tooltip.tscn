@@ -1,6 +1,5 @@
 [gd_scene format=3 uid="uid://dm8v87vsh2qow"]
 
-[ext_resource type="PackedScene" uid="uid://ce2thwvlne3vr" path="res://UI/RichTextLabel Extended/RichTextLabelExtended.tscn" id="1_4sdvw"]
 [ext_resource type="Theme" uid="uid://c40khsw7ty1da" path="res://Assets/UI/UI.tres" id="1_aw3v0"]
 [ext_resource type="Script" uid="uid://cgb0sgk44k1u8" path="res://UI/Tooltip/Tooltip.gd" id="2_qv6mp"]
 [ext_resource type="PackedScene" uid="uid://6cv348wwh588" path="res://UI/RichTextLabel Extended 8px/RichTextLabelExtended8px.tscn" id="4_sknjt"]
@@ -32,7 +31,7 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 4
 
-[node name="Title" parent="Tooltip/MarginContainer/VBoxContainer" unique_id=1428820945 instance=ExtResource("1_4sdvw")]
+[node name="Title" parent="Tooltip/MarginContainer/VBoxContainer" unique_id=1428820945 instance=ExtResource("4_sknjt")]
 layout_mode = 2
 mouse_filter = 2
 
