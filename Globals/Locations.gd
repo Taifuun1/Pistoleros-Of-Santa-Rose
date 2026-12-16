@@ -1,7 +1,7 @@
 extends Node
 
-## Authoritative On/Off Trail lifecycle (Docs/System Design/Iterative/First Steps
-## Implementation Plan.md). Only a Town entry/command starts or ends a
+## Authoritative On/Off Trail lifecycle (Docs/System Design/System Coherence.md)
+## Only a Town entry/command starts or ends a
 ## Trail; scene presence alone never changes this state. Vendors react to
 ## trailDeparted so rolled stock resets only on an explicit Trail start.
 

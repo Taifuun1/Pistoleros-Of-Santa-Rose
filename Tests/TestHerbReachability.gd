@@ -1,7 +1,7 @@
 extends Node
 
 ## Seeded B3.5c-2 regression for generated herb reachability
-## (Docs/System Design/Iterative/Generated Location B3.5 Remediation.md).
+## (Docs/System Design/Iterative/Generated Location Polish.md).
 ##
 ## Generates the three small herb layouts from independent seeds, validates every
 ## required border, recorded safe arrival and interactable source, and proves the

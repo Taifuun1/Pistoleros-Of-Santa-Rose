@@ -1,7 +1,7 @@
 extends Node
 
-## Headless encounter measurement driver (Docs/System Design/Iterative/First Steps
-## Implementation Plan.md). Runs the real Shootout scene and its
+## Headless encounter measurement driver (Docs/System Design/System Coherence.md)
+## Runs the real Shootout scene and its
 ## production managers — loadout, targeting, Cylinder, effects, turns and AI —
 ## with only the player side substituted by a driver loop that skips the
 ## presentation waits. Nothing here reimplements damage, effects, moves or AI,

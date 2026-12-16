@@ -91,7 +91,7 @@ Only the five tutorial scenes instantiate this raw Exit scene, so TownExit/Vendo
 
 **`BaseLocation.playCutscene()`** refuses a cutscene that is not live and renders nothing; the blocking objective lives in the Journal, and retrying the Littlehill Approach is the recovery path (the inert trigger is never a world-space label). The prologue now also has reverse Location exits that unlock only after the current Location's cutscene has played, so backtracking cannot skip a beat or replay a completed cutscene. The shared `Exit.tscn` renders a floating arrow marker (the same convention as Town/Trail exits), so the reverse exits at x≈420 on the top edge are discoverable.
 
-**Entry beats and fight hand-offs (Bank Robbery).** Entry-tile beats now play before their Location loads: the saloon/bank `SceneDoor.entryBeats`, the Lazysprings/ranch/Snakeflats chunk `locations` entries and the Trail Return confirmation route through `Cutscene.playEntryBeat()`, and the cutscene's `nextLocation` lands the player. The in-Location triggers remain as fallbacks for direct scene runs and disarm once played. Trigger-based beats still never start a Shootout — the interpreter has no encounter shot — so the ranch beat ends in dialogue and the `Ranch Showdown` marker starts the fight through INTERACT; that hand-off is recorded as an open decision in [Bank Robbery Implementation Plan](Bank%20Robbery%20Implementation%20Plan.md).
+**Entry beats and fight hand-offs (Bank Robbery).** Entry-tile beats now play before their Location loads: the saloon/bank `SceneDoor.entryBeats`, the Lazysprings/ranch/Snakeflats chunk `locations` entries and the Trail Return confirmation route through `Cutscene.playEntryBeat()`, and the cutscene's `nextLocation` lands the player. The in-Location triggers remain as fallbacks for direct scene runs and disarm once played. Trigger-based beats still never start a Shootout — the interpreter has no encounter shot — so the ranch beat ends in dialogue and the `Ranch Showdown` marker starts the fight through INTERACT; that hand-off is recorded as an open decision in [Bank Robbery Implementation Plan](Iterative/Bank%20Robbery%20Implementation%20Plan.md).
 
 ## 3. ✅ Typed safe Location resume
 
@@ -129,7 +129,7 @@ For `pregenerated_location`/`wfc_location`, `location` is the stable String id a
 
 ### Save version and migration
 
-Bump `SaveGame.SAVE_FORMAT_VERSION` to **4** and add migration step `3: "migrateLocationResume"`. (History: the current format is **5**; the later `4: "migrateQuestEconomy"` step adds the quest-fund and Trail-expedition domains described in the [Bank Robbery Implementation Plan](Bank%20Robbery%20Implementation%20Plan.md).)
+Bump `SaveGame.SAVE_FORMAT_VERSION` to **4** and add migration step `3: "migrateLocationResume"`. (History: the current format is **5**; the later `4: "migrateQuestEconomy"` step adds the quest-fund and Trail-expedition domains described in the [Bank Robbery Implementation Plan](Iterative/Bank%20Robbery%20Implementation%20Plan.md).)
 
 - `migrateLocationResume()` sets `locations.formatVersion = 2`, installs `resume = { "sceneKey": "overworld" }`, and advances the payload to 4. It invents no quest, cutscene or Party progress.
 - **Required existing-code fix:** `migrateMoveLoadouts()` currently writes `SAVE_FORMAT_VERSION`; pin that v2→v3 step to `3`, or it would skip the new v4 migration.
