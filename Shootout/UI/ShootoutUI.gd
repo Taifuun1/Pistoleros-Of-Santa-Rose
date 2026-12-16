@@ -139,27 +139,22 @@ func _pinIconSizes(node: Node) -> void:
 	for child in node.get_children():
 		_pinIconSizes(child)
 
-## The hovered panel's title row has room for one line, but the shared 12px
-## label reserves 22px of height and draws its text 5px down, which pushed the
-## panel's content past the height the grid gives it. Content taller than the
-## panel makes the containers squeeze a row below its minimum and grow it back
-## on the next pass, forever; that oscillation overflows the deferred-call queue
-## and hard-crashes the engine (see STATS_PANEL_PATHS). These labels get a fixed
-## single-line height with a smaller text offset, and a width measured from the
+## The hovered panel's title row has room for one line, and content taller than
+## the panel makes the containers squeeze a row below its minimum and grow it
+## back on the next pass, forever; that oscillation overflows the deferred-call
+## queue and hard-crashes the engine (see STATS_PANEL_PATHS). Each label is
+## therefore pinned to exactly one font line, with a width measured from the
 ## string so the name and HP still sit side by side instead of overlapping.
-const TITLE_ROW_HEIGHT = 16.0
-
 func _setPanelText(label: RichTextLabel, value) -> void:
 	label.setRichTextLabel(str(value))
 	label.fit_content = false
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	label.offset_transform_position = Vector2(2, 2)
 	var font = label.get_theme_font("normal_font")
 	var fontSize = label.get_theme_font_size("normal_font_size")
 	var width = 0.0
 	for line in label.get_parsed_text().split("\n"):
 		width = maxf(width, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fontSize).x)
-	label.custom_minimum_size = Vector2(ceilf(maxf(width, 6.0)) + 2.0, TITLE_ROW_HEIGHT)
+	label.custom_minimum_size = Vector2(ceilf(maxf(width, 6.0)) + 2.0, float(font.get_height(fontSize)))
 
 ## The placeholder panel is taller than the real stats, so the whole stats row
 ## lost a few pixels the first time an actor was hovered (and never grew back).

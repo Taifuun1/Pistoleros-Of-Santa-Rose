@@ -25,8 +25,6 @@ func _run() -> void:
 	damageNumber.init("Miss", "red", Vector2(120, 240))
 	_check(damageNumber.position == Vector2(120, 240), "the popup spawns at the given position")
 	_check(label.position == Vector2.ZERO, "the label sits on the spawn point, got %s" % label.position)
-	_check(not label.offset_transform_enabled, "the shared panel offset is disabled on the popup label")
-	_check(label.offset_transform_position == Vector2.ZERO, "the shared panel offset is cleared, got %s" % label.offset_transform_position)
 	_check(label.get_parsed_text() == "Miss", "the popup shows the label text, got %s" % label.get_parsed_text())
 	_check(label.rawText.contains("#ff0000"), "the popup colors the text from the palette, got %s" % label.rawText)
 

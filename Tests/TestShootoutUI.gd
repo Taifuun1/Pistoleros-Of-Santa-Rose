@@ -253,6 +253,7 @@ func _run() -> void:
 	var nameLabel = hoverContent.get_node("HBoxContainer/RichTextLabelExtended")
 	var hpLabel = hoverContent.get_node("HBoxContainer/HBoxContainer/RichTextLabelExtended3")
 	var hoveredPanel = ui.get_node(ui.STATS_PANEL_PATHS[1])
+	var titleLineHeight: float = nameLabel.get_theme_font("normal_font").get_height(nameLabel.get_theme_font_size("normal_font_size"))
 	await process_frame
 	var idlePanelHeight = hoveredPanel.size.y
 	ui.setHoveredActorStats({ "Name": "Pistolero0", "HP": 9, "Rodeo": "-", "Effects": [], "Cylinder": [3], "ChamberIndex": 0 }, hoverStats)
@@ -269,13 +270,13 @@ func _run() -> void:
 	_check(hoveredPanel.size.y == idlePanelHeight, "hovering a different actor does not resize the stats row")
 	_check(hoverContent.get_combined_minimum_size().y == damagedHeight,
 		"changing the HP digit width does not change the content height")
-	_check(titleRow.get_combined_minimum_size().y <= 18, "the title row stays one line tall")
+	_check(titleRow.get_combined_minimum_size().y <= titleLineHeight + 0.5, "the title row stays one line tall (%s > %s)" % [titleRow.get_combined_minimum_size().y, titleLineHeight])
 	_check(hpLabel.get_global_rect().position.x >= nameLabel.get_global_rect().end.x,
 		"the HP value starts after the actor name instead of overlapping it")
 	ui.showEffects(hoverContent, ["bleed x2", "poison", "mark"])
 	await process_frame
 	await process_frame
-	_check(titleRow.get_combined_minimum_size().y <= 18, "several effects still fit in the title row")
+	_check(titleRow.get_combined_minimum_size().y <= titleLineHeight + 0.5, "several effects still fit in the title row")
 	_check(hoverContent.get_combined_minimum_size().y == damagedHeight, "extra effects do not grow the panel content")
 	ui.free()
 

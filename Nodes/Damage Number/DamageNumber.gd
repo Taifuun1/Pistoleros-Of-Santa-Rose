@@ -15,12 +15,9 @@ func init(labelText, labelColor, labelPosition, _effects = null) -> void:
 	tween.tween_property(self, "position:y", labelPosition.y - RISE_DISTANCE, LIFETIME)
 
 
-## The shared RichTextLabelExtended scene carries a +2/+5 transform offset so
-## panel text sits inside its box; a world-space popup must land exactly on the
-## spawn point, so the offset is dropped here (not only in the scene file).
+## A world-space popup must land exactly on the spawn point, so the label keeps
+## no local offset.
 func pinLabelToAnchor(label) -> void:
-	label.offset_transform_enabled = false
-	label.offset_transform_position = Vector2.ZERO
 	label.position = Vector2.ZERO
 
 

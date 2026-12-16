@@ -6,17 +6,15 @@
 
 [node name="RichTextLabelExtended8px" type="RichTextLabel" unique_id=1294598600]
 texture_filter = 1
-custom_minimum_size = Vector2(0, 10)
+custom_minimum_size = Vector2(0, 14)
 clip_contents = false
 offset_right = 48.0
 offset_bottom = 14.0
 size_flags_horizontal = 3
 size_flags_vertical = 4
-offset_transform_enabled = true
-offset_transform_position = Vector2(1, 2)
 mouse_filter = 2
 theme = ExtResource("1_i5lj2")
-theme_override_constants/line_separation = 5
+theme_override_constants/line_separation = 0
 theme_override_fonts/normal_font = ExtResource("2_1htga")
 theme_override_font_sizes/normal_font_size = 8
 theme_override_font_sizes/bold_font_size = 8
