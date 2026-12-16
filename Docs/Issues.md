@@ -6,26 +6,49 @@ Markdown file for listing issues that pop up.
 ## Open
 
 - VendorActor, and possibly more nodes, don't update the collisionbox location in the editor
-- Text updates
-    - gunsmith -> gunstore_shopkeeper
-    - gazette -> newspaper
-- Text and UI issues, many likely related
-    - Text in stores title is cut off from the bottom
-    - Buy and sell buttons don't have margins or spacing
-    - Buttons and tooltips use the wrong font
-    - Content should be horizontally aligned in the stores, so purchasables list and the itemstats aligned horizontally
-    - ItemStats doesn't show color-coded titles in stores
-    - Store items don't stretch to fill the whole container area, or at least buttons aren't all the way to the bottom
-    - Text in dialogs is cut off partially from every side
-    - In the newspaper interactable, the text is overlapping vertically slightly, like there isn't enough padding for the text
 - Music
     - Music doesn't loop in the store
     - Keep the music playing in the journal
+    - Opening a store doesn't play music, and starts it after closing the store, playing over the next song
 - Main party has incorrect classes, see [Actors](Actors.md)
 - Moving a party member has issues, switching to another move still causes the character to move, and using Sharp Shot doesn't allow clicking the enemy target
 - The ranch standoff Shootout is not started by the cutscene; it waits on an icon-only interaction marker with no prompt
 
 ## Fixed
+
+- Fixed — Bitmap fonts reserved less height than their glyphs drew
+    - The FFF Forward faces used by the UI declared `lineHeight` 12/12/8 while their capital glyphs ink 15–17px and a full line reaches 22px, with Godot reporting a 0px descent; labels drew 19–22px of ink into a 12px box, so the store title clipped at the bottom, dialogue was cut on every side and newspaper lines overlapped
+    - `FFF Forward White 12px` (lineHeight 22, base 20), `FFF Forward Outline 12px` (24/22) and `FFF Forward White 8px` (14/13) now declare a line box that contains their own ink, and every glyph `yoffset` moved to sit inside it
+    - The compensations that hid the mismatch are gone: `RichTextLabelExtended`/`RichTextLabelExtended8px` lost their `line_separation`/`offset_transform` offsets, `ShootoutUI` derives its pinned title row from the font height, `DamageNumber` no longer clears an offset that no longer exists, and `TestShootoutUI` asserts the font's line height instead of a fixed 18px; button styleboxes keep their 32px height with 4/4 content margins
+
+- Fixed — Buttons and tooltips used the orange outline face
+    - `Assets/UI/UI.tres` used `FFF Forward Outline 12px` for `default_font`, `Button/fonts/font` and `RichTextLabel/fonts/normal_font`, but that atlas is orange, so button captions, tabs, popup menus and cutscene dialogue rendered in a different face from every label
+    - Those entries now use `FFF Forward White 12px`, `OptionButton` uses `FFF Forward White 8px` at its 8px size instead of scaling the 12px atlas, and the tooltip title uses the 8px face so both tooltip rows match
+
+- Fixed — Buy and Sell tabs had no padding
+    - The four `TabBar` state styles carried no content margins, so every tab was exactly its text width and the labels butted together
+    - Each style now carries 8px horizontal margins (Buy/Sell tabs are 45/46px wide instead of 29/30px); the Journal tabs inherit the same padding
+
+- Fixed — Vendor shop content was stacked and its action row floated
+    - `ShopView` stacked the tab bar, item list, item card and actions in one column inside a 300px panel, so the list showed 2.5 rows and the Buy button ended 34px above the panel edge, under an empty status label
+    - `ShopView` is now `Tabs` → `Body` (`HBoxContainer`): the item list fills the left column and the `ItemStats` card sits beside it in its own scroll; the panel is 600px wide and the empty status label is hidden instead of reserving 22px, so the actions sit on the bottom edge (list 544×57 → 340×180, gap under the button 34px → 10px)
+
+- Fixed — ItemStats hid the colour-coded item names in stores
+    - `VendorMenu` sets `allowNameTruncation = false` on the shop and Bank cards, and `ItemStats` used that same flag to skip the per-part name runs, so the whole name rendered in a single rarity colour
+    - `ItemStats._buildNameParts()` always builds the rarity/prefix/base/suffix runs now and only truncation depends on the flag; when the assembled parts no longer spell the authored `name`, the card falls back to that name in one run
+
+- Fixed — The cutscene dialogue box clipped its lines
+    - Speaker and text shared one vertical stack, so the speaker row cost a text line, the text clipped inside the frame and the nine-patch borders scaled inconsistently
+    - The speaker name now sits above a left-aligned 48×48 icon slot in the box's fixed-width left column (`clip_text`, aspect-preserving icon), so the text area holds three 22px lines inside the 96px box; the frame's patch margins are back to 10px and the text keeps a 2px inset with clipping relaxed, which restores the 1px left bearing of the dialogue face
+    - Long beats are split in the dialogue data instead of paged; `Tests/TestDialogLayout` asserts the column width, the three-line fit and that the authored line is shown verbatim
+
+- Fixed — The Lazysprings gunstore and newspaper vendors were named inconsistently
+    - `lazysprings_gunsmith`, `Lazysprings Gunsmith`, `Enter Gunsmith` and `Talk to the gunstore shopkeeper` are now `lazysprings_gunstore`, `Lazysprings Gunstore`, `Enter Gunstore` and `Talk to the Gunstore Shopkeeper`; `lazysprings_gazette`, `Lazysprings Gazette`, `Enter Gazette` and `Read the Gazette` are now `lazysprings_newspaper`, `Lazysprings Newspaper`, `Enter Newspaper` and `Read the Newspaper`
+    - The interiors, door nodes and `roomScene` paths follow (`LazyspringsGunstore.tscn`, `LazyspringsNewspaper.tscn`); rolled stock is keyed by vendor id, so save format 7 adds `migrateVendorIds` to re-key the saved stock, and `TestVendorNavigation`/`TestVendorUI` plus the location-vendor docs use the new ids
+
+- Fixed — The gunstore vendor pointed at a nonexistent animation
+    - `LazyspringsGunstore.tscn` exported `animationId = "GunstoreShopkeeper"`, which the actor registry never defined, so `VendorActor` silently kept the placeholder sprite and never played an idle
+    - The id is empty now, which is the documented way for a vendor to keep the shared placeholder until its art exists
 
 - Fixed — Most expedition herb-tree colliders were disabled
     - The herb route-clearance pass disabled collision within two tiles of every reachable ground cell, leaving 505 of 596 rendered tree colliders inactive
