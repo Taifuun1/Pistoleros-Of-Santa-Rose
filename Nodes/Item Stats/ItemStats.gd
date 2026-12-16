@@ -138,22 +138,7 @@ func displayItem(item: Dictionary) -> void:
 ## an ellipsis by _truncateName() (deferred, needs a laid-out label to measure).
 func _displayItemName(item: Dictionary) -> void:
 	var rarity = item.get("rarity", "common")
-	_nameParts = []
-	if !allowNameTruncation:
-		_nameParts.append([str(item.get("name", "")), rarity])
-	elif item.get("itemType", "") not in ["weapon", "equipment"]:
-		_nameParts.append([str(item.get("name", "")), "white"])
-	elif rarity == "legendary" or not item.has("rarityName"):
-		_nameParts.append([item["name"], rarity])
-	else:
-		_nameParts.append([item["rarityName"], rarity])
-		var prefix = item.get("prefix", {})
-		if not prefix.is_empty():
-			_nameParts.append([" " + prefix["name"], _affixCategoryColor(prefix["stat"])])
-		_nameParts.append([" " + item["baseName"], "white"])
-		var suffix = item.get("suffix", {})
-		if not suffix.is_empty():
-			_nameParts.append([" " + suffix["name"], _affixCategoryColor(suffix["stat"])])
+	_nameParts = _buildNameParts(item, rarity)
 	_renderName(_nameParts)
 	# The full, untruncated name for the tooltip (item["name"] for generated
 	# items; assembled from the parts as a fallback)
@@ -167,6 +152,34 @@ func _displayItemName(item: Dictionary) -> void:
 	else:
 		_fitPanelToContent()
 	_requestRefit()
+
+
+## Coloured name runs: the rarity adjective, the prefix and suffix in their affix
+## colours and the base name in white. The whole name stays one run in its rarity
+## colour when the item has no generated parts, or when the assembled parts no
+## longer spell the authored name. Truncation is applied separately by
+## _truncateName(), so showing the full name keeps the colours.
+func _buildNameParts(item: Dictionary, rarity) -> Array:
+	var itemType = item.get("itemType", "")
+	if itemType not in ["weapon", "equipment"]:
+		return [[str(item.get("name", "")), "white"]]
+	if rarity == "legendary" or not item.has("rarityName"):
+		return [[str(item.get("name", "")), rarity]]
+	var parts = [[str(item["rarityName"]), rarity]]
+	var prefix = item.get("prefix", {})
+	if prefix is Dictionary and not prefix.is_empty():
+		parts.append([" " + str(prefix["name"]), _affixCategoryColor(str(prefix["stat"]))])
+	parts.append([" " + str(item.get("baseName", "")), "white"])
+	var suffix = item.get("suffix", {})
+	if suffix is Dictionary and not suffix.is_empty():
+		parts.append([" " + str(suffix["name"]), _affixCategoryColor(str(suffix["stat"]))])
+	var assembled := ""
+	for part in parts:
+		assembled += part[0]
+	var authored := str(item.get("name", ""))
+	if authored != "" and assembled != authored:
+		return [[authored, rarity]]
+	return parts
 
 
 ## Shows the tooltip with the full item name when hovering the name label.
