@@ -35,7 +35,7 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="Panel" type="PanelContainer" parent="Center"]
-custom_minimum_size = Vector2(560, 300)
+custom_minimum_size = Vector2(600, 300)
 layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="Center/Panel"]
@@ -92,26 +92,45 @@ theme_override_constants/separation = 3
 [node name="Tabs" type="TabBar" parent="Center/Panel/Margin/Layout/Content/ShopView"]
 layout_mode = 2
 
-[node name="ListScroll" type="ScrollContainer" parent="Center/Panel/Margin/Layout/Content/ShopView"]
+[node name="Body" type="HBoxContainer" parent="Center/Panel/Margin/Layout/Content/ShopView"]
 layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 4
+
+[node name="ListColumn" type="VBoxContainer" parent="Center/Panel/Margin/Layout/Content/ShopView/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 1
+
+[node name="ListScroll" type="ScrollContainer" parent="Center/Panel/Margin/Layout/Content/ShopView/Body/ListColumn"]
+layout_mode = 2
+size_flags_horizontal = 3
 size_flags_vertical = 3
 focus_mode = 2
 horizontal_scroll_mode = 0
 
-[node name="RowList" type="VBoxContainer" parent="Center/Panel/Margin/Layout/Content/ShopView/ListScroll"]
+[node name="RowList" type="VBoxContainer" parent="Center/Panel/Margin/Layout/Content/ShopView/Body/ListColumn/ListScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 1
 
-[node name="ShopEmpty" type="Label" parent="Center/Panel/Margin/Layout/Content/ShopView"]
+[node name="ShopEmpty" type="Label" parent="Center/Panel/Margin/Layout/Content/ShopView/Body/ListColumn"]
 visible = false
 custom_minimum_size = Vector2(0, 20)
 layout_mode = 2
 text = "Nothing here right now."
 
-[node name="DetailHost" type="MarginContainer" parent="Center/Panel/Margin/Layout/Content/ShopView"]
-custom_minimum_size = Vector2(0, 66)
+[node name="DetailScroll" type="ScrollContainer" parent="Center/Panel/Margin/Layout/Content/ShopView/Body"]
+custom_minimum_size = Vector2(240, 0)
 layout_mode = 2
+size_flags_vertical = 3
+focus_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="DetailHost" type="MarginContainer" parent="Center/Panel/Margin/Layout/Content/ShopView/Body/DetailScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
 
 [node name="ActionsMargin" type="MarginContainer" parent="Center/Panel/Margin/Layout/Content/ShopView"]
 layout_mode = 2

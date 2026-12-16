@@ -88,9 +88,9 @@ var _headerSnapshot := {}
 @onready var statusLabel: Label = $Center/Panel/Margin/Layout/Status
 @onready var shopView: Control = $Center/Panel/Margin/Layout/Content/ShopView
 @onready var tabs: TabBar = $Center/Panel/Margin/Layout/Content/ShopView/Tabs
-@onready var rowList: VBoxContainer = $Center/Panel/Margin/Layout/Content/ShopView/ListScroll/RowList
-@onready var shopEmptyLabel: Label = $Center/Panel/Margin/Layout/Content/ShopView/ShopEmpty
-@onready var detailHost: MarginContainer = $Center/Panel/Margin/Layout/Content/ShopView/DetailHost
+@onready var rowList: VBoxContainer = $Center/Panel/Margin/Layout/Content/ShopView/Body/ListColumn/ListScroll/RowList
+@onready var shopEmptyLabel: Label = $Center/Panel/Margin/Layout/Content/ShopView/Body/ListColumn/ShopEmpty
+@onready var detailHost: MarginContainer = $Center/Panel/Margin/Layout/Content/ShopView/Body/DetailScroll/DetailHost
 @onready var decrementButton: Button = $Center/Panel/Margin/Layout/Content/ShopView/ActionsMargin/Actions/DecrementButton
 @onready var quantityLabel: Label = $Center/Panel/Margin/Layout/Content/ShopView/ActionsMargin/Actions/QuantityLabel
 @onready var incrementButton: Button = $Center/Panel/Margin/Layout/Content/ShopView/ActionsMargin/Actions/IncrementButton
@@ -116,6 +116,7 @@ var _headerSnapshot := {}
 
 func _ready() -> void:
 	visible = false
+	statusLabel.visible = false
 	tabs.add_tab("Buy")
 	tabs.add_tab("Sell")
 	tabs.tab_changed.connect(_onShopTabChanged)
@@ -839,6 +840,7 @@ func _showView(view: String) -> void:
 
 func _setStatus(text: String) -> void:
 	statusLabel.text = text
+	statusLabel.visible = text != ""
 
 
 func _reasonText(reason: String) -> String:
