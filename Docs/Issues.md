@@ -12,9 +12,12 @@ Markdown file for listing issues that pop up.
     - Opening a store doesn't play music, and starts it after closing the store, playing over the next song
 - Main party has incorrect classes, see [Actors](Actors.md)
 - Moving a party member has issues, switching to another move still causes the character to move, and using Sharp Shot doesn't allow clicking the enemy target
-- The ranch standoff Shootout is not started by the cutscene; it waits on an icon-only interaction marker with no prompt
 
 ## Fixed
+
+- Fixed — The ranch standoff Shootout was not started by its cutscene
+    - `TexasFreedomRanch` ended in a `nextLocation` hand-off into an enterable ranch Location, where the fight waited on an icon-only `Ranch Showdown` `QuestEncounterTrigger` with no prompt
+    - The cutscene now authors `nextEncounter` and the interpreter hands straight off to `TexasFreedomStandoff`; the ranch Location and its marker are gone, the Overworld anchor plays the beat and arms the authored encounter, and a chunk `Ranch After Fight` trigger plays the victory-gated after-fight chain on the return tile
 
 - Fixed — Bitmap fonts reserved less height than their glyphs drew
     - The FFF Forward faces used by the UI declared `lineHeight` 12/12/8 while their capital glyphs ink 15–17px and a full line reaches 22px, with Godot reporting a 0px descent; labels drew 19–22px of ink into a 12px box, so the store title clipped at the bottom, dialogue was cut on every side and newspaper lines overlapped
