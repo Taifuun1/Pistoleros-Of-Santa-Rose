@@ -1,14 +1,15 @@
-[gd_scene load_steps=4 format=3 uid="uid://cn7ew0rsr5gxi"]
+[gd_scene format=3 uid="uid://cn7ew0rsr5gxi"]
 
 [ext_resource type="Texture2D" uid="uid://c5c41qixj4k3p" path="res://Assets/UI/DialogBackground.png" id="1_wo5xe"]
 [ext_resource type="Script" uid="uid://c1btrdoxtpl4p" path="res://UI/Dialog/Dialog.gd" id="2_ifm4b"]
 [ext_resource type="Theme" uid="uid://c40khsw7ty1da" path="res://Assets/UI/UI.tres" id="2_iqx74"]
+[ext_resource type="Texture2D" uid="uid://bmu0kalnsjcms" path="res://Assets/Icons/WalkerLangleyIcon.png" id="4_jfw17"]
 
-[node name="Dialog" type="CanvasLayer"]
+[node name="Dialog" type="CanvasLayer" unique_id=371386606]
 visible = false
 script = ExtResource("2_ifm4b")
 
-[node name="DialogBackground" type="NinePatchRect" parent="."]
+[node name="DialogBackground" type="NinePatchRect" parent="." unique_id=845552349]
 custom_minimum_size = Vector2(0, 96)
 anchors_preset = 12
 anchor_top = 1.0
@@ -27,30 +28,49 @@ patch_margin_top = 10
 patch_margin_right = 10
 patch_margin_bottom = 10
 
-[node name="MarginContainer" type="MarginContainer" parent="DialogBackground"]
+[node name="MarginContainer" type="MarginContainer" parent="DialogBackground" unique_id=170430495]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 15
-theme_override_constants/margin_top = 5
-theme_override_constants/margin_right = 15
-theme_override_constants/margin_bottom = 5
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 10
 
-[node name="VBoxContainer" type="VBoxContainer" parent="DialogBackground/MarginContainer"]
+[node name="HBoxContainer" type="HBoxContainer" parent="DialogBackground/MarginContainer" unique_id=1929762038]
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="SpeakerLabel" type="Label" parent="DialogBackground/MarginContainer/VBoxContainer"]
+[node name="Speaker" type="VBoxContainer" parent="DialogBackground/MarginContainer/HBoxContainer" unique_id=1596716932]
+custom_minimum_size = Vector2(88, 0)
 layout_mode = 2
-autowrap_mode = 3
+size_flags_vertical = 0
 
-[node name="HBoxContainer" type="HBoxContainer" parent="DialogBackground/MarginContainer/VBoxContainer"]
+[node name="SpeakerLabel" type="Label" parent="DialogBackground/MarginContainer/HBoxContainer/Speaker" unique_id=1047900966]
+custom_minimum_size = Vector2(64, 0)
 layout_mode = 2
-size_flags_vertical = 3
+clip_text = true
 
-[node name="Text" type="RichTextLabel" parent="DialogBackground/MarginContainer/VBoxContainer/HBoxContainer"]
+[node name="Icon" type="TextureRect" parent="DialogBackground/MarginContainer/HBoxContainer/Speaker" unique_id=1404387554]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_filter = 2
+texture = ExtResource("4_jfw17")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TextInset" type="MarginContainer" parent="DialogBackground/MarginContainer/HBoxContainer" unique_id=703974648]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 2
+theme_override_constants/margin_right = 2
+
+[node name="Text" type="RichTextLabel" parent="DialogBackground/MarginContainer/HBoxContainer/TextInset" unique_id=1650271700]
+clip_contents = false
 layout_mode = 2
 size_flags_horizontal = 3
 bbcode_enabled = true
