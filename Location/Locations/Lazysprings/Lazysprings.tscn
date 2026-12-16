@@ -210,11 +210,11 @@ vendorId = "lazysprings_general"
 iconTexture = ExtResource("13_l4srr")
 interactionPrompt = "Enter General Store"
 
-[node name="GunsmithDoor" parent="Entities/Vendors" unique_id=1863967856 instance=ExtResource("7_door")]
+[node name="GunstoreDoor" parent="Entities/Vendors" unique_id=1863967856 instance=ExtResource("7_door")]
 position = Vector2(636, 287)
-vendorId = "lazysprings_gunsmith"
+vendorId = "lazysprings_gunstore"
 iconTexture = ExtResource("10_revolver")
-interactionPrompt = "Enter Gunsmith"
+interactionPrompt = "Enter Gunstore"
 
 [node name="OutfitterDoor" parent="Entities/Vendors" unique_id=565723814 instance=ExtResource("7_door")]
 position = Vector2(708, 323)
@@ -228,11 +228,11 @@ vendorId = "lazysprings_bank"
 iconTexture = ExtResource("12_money")
 interactionPrompt = "Enter Bank"
 
-[node name="GazetteDoor" parent="Entities/Vendors" unique_id=1935302196 instance=ExtResource("7_door")]
+[node name="NewspaperDoor" parent="Entities/Vendors" unique_id=1935302196 instance=ExtResource("7_door")]
 position = Vector2(348, 515)
-vendorId = "lazysprings_gazette"
+vendorId = "lazysprings_newspaper"
 iconTexture = ExtResource("17_l4srr")
-interactionPrompt = "Enter Gazette"
+interactionPrompt = "Enter Newspaper"
 
 [node name="OutdoorObjects" type="Node2D" parent="Entities" unique_id=354550363]
 y_sort_enabled = true

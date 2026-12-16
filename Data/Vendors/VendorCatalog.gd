@@ -32,13 +32,13 @@ var vendors = {
 			{ "offerId": "canyon_cache_map", "definitionId": "canyon_cache_map", "unitPrice": 75 },
 		] },
 	},
-	"lazysprings_gunsmith": {
-		"vendorId": "lazysprings_gunsmith",
+	"lazysprings_gunstore": {
+		"vendorId": "lazysprings_gunstore",
 		"kind": "gun",
-		"displayName": "Lazysprings Gunsmith",
+		"displayName": "Lazysprings Gunstore",
 		"parentLocationId": "Lazysprings",
 		"zoneId": "wild_west",
-		"roomScene": "res://Location/Vendors/Interiors/LazyspringsGunsmith.tscn",
+		"roomScene": "res://Location/Vendors/Interiors/LazyspringsGunstore.tscn",
 		"stock": { "mode": "rolled", "itemType": "weapon", "count": 6 },
 	},
 	"lazysprings_outfitter": {
@@ -58,13 +58,13 @@ var vendors = {
 		"zoneId": "wild_west",
 		"roomScene": "res://Location/Vendors/Interiors/LazyspringsBank.tscn",
 	},
-	"lazysprings_gazette": {
-		"vendorId": "lazysprings_gazette",
+	"lazysprings_newspaper": {
+		"vendorId": "lazysprings_newspaper",
 		"kind": "newspaper",
-		"displayName": "Lazysprings Gazette",
+		"displayName": "Lazysprings Newspaper",
 		"parentLocationId": "Lazysprings",
 		"zoneId": "wild_west",
-		"roomScene": "res://Location/Vendors/Interiors/LazyspringsGazette.tscn",
+		"roomScene": "res://Location/Vendors/Interiors/LazyspringsNewspaper.tscn",
 	},
 }
 

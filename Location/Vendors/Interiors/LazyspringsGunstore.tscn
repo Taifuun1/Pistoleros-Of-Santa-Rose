@@ -5,7 +5,7 @@
 [ext_resource type="Texture2D" uid="uid://0p3rwqyg7qud" path="res://Assets/Icons/InteractablePointer.png" id="4_8pger"]
 [ext_resource type="PackedScene" uid="uid://dqx68yi5ifw3" path="res://Location/Entities/Vendor/VendorActor.tscn" id="4_vendor"]
 
-[node name="LazyspringsGunsmith" type="Node2D" unique_id=465381241]
+[node name="LazyspringsGunstore" type="Node2D" unique_id=465381241]
 y_sort_enabled = true
 
 [node name="TileMapLayer" type="TileMapLayer" parent="." unique_id=1639230964]
@@ -21,11 +21,10 @@ tile_set = ExtResource("2_njuw1")
 
 [node name="VendorActor" parent="." unique_id=448394889 instance=ExtResource("4_vendor")]
 position = Vector2(146, -31)
-vendorId = "lazysprings_gunsmith"
-animationId = "GunstoreShopkeeper"
+vendorId = "lazysprings_gunstore"
 interactionOffset = Vector2(-24, 12)
 iconTexture = ExtResource("4_8pger")
-interactionPrompt = "Talk to the gunstore shopkeeper"
+interactionPrompt = "Talk to the Gunstore Shopkeeper"
 
 [node name="PlayerSpawn" type="Marker2D" parent="." unique_id=64419718]
 position = Vector2(84, 12)

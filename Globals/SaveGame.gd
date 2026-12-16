@@ -31,8 +31,9 @@ const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProject
 ## and one scalar departure id); version 2 is the coordinated save; version 3
 ## adds the per-member active Move loadout; version 4 adds the typed Location
 ## resume context; version 5 adds the separate quest-fund and Trail-expedition
-## domains; version 6 adds static generated-Location sessions.
-const SAVE_FORMAT_VERSION := 6
+## domains; version 6 adds static generated-Location sessions; version 7 re-keys
+## vendor stock after the gunstore/newspaper rename.
+const SAVE_FORMAT_VERSION := 7
 const LEGACY_FORMAT_VERSION := 1
 ## Migration steps by source version. Every step returns the next full payload
 ## (or an empty Dictionary when the payload cannot be migrated).
@@ -42,6 +43,7 @@ const MIGRATION_STEPS := {
 	3: "migrateLocationResume",
 	4: "migrateQuestEconomy",
 	5: "migrateGeneratedLocations",
+	6: "migrateVendorIds",
 }
 const DEFAULT_SAVE_PATH := "user://savegame.json"
 const TEMP_SUFFIX := ".tmp"
@@ -998,6 +1000,33 @@ func migrateGeneratedLocations(payload: Dictionary) -> Dictionary:
 	var migrated: Dictionary = payload.duplicate(true)
 	migrated["generated_locations"] = _canonicalGeneratedLocationsSnapshot()
 	migrated["formatVersion"] = 6
+	return migrated
+
+
+## Vendor ids renamed after they were persisted. Rolled stock is keyed by vendor
+## id and the vendor audit rejects ids the catalog no longer defines, so the
+## stored entries are re-keyed here.
+const VENDOR_ID_RENAMES := {
+	"lazysprings_gunsmith": "lazysprings_gunstore",
+	"lazysprings_gazette": "lazysprings_newspaper",
+}
+
+
+## Version 6 -> 7. Version 6 saved rolled vendor stock under the old Lazysprings
+## gunstore and newspaper ids; those ids no longer resolve in the catalog.
+func migrateVendorIds(payload: Dictionary) -> Dictionary:
+	if !(payload.get("vendors", null) is Dictionary):
+		return {}
+	var migrated: Dictionary = payload.duplicate(true)
+	var vendorsState: Dictionary = migrated["vendors"]
+	var stockValue = vendorsState.get("stock", null)
+	if stockValue is Dictionary:
+		var renamed := {}
+		for vendorIdValue in stockValue:
+			var vendorId := str(vendorIdValue)
+			renamed[str(VENDOR_ID_RENAMES.get(vendorId, vendorId))] = stockValue[vendorIdValue]
+		vendorsState["stock"] = renamed
+	migrated["formatVersion"] = 7
 	return migrated
 
 

@@ -213,10 +213,10 @@ func _testTownContent() -> void:
 	_check(vendors != null, "the Vendors service is available")
 	var expected = {
 		"GeneralStoreDoor": "lazysprings_general",
-		"GunsmithDoor": "lazysprings_gunsmith",
+		"GunstoreDoor": "lazysprings_gunstore",
 		"OutfitterDoor": "lazysprings_outfitter",
 		"BankDoor": "lazysprings_bank",
-		"GazetteDoor": "lazysprings_gazette",
+		"NewspaperDoor": "lazysprings_newspaper",
 	}
 	for doorName in expected:
 		var door = location.get_node_or_null("Entities/Vendors/" + doorName)
@@ -240,15 +240,15 @@ func _testTownContent() -> void:
 		_check(!departure.playerNearby, "the player does not spawn inside the trail departure")
 
 	print("\n--- Stock resets only on the explicit departure ---")
-	var first = vendors.getVendorSnapshot("lazysprings_gunsmith")
-	_check(bool(first.get("success", false)) and first.offers.size() > 0, "the gunsmith rolls stock for the cycle")
-	var reopened = vendors.getVendorSnapshot("lazysprings_gunsmith")
+	var first = vendors.getVendorSnapshot("lazysprings_gunstore")
+	_check(bool(first.get("success", false)) and first.offers.size() > 0, "the gunstore rolls stock for the cycle")
+	var reopened = vendors.getVendorSnapshot("lazysprings_gunstore")
 	_check(reopened.offers == first.offers, "reopening the vendor keeps the same stock")
 	var bankBefore = vendors.getBankSnapshot().get("bank", []).size()
 	Locations.enterTown("Lazysprings")
 	var trailStart: Dictionary = Locations.startTrail()
 	_check(bool(trailStart.get("success", false)), "the explicit Town command starts one Trail")
-	var after = vendors.getVendorSnapshot("lazysprings_gunsmith")
+	var after = vendors.getVendorSnapshot("lazysprings_gunstore")
 	_check(after.offers.size() > 0 and after.offers != first.offers, "the explicit departure rolls new stock once")
 	_check(vendors.getBankSnapshot().get("bank", []).size() == bankBefore, "departure leaves the Bank untouched")
 	_check(vendors.getVendorSnapshot("lazysprings_general").offers.size() == 2, "departure leaves the fixed store untouched")

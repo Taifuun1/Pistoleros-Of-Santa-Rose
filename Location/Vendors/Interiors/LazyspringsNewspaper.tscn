@@ -5,7 +5,7 @@
 [ext_resource type="Texture2D" uid="uid://4rb4ea5fqwry" path="res://Assets/Icons/NewspaperIcon.png" id="4_ayf34"]
 [ext_resource type="PackedScene" uid="uid://dqx68yi5ifw3" path="res://Location/Entities/Vendor/VendorActor.tscn" id="4_vendor"]
 
-[node name="LazyspringsGazette" type="Node2D" unique_id=824562356]
+[node name="LazyspringsNewspaper" type="Node2D" unique_id=824562356]
 y_sort_enabled = true
 
 [node name="TileMapLayer" type="TileMapLayer" parent="." unique_id=388789674]
@@ -21,9 +21,9 @@ tile_set = ExtResource("2_o3dh6")
 
 [node name="VendorActor" parent="." unique_id=610168487 instance=ExtResource("4_vendor")]
 position = Vector2(72, -24)
-vendorId = "lazysprings_gazette"
+vendorId = "lazysprings_newspaper"
 iconTexture = ExtResource("4_ayf34")
-interactionPrompt = "Read the Gazette"
+interactionPrompt = "Read the Newspaper"
 
 [node name="PlayerSpawn" type="Marker2D" parent="." unique_id=1499275620]
 position = Vector2(79, 10)

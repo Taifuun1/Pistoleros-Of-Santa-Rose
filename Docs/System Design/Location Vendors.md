@@ -51,7 +51,7 @@ Stock counts, prices, sell-value ratios, map contents, vendor placement, and rep
 - A vendor character plays an authored idle when one exists and otherwise uses a shared placeholder, so a shopkeeper reads as a character rather than a static prop.
 - A vendor's interaction target sits in front of them, across the counter (about two tiles toward the bottom-left or bottom-right), so the player talks to the character instead of standing on top of them.
 - Doors and characters use the existing interaction action. Entering requires deliberate interaction near a door; merely brushing past a building does not change scenes.
-- The interaction prompt names the available action, such as **Enter General Store** or **Talk to Gunsmith**, and is centered above the target's icon.
+- The interaction prompt names the available action, such as **Enter General Store** or **Talk to the Gunstore Shopkeeper**, and is centered above the target's icon.
 - If interaction areas overlap, only the closest eligible target activates. One press causes at most one transition or menu opening.
 - Vendor rooms contain a visible exit, drawn with the same floating, bobbing icon as doors and characters (`Assets/Icons/LeavePointer.png`). Each room authors where its exit sits (an `ExitMarker` next to its own entrance art), so the way out matches the room rather than one shared default. Returning places the player at a safe position outside the original door and must not immediately retrigger entry.
 - Vendor menus pause gameplay and block movement, world interactions, and Journal opening. Closing one restores gameplay, focus, and the previous pause state. Scene transitions close the menu safely.

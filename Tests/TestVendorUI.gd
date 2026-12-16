@@ -98,7 +98,7 @@ func _run() -> void:
 	await _testBankFlow()
 	await _testNewspaperView()
 	await _testLabelHeights()
-	await _testProductionGazette()
+	await _testProductionNewspaper()
 
 
 ## The UI theme's 12px bitmap font draws glyphs ~19-22px tall while a bare Label
@@ -461,10 +461,10 @@ func _reportBodyText(view) -> String:
 
 ## The production vendor/autoload path: the real Vendors service resolves the
 ## authored pools and copy through the SceneManager-owned menu.
-func _testProductionGazette() -> void:
+func _testProductionNewspaper() -> void:
 	print("\n--- Production newspaper vendor ---")
 	sceneManager.currentSceneKey = "vendor_room"
-	_check(sceneManager.openVendor("lazysprings_gazette"), "the production gazette opens through the real vendor service")
+	_check(sceneManager.openVendor("lazysprings_newspaper"), "the production newspaper opens through the real vendor service")
 	_check(menu.newspaperView.visible and menu.headlineLabel.text != "", "the real service renders the canyon report headline")
 	var bodyText := _reportBodyText(menu)
 	_check(bodyText.contains("Pistolero"), "the real report names the authored enemy actor")
