@@ -130,7 +130,7 @@ These values are implemented and tunable, but changing them requires a code edit
 | `res://Globals/HelperVariables.gd` | 64×64 Overworld chunk tiles, 24×48 Location chunk tiles, 24×12 isometric tile size, adjacent directions; coordinate/layout constants shared by generation and placement. |
 | `res://Nodes/Scene Manager/SceneManager.gd` | Fade 0.3 s, loading-screen delay 0.2 s, main-menu initial scene, Journal scene allowlist. |
 | `res://Tools/OverworldMapBaker.gd` | Overview 4×4-cell blocks, 25% minimum fill, 30% area share for non-linear features; map readability tuning. |
-| `res://Shaders/PlayerRevealController.gd` | Runtime reveal radius 70, softness 10, minimum alpha 0. |
+| `res://Shaders/PlayerRevealController.gd` | Runtime reveal radius 60, softness 25, minimum alpha 0.05. |
 | `res://Minigames/Poker/Poker.gd` | Blind 5, four-card flushes, five-card straights, animation/showdown timings. AI `raiseLimit` values live in `Globals/Poker.gd`. |
 | Bear Hunt and Gold Rush scripts | Durations, speeds, spawn intervals/caps, score values, drop rates and playfield bounds are constants in each minigame script, not a shared balance file. |
 

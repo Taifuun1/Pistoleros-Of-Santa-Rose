@@ -26,19 +26,19 @@ var enabled: bool = true:
 		_update_material_enabled()
 
 # Reveal radius (can be adjusted at runtime)
-var reveal_radius: float = 70.0:
+var reveal_radius: float = 60.0:
 	set(value):
 		reveal_radius = value
 		_update_material_property("reveal_radius", value)
 
 # Reveal softness (edge feathering)
-var reveal_softness: float = 10.0:
+var reveal_softness: float = 25.0:
 	set(value):
 		reveal_softness = value
 		_update_material_property("reveal_softness", value)
 
 # Minimum alpha for objects inside the reveal radius
-var min_alpha: float = 0.0:
+var min_alpha: float = 0.05:
 	set(value):
 		min_alpha = value
 		_update_material_property("min_alpha", value)

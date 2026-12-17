@@ -73,10 +73,12 @@ $"../../Entities/Interactables".add_child(interactable)
 These can be adjusted in the Inspector when you select a revealable object:
 
 - **player_reveal_position** (vec2) - Center of the rendered player sprite; updated automatically
-- **reveal_radius** (float, 0-500) - Size of the transparency circle (default: 80)
-- **reveal_softness** (float, 0-100) - Edge feathering (default: 10)
-- **min_alpha** (float, 0-1) - Minimum transparency (default: 0.0). Keep at zero
-  when revealable sprites overlap, otherwise their residual alpha accumulates.
+- **reveal_radius** (float, 0-500) - Size of the transparency circle (shader default: 80; the controller initialises materials at 60)
+- **reveal_softness** (float, 0-100) - Edge feathering (shader default: 10; the controller initialises materials at 25)
+- **min_alpha** (float, 0-1) - Minimum transparency (shader default: 0.0). The
+  controller initialises materials at 0.05, so an occluder keeps a faint
+  silhouette instead of vanishing; overlapping revealable sprites stack that
+  residual alpha, so per-object overrides stay near zero.
 - **enabled** (bool) - Toggle the effect on/off (default: true)
 
 ### Controller Properties (runtime)
@@ -88,8 +90,8 @@ var controller = $Entities/PlayerRevealController
 
 # Adjust settings
 controller.reveal_radius = 100.0      # Larger reveal area
-controller.reveal_softness = 20.0     # Softer edges
-controller.min_alpha = 0.1              # More transparent
+controller.reveal_softness = 40.0     # Softer edges
+controller.min_alpha = 0.0              # Fully hidden under the player
 controller.enabled = false              # Disable effect
 ```
 
