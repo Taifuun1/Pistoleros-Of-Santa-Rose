@@ -1388,7 +1388,7 @@ Verification passed:
 
 **Phase E implementation is complete apart from deferred physical-controller acceptance.**
 
-**Post-Phase E correction (2026-12-17):** the three Bank Robbery herb definitions now author **32×64**, matching Clearwater Grove's input set. Existing recorded 24×48 sessions remain on their recorded size under the established compatibility policy. The 32×64 production seed exposed an isolated leaf-border case, so `ChunkPostProcessor` now carves a deterministic route from any opening whose component lacks a safe arrival to the central safe component. Herb reachability across all six seeded cases, expedition entry/harvest/Continue/return, chunk, generated-Location, restart, and the unchanged Clearwater 32×64 baseline all pass.
+**Post-Phase E correction (2026-12-17):** the three Bank Robbery herb definitions now author **32×64**, matching Clearwater Grove's input set. Existing recorded 24×48 sessions remain on their recorded size under the established compatibility policy. The 32×64 production seed exposed an isolated leaf-border case, so `ChunkPostProcessor` now carves a deterministic route from any opening whose component lacks a safe arrival to the central safe component. The flavour filter now preserves ground-based nonblocking decorations while removing only cleared blocking vegetation. Large bushes retain the universal tree-hull collider but derive sprite offsets from each sprite's visible alpha bottom. Herb reachability across all six seeded cases includes flavour-kind checks, expedition entry/harvest/Continue/return, chunk, generated-Location, restart, and the re-recorded Clearwater 32×64 baseline (919 displayed vegetation sprites, replay 0.016 s frame gap) all pass.
 
 ## Final focused verification
 

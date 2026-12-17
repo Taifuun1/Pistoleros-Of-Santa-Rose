@@ -31,7 +31,7 @@ var generationVariables = {
 	"vegetationPresentation": {
 		"tree": { "spriteType": "Outdoor Objects", "spriteOffset": Vector2(0, -36), "collider": "tree", "reveal": true },
 		"bush": { "spriteType": "Outdoor Objects", "spriteOffset": Vector2(0, -8), "collider": "none", "reveal": false },
-		"large_bush": { "spriteType": "Outdoor Objects", "spriteOffset": Vector2(0, -24), "collider": "bush", "reveal": true },
+		"large_bush": { "spriteType": "Outdoor Objects", "spriteOffset": Vector2(0, -16), "collider": "bush", "reveal": true },
 		"flower": { "spriteType": "Outdoor Objects", "spriteOffset": Vector2.ZERO, "collider": "none", "reveal": false },
 	},
 }

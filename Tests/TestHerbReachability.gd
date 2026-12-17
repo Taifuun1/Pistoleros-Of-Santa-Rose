@@ -82,6 +82,14 @@ func _generate(definitionId: String, seedValue: int, locationId: String) -> Dict
 		errors.append("overview is not bound to the herb Location")
 	elif overview.session != map.session:
 		errors.append("overview does not use the herb session")
+	var kinds := {}
+	for chunk in LAYOUT:
+		for entry in map.generatedChunks[chunk].get("vegetation", []):
+			var kind := str(entry.get("kind", ""))
+			kinds[kind] = int(kinds.get(kind, 0)) + 1
+	for flavourKind in ["bush", "large_bush", "flower"]:
+		if int(kinds.get(flavourKind, 0)) <= 0:
+			errors.append("missing flavour vegetation: " + flavourKind)
 	var maxAttempt := 0
 	for sampleValue in map.buildStats:
 		maxAttempt = maxi(maxAttempt, int((sampleValue as Dictionary).get("attempt", 0)))

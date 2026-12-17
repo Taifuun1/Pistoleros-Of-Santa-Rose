@@ -64,6 +64,8 @@ var _overviewMap: Node = null
 var _overviewOpen := false
 ## True only when opening the overview actually changed the player's pause state.
 var _overviewPausedPlayer := false
+## Cached visible-alpha bottom offsets for large-bush presentation alignment.
+var _largeBushOffsets: Dictionary = {}
 ## The tile the last arrival/initial placement used, for tests and diagnostics.
 var lastArrivalTile := Vector2i.ZERO
 
@@ -311,7 +313,7 @@ func _renderVegetation(record: Dictionary) -> void:
 		object.texture = load("res://Assets/%s/%s.png" % [
 			str(presentation.spriteType), spriteName,
 		])
-		object.spriteOffset = presentation.spriteOffset
+		object.spriteOffset = _vegetationSpriteOffset(presentation, kind, object.texture)
 		object.collisionOffset = Vector2.ZERO
 		object.get_node("CollisionShape2D").shape = _treeCollisionShape()
 		object.hitboxEnabled = blocking and str(presentation.collider) != "none"
@@ -340,6 +342,28 @@ func _vegetationPresentation(generationType: String, kind: String) -> Dictionary
 	return presentation
 
 
+## The universal tree hull is unchanged; only the large-bush presentation offset
+## uses the sprite's visible alpha bottom so its base sits on the tile origin.
+func _vegetationSpriteOffset(presentation: Dictionary, kind: String, texture: Texture2D) -> Vector2:
+	if kind != "large_bush" or texture == null:
+		return presentation.spriteOffset
+	var key := texture.resource_path
+	if _largeBushOffsets.has(key):
+		return Vector2(0.0, float(_largeBushOffsets[key]))
+	var image := texture.get_image()
+	var bottom := -1
+	for y in range(image.get_height() - 1, -1, -1):
+		for x in range(image.get_width()):
+			if image.get_pixel(x, y).a > 0.0:
+				bottom = y
+				break
+		if bottom >= 0:
+			break
+	var offsetY := float(presentation.spriteOffset.y)
+	if bottom >= 0:
+		offsetY = float(texture.get_height()) * 0.5 - float(bottom)
+	_largeBushOffsets[key] = offsetY
+	return Vector2(0.0, offsetY)
 func _tileCollisionShape() -> ConvexPolygonShape2D:
 	var tileSize: Vector2i = _map().tile_set.tile_size
 	var halfTile := Vector2(tileSize) * 0.5

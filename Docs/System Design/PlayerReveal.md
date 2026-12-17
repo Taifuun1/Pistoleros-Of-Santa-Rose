@@ -158,6 +158,8 @@ reveal setup is applied to recorded objects rather than randomly sampled ones:
   material.
 - Small decorative bushes and ground flowers have no active collision and do
   not receive reveal materials.
+- Small decorative bushes and ground flowers stay on ground tiles; the cleared-vegetation filter removes only stale blocking vegetation, so these decorations survive herb/interactable placement.
+- Large bushes retain the universal tree-hull collider while their sprite offset is derived from the visible alpha bottom, putting each variant's base on the recorded tile center.
 - The sprite identity comes from the chunk record, so revisiting a chunk reveals
   the same vegetation rather than a new random set.
 - Recorded interactables are revealable too; a harvested source is not

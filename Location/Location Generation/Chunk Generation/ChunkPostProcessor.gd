@@ -850,7 +850,9 @@ func _filterClearedVegetation() -> void:
 	for entryValue in chunk.get("vegetation", []):
 		var entry: Dictionary = entryValue
 		var tile: Vector2i = entry.get("tile", Vector2i(-1, -1))
-		if int(chunk.tiles.get(tile, -1)) == TREE_TILE:
+		# Ground-based flavour vegetation is intentional. Remove only stale
+		# blocking vegetation on a tile that was cleared for routes or capacity.
+		if !bool(entry.get("blocking", true)) or int(chunk.tiles.get(tile, -1)) == TREE_TILE:
 			kept.append(entry)
 	chunk.vegetation = kept
 

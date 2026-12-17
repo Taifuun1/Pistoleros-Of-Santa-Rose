@@ -610,7 +610,8 @@ func _generatedNodeAlignment(map) -> bool:
 			str(vegetationEntry.get("kind", "tree"))
 		)
 		var sprite = tree.get_node_or_null("Sprite2D")
-		if sprite == null or sprite.offset != presentation.spriteOffset:
+		var expectedOffset: Vector2 = map._vegetationSpriteOffset(presentation, str(vegetationEntry.get("kind", "tree")), sprite.texture if sprite != null else null)
+		if sprite == null or sprite.offset != expectedOffset:
 			print("ALIGN MISMATCH tree=", tree.name, " sprite_offset=", sprite.offset if sprite != null else "missing")
 			return false
 		checked += 1

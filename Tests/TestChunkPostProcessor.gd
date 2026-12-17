@@ -23,6 +23,7 @@ func _run() -> void:
 	_testRouteWeights()
 	_testRouteClearance()
 	_testVegetationKinds()
+	_testVegetationGroundFilter()
 	_testHerbCapacityGrowth()
 	_testDeterminismAndOrder()
 	_testGlobalRngIsolation()
@@ -200,6 +201,30 @@ func _vegetationRules(overrides: Dictionary) -> Dictionary:
 	for key in overrides:
 		rules[key] = overrides[key]
 	return rules
+
+
+func _testVegetationGroundFilter() -> void:
+	print("\n--- Ground-based decorations survive the cleared-vegetation filter ---")
+	var processor = _vegetationProcessor(1)
+	processor.chunk.tiles = {
+		Vector2i(0, 0): 1,
+		Vector2i(1, 0): 1,
+		Vector2i(2, 0): 2,
+		Vector2i(3, 0): 1,
+	}
+	processor.chunk.vegetation = [
+		{ "tile": Vector2i(0, 0), "kind": "bush", "blocking": false },
+		{ "tile": Vector2i(1, 0), "kind": "flower", "blocking": false },
+		{ "tile": Vector2i(2, 0), "kind": "tree", "blocking": true },
+		{ "tile": Vector2i(3, 0), "kind": "large_bush", "blocking": true },
+	]
+	processor._filterClearedVegetation()
+	var remaining: Array = processor.chunk.vegetation
+	_check(remaining.size() == 3, "ground decorations survive and a stale blocking record is removed")
+	var kinds := []
+	for entry in remaining:
+		kinds.append(str(entry.kind))
+	_check(kinds.has("bush") and kinds.has("flower") and kinds.has("tree"), "the filter keeps every intentional flavour kind")
 
 
 func _testHerbCapacityGrowth() -> void:

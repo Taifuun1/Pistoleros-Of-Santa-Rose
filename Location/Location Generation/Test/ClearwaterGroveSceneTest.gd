@@ -431,7 +431,6 @@ func _displayRecord() -> Dictionary:
 	var expectedOffsets := {
 		"tree": Vector2(0, -36),
 		"bush": Vector2(0, -8),
-		"large_bush": Vector2(0, -24),
 		"flower": Vector2.ZERO,
 	}
 	for object in _map.get_node("Entities/OutdoorObjects").get_children():
@@ -443,8 +442,11 @@ func _displayRecord() -> Dictionary:
 		elif collision != null and !collision.disabled:
 			activeDecorativeColliders += 1
 		var kind := str(object.get_meta("vegetation_kind", ""))
-		if expectedOffsets.has(kind):
-			var sprite: Sprite2D = object.get_node_or_null("Sprite2D")
+		var sprite: Sprite2D = object.get_node_or_null("Sprite2D")
+		if kind == "large_bush":
+			if !_largeBushBaseAligned(sprite):
+				invalidPresentation += 1
+		elif expectedOffsets.has(kind):
 			if sprite == null or sprite.offset != expectedOffsets[kind]:
 				invalidPresentation += 1
 		if object.is_in_group("revealable") != revealKinds.has(kind):
@@ -491,6 +493,25 @@ func _displayRecord() -> Dictionary:
 		"interactableCount": ids.size(),
 		"interactableDigest": GenerationCharacterization.digest(ids),
 	}
+
+
+## A large bush's visible alpha bottom, not its full texture height, must sit on
+## the recorded tile origin.
+func _largeBushBaseAligned(sprite: Sprite2D) -> bool:
+	if sprite == null or sprite.texture == null:
+		return false
+	var image := sprite.texture.get_image()
+	var bottom := -1
+	for y in range(image.get_height() - 1, -1, -1):
+		for x in range(image.get_width()):
+			if image.get_pixel(x, y).a > 0.0:
+				bottom = y
+				break
+		if bottom >= 0:
+			break
+	if bottom < 0:
+		return false
+	return is_equal_approx(sprite.offset.y - float(sprite.texture.get_height()) * 0.5 + float(bottom), 0.0)
 
 
 ## Sprite identity is recorded by generation and reproduced by the renderer; the

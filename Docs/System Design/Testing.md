@@ -113,20 +113,20 @@ Weighted routing, wall exclusion and deterministic two-cell clearance changed bo
 | Measurement | 32×64 |
 |---|---:|
 | Production build samples | 77 |
-| Average solve | 746.5 ms |
-| Average post-processing | 91.8 ms |
-| Average complete worker build | 838.3 ms |
-| Initial display | 1.03 s |
-| Entry neighborhood idle | 2.83 s |
-| Explicit full layout | 64.51 s |
-| Maximum post-load frame gap | 0.012 s |
+| Average solve | 773.9 ms |
+| Average post-processing | 99.5 ms |
+| Average complete worker build | 873.4 ms |
+| Initial display | 1.00 s |
+| Entry neighborhood idle | 2.73 s |
+| Explicit full layout | 67.32 s |
+| Maximum post-load frame gap | 0.009 s |
 | Displayed entry cells | 2,592 |
-| Displayed vegetation sprites | 644 |
+| Displayed vegetation sprites | 919 |
 | Displayed interactables | 5 |
 | Entry idle chunks | 3 |
 | First arrival | `(2, 33)` |
 
-The replay run measured 753.5 ms solve, 89.8 ms post-processing, 843.4 ms total build, 65.01 s full layout and a 0.012 s frame gap. Both runs pass the unchanged 0.100 s gate. `TestHerbReachability` additionally proves that the same seed reproduces the same post-processing retry depth.
+The flavour-retention change intentionally raises displayed vegetation from 644 to 919 by keeping ground-based small bushes and flowers. The replay run measured 792.5 ms solve, 96.5 ms post-processing, 889.1 ms total build, 68.52 s full layout and a 0.016 s frame gap. Both runs pass the unchanged 0.100 s gate. `TestHerbReachability` additionally proves flavour kinds and that the same seed reproduces the same post-processing retry depth.
 
 ## Current gaps
 

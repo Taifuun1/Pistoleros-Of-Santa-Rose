@@ -133,6 +133,7 @@ func testDefinitionDimensions() -> void:
 	_check(_vegetationPresentation("res://Data/Location Generation/ClearwaterGrove.gd", "tree", "spriteOffset") == Vector2(0, -36), "presentation owns the tree sprite offset")
 	_check(_vegetationPresentation("res://Data/Location Generation/DonnafolkCave.gd", "mushroom", "collider") == "tree", "presentation owns mushroom collision choice")
 	_check(_vegetationPresentation("res://Data/Location Generation/WestFieldMines.gd", "rock", "reveal") == true, "presentation owns rock reveal eligibility")
+	_check(_vegetationPresentation("res://Data/Location Generation/ClearwaterGrove.gd", "large_bush", "spriteOffset") == Vector2(0, -16), "presentation owns the large-bush base offset")
 
 
 func _vegetationPresentation(path: String, kind: String, key: String):
