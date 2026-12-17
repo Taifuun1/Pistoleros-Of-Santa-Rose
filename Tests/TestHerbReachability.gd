@@ -41,6 +41,7 @@ func _run() -> void:
 	var replay: Dictionary = await _generate("BankRobberyHerb1", 3481914202, "Herb Reachability Repeat")
 	_check(bool(replay.valid), "the replayed seed keeps every border, arrival and herb reachable: %s" % str(replay.errors))
 	_check(first.sources == replay.sources, "the same session seed reconstructs the same reachable source ids")
+	_check(int(first.get("maxAttempt", 0)) == int(replay.get("maxAttempt", 0)), "the same seed reproduces the same post-processing retry depth")
 
 	for caseValue in CASES:
 		var entry: Dictionary = caseValue
@@ -56,7 +57,7 @@ func _generate(definitionId: String, seedValue: int, locationId: String) -> Dict
 	var session = GeneratedLocations.ensureStaticSession(
 		locationId, definitionId, "Clearwater Grove", CHUNK_SIZE, Vector2i.ZERO)
 	if session == null:
-		return { "valid": false, "errors": ["no session"], "sources": [] }
+		return { "valid": false, "errors": ["no session"], "sources": [], "maxAttempt": 0 }
 	session.sessionSeed = seedValue
 	session.setLayout(LAYOUT)
 	GeneratedLocations.setLayout(locationId, LAYOUT)
@@ -73,9 +74,21 @@ func _generate(definitionId: String, seedValue: int, locationId: String) -> Dict
 		map.queue_free()
 		await map.tree_exited
 		GeneratedLocations.releaseStaticSession(locationId)
-		return { "valid": false, "errors": ["generation timeout"], "sources": [] }
+		return { "valid": false, "errors": ["generation timeout"], "sources": [], "maxAttempt": 0 }
 
 	var errors: Array[String] = Reachability.layoutErrors(map.generatedChunks, LAYOUT, CHUNK_SIZE)
+	var overview = map.get_node_or_null("LocationOverviewMap")
+	if overview == null or map.getOverviewMap() != overview:
+		errors.append("overview is not bound to the herb Location")
+	elif overview.session != map.session:
+		errors.append("overview does not use the herb session")
+	var maxAttempt := 0
+	for sampleValue in map.buildStats:
+		maxAttempt = maxi(maxAttempt, int((sampleValue as Dictionary).get("attempt", 0)))
+	for node in map.get_node("Entities/Interactables").get_children():
+		var herbId = node.get("herbId")
+		if herbId is String and !herbId.is_empty() and !node.is_in_group("revealable"):
+			errors.append("herb interactable is not revealable")
 	var sources := []
 	for chunk in LAYOUT:
 		var placements: Dictionary = map.generatedChunks[chunk].get("interactables", {})
@@ -85,7 +98,7 @@ func _generate(definitionId: String, seedValue: int, locationId: String) -> Dict
 	map.queue_free()
 	await map.tree_exited
 	GeneratedLocations.releaseStaticSession(locationId)
-	return { "valid": errors.is_empty(), "errors": errors, "sources": sources }
+	return { "valid": errors.is_empty(), "errors": errors, "sources": sources, "maxAttempt": maxAttempt }
 
 
 func _check(condition: bool, message: String) -> void:

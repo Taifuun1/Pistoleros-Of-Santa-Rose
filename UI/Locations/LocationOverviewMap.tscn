@@ -1,0 +1,159 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://UI/Locations/LocationOverviewMap.gd" id="1_overview"]
+[ext_resource type="Script" path="res://UI/Locations/LocationOverviewGraph.gd" id="2_graph"]
+[ext_resource type="Script" path="res://UI/Locations/LocationOverviewDecorativeBackground.gd" id="3_background"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.12, 0.1, 0.07, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.72, 0.58, 0.3, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="LocationOverviewMap" type="CanvasLayer"]
+visible = false
+layer = 60
+script = ExtResource("1_overview")
+
+[node name="ModalControl" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="Dimmer" type="ColorRect" parent="ModalControl"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0, 0, 0, 0.68)
+
+[node name="Panel" type="PanelContainer" parent="ModalControl"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 18.0
+offset_top = 18.0
+offset_right = -18.0
+offset_bottom = -18.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Margin" type="MarginContainer" parent="ModalControl/Panel"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="ModalControl/Panel/Margin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="Header" type="HBoxContainer" parent="ModalControl/Panel/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="ModalControl/Panel/Margin/VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Explored chunks"
+
+[node name="Close" type="Button" parent="ModalControl/Panel/Margin/VBox/Header"]
+layout_mode = 2
+focus_mode = 0
+text = "Close"
+
+[node name="MapClip" type="Control" parent="ModalControl/Panel/Margin/VBox"]
+custom_minimum_size = Vector2(0, 180)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+focus_mode = 2
+clip_contents = true
+mouse_filter = 1
+
+[node name="MapContent" type="Control" parent="ModalControl/Panel/Margin/VBox/MapClip"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="DecorativeBackground" type="Control" parent="ModalControl/Panel/Margin/VBox/MapClip/MapContent"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("3_background")
+
+[node name="GraphControl" type="Control" parent="ModalControl/Panel/Margin/VBox/MapClip/MapContent"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+focus_mode = 2
+mouse_filter = 0
+script = ExtResource("2_graph")
+
+[node name="Footer" type="HBoxContainer" parent="ModalControl/Panel/Margin/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="Legend" type="Label" parent="ModalControl/Panel/Margin/VBox/Footer"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "Diamond: entry/exit   Ring: current chunk"
+
+[node name="ZoomOut" type="Button" parent="ModalControl/Panel/Margin/VBox/Footer"]
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Zoom out"
+text = "-"
+
+[node name="ZoomIn" type="Button" parent="ModalControl/Panel/Margin/VBox/Footer"]
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Zoom in"
+text = "+"
+
+[node name="Fit" type="Button" parent="ModalControl/Panel/Margin/VBox/Footer"]
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Fit discovered chunks"
+text = "Fit"
+
+[node name="Center" type="Button" parent="ModalControl/Panel/Margin/VBox/Footer"]
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Center the current chunk"
+text = "Center"

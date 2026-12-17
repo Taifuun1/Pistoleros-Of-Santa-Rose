@@ -25,6 +25,9 @@ func _init() -> void:
 	_check(_has_joystick_button("INTERACT", 0), "INTERACT accepts the controller A button")
 	_check_has_action("TOGGLE_JOURNAL")
 	_check(_has_joystick_button("TOGGLE_JOURNAL", 6), "TOGGLE_JOURNAL accepts the controller Start button")
+	_check_has_action("TOGGLE_LOCATION_MAP")
+	_check(_has_joystick_button("TOGGLE_LOCATION_MAP", 7), "TOGGLE_LOCATION_MAP accepts the controller button 7")
+	_check(_has_key("TOGGLE_LOCATION_MAP", KEY_M), "TOGGLE_LOCATION_MAP accepts the M key")
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
 	else:
@@ -53,5 +56,12 @@ func _has_joystick_button(action: String, buttonIndex: int) -> bool:
 func _has_joystick_motion(action: String, axisIndex: int) -> bool:
 	for event in InputMap.action_get_events(action):
 		if event is InputEventJoypadMotion and int(event.axis) == axisIndex:
+			return true
+	return false
+
+
+func _has_key(action: String, keycode: int) -> bool:
+	for event in InputMap.action_get_events(action):
+		if event is InputEventKey and (int(event.physical_keycode) == keycode or int(event.keycode) == keycode):
 			return true
 	return false

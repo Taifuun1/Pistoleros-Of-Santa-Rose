@@ -8,10 +8,11 @@ extends Node
 ## exit and Continue into the recorded chunk. Run as TestGeneratedLocationFlow.tscn.
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
+const Characterization = preload("res://Location/Location Generation/Test/GenerationCharacterization.gd")
 const SAVE_PATH := "user://generated_location_flow_test.json"
 const LOCATION := "Clearwater Grove"
 const SESSION_SEED := 424242
-const CHUNK_SIZE := Vector2i(24, 48)
+const CHUNK_SIZE := Vector2i(32, 64)
 ## A small authored layout keeps the flow test fast; generation content is still
 ## identical to the production definition.
 const LAYOUT := [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1)]
@@ -20,6 +21,7 @@ const CROSSINGS := 20
 var failures := 0
 var sceneManager: Node
 var session = null
+var discoveryEvents := []
 
 
 func _ready() -> void:
@@ -35,6 +37,7 @@ func _ready() -> void:
 		return
 	session.sessionSeed = SESSION_SEED
 	session.setLayout(LAYOUT)
+	session.chunkDiscovered.connect(func(chunk): discoveryEvents.append(chunk))
 	sceneManager = SceneManagerScene.instantiate()
 	sceneManager.initialScene = ""
 	sceneManager.autosaveEnabled = true
@@ -64,6 +67,23 @@ func _run() -> void:
 	var saved := await _awaitCheckpoint()
 	_check(saved, "the ready generated Location writes a checkpoint")
 	_check(map.session != null and map.session.instanceId == session.instanceId, "the scene is bound to the recorded session")
+	_check(map.chunkSize == CHUNK_SIZE and map.session.chunkSize == CHUNK_SIZE, "the production scene uses the new 32x64 session size")
+	var overview = map.get_node_or_null("LocationOverviewMap")
+	_check(overview != null and map.getOverviewMap() == overview, "the generated scene binds its overview layer")
+	_check(overview != null and overview.session == session, "the overview reads the same session")
+	if overview == null:
+		return
+	_check(overview != null and overview.graph.visibleNodeCount() == 1, "the overview starts with only the displayed entry chunk")
+	var openedRecord := Characterization.digest(map.generatedChunks.get(map.currentChunk, {}))
+	var openedDiscovery: Dictionary = session.discoveredChunks.duplicate()
+	await _press_action("TOGGLE_LOCATION_MAP")
+	_check(map.isOverviewOpen() and overview.isOpen, "TOGGLE_LOCATION_MAP opens the production overview")
+	_check(map.getPlayer().paused and map.blocksJournal(), "the production overview owns modal control")
+	await _press_action("ui_cancel")
+	_check(!map.isOverviewOpen() and !overview.isOpen and !map.getPlayer().paused, "closing the production overview restores control")
+	_check(sceneManager.currentSceneKey == "wfc_location", "ui_cancel closes only the overview, not the Location")
+	_check(Characterization.digest(map.generatedChunks.get(map.currentChunk, {})) == openedRecord, "opening the overview never changes the displayed chunk record")
+	_check(session.discoveredChunks == openedDiscovery, "opening the overview never changes discovery")
 
 	var resume: Dictionary = Locations.getResumeContext()
 	_check(str(resume.get("sceneKey", "")) == "wfc_location", "the checkpoint resumes the generated Location")
@@ -71,9 +91,14 @@ func _run() -> void:
 	_check(str(resumeContext.get("generatedSessionId", "")) == session.instanceId, "the checkpoint records the session id")
 	_check(resumeContext.get("currentChunk", null) == map.currentChunk, "the checkpoint records the current chunk")
 	_check(session.isDiscovered(map.currentChunk), "the entry chunk is discovered by display")
+	_check(discoveryEvents == [map.currentChunk], "the entry display emits exactly one discovery signal")
 	_check(!session.isDiscovered(Vector2i(1, 0)), "an unvisited neighbor stays undiscovered")
 	_check(_hasLocationExit(map), "the entry chunk offers the explicit Overworld exit")
 	_check(_cameraMatchesFootprint(map), "camera limits match the playable tile footprint")
+	_check(await _demandSchedulingCheck(map), "demand generation stays local at idle")
+	_check(discoveryEvents == [map.currentChunk], "neighbor generation emits no discovery signal")
+	_check(await _uncachedCrossingCheck(map), "an uncached crossing prepares its destination and neighborhood")
+	_check(await _invalidBackgroundResultCheck(map), "an invalid background result does not corrupt the displayed chunk")
 
 	print("\n--- Repeated safe crossings ---")
 	_check(await _physicalCrossing(map, "right"), "the real player body crosses through the right border sensor")
@@ -89,12 +114,14 @@ func _run() -> void:
 	var sourceId := str(target.source)
 	_check(await _crossTo(map, Vector2i.ZERO), "the party returns to the entry chunk")
 	_check(session.isDiscovered(Vector2i(1, 0)), "crossed chunks are discovered")
+	var vegetationBeforeRevisit := _vegetationSnapshot(map)
 	var interactable = _worldInteractable(map, sourceId)
 	_check(interactable != null, "the source is displayed before it is used")
 	if interactable != null:
 		interactable.used.emit(sourceId)
 	_check(session.isHarvested(sourceId), "using a source depletes its stable id")
 	_check(await _crossingCycle(map, 2), "the party leaves and returns after depleting")
+	_check(_vegetationSnapshot(map) == vegetationBeforeRevisit, "depleting and revisiting a chunk reproduces its exact vegetation")
 	var revisited = _worldInteractable(map, sourceId)
 	_check(revisited == null, "a depleted source is not displayed again")
 
@@ -102,6 +129,7 @@ func _run() -> void:
 	print("\n--- Recorded resume and explicit Overworld exit ---")
 	await _waitForLayout(map)
 	_check(_chunkHasRecord(map, GeneratedLocationSession.cellKey(target.chunk)), "the harvested chunk keeps its generated record")
+	var vegetationBeforeResume := _vegetationSnapshot(map)
 	_check(map.session.isHarvested(sourceId), "depletion survives leaving the chunk")
 	_check(await _crossTo(map, Vector2i(1, 0)), "the party crosses to a neighbor for the checkpoint")
 	var recordedChunk: Vector2i = map.currentChunk
@@ -119,12 +147,14 @@ func _run() -> void:
 	_check(resumed.session.isHarvested(sourceId), "depletion survives the reload")
 	_check(resumed.session.sessionSeed == SESSION_SEED, "the restored session keeps its seed")
 	_check(resumed.session.layoutChunks.size() == LAYOUT.size(), "the restored session keeps its authored layout")
-	resumed = await _returnToEntryAndLeave(resumed)
+	await _waitForLayout(resumed)
+	_check(_vegetationSnapshot(resumed) == vegetationBeforeResume, "Continue reproduces the exact vegetation after a scene restart")
+	resumed = await _returnToEntryAndLeave(resumed, vegetationBeforeResume)
 
 
 ## Leaves through the explicit Overworld exit and proves the return is not an
 ## automatic re-entry.
-func _returnToEntryAndLeave(map):
+func _returnToEntryAndLeave(map, expectedVegetation: Dictionary):
 	_check(await _crossTo(map, Vector2i.ZERO), "the party returns to the entry chunk for the exit")
 	var spawnChunk: Vector2i = Overworld.spawnChunk
 	var spawnTile: Vector2i = Overworld.spawnTile
@@ -133,7 +163,15 @@ func _returnToEntryAndLeave(map):
 	await _nextFrames(10)
 	_check(sceneManager.currentSceneKey == "overworld", "returning does not immediately re-enter the Location")
 	_check(Overworld.spawnChunk == spawnChunk and Overworld.spawnTile == spawnTile, "the Overworld return anchor is unchanged")
-	return map
+	await _awaitTransitionEnd()
+	Locations.currentLocation = LOCATION
+	sceneManager.change_scene("wfc_location", { "location": LOCATION })
+	var reentered = await _awaitScene()
+	if !_check(reentered != null and await _awaitReady(reentered), "the Location re-enters through the production scene path"):
+		return map
+	await _waitForLayout(reentered)
+	_check(_vegetationSnapshot(reentered) == expectedVegetation, "re-entering the Location reproduces the exact vegetation")
+	return reentered
 
 
 ## Drives the production CharacterBody2D through an authored opening. This uses
@@ -177,14 +215,14 @@ func _physicalCrossing(map, direction: String) -> bool:
 	return map.getTransitionState() == 0 and !player.paused
 
 
-## Alternates crossings between the entry chunk and its right neighbor, asserting
-## one committed transition per request and a released lock afterwards.
+## Alternates real held-movement crossings between the entry chunk and its
+## right neighbor, asserting one committed transition per request.
 func _crossingCycle(map, cycles: int) -> bool:
 	var origin: Vector2i = map.currentChunk
 	for index in cycles:
 		var direction := "right" if origin == Vector2i.ZERO else "left"
 		var destination: Vector2i = origin + HelperVariables.cardinalDirections[direction]
-		if !_check(await _cross(map, direction), "crossing %d enters %s" % [index + 1, str(destination)]):
+		if !_check(await _physicalCrossing(map, direction), "crossing %d enters %s" % [index + 1, str(destination)]):
 			return false
 		origin = destination
 	return true
@@ -258,9 +296,80 @@ func _displayedHarvestable(map) -> Dictionary:
 
 
 func _waitForLayout(map) -> void:
+	for chunk in LAYOUT:
+		map.requestChunk(chunk)
 	var deadline := Time.get_ticks_msec() + 20000
-	while map.generatedChunks.size() < LAYOUT.size() and Time.get_ticks_msec() < deadline:
+	while (map.generatedChunks.size() < LAYOUT.size() or !map.isGenerationIdle()) and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
+
+
+## Waits for exactly the entry chunk and its existing immediate neighbors, then
+## proves a distant layout chunk remains ungenerated while the scheduler is idle.
+func _demandSchedulingCheck(map) -> bool:
+	var neighbors: Dictionary = map.session.openNeighbors(map.currentChunk)
+	var expected := 1
+	for neighborValue in neighbors.values():
+		if neighborValue is Vector2i:
+			expected += 1
+	var deadline := Time.get_ticks_msec() + 10000
+	while (map.generatedChunks.size() < expected or !map.isGenerationIdle()) and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	_check(map.generatedChunks.size() == expected, "idle generation covers only the current chunk and its neighbors (%d of %d)" % [
+		map.generatedChunks.size(), expected,
+	])
+	var distant := Vector2i(2, 0)
+	_check(!map.generatedChunks.has(distant), "a distant chunk stays ungenerated at idle")
+	return map.generatedChunks.size() == expected and !map.generatedChunks.has(distant)
+
+
+## Evicts an immediate destination, crosses into it, and proves the request
+## builds that chunk plus its neighbors. Repeated cached crossings build nothing.
+func _uncachedCrossingCheck(map) -> bool:
+	var destination := Vector2i(1, 0)
+	map.generatedChunks.erase(destination)
+	map.session.chunks.erase(destination)
+	var buildsBefore: int = map.generationStartCount
+	if !_check(await _cross(map, "right"), "an uncached destination crossing commits"):
+		return false
+	_check(map.generationStartCount > buildsBefore, "the uncached destination starts a build")
+	if !_check(await _waitGenerationIdle(map), "destination neighborhood generation settles"):
+		return false
+	_check(map.generatedChunks.has(destination), "the crossed destination has a generated record")
+	_check(map.generatedChunks.has(Vector2i(2, 0)), "arrival queues the new chunk's distant neighbor")
+	_check(!map.session.isDiscovered(Vector2i(2, 0)), "generating a chunk does not discover it")
+
+	var buildsAfterPrep: int = map.generationStartCount
+	if !_check(await _cross(map, "left"), "the party crosses back into the cached entry"):
+		return false
+	if !_check(await _cross(map, "right"), "the party crosses into the cached destination"):
+		return false
+	_check(map.generationStartCount == buildsAfterPrep, "cached crossings start no duplicate builds")
+	return await _cross(map, "left")
+
+
+func _waitGenerationIdle(map) -> bool:
+	var deadline := Time.get_ticks_msec() + 10000
+	while !map.isGenerationIdle() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	return map.isGenerationIdle()
+
+
+## An empty or stale background result must not replace the displayed chunk.
+func _invalidBackgroundResultCheck(map) -> bool:
+	var origin: Vector2i = map.currentChunk
+	var position: Vector2 = map.getPlayer().position
+	var buildsBefore: int = map.generationStartCount
+	map.chunkFinished(Vector2i(99, 99), {}, "Gen1")
+	await get_tree().process_frame
+	_check(!map.generatedChunks.has(Vector2i(99, 99)), "an invalid background record is not cached")
+	_check(map.currentChunk == origin, "an invalid background record does not change the chunk")
+	_check(map.getPlayer().position == position, "an invalid background record does not move the player")
+	_check(map.generationStartCount == buildsBefore, "an invalid background record starts no replacement build")
+	return (
+		!map.generatedChunks.has(Vector2i(99, 99)) and
+		map.currentChunk == origin and
+		map.getPlayer().position == position
+	)
 
 
 func _activateExit(map) -> bool:
@@ -315,6 +424,16 @@ func _chunkHasRecord(map, chunkKey: String) -> bool:
 		if GeneratedLocationSession.cellKey(chunk) == chunkKey:
 			return map.session.hasChunkRecord(chunk)
 	return false
+
+
+## Digest of every generated chunk's full vegetation record, so a revisit or
+## scene restart can be compared without relying on presentation state.
+func _vegetationSnapshot(map) -> Dictionary:
+	var snapshot := {}
+	for chunkValue in map.generatedChunks:
+		var record: Dictionary = map.generatedChunks[chunkValue]
+		snapshot[str(chunkValue)] = Characterization.digest(record.get("vegetation", []))
+	return snapshot
 
 
 func _cameraMatchesFootprint(map) -> bool:
@@ -389,6 +508,15 @@ func _awaitTransitionEnd() -> void:
 func _nextFrames(count: int) -> void:
 	for index in count:
 		await get_tree().process_frame
+
+
+func _press_action(action: String) -> void:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	Input.parse_input_event(event)
+	await get_tree().process_frame
+	await get_tree().process_frame
 
 
 func _cellOf(map, position: Vector2) -> Vector2i:

@@ -12,6 +12,8 @@ signal activated(target)
 @onready var promptLabel: Label = get_node_or_null("Prompt")
 
 var currentTarget: Node = null
+## While suspended the director neither selects nor activates world targets.
+var suspended := false
 
 
 func _ready() -> void:
@@ -20,6 +22,9 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if suspended:
+		_clearTarget()
+		return
 	var best = _findBestTarget()
 	if best == currentTarget:
 		_updatePrompt()
@@ -31,7 +36,24 @@ func _physics_process(_delta: float) -> void:
 
 ## The exact target an INTERACT press would activate, or null.
 func getBestTarget() -> Node:
-	return currentTarget
+	return null if suspended else currentTarget
+
+
+## Suspends target selection and activation while a generated-Location modal owns
+## input. Resuming lets the next physics frame select a fresh target.
+## @param value true while the overview is open.
+func setSuspended(value: bool) -> void:
+	suspended = value
+	if suspended:
+		_clearTarget()
+
+
+func _clearTarget() -> void:
+	if currentTarget == null:
+		return
+	currentTarget = null
+	_updatePrompt()
+	targetChanged.emit(null)
 
 
 func _findBestTarget() -> Node:
@@ -55,7 +77,7 @@ func _findBestTarget() -> Node:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if !event.is_action_pressed("INTERACT") or event.is_echo():
+	if suspended or !event.is_action_pressed("INTERACT") or event.is_echo():
 		return
 	if currentTarget == null:
 		return

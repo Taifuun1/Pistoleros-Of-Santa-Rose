@@ -6,12 +6,12 @@
 [ext_resource type="Script" uid="uid://dpxt2vduncm1a" path="res://Location/Location Generation/LocationGeneration.gd" id="3_3gfy0"]
 [ext_resource type="Script" uid="uid://6aoesv5hce05" path="res://Location/Location Generation/LocationChunk.gd" id="3_esotd"]
 [ext_resource type="PackedScene" uid="uid://docllrl8hvf3k" path="res://Location/Location Generation/Chunk Generation/WFCChunkGenerator.tscn" id="3_y2lwj"]
-[ext_resource type="PackedScene" uid="uid://c60dx2f3r0a8n" path="res://Location/Location Generation/Chunk Generation/ChunkProcessor.tscn" id="5_w0ig6"]
 [ext_resource type="PackedScene" uid="uid://365qx512icmc" path="res://Location/Location Generation/LocationMapLayoutGeneration.tscn" id="7_7rsor"]
 [ext_resource type="PackedScene" uid="uid://by1sy8j6ekgk4" path="res://Location/Location Generation/Wave Function Collapse/WFCInputCreation.tscn" id="8_rqtc4"]
 [ext_resource type="PackedScene" uid="uid://cke45gidyls33" path="res://UI/Loading/Loading.tscn" id="10_t2ahg"]
 [ext_resource type="PackedScene" uid="uid://drcuo58tkpgh6" path="res://Shaders/PlayerRevealController.tscn" id="13_reveal"]
 [ext_resource type="PackedScene" path="res://Nodes/Interaction/LocationInteractionDirector.tscn" id="14_director"]
+[ext_resource type="PackedScene" path="res://UI/Locations/LocationOverviewMap.tscn" id="15_overview"]
 [ext_resource type="PackedScene" uid="uid://bv4nj3hnjc8im" path="res://Actors/Location/PlayerLocationActor.tscn" id="3_ptpse"]
 
 [node name="BankRobberyHerb" type="Node2D" unique_id=273375940]
@@ -35,8 +35,6 @@ script = ExtResource("3_3gfy0")
 
 [node name="WFCChunkGenerator" parent="ChunkGenerators/Gen1" unique_id=1391744176 instance=ExtResource("3_y2lwj")]
 
-[node name="ChunkProcessor" parent="ChunkGenerators/Gen1" unique_id=1760380739 instance=ExtResource("5_w0ig6")]
-
 [node name="Gen2" type="TileMap" parent="ChunkGenerators" unique_id=1959857941]
 y_sort_enabled = true
 tile_set = ExtResource("1_3s7mu")
@@ -46,8 +44,6 @@ script = ExtResource("3_3gfy0")
 
 [node name="WFCChunkGenerator" parent="ChunkGenerators/Gen2" unique_id=759770767 instance=ExtResource("3_y2lwj")]
 
-[node name="ChunkProcessor" parent="ChunkGenerators/Gen2" unique_id=1871268007 instance=ExtResource("5_w0ig6")]
-
 [node name="Gen3" type="TileMap" parent="ChunkGenerators" unique_id=1914979235]
 y_sort_enabled = true
 tile_set = ExtResource("1_3s7mu")
@@ -56,8 +52,6 @@ layer_0/y_sort_enabled = true
 script = ExtResource("3_3gfy0")
 
 [node name="WFCChunkGenerator" parent="ChunkGenerators/Gen3" unique_id=616997216 instance=ExtResource("3_y2lwj")]
-
-[node name="ChunkProcessor" parent="ChunkGenerators/Gen3" unique_id=1107931738 instance=ExtResource("5_w0ig6")]
 
 [node name="LocationMapLayoutGeneration" parent="ChunkGenerators" unique_id=1100693889 instance=ExtResource("7_7rsor")]
 
@@ -99,3 +93,5 @@ offset_bottom = 40.0
 layout_mode = 1
 
 [node name="Minigame" type="CanvasLayer" parent="."]
+
+[node name="LocationOverviewMap" parent="." instance=ExtResource("15_overview")]

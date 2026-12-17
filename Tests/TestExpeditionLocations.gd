@@ -194,6 +194,11 @@ func _run() -> void:
 	_check(_generatedNodeAlignment(map), "generated trees, herbs and the exit align with their tiles")
 	_check(_arrivalClearanceRule(map), "arrival rejects one-tile pockets and accepts corridors")
 	_check(map.session != null and str(map.session.instanceId) == str(descriptor.session_id), "the map is bound to the expedition session")
+	var overview = map.get_node_or_null("LocationOverviewMap")
+	_check(overview != null and map.getOverviewMap() == overview, "the expedition-generated scene binds its overview")
+	_check(overview != null and overview.session == map.session, "the overview reads the expedition session")
+	_check(GeneratedLocations.getStaticSession(locationId) == null, "the expedition overview needs no static session")
+	_check(overview != null and overview.graph.visibleNodeCount() == 1, "the expedition overview starts with the displayed entry chunk")
 	_check(TrailExpedition.isLocationVisited(locationId), "entering the generated Location marks it visited")
 	await _waitForChunk(map, str(descriptor.session_id))
 	_check(str(map.session.instanceId).begins_with("expedition:%d:" % secondSeed), "the recorded reachability regression uses departure seed %d" % secondSeed)
@@ -598,8 +603,13 @@ func _generatedNodeAlignment(map) -> bool:
 		if !vegetationByTile.has(treeCell) or tree.position != tileMap.map_to_local(treeCell):
 			print("ALIGN MISMATCH tree=", tree.name, " cell=", treeCell, " position=", tree.position)
 			return false
+		var vegetationEntry: Dictionary = vegetationByTile[treeCell]
+		var presentation: Dictionary = map._vegetationPresentation(
+			str(map.generatedChunks.get(map.currentChunk, {}).get("generationType", "")),
+			str(vegetationEntry.get("kind", "tree"))
+		)
 		var sprite = tree.get_node_or_null("Sprite2D")
-		if sprite == null or sprite.offset != Vector2(0, -36):
+		if sprite == null or sprite.offset != presentation.spriteOffset:
 			print("ALIGN MISMATCH tree=", tree.name, " sprite_offset=", sprite.offset if sprite != null else "missing")
 			return false
 		checked += 1

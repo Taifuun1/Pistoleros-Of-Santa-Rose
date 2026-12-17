@@ -733,6 +733,11 @@ func canOpenJournal() -> bool:
 	return true
 
 
+## Read-only modal query for Location overlays; never opens or mutates the Journal.
+func isJournalOpen() -> bool:
+	return journal != null and journal.isOpen
+
+
 func toggleJournal() -> void:
 	if vendorMenu.isOpen:
 		return
