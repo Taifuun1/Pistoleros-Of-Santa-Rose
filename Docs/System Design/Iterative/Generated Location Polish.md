@@ -401,7 +401,7 @@ Example for Clearwater Grove:
 Initial behavior:
 
 - **Trees:** blocking, revealable, existing tall-sprite treatment. Generated and authored trees both use `OutdoorObject`; the generated node stays exactly at `map_to_local(tile)` for tile identity and the Birch sprite uses offset `-36`. Blocking trees preserve the original generated-tree `ConvexPolygonShape2D` point cloud from offsets `(0, 0)`, `(-1, -1)`, `(-1, 0)` and `(-1, 1)`, translated by half a positive isometric X tile-axis vector and half a tile height downward to center its bounding box on the recorded tile's ground surface. On the 24×12 stacked-isometric map, the resulting hull is the diamond `(0, 0)`, `(-12, 6)`, `(0, 12)`, `(12, 6)`. Every blocking tree retains an active collider; there is no route-dependent shape scaling, circular trunk approximation or collider disabling.
-- **Bushes:** small bushes decorative; selected large bushes may block only outside required corridors.
+- **Bushes:** small bushes are decorative; selected large bushes may block only outside required corridors. Both use the shared `+3 px` ground-contact line so their visible bases match the player's drawn feet.
 - **Clearings:** semantic tree tile becomes ground; no outdoor object is instantiated.
 - **Flowers:** non-blocking decorative sprites on eligible ground tiles.
 - Forest, sparse forest and lake archetypes use different weights rather than duplicating the same table.
