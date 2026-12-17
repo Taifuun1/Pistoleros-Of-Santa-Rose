@@ -1,26 +1,79 @@
-extends AStar
+extends Node2D
 
-#@export var noise = FastNoiseLite.new()
-
-## A pure-data WFC solve submitted to WorkerThreadPool. Process thread groups
-## are synchronized with the frame and therefore still stall rendering when a
-## group spends hundreds of milliseconds inside WFCSolver.run(). A worker-pool
-## task is not part of that frame barrier.
-class ChunkSolveTask:
+## One pure-data WFC solve plus post-processing build submitted to
+## WorkerThreadPool (Docs/System Design/Iterative/Generated Location Polish.md
+## §6.4). The main thread only builds immutable inputs, polls completion and
+## delivers the completed record or a test-visible failure.
+class ChunkBuildTask:
 	extends RefCounted
 
+	const Processor = preload("res://Location/Location Generation/Chunk Generation/ChunkPostProcessor.gd")
+	const MAX_ATTEMPTS := 4
+
 	var _mutex := Mutex.new()
-	var _solver: WFCSolver
-	var _result: Dictionary
+	var _model: WFCModel
+	var _spec: Dictionary
+	var _result: Dictionary = {}
 	var _completed := false
 
-	func _init(solver: WFCSolver) -> void:
-		_solver = solver
+	func _init(model: WFCModel, spec: Dictionary) -> void:
+		_model = model
+		_spec = spec
 
 	func run() -> void:
-		var solvedTiles := _solver.run()
+		var buildStartedAt := Time.get_ticks_usec()
+		var solveStartedAt := Time.get_ticks_usec()
+		var solvedTiles := WFCSolver.new(_model, _spec.chunkSize, int(_spec.chunkSeed)).run()
+		var solveUs := Time.get_ticks_usec() - solveStartedAt
+		var generationType := _selectGenerationType()
+		if generationType.is_empty():
+			_publish({ "success": false, "record": {}, "errors": ["no generation types"] })
+			return
+		var postStartedAt := Time.get_ticks_usec()
+		var attemptErrors := []
+		for attempt in MAX_ATTEMPTS:
+			var postRng := RandomNumberGenerator.new()
+			postRng.seed = int(_spec.postProcessSeeds[attempt])
+			var outcome: Dictionary = Processor.new().process(
+				solvedTiles, _spec, generationType, postRng, attempt
+			)
+			if bool(outcome.get("success", false)):
+				var postUs := Time.get_ticks_usec() - postStartedAt
+				_publish({
+					"success": true,
+					"record": outcome.record,
+					"generationType": generationType,
+					"attempt": attempt,
+					"errors": [],
+					"stats": {
+						"attempt": attempt,
+						"solveMs": solveUs / 1000.0,
+						"postProcessMs": postUs / 1000.0,
+						"buildMs": (Time.get_ticks_usec() - buildStartedAt) / 1000.0,
+					},
+				})
+				return
+			attemptErrors.append({
+				"attempt": attempt,
+				"errors": outcome.get("errors", []),
+			})
+		_publish({ "success": false, "record": {}, "errors": attemptErrors })
+
+	func _selectGenerationType() -> String:
+		var chanceTable := []
+		var types: Dictionary = _spec.chunkGenerationTypes
+		for type in types.chance:
+			for _tableItem in types.chance[type]:
+				chanceTable.append(type)
+		if chanceTable.is_empty():
+			return ""
+		var typeRng := RandomNumberGenerator.new()
+		typeRng.seed = int(_spec.definitionSeed)
+		return str(chanceTable[typeRng.randi() % chanceTable.size()])
+
+	func _publish(result: Dictionary) -> void:
 		_mutex.lock()
-		_result = solvedTiles
+		_result = result
 		_completed = true
 		_mutex.unlock()
 
@@ -32,26 +85,15 @@ class ChunkSolveTask:
 
 	func takeResult() -> Dictionary:
 		_mutex.lock()
-		var solvedTiles := _result
+		var result := _result
 		_mutex.unlock()
-		return solvedTiles
+		return result
 
 const MAX_POST_PROCESS_ATTEMPTS := 4
 
-var chunkGenerationTypes
-
-var generatedChunkPosition
-var generatedChunk = {}
-var tileTypes = {
-	"water": [],
-	"grass": [],
-	"forest": []
-}
-var session = null
-var generationVariables := {}
-var solveTask: ChunkSolveTask
-var solveTaskId := -1
-var _typeRng: RandomNumberGenerator = null
+var generatedChunkPosition := Vector2i.ZERO
+var buildTask: ChunkBuildTask
+var buildTaskId := -1
 
 
 func _ready():
@@ -59,107 +101,67 @@ func _ready():
 
 ## @param activeSession the GeneratedLocationSession that owns this chunk. All
 ## randomness (definition type, post-processing, solver) derives from its seed.
-func initGeneration(selectedChunk: Vector2i, generatedLocation: String, activeSession = null):
+func initGeneration(selectedChunk: Vector2i, _generatedLocation: String, activeSession = null):
+	if activeSession == null:
+		push_error("LocationGeneration: chunk generation requires an owned session.")
+		set_process(false)
+		return
 	generatedChunkPosition = selectedChunk
-	generatedChunk = {}
-	tileTypes = {
-		"water": [],
-		"grass": [],
-		"forest": []
-	}
-	session = activeSession
-	var definitionId := generatedLocation
-	var inputSetId := generatedLocation
-	var seedValue: int = WaveFunctionCollapse.baseSeed
-	if session != null:
-		definitionId = session.definitionId
-		inputSetId = session.inputSetId
-		seedValue = session.sessionSeed
-		_typeRng = session.rngFor("definition", selectedChunk)
-	else:
-		_typeRng = RandomNumberGenerator.new()
-		_typeRng.randomize()
+	var definitionId: String = str(activeSession.definitionId)
+	var inputSetId: String = str(activeSession.inputSetId)
+	var chunkSize: Vector2i = activeSession.chunkSize
 
 	var definition = load("res://Data/Location Generation/{generatedLocation}.gd".format({ "generatedLocation": definitionId.replace(" ", "") })).new()
-	chunkGenerationTypes = definition.chunkGenerationTypes
-	generationVariables = definition.generationVariables
+	var chunkGenerationTypes = definition.chunkGenerationTypes.duplicate(true)
+	var generationVariables = definition.generationVariables.duplicate(true)
 	if definition is Node:
 		definition.free()
 
-	var processor = $ChunkProcessor
-	processor.session = session
-	processor.chunkSize = session.chunkSize if session != null else HelperVariables.locationChunkSize
-
+	var postProcessSeeds := []
+	for attempt in MAX_POST_PROCESS_ATTEMPTS:
+		var purpose := "post" if attempt == 0 else "post:attempt:%d" % attempt
+		postProcessSeeds.append(activeSession.seedFor(purpose, generatedChunkPosition))
+	var buildSpec := {
+		"chunkPosition": generatedChunkPosition,
+		"chunkSize": chunkSize,
+		"layoutChunks": activeSession.layoutChunks.duplicate(),
+		"entryChunk": activeSession.entryChunk,
+		"entryBorder": str(generationVariables.get("entryBorder", "top")),
+		"generationVariables": generationVariables,
+		"chunkGenerationTypes": chunkGenerationTypes,
+		"inputSetId": inputSetId,
+		"instanceId": activeSession.instanceId,
+		"chunkSeed": WFCSolver.makeSeed(inputSetId, generatedChunkPosition, activeSession.sessionSeed),
+		"definitionSeed": activeSession.seedFor("definition", generatedChunkPosition),
+		"postProcessSeeds": postProcessSeeds,
+		"generationVersion": GeneratedLocationSession.GENERATION_VERSION,
+		"noiseOrigin": _noiseOrigin(),
+	}
 	var model: WFCModel = WaveFunctionCollapse.models[inputSetId]
-	var chunkSeed := WFCSolver.makeSeed(inputSetId, generatedChunkPosition, seedValue)
-	var solver := WFCSolver.new(model, WaveFunctionCollapse.gridSize, chunkSeed)
-	solveTask = ChunkSolveTask.new(solver)
-	solveTaskId = WorkerThreadPool.add_task(solveTask.run, false, "WFC chunk %s" % str(generatedChunkPosition))
+	buildTask = ChunkBuildTask.new(model, buildSpec)
+	buildTaskId = WorkerThreadPool.add_task(buildTask.run, false, "WFC build %s" % str(generatedChunkPosition))
 	set_process(true)
 
 
 func _process(_delta: float) -> void:
-	if solveTask == null or not solveTask.isCompleted():
+	if buildTask == null or not buildTask.isCompleted():
 		return
-	# Release WorkerThreadPool's task bookkeeping. The task has already published
-	# completion, so this only waits for its run() call to return and cannot turn
-	# the expensive solve back into a main-thread wait.
-	WorkerThreadPool.wait_for_task_completion(solveTaskId)
-	var tiles := solveTask.takeResult()
-	solveTask = null
-	solveTaskId = -1
+	# Completion is already published; this only releases WorkerThreadPool's task
+	# bookkeeping without waiting for solver or post-processing work.
+	WorkerThreadPool.wait_for_task_completion(buildTaskId)
+	var outcome := buildTask.takeResult()
+	buildTask = null
+	buildTaskId = -1
 	set_process(false)
-	processTiles(tiles)
+	var position := generatedChunkPosition
+	if bool(outcome.get("success", false)):
+		$"../..".call_thread_safe("recordBuildStats", position, outcome.get("stats", {}))
+		$"../..".call_thread_safe("chunkFinished", position, outcome.record.duplicate(true), name)
+	else:
+		$"../..".call_thread_safe("chunkFailed", position, outcome.get("errors", []), name)
 
 
-func processTiles(tiles: Dictionary):
-	var baseTiles := tiles.duplicate(true)
-	var chanceTable = []
-	for type in chunkGenerationTypes.chance:
-		for tableItem in chunkGenerationTypes.chance[type]:
-			chanceTable.append(type)
-
-	var generationType = chanceTable[_typeRng.randi() % chanceTable.size()]
-	var generationCommands = chunkGenerationTypes.types[generationType]
-	var processor = $ChunkProcessor
-	var attempt := 0
-	while attempt < MAX_POST_PROCESS_ATTEMPTS:
-		generatedChunk = {
-			"tiles": baseTiles.duplicate(true),
-			"vegetation": [],
-			"interactables": {},
-			"generationType": generationType,
-		}
-		tileTypes = {
-			"water": [],
-			"grass": [],
-			"forest": []
-		}
-		processor.resetChunkState()
-		processor.rng = _postProcessRng(attempt)
-		for generationCommand in generationCommands:
-			if generationCommands[generationCommand] == null:
-				Callable(processor, generationCommand).call()
-				continue
-			Callable(processor, generationCommand).call(generationCommands[generationCommand])
-		if processor.reachabilityValid:
-			break
-		push_warning("LocationGeneration: chunk %s post-processing attempt %d failed reachability (%s)." % [
-			str(generatedChunkPosition), attempt, str(processor.reachabilityReason),
-		])
-		attempt += 1
-	if !processor.reachabilityValid:
-		push_error("LocationGeneration: chunk %s has no reachable post-processing result after %d attempts (%s; session=%s)." % [
-			str(generatedChunkPosition), MAX_POST_PROCESS_ATTEMPTS,
-			str(processor.reachabilityReason), str(session.instanceId) if session != null else "unbound",
-		])
-
-	$"../..".call_thread_safe("chunkFinished", generatedChunkPosition, generatedChunk.duplicate(true), name)
-
-
-func _postProcessRng(attempt: int) -> RandomNumberGenerator:
-	if session == null:
-		return null
-	if attempt == 0:
-		return session.rngFor("post", generatedChunkPosition)
-	return session.rngFor("post:attempt:%d" % attempt, generatedChunkPosition)
+func _noiseOrigin() -> Vector2i:
+	if has_method("local_to_map"):
+		return call("local_to_map", Vector2i.ZERO)
+	return Vector2i.ZERO

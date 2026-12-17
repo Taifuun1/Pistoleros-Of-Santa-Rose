@@ -18,6 +18,7 @@ const LOCATION := "Clearwater Grove"
 const CHUNK_COUNT := 30
 const BASELINE_PATH := "res://Tests/WFCChunkBaseline.json"
 const CHARACTERIZED_CHUNK_SIZE := Vector2i(24, 48)
+const LARGER_CHUNK_SIZE := Vector2i(32, 64)
 const MIN_TILE := 0
 const MAX_TILE := 3
 
@@ -44,13 +45,15 @@ func _testRealLocation() -> bool:
 		return false
 
 	var model := WFCModelBuilder.build(patterns)
-	print("real: %d unique patterns for %s, gridSize %s" % [model.patternCount, LOCATION, str(WaveFunctionCollapse.gridSize)])
+	print("real: %d unique patterns for %s, gridSize %s" % [
+		model.patternCount, LOCATION, str(CHARACTERIZED_CHUNK_SIZE)
+	])
 
 	var ok := true
-	ok = _checkCharacterizedChunkSize() and ok
 	ok = _checkPropagatorSymmetry(model) and ok
+	ok = _testLargerChunkSmoke(model) and ok
 
-	var gridSize: Vector2i = WaveFunctionCollapse.gridSize
+	var gridSize := CHARACTERIZED_CHUNK_SIZE
 	var expectedCells := gridSize.x * gridSize.y
 	var minTile := 1 << 30
 	var maxTile := -(1 << 30)
@@ -101,23 +104,33 @@ func _testRealLocation() -> bool:
 	return ok
 
 
-## The duplicated runtime dimension sources are pinned to the characterized
-## chunk size until generation variables become the single dimension source.
-func _checkCharacterizedChunkSize() -> bool:
-	var ok := true
-	if WaveFunctionCollapse.gridSize != CHARACTERIZED_CHUNK_SIZE:
-		print("real: FAIL WaveFunctionCollapse.gridSize is %s, characterized as %s" % [
-			str(WaveFunctionCollapse.gridSize), str(CHARACTERIZED_CHUNK_SIZE)
-		])
-		ok = false
-	if HelperVariables.locationChunkSize != CHARACTERIZED_CHUNK_SIZE:
-		print("real: FAIL HelperVariables.locationChunkSize is %s, characterized as %s" % [
-			str(HelperVariables.locationChunkSize), str(CHARACTERIZED_CHUNK_SIZE)
-		])
-		ok = false
-	if ok:
-		print("chunk size: PASS (%s)" % str(CHARACTERIZED_CHUNK_SIZE))
-	return ok
+## Proves the solver accepts the Phase E dimensions without changing the
+## characterized 24x48 baseline.
+func _testLargerChunkSmoke(model: WFCModel) -> bool:
+	var expectedCells := LARGER_CHUNK_SIZE.x * LARGER_CHUNK_SIZE.y
+	var chunkSeed := WFCSolver.makeSeed(LOCATION, Vector2i.ZERO, WaveFunctionCollapse.baseSeed)
+	var first := WFCSolver.new(model, LARGER_CHUNK_SIZE, chunkSeed).run()
+	if first.size() != expectedCells:
+		print("larger chunk: FAIL expected %d cells, got %d" % [expectedCells, first.size()])
+		return false
+	for x in LARGER_CHUNK_SIZE.x:
+		for y in LARGER_CHUNK_SIZE.y:
+			var key := Vector2i(x, y)
+			if !first.has(key):
+				print("larger chunk: FAIL missing cell %s" % str(key))
+				return false
+			var tile := int(first[key])
+			if tile < MIN_TILE or tile > MAX_TILE:
+				print("larger chunk: FAIL out-of-range tile %d at %s" % [tile, str(key)])
+				return false
+	var replay := WFCSolver.new(model, LARGER_CHUNK_SIZE, chunkSeed).run()
+	if GenerationCharacterization.canonical(first) != GenerationCharacterization.canonical(replay):
+		print("larger chunk: FAIL the same seed produced different output")
+		return false
+	print("larger chunk: PASS (%s, %d cells, deterministic)" % [
+		str(LARGER_CHUNK_SIZE), first.size()
+	])
+	return true
 
 
 func _checkPropagatorSymmetry(model: WFCModel) -> bool:

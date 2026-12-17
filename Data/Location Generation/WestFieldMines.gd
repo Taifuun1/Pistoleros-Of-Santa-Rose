@@ -4,13 +4,31 @@ extends Node
 var generationVariables = {
 	"tileset": 1,
 	"trees": "Mushroom",
-	"chunkSize": Vector2i(24, 48),
+	"chunkSize": Vector2i(32, 64),
 	"entryChunk": Vector2i.ZERO,
 	"entryBorder": "top",
 	"definitionId": "WestFieldMines",
 	"inputSetId": "West Field Mines",
-	"vegetation": {
-		"trees": { "type": "Outdoor Objects", "sprites": ["Mushroom1", "Mushroom2", "Mushroom3", "Mushroom4"] },
+	"vegetationDefaults": {
+		"treeKind": "mushroom",
+		"bushKind": "rock",
+		"largeBushKind": "rock",
+		"flowerKind": "flower",
+		"treeSprites": ["Mushroom1", "Mushroom2", "Mushroom3", "Mushroom4"],
+		"bushSprites": ["Rocks", "Rocks2", "Rocks3"],
+		"largeBushSprites": ["Rocks", "Rocks2", "Rocks3"],
+		"flowerSprites": [],
+	},
+	"vegetationByArchetype": {
+		"open shaft": { "treeChance": 60, "bushChance": 15, "clearingChance": 25, "largeBushChance": 25 },
+		"ore vein": { "treeChance": 70, "bushChance": 10, "clearingChance": 20, "largeBushChance": 20 },
+		"stream": { "treeChance": 45, "bushChance": 15, "clearingChance": 40, "largeBushChance": 15 },
+		"bandit camp": { "treeChance": 50, "bushChance": 25, "clearingChance": 25, "largeBushChance": 20 },
+	},
+	"vegetationPresentation": {
+		"mushroom": { "spriteType": "Outdoor Objects", "spriteOffset": Vector2(0, -36), "collider": "tree", "reveal": true },
+		"rock": { "spriteType": "Outdoor Objects", "spriteOffset": Vector2(0, -12), "collider": "bush", "reveal": true },
+		"flower": { "spriteType": "Outdoor Objects", "spriteOffset": Vector2.ZERO, "collider": "none", "reveal": false },
 	},
 }
 

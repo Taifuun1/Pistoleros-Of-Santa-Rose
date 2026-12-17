@@ -18,6 +18,8 @@ func _run() -> void:
 	testComponentAndPath()
 	testSafeArrival()
 	testChunkValidation()
+	testAllBorderPairs()
+	testDecoratedValidation()
 	print("")
 	if failures == 0:
 		print("ALL CHECKS PASSED")
@@ -81,6 +83,96 @@ func testChunkValidation() -> void:
 	tiles[Vector2i(4, 6)] = 2
 	tiles[Vector2i(3, 7)] = 2
 	_check(!Reachability.chunkErrors(Vector2i.ZERO, record, SIZE).is_empty(), "a broken component is reported")
+
+
+func testAllBorderPairs() -> void:
+	print("\n--- Every border pair validates with a spawn and source ---")
+	var borders := {
+		"left": { "halfway": Vector2i(0, 4), "arrival": Vector2i(2, 4) },
+		"right": { "halfway": Vector2i(7, 4), "arrival": Vector2i(5, 4) },
+		"top": { "halfway": Vector2i(4, 0), "arrival": Vector2i(4, 2) },
+		"bottom": { "halfway": Vector2i(4, 9), "arrival": Vector2i(4, 7) },
+	}
+	var pairs := [["left", "right"], ["left", "top"], ["left", "bottom"], ["right", "top"], ["right", "bottom"], ["top", "bottom"]]
+	for pairValue in pairs:
+		var pair: Array = pairValue
+		var openBorders := {}
+		var arrivalTiles := {}
+		for border in pair:
+			var entry: Dictionary = borders[border]
+			openBorders[border] = {
+				"tiles": [entry.halfway],
+				"halfwayTile": entry.halfway,
+			}
+			arrivalTiles[border] = entry.arrival
+		var record := {
+			"tiles": _allGround(),
+			"openBorders": openBorders,
+			"arrivalTiles": arrivalTiles,
+			"entrySpawn": Vector2i(3, 5),
+			"requiredPathTiles": [],
+			"routeCenterlineTiles": [],
+			"routeClearanceTiles": [],
+			"vegetation": [{ "tile": Vector2i(3, 5), "blocking": false }],
+			"interactables": { "source": { "tile": Vector2i(5, 5) } },
+		}
+		var errors: Array[String] = Reachability.chunkErrors(Vector2i.ZERO, record, SIZE, Vector2i.ZERO)
+		_check(errors.is_empty(), "%s-%s border pair validates with a spawn and source: %s" % [
+			str(pair[0]), str(pair[1]), str(errors),
+		])
+
+
+func testDecoratedValidation() -> void:
+	print("\n--- Decorated records validate clearance and reserved cells ---")
+	var tiles := _allGround()
+	var record := {
+		"tiles": tiles,
+		"openBorders": {
+			"top": { "tiles": [Vector2i(3, 0), Vector2i(3, 1)], "halfwayTile": Vector2i(3, 0) },
+			"bottom": { "tiles": [Vector2i(3, 8), Vector2i(3, 9)], "halfwayTile": Vector2i(3, 9) },
+		},
+		"arrivalTiles": { "top": Vector2i(3, 2), "bottom": Vector2i(3, 7) },
+		"entrySpawn": Vector2i(3, 3),
+		"requiredPathTiles": [Vector2i(2, 4), Vector2i(3, 4)],
+		"routeCenterlineTiles": [Vector2i(2, 4)],
+		"routeClearanceTiles": [Vector2i(3, 4)],
+		"vegetation": [],
+		"interactables": {},
+	}
+	_check(Reachability.chunkErrors(Vector2i.ZERO, record, SIZE, Vector2i.ZERO).is_empty(), "a decorated chunk validates")
+
+	var missingClearance := record.duplicate(true)
+	missingClearance.requiredPathTiles = [Vector2i(2, 4)]
+	missingClearance.routeClearanceTiles = []
+	_check(_hasError(Reachability.chunkErrors(Vector2i.ZERO, missingClearance, SIZE), "lateral companion"), "missing route clearance is reported")
+
+	var blockedRoute := record.duplicate(true)
+	blockedRoute.vegetation = [{ "tile": Vector2i(2, 4), "blocking": true }]
+	_check(_hasError(Reachability.chunkErrors(Vector2i.ZERO, blockedRoute, SIZE), "blocking vegetation occupies route"), "blocking vegetation on a route is reported")
+
+	var reservedSource := record.duplicate(true)
+	reservedSource.interactables = {
+		"source": { "tile": Vector2i(3, 4) },
+	}
+	_check(_hasError(Reachability.chunkErrors(Vector2i.ZERO, reservedSource, SIZE), "source source is on a route tile"), "an interactable on a route is reported")
+
+	var duplicateSources := record.duplicate(true)
+	duplicateSources.interactables = {
+		"a": { "tile": Vector2i(5, 5) },
+		"b": { "tile": Vector2i(5, 5) },
+	}
+	_check(_hasError(Reachability.chunkErrors(Vector2i.ZERO, duplicateSources, SIZE), "interactables overlap"), "overlapping interactables are reported")
+
+	var badSpawn := record.duplicate(true)
+	badSpawn.entrySpawn = Vector2i(0, 0)
+	_check(_hasError(Reachability.chunkErrors(Vector2i.ZERO, badSpawn, SIZE, Vector2i.ZERO), "entry spawn"), "an unsafe entry spawn is reported")
+
+
+func _hasError(errors: Array[String], fragment: String) -> bool:
+	for message in errors:
+		if message.contains(fragment):
+			return true
+	return false
 
 
 func _allGround() -> Dictionary:

@@ -2,6 +2,7 @@ extends Node2D
 class_name AStar
 
 const Reachability = preload("res://Location/Location Generation/Chunk Generation/ChunkReachability.gd")
+const Geometry = preload("res://Location/Location Generation/Chunk Generation/ChunkGeometry.gd")
 
 @onready var pathfindingAstarNode = AStar2D.new()
 @onready var weightedAstarNode = AStar2D.new()
@@ -26,25 +27,28 @@ func calculatePath(astarNode, pathStartPosition, pathEndPosition):
 		return []
 	return astarNode.get_point_path(id(pathStartPosition), id(pathEndPosition))
 
-func initPathfindingAstarNode(tiles: Dictionary):
+func initPathfindingAstarNode(tiles: Dictionary, chunkSize: Vector2i):
 	pathfindingAstarNode.clear()
-	var walkableTiles = addWalkableTiles(pathfindingAstarNode, tiles, [0, 2])
-	connectWalkableCells(pathfindingAstarNode, walkableTiles)
+	var walkableTiles = addWalkableTiles(pathfindingAstarNode, tiles, chunkSize, [0, 2, 3])
+	connectWalkableCells(pathfindingAstarNode, walkableTiles, chunkSize)
 
-func initWeightedAstarNode(tiles: Dictionary):
+func initWeightedAstarNode(tiles: Dictionary, chunkSize: Vector2i):
 	weightedAstarNode.clear()
-	var walkableTiles = addWalkableTiles(weightedAstarNode, tiles, [])
+	var walkableTiles = addWalkableTiles(weightedAstarNode, tiles, chunkSize, [3])
 	for tile in walkableTiles:
-		if tiles[tile] == 0:
-			weightedAstarNode.set_point_weight_scale(id(tile), 5)
-		else:
-			weightedAstarNode.set_point_weight_scale(id(tile), 1)
-	connectWalkableCells(weightedAstarNode, walkableTiles)
+		match int(tiles[tile]):
+			0:
+				weightedAstarNode.set_point_weight_scale(id(tile), 8)
+			2:
+				weightedAstarNode.set_point_weight_scale(id(tile), 4)
+			_:
+				weightedAstarNode.set_point_weight_scale(id(tile), 1)
+	connectWalkableCells(weightedAstarNode, walkableTiles, chunkSize)
 
-func addWalkableTiles(astarNode, tiles, illegibleIds = null):
+func addWalkableTiles(astarNode, tiles, chunkSize: Vector2i, illegibleIds = null):
 	var points = []
-	for x in HelperVariables.locationChunkSize.x:
-		for y in HelperVariables.locationChunkSize.y:
+	for x in chunkSize.x:
+		for y in chunkSize.y:
 			var point = Vector2i(x, y)
 			if isTileIllegible(tiles[point], illegibleIds):
 				continue
@@ -52,7 +56,7 @@ func addWalkableTiles(astarNode, tiles, illegibleIds = null):
 			astarNode.add_point(id(point), point, 1.0)
 	return points
 
-func connectWalkableCells(astarNode, points):
+func connectWalkableCells(astarNode, points, chunkSize: Vector2i):
 	for point in points:
 		var pointIndex = id(point)
 		# Connect only toward the next row and make those edges bidirectional.
@@ -65,7 +69,7 @@ func connectWalkableCells(astarNode, points):
 				pointsRelative.append(neighbor)
 		for pointRelative in pointsRelative:
 			var pointRelativeIndex = id(pointRelative)
-			if HelperFunctions.isOutSideTileMap(pointRelative):
+			if !Geometry.isInside(pointRelative, chunkSize):
 				continue
 			if not astarNode.has_point(pointRelativeIndex):
 				continue
