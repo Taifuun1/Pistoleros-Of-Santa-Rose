@@ -72,7 +72,8 @@ Tests outside `Tests/` are either discovered through `EXTRA_SCENE_TESTS`, run ma
 |---|---|---|
 | `Location/Location Generation/Test/WFCSolverTest.tscn` | Yes | Solver correctness on synthetic inputs. |
 | `Location/Location Generation/Test/WFCIntegrationTest.tscn` | Yes | Solver integration with real Location inputs, including a comparison of the recorded 24×48 chunk digests in `Tests/WFCChunkBaseline.json`. |
-| `Location/Location Generation/Test/ClearwaterGroveSceneTest.tscn` | Yes | End-to-end generation, display and one border crossing of a production Location, compared with `Tests/ClearwaterGroveSceneBaseline.json`. |
+| `Location/Location Generation/Test/ClearwaterGroveSceneTest.tscn` | Yes | End-to-end 32×64 generation, display, full-layout characterization and one border crossing, compared with `Tests/ClearwaterGroveSceneBaseline.json`. |
+| `Tests/TestLegacyGeneratedLocationSize.tscn` | Yes | A recorded 24×48 session still generates and displays at its legacy dimensions after Clearwater Grove authoring moved to 32×64. |
 | `Minigames/Gold Rush/Test/RobbingTest.tscn` | Yes | Simulated Robbing minigame flow, scoring and completion. |
 | `Minigames/Poker/Test/PokerHandTest.tscn` | Yes | Hand ranking and comparison. |
 | `Minigames/Poker/Test/PokerFlowTest.tscn` | Yes | Multi-game flow and money conservation. |
@@ -80,6 +81,52 @@ Tests outside `Tests/` are either discovered through `EXTRA_SCENE_TESTS`, run ma
 | `Location/Locations/Test/VendorNavigationTest.tscn` | No | Vendor navigation scenario. |
 | `Game/Test/*.tscn` and `Location/Test/AnimationTest.tscn` | No | Manual movement, scene-warp and animation sandboxes. |
 | `Nodes/Item Stats/Test/ItemGenerationTest.tscn` | No | Interactive item-roller tool; not an assertion suite. |
+
+## Generated-Location benchmark baselines
+
+### Phase 3 scaling baseline
+
+Reviewed on 2026-12-17 with Godot 4.8 stable headless on the same development machine. These measurements isolate the 24×48 to 32×64 scaling change before Phase 4 route weights and clearance altered generated content. Timings are informational; the 0.100-second post-load frame-gap gate and deterministic fixtures remain the hard checks.
+
+| Measurement | 24×48 | 32×64 |
+|---|---:|---:|
+| Cells per chunk | 1,152 | 2,048 |
+| Production build samples | 77 | 77 |
+| Average solve | 247.7 ms | 704.4 ms |
+| Average post-processing | 28.7 ms | 48.1 ms |
+| Average complete worker build | 276.5 ms | 752.6 ms |
+| Initial display | 0.62 s | 0.84 s |
+| Entry neighborhood idle | 1.52 s | 2.37 s |
+| Explicitly requested full layout | 21.51 s | 58.09 s |
+| Maximum post-load frame gap | 0.007 s | 0.015 s |
+| Displayed entry cells | 1,568 | 2,592 |
+| Displayed tree sprites | 406 | 945 |
+| Entry idle generated chunks | 3 | 3 |
+| First characterized arrival | `(2, 40)` | `(2, 14)` |
+
+The 32×64 generated-location flow also passes twenty repeated held-movement border crossings, with one committed transition per crossing and no accidental second crossing. The second 32×64 characterization run produced 675.3 ms solve / 724.6 ms total build averages and a 0.018 s maximum frame gap.
+
+### Phase 4 route and clearance baseline
+
+Weighted routing, wall exclusion and deterministic two-cell clearance changed both generated content and post-processing cost. The final recorded 32×64 fixture after Steps 9–11 measured:
+
+| Measurement | 32×64 |
+|---|---:|
+| Production build samples | 77 |
+| Average solve | 746.5 ms |
+| Average post-processing | 91.8 ms |
+| Average complete worker build | 838.3 ms |
+| Initial display | 1.03 s |
+| Entry neighborhood idle | 2.83 s |
+| Explicit full layout | 64.51 s |
+| Maximum post-load frame gap | 0.012 s |
+| Displayed entry cells | 2,592 |
+| Displayed vegetation sprites | 644 |
+| Displayed interactables | 5 |
+| Entry idle chunks | 3 |
+| First arrival | `(2, 33)` |
+
+The replay run measured 753.5 ms solve, 89.8 ms post-processing, 843.4 ms total build, 65.01 s full layout and a 0.012 s frame gap. Both runs pass the unchanged 0.100 s gate. `TestHerbReachability` additionally proves that the same seed reproduces the same post-processing retry depth.
 
 ## Current gaps
 
@@ -89,7 +136,7 @@ These are coverage gaps, not product requirements. Confirm a gap is still open b
 2. **Remaining event behavior.** `TestOverworldEvents` covers injected-RNG cadence, the active-event lock, Zone-pool mapping and enabled outcome execution; `TestEncounterFlow` covers production encounter dispatch. Distance/cooldown gating through event closure and the unimplemented outcome kinds still need coverage when they become supported.
 3. **Cutscene interpreter breadth.** Quest/party shots and the production prologue have focused coverage through `TestQuestTriggers`, `TestContentLint` and `TestPrologueFlow`. General waits, music hooks, fade handshakes and full asset existence checks remain partial or manual.
 4. **Bear Hunt.** `Minigames/Bear Hunt/` has no automated scoring or completion suite. `RobbingTest` is the closest existing pattern for a headless minigame simulation.
-5. **Location-generation glue and production herb flow.** WFC and one production Location are covered; Generated Location Polish Phases 0–2 are implemented and B3.5b is accepted. B3.5c-1 fixed expedition Continue and now proves a new shared herb scene both in-process and in a fresh process. B3.5c-2 fixed generated-herb reachability: shared gameplay adjacency, required-border/arrival/source validation, deterministic retries and seed-sweep coverage pass; ground-aligned collision and herb collection were manually verified. Every rendered herb-tree collider stays enabled and uses the original point-cloud hull centered on its recorded tile, replacing the old pass that disabled colliders within two tiles of all reachable ground and affected 505 of 596 trees in the expedition scene. B3.5c-3 validates complete Clean Cut results against generated source records and rejects malformed/duplicate commits without economy or depletion writes. B3.5c-4 moves the real Overworld player out of every anchor chunk and back, proving stream-out, exact once-only reconstruction, no duplicates and same-id reseed replacement. B3.5c-5 keeps the committed/refused result readable, blocks movement/Journal/transitions and closes exactly once on real confirmation without another payout. B3.5c-6 executes the real-body entrance probe and proves a 30-physics-frame return remains on the Overworld at the exact entrance with no automatic re-entry; returns stay disarmed until the player leaves. `TestGeneratedLocationSession`/`TestGeneratedLocationFlow` cover static sessions and flow; `TestHerbPicking`/`TestExpeditionLocations` cover Clean Cut domain behavior and production entry; `TestHerbReachability` and `TestChunkReachability` cover the new generation contract. See [Generated Location Polish](Iterative/Generated%20Location%20Polish.md). Layout/processor ordering under every authored static definition and Phase E work remain open. Ordinary herb resources remain Phase D.
+5. **Location-generation glue and production herb flow.** WFC and one production Location are covered; Generated Location Polish Phases 0–2 are implemented and B3.5b is accepted. B3.5c-1 fixed expedition Continue and now proves a new shared herb scene both in-process and in a fresh process. B3.5c-2 fixed generated-herb reachability: shared gameplay adjacency, required-border/arrival/source validation, deterministic retries and seed-sweep coverage pass; ground-aligned collision and herb collection were manually verified. Every rendered herb-tree collider stays enabled and uses the original point-cloud hull centered on its recorded tile, replacing the old pass that disabled colliders within two tiles of all reachable ground and affected 505 of 596 trees in the expedition scene. B3.5c-3 validates complete Clean Cut results against generated source records and rejects malformed/duplicate commits without economy or depletion writes. B3.5c-4 moves the real Overworld player out of every anchor chunk and back, proving stream-out, exact once-only reconstruction, no duplicates and same-id reseed replacement. B3.5c-5 keeps the committed/refused result readable, blocks movement/Journal/transitions and closes exactly once on real confirmation without another payout. B3.5c-6 executes the real-body entrance probe and proves a 30-physics-frame return remains on the Overworld at the exact entrance with no automatic re-entry; returns stay disarmed until the player leaves. `TestGeneratedLocationSession`/`TestGeneratedLocationFlow` cover static sessions and flow; `TestHerbPicking`/`TestExpeditionLocations` cover Clean Cut domain behavior and production entry; `TestHerbReachability` and `TestChunkReachability` cover the new generation contract. See [Generated Location Polish](Iterative/Generated%20Location%20Polish.md). Generated-Location Phases 0–3 and the scheduler/test phases are implemented; weighted routes, two-cell clearance, expanded vegetation categories, data-driven presentation, exact revisit/restart reproduction, the deterministic overview projection, its reusable overlay, discovery signals, modal gameplay ownership, generated-scene instancing and seeded clipped decoration are covered. Automated 640×360 overview checks pass; physical-controller acceptance remains deferred. Ordinary herb resources remain Phase D.
 6. **Shootout scene seams.** Rule-level combat is well covered. Act-step selection, reposition bookkeeping, outcome mapping, flavor-name uniqueness and stale hover-state guards remain candidates for focused scene tests.
 7. **Small UI and node behavior.** Dialog, popup, tooltip and rich-text wrappers, item-number display and several small nodes have limited or no smoke coverage. Prefer small instantiate/setup checks over visual assertions.
 8. **Progression and economy.** Quest rewards, the separate quest fund and the Trail expedition/Trail Return conversion are implemented and covered. Level/rarity projection, loot-band selection and unified minigame wealth remain unimplemented, so their eventual contracts have no behavioral tests yet.
@@ -108,8 +155,8 @@ These suites belong to the scheduled work in [Generated Location Polish](Iterati
 | B4 — art/content pass (partially implemented) | `TestExplosionEffect`, `TestBankRobberyContent`, `TestContentLint` | Particle explosion contract (layered one-shot emitters, replay, single finish), the bank setting's `SafeExplosion` shot wiring, every staged action animation resolving to an authored registry state, and every actor sheet in the animation registry existing. Horse art is deferred. |
 | B5 — end-to-end flow (accepted) | `TestBankRobberyFlow`, `TestTrailExpedition`, `TestQuests`, `TestQuestTriggers`, `TestContentLint` | The suite covers the production quest through real triggers, doors, cutscenes and Shootouts, and its herb section walks the real player body through every generated chunk, activates sources through proximity and acknowledges held results. Continue replacement, stream-out/return, result acknowledgement and executed entrance/stable-return gates are present through B3.5c-1/c4/c5/c6. |
 | Debug quest-state tooling (Phases 1–2 implemented) | `TestQuestDebugState` | Every catalog quest authors valid milestones; every milestone applies through the domains and passes `SaveGame.validatePayload`; applying resets prior state; a Bank Robbery milestone completes the prologue (the tutorial skip); invalid objective order, unknown commands/scenes/cutscenes and release-mode calls are rejected; CLI arguments parse/execute and invalid flags apply nothing. See [Debug Quest State](Iterative/Debug%20Quest%20State.md). |
-| Phase E — generation scaling and content | `TestChunkPostProcessor`, further WFC integration/scene benchmarks | Explicit-dimension bounds at 24×48 and 32×64, worker-safe post-processing, demand scheduling, route clearance/reachability, deterministic vegetation and reviewed timing baselines. |
-| Phase E — overview map | `TestLocationOverviewMap`, `TestInputMap` extensions | Discovery-only topology, deterministic projection, fit/center behavior, modal input blocking and 640×360 smoke coverage. |
+| Phase E — generation scaling and content | `TestChunkGeometry`, `TestChunkPostProcessor`, `TestChunkReachability`, `TestGeneratedLocationSession`, `TestGeneratedLocationFlow`, `TestHerbReachability`, `TestSaveRestart`, `ClearwaterGroveSceneTest`, `TestLegacyGeneratedLocationSize`, further WFC integration/scene benchmarks | Explicit-dimension bounds at 24×48 and 32×64, worker-safe solve-plus-post-processing, demand scheduling, entry-neighborhood locality, cached crossing reuse, stale-result rejection, weighted ground-preferring routes with wall/water exclusion and two-cell clearance, deterministic reachable-herb capacity growth and retries, reviewed 24×48/32×64 timing baselines, legacy-session compatibility, exact vegetation reproduction across revisit, scene re-entry and a fresh process restart, recorded sprite identity, and real 32×64 player traversal with every blocking vegetation collider active. Overview projection, reusable overlay, discovery/arrival signals, modal ownership, generated-scene binding and seeded clipped decoration are covered separately. |
+| Phase E — overview map | `TestLocationOverviewProjection`, `TestLocationOverviewDecoration`, `TestLocationOverviewMap`, `TestLocationOverviewModal`, `TestLocationInteractionDirectorSuspension`, `TestGeneratedLocationFlow`, `TestLegacyGeneratedLocationSize`, `TestHerbReachability`, `TestExpeditionLocations`, `TestInputMap` extensions | Discovery-only projection, deterministic seeded offsets with a cross-process fixture, decoupled seeded tree/grass decoration with a cross-process fixture, entry-only/partial/full 77-chunk content bounds at 640×360, scene overlay fit/zoom/pan/center/close with mouse and synthesized actions, live discovery/arrival updates, persisted discovery on resume, modal player/crossing/harvest/Journal blocking, director suspension, toggle input, acquired-control restoration, and binding in every generated scene including legacy and expedition sessions without static ownership. |
 
 Run only the affected suites during each implementation stage. Useful focused selections once those suites exist are:
 

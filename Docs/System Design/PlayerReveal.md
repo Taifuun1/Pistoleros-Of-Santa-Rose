@@ -146,17 +146,24 @@ If you have other location scenes, add the PlayerRevealController:
 Generated Locations render vegetation from the generated chunk record, so the
 reveal setup is applied to recorded objects rather than randomly sampled ones:
 
-- Every recorded blocking tree (`vegetation` entry with `blocking: true`) is
-  instantiated as a `DynamicSprite`, added to the `revealable` group and given
-  the controller material through
-  `Entities/PlayerRevealController._apply_material_to_node(tree)` when the chunk
-  is displayed.
-- The sprite identity comes from the chunk record (`DynamicSprite.applySprite()`),
-  so revisiting a chunk reveals the same trees rather than a new random set.
+- The renderer instantiates `OutdoorObject` at the recorded tile using
+  `map_to_local(tile)`. The record provides sprite identity, kind and blocking;
+  biome/archetype data provides sprite category, sprite offset, collider choice
+  and reveal eligibility.
+- Blocking trees and mushrooms retain their tall-sprite hull and receive the
+  controller material through
+  `Entities/PlayerRevealController._apply_material_to_node(object)` when the
+  chunk is displayed.
+- Blocking large bushes and rocks receive an active collider and reveal
+  material.
+- Small decorative bushes and ground flowers have no active collision and do
+  not receive reveal materials.
+- The sprite identity comes from the chunk record, so revisiting a chunk reveals
+  the same vegetation rather than a new random set.
 - Recorded interactables are revealable too; a harvested source is not
   re-instantiated, so it cannot reappear behind the player.
-- Non-blocking decorative ground flowers (a later Phase E addition) will not
-  receive the reveal material.
+- Herb interactables remain revealable so the player can find the persistent
+  plant before opening Clean Cut.
 
 ## Files Created
 
