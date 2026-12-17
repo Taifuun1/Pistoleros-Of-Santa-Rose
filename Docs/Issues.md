@@ -11,7 +11,21 @@ Markdown file for listing issues that pop up.
     - Keep the music playing in the journal
     - Opening a store doesn't play music, and starts it after closing the store, playing over the next song
 - Main party has incorrect classes, see [Actors](Actors.md)
-- Moving a party member has issues, switching to another move still causes the character to move, and using Sharp Shot doesn't allow clicking the enemy target
+- Moving a party member has issues, switching to another move still causes the character to move when using an ability, and using Sharp Shot doesn't allow clicking the enemy target
+- WFC Locations
+    - Edges are not correctly aligned with the camera boundaries
+        - Especially the bottom row edge is way below the boundaries
+    - Entrances
+        - Add a transition to moving from one chunk to another
+            - A short 1 sec fade-in-fade-out, during which the player can't move
+        - The player is moved multiple tiles away from the entrance, seemingly randomly
+        - The entrances need an indicator
+            - Use LocationChunkEntrance animation for each tile that is considered an entrance
+- Hide on trail in Shootouts
+- Shootout UI changes height when targeting an actor, because the class text takes a different amount of space
+- Bushes clip in front of the actor in Clearwater Grove, which shows the players feet from below the bush
+- Bushes seem to be not centered on their tiles, unclear in what way exactly, they seem all over the place
+- On trail marker needs to use theme and font, and the background needs a liftup
 
 ## Fixed
 
