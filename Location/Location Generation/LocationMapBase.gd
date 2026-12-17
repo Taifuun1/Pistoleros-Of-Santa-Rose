@@ -10,12 +10,15 @@ class_name LocationMapBase
 ## resumeReady only after terrain, player, camera and discovery are in place.
 
 signal resumeReady
+## Emitted after a displayed chunk commits as the current arrival.
+signal chunkArrived(chunk: Vector2i)
 
 const EXIT_SCENE := preload("res://Location/Entities/Interactable/GeneratedLocationExit.tscn")
 const INTERACTABLE_SCENE := preload("res://Location/Entities/Interactable/Interactable.tscn")
 const HERB_INTERACTABLE_SCENE := preload("res://Location/Entities/Interactable/HerbInteractable.tscn")
 const HERB_PICKING_SCENE := preload("res://Minigames/Herb Picking/HerbPicking.tscn")
 const HERB_DATA := preload("res://Data/Herbs/HerbData.gd")
+const Geometry = preload("res://Location/Location Generation/Chunk Generation/ChunkGeometry.gd")
 const BORDERS := ["left", "right", "top", "bottom"]
 const ARRIVAL_INWARD_TILES := 2
 const ARRIVAL_SEARCH_RADIUS := 6
@@ -23,12 +26,16 @@ const ARRIVAL_SEARCH_RADIUS := 6
 enum TransitionState { ACTIVE, WAITING_FOR_GENERATION, COMMITTING }
 
 const OUTDOOR_OBJECT_SCENE := preload("res://Location/Outdoor Object/OutdoorObject.tscn")
-const TREE_SPRITE_OFFSET := Vector2(0, -36)
+const DEFAULT_VEGETATION_PRESENTATION := {
+	"spriteType": "Outdoor Objects",
+	"spriteOffset": Vector2.ZERO,
+	"collider": "none",
+	"reveal": false,
+}
 
-var emptyChunks = []
-var currentlyGeneratingChunks = []
 var idleGenerators = ["Gen1", "Gen2", "Gen3"]
-var chunkPriority = null
+## Runtime-only production build timing samples, one per successful chunk.
+var buildStats: Array[Dictionary] = []
 
 var generatedChunks = {}
 
@@ -36,7 +43,7 @@ var session = null
 ## Authored generation definition id and shared WFC input set.
 var definitionId := ""
 var inputSetId := ""
-var chunkSize := Vector2i(24, 48)
+var chunkSize := Vector2i.ZERO
 var entryChunk := Vector2i.ZERO
 var entryBorder := "top"
 var generationVariables := {}
@@ -52,6 +59,11 @@ var _pendingContext := {}
 var _resumeReady := false
 ## The open Clean Cut overlay, or null. Only one harvest may be in flight.
 var _harvestOverlay: Node = null
+## The reusable overview bound to this Location, when its scene instantiates one.
+var _overviewMap: Node = null
+var _overviewOpen := false
+## True only when opening the overview actually changed the player's pause state.
+var _overviewPausedPlayer := false
 ## The tile the last arrival/initial placement used, for tests and diagnostics.
 var lastArrivalTile := Vector2i.ZERO
 
@@ -79,10 +91,21 @@ func _beginGeneration() -> void:
 	push_error("LocationMapBase: _beginGeneration() must be implemented.")
 
 
+## Records one successful worker-build timing sample for diagnostics and benchmarks.
+func recordBuildStats(generatedChunk: Vector2i, stats: Dictionary) -> void:
+	var sample := stats.duplicate()
+	sample["chunk"] = generatedChunk
+	buildStats.append(sample)
+
+
 ## Called by the generator nodes through call_thread_safe when a chunk record is
 ## complete on the main thread.
 func chunkFinished(generatedChunk: Vector2i, data: Dictionary, idleGenerator: String) -> void:
-	idleGenerators.append(idleGenerator)
+	if data.is_empty() or int(data.get("generationVersion", -1)) != GeneratedLocationSession.GENERATION_VERSION:
+		chunkFailed(generatedChunk, ["invalid_or_stale_record"], idleGenerator)
+		return
+	if !idleGenerators.has(idleGenerator):
+		idleGenerators.append(idleGenerator)
 	generatedChunks[generatedChunk] = data
 	if session != null and session.has_method("setChunkRecord"):
 		session.setChunkRecord(generatedChunk, data)
@@ -91,13 +114,57 @@ func chunkFinished(generatedChunk: Vector2i, data: Dictionary, idleGenerator: St
 	generateNewChunk()
 
 
+## A failed worker build is never cached. A crossing that was waiting on it
+## returns control to the still-visible current chunk instead of locking.
+func chunkFailed(generatedChunk: Vector2i, errors, idleGenerator: String) -> void:
+	if !idleGenerators.has(idleGenerator):
+		idleGenerators.append(idleGenerator)
+	push_error("LocationMap: chunk %s build failed: %s" % [str(generatedChunk), str(errors)])
+	if _state == TransitionState.WAITING_FOR_GENERATION and _requestedChunk == generatedChunk:
+		_state = TransitionState.COMMITTING
+		_requestedChunk = Vector2i.ZERO
+		_requestedDirection = ""
+		var player := getPlayer()
+		if player != null:
+			player.position = _map().map_to_local(_failureSafeTile())
+		call_deferred("_finishFailedCrossing")
+	generateNewChunk()
+
+
+func _failureSafeTile() -> Vector2i:
+	if _isValidArrivalTile(lastArrivalTile, true):
+		return lastArrivalTile
+	var fallback := _arrivalTile(entryBorder)
+	return fallback
+
+
+func _finishFailedCrossing() -> void:
+	await get_tree().physics_frame
+	if !is_inside_tree():
+		return
+	_setSensorsEnabled(true)
+	await get_tree().physics_frame
+	if !is_inside_tree():
+		return
+	var player := getPlayer()
+	if player != null:
+		player.paused = false
+	_state = TransitionState.ACTIVE
+
+
 ## Overridden by the WFC map, which owns the idle generator pool.
 func generateNewChunk() -> void:
 	pass
 
 
-func setChunkPriority(chunk: Vector2i) -> void:
-	chunkPriority = chunk
+## Requests one logical chunk from the demand scheduler.
+func requestChunk(_chunk: Vector2i, _prioritize: bool = false) -> bool:
+	return false
+
+
+## Queues the existing logical neighbors of a displayed chunk.
+func requestChunkNeighborhood(_center: Vector2i, _prioritizeCenter: bool = false) -> void:
+	pass
 
 
 func isResumeReady() -> bool:
@@ -136,6 +203,7 @@ func _showInitialChunk() -> void:
 	_resumeReady = true
 	_state = TransitionState.ACTIVE
 	resumeReady.emit()
+	requestChunkNeighborhood(currentChunk)
 
 
 ## Arrival display for a border crossing: inward validated placement first, then
@@ -160,6 +228,7 @@ func _commitCurrentChunk() -> void:
 		return
 	session.currentChunk = currentChunk
 	session.discover(currentChunk)
+	chunkArrived.emit(currentChunk)
 	# Static sessions additionally update the owner's bookkeeping; expedition
 	# sessions are owned exclusively by TrailExpedition.
 	var generated = get_node_or_null("/root/GeneratedLocations")
@@ -227,30 +296,48 @@ func _renderVegetation(record: Dictionary) -> void:
 	var vegetation: Array = record.get("vegetation", [])
 	if vegetation.is_empty():
 		return
-	var vegetationRules: Dictionary = generationVariables.get("vegetation", {})
-	var treeRules: Dictionary = vegetationRules.get("trees", {})
-	var spriteType := str(treeRules.get("type", "Outdoor Objects"))
 	var revealController = get_node_or_null("Entities/PlayerRevealController")
+	var generationType := str(record.get("generationType", ""))
 	for entryValue in vegetation:
 		var entry: Dictionary = entryValue
 		var spriteName := str(entry.get("sprite", ""))
 		if spriteName.is_empty():
 			continue
+		var kind := str(entry.get("kind", "tree"))
+		var presentation := _vegetationPresentation(generationType, kind)
+		var blocking := bool(entry.get("blocking", true))
 		var tile: Vector2i = entry.get("tile", Vector2i.ZERO)
-		var tree = OUTDOOR_OBJECT_SCENE.instantiate()
-		tree.texture = load("res://Assets/%s/%s.png" % [spriteType, spriteName])
-		tree.spriteOffset = TREE_SPRITE_OFFSET
-		tree.collisionOffset = Vector2.ZERO
-		tree.get_node("CollisionShape2D").shape = _treeCollisionShape()
-		tree.hitboxEnabled = bool(entry.get("blocking", true))
-		tree.collision_layer = 2
-		tree.collision_mask = 7
-		$Entities/OutdoorObjects.add_child(tree)
-		tree.position = _map().map_to_local(tile)
-		tree.name = "%s_%d_%d" % [currentChunk, tile.x, tile.y]
-		tree.add_to_group("revealable")
-		if revealController != null and revealController.has_method("_apply_material_to_node"):
-			revealController._apply_material_to_node(tree)
+		var object = OUTDOOR_OBJECT_SCENE.instantiate()
+		object.texture = load("res://Assets/%s/%s.png" % [
+			str(presentation.spriteType), spriteName,
+		])
+		object.spriteOffset = presentation.spriteOffset
+		object.collisionOffset = Vector2.ZERO
+		object.get_node("CollisionShape2D").shape = _treeCollisionShape()
+		object.hitboxEnabled = blocking and str(presentation.collider) != "none"
+		object.collision_layer = 2
+		object.collision_mask = 7
+		$Entities/OutdoorObjects.add_child(object)
+		object.position = _map().map_to_local(tile)
+		object.name = "%s_%s_%d_%d" % [currentChunk, kind, tile.x, tile.y]
+		object.set_meta("vegetation_kind", kind)
+		if bool(presentation.reveal):
+			object.add_to_group("revealable")
+			if revealController != null and revealController.has_method("_apply_material_to_node"):
+				revealController._apply_material_to_node(object)
+
+
+## Resolves biome defaults plus optional archetype-specific presentation rules.
+func _vegetationPresentation(generationType: String, kind: String) -> Dictionary:
+	var rules: Dictionary = generationVariables.get("vegetationPresentation", {}).get(kind, {})
+	var byArchetype: Dictionary = generationVariables.get("vegetationPresentationByArchetype", {})
+	var overrides: Dictionary = byArchetype.get(generationType, {}).get(kind, {})
+	var presentation := DEFAULT_VEGETATION_PRESENTATION.duplicate(true)
+	for key in rules:
+		presentation[key] = rules[key]
+	for key in overrides:
+		presentation[key] = overrides[key]
+	return presentation
 
 
 func _tileCollisionShape() -> ConvexPolygonShape2D:
@@ -304,10 +391,10 @@ func _renderInteractables(record: Dictionary) -> void:
 			newInteractable.locationMap = self
 		else:
 			newInteractable.used.connect(_onInteractableUsed)
+		$Entities/Interactables.add_child(newInteractable)
 		newInteractable.add_to_group("revealable")
 		if revealController != null and revealController.has_method("_apply_material_to_node"):
 			revealController._apply_material_to_node(newInteractable)
-		$Entities/Interactables.add_child(newInteractable)
 
 
 ## Commits one persistent plant's depletion. Reward ownership arrives in B3.5b;
@@ -348,7 +435,7 @@ func _harvestOwner():
 ## Opens Clean Cut for one recorded herb source. The plant is untouched until the
 ## owner accepts the result; a cancelled or refused harvest leaves it available.
 func requestHerbHarvest(interactable) -> bool:
-	if interactable == null or !is_instance_valid(interactable) or _harvestOverlay != null:
+	if _overviewOpen or interactable == null or !is_instance_valid(interactable) or _harvestOverlay != null:
 		return false
 	var owner = _harvestOwner()
 	if owner == null:
@@ -430,7 +517,112 @@ func _onHerbHarvestResultDismissed() -> void:
 
 ## True while Clean Cut holds the player for the result/refusal acknowledgement.
 func blocksJournal() -> bool:
-	return _harvestOverlay != null and is_instance_valid(_harvestOverlay)
+	return (_harvestOverlay != null and is_instance_valid(_harvestOverlay)) or _overviewOpen
+
+
+## Binds the reusable discovered-chunk overview. The overlay is a child of the
+## generated Location scene and shares its lifecycle.
+func setOverviewMap(overview: Node) -> void:
+	if _overviewMap != null and is_instance_valid(_overviewMap) and _overviewMap.has_signal("closed"):
+		var oldCallback := Callable(self, "_onOverviewClosed")
+		if _overviewMap.is_connected("closed", oldCallback):
+			_overviewMap.disconnect("closed", oldCallback)
+	if _overviewOpen:
+		closeOverview()
+	_overviewMap = overview
+	if _overviewMap != null and _overviewMap.has_signal("closed"):
+		_overviewMap.closed.connect(_onOverviewClosed)
+
+
+## Binds the overview to this map's session; Step 19 calls this after session
+## resolution during Location initialization.
+func bindOverview() -> void:
+	if _overviewMap != null and is_instance_valid(_overviewMap) and _overviewMap.has_method("bindLocation"):
+		_overviewMap.bindLocation(self)
+
+
+func getOverviewMap() -> Node:
+	return _overviewMap
+
+
+func isOverviewOpen() -> bool:
+	return _overviewOpen
+
+
+## Overview entry is available only from a settled, interactive Location with no
+## other modal owning input.
+func canOpenOverview() -> bool:
+	if _overviewOpen or !_resumeReady or _state != TransitionState.ACTIVE:
+		return false
+	if _harvestOverlay != null and is_instance_valid(_harvestOverlay):
+		return false
+	var manager = get_node_or_null("/root/SceneManager")
+	if manager != null and manager.has_method("isJournalOpen") and bool(manager.isJournalOpen()):
+		return false
+	return true
+
+
+func openOverview() -> bool:
+	if !canOpenOverview():
+		return false
+	if _overviewMap == null or !is_instance_valid(_overviewMap) or !_overviewMap.has_method("open"):
+		return false
+	if !bool(_overviewMap.open()):
+		return false
+	_overviewOpen = true
+	_overviewPausedPlayer = false
+	var player := getPlayer()
+	if player != null and !player.paused:
+		player.paused = true
+		_overviewPausedPlayer = true
+	var director = _interactionDirector()
+	if director != null and director.has_method("setSuspended"):
+		director.setSuspended(true)
+	_setSensorsEnabled(false)
+	return true
+
+
+func closeOverview() -> void:
+	if !_overviewOpen:
+		return
+	if _overviewMap != null and is_instance_valid(_overviewMap) and _overviewMap.has_method("close"):
+		_overviewMap.close()
+		if _overviewOpen:
+			_finishOverviewClose()
+		return
+	_finishOverviewClose()
+
+
+func toggleOverview() -> bool:
+	if _overviewOpen:
+		closeOverview()
+		return true
+	return openOverview()
+
+
+func _onOverviewClosed() -> void:
+	if !_overviewOpen:
+		return
+	_finishOverviewClose()
+
+
+## Restores only the controls this overview acquired.
+func _finishOverviewClose() -> void:
+	_overviewOpen = false
+	if _overviewPausedPlayer:
+		var player := getPlayer()
+		if player != null:
+			player.paused = false
+		_overviewPausedPlayer = false
+	var director = _interactionDirector()
+	if director != null and director.has_method("setSuspended"):
+		director.setSuspended(false)
+	if _state == TransitionState.ACTIVE:
+		_setSensorsEnabled(true)
+
+
+func _interactionDirector():
+	return get_node_or_null("Entities/LocationInteractionDirector")
 
 
 func _closeHarvestOverlay() -> void:
@@ -513,7 +705,7 @@ func checkIfChangeChunk(body, direction: String, _directionRelative = Vector2i.Z
 
 
 func requestChunkCrossing(direction: String) -> bool:
-	if !_resumeReady or _state != TransitionState.ACTIVE:
+	if _overviewOpen or !_resumeReady or _state != TransitionState.ACTIVE:
 		return false
 	if session == null or !session.hasChunk(currentChunk + HelperVariables.cardinalDirections[direction]):
 		return false
@@ -529,9 +721,8 @@ func requestChunkCrossing(direction: String) -> bool:
 	player.paused = true
 	_setSensorsEnabled(false)
 	if _state == TransitionState.WAITING_FOR_GENERATION:
-		chunkPriority = _requestedChunk
+		requestChunk(_requestedChunk, true)
 		set_process(true)
-		generateNewChunk()
 	else:
 		call_deferred("_commitArrival")
 	return true
@@ -561,6 +752,7 @@ func _commitArrival() -> void:
 	_requestedDirection = ""
 	_requestedChunk = Vector2i.ZERO
 	_state = TransitionState.ACTIVE
+	requestChunkNeighborhood(currentChunk)
 
 
 func _setSensorsEnabled(enabled: bool) -> void:
@@ -680,42 +872,15 @@ func _isInsidePlayableArea(worldPosition: Vector2) -> bool:
 
 
 func _inwardStep(border: String) -> Vector2i:
-	match border:
-		"left":
-			return Vector2i(1, 0)
-		"right":
-			return Vector2i(-1, 0)
-		"top":
-			return Vector2i(0, 1)
-		"bottom":
-			return Vector2i(0, -1)
-	return Vector2i.ZERO
+	return Geometry.inwardDirection(border)
 
 
 func _borderMidpoint(border: String) -> Vector2i:
-	match border:
-		"left":
-			return Vector2i(0, chunkSize.y / 2)
-		"right":
-			return Vector2i(chunkSize.x - 1, chunkSize.y / 2)
-		"top":
-			return Vector2i(chunkSize.x / 2, 1)
-		"bottom":
-			return Vector2i(chunkSize.x / 2, chunkSize.y - 2)
-	return Vector2i.ZERO
+	return Geometry.borderMidpoint(border, chunkSize)
 
 
 func _oppositeBorder(border: String) -> String:
-	match border:
-		"left":
-			return "right"
-		"right":
-			return "left"
-		"top":
-			return "bottom"
-		"bottom":
-			return "top"
-	return ""
+	return Geometry.oppositeBorder(border)
 
 
 ## Camera limits use the playable tile footprint at the current zoom, expanded by
@@ -732,12 +897,7 @@ func _applyCameraLimits() -> void:
 	var halfTile := Vector2(map.tile_set.tile_size) * 0.5
 	var minimum := Vector2(INF, INF)
 	var maximum := Vector2(-INF, -INF)
-	for cell in [
-		Vector2i(0, 0),
-		Vector2i(chunkSize.x - 1, 0),
-		Vector2i(0, chunkSize.y - 1),
-		Vector2i(chunkSize.x - 1, chunkSize.y - 1),
-	]:
+	for cell in Geometry.playableCorners(chunkSize):
 		var point := Vector2(map.map_to_local(cell))
 		minimum = Vector2(minf(minimum.x, point.x - halfTile.x), minf(minimum.y, point.y - halfTile.y))
 		maximum = Vector2(maxf(maximum.x, point.x + halfTile.x), maxf(maximum.y, point.y + halfTile.y))

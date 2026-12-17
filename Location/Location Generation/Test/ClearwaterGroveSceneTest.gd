@@ -1,22 +1,22 @@
 extends Node
 
 ## End-to-end characterization of the production Clearwater Grove scene at the
-## characterized 24x48 chunk size (Docs/System Design/Iterative/Generated Location
-## Polish.md, Phase 0).
+## characterized 32x64 chunk size (Docs/System Design/Iterative/Generated Location
+## Polish.md, Phase 0 and Phase E).
 ##
-## Drives the real scene: WFC input extraction, the worker-pool solve, chunk
+## Drives the real scene: WFC input extraction, the worker solve and
 ## post-processing, chunk display, exit sensors and one real border crossing.
-## The run pins the global RNG so chunk layout, post-processing, vegetation and
-## interactable placement repeat, and compares the recorded facts with
-## Tests/ClearwaterGroveSceneBaseline.json. Delete the fixture to record a new
-## baseline after an intended generation change.
+## The run pins the session seed, compares the recorded facts with
+## Tests/ClearwaterGroveSceneBaseline.json, and records non-asserted timings.
+## Delete the fixture to record a new baseline after an intended generation
+## change. The separate legacy scene test pins 24x48 session compatibility.
 
 const INITIAL_CHUNK_TIMEOUT_SECONDS := 5.0
-const BACKGROUND_GENERATION_TIMEOUT_SECONDS := 30.0
+const BACKGROUND_GENERATION_TIMEOUT_SECONDS := 120.0
 const MAX_FRAME_GAP_SECONDS := 0.1
 const BASELINE_PATH := "res://Tests/ClearwaterGroveSceneBaseline.json"
 const CHARACTERIZATION_SEED := 20261210
-const CHARACTERIZED_CHUNK_SIZE := Vector2i(24, 48)
+const CHARACTERIZED_CHUNK_SIZE := Vector2i(32, 64)
 ## Out-of-grid tiles are generated for terrain connection; this is the padding
 ## band the characterization bounds and records.
 const TILE_PADDING := Vector2i(2, 4)
@@ -27,13 +27,16 @@ const ENTRY_BORDER := "top"
 const MAX_REPORTED_GEOMETRY_FAILURES := 10
 
 const GenerationCharacterization = preload("res://Location/Location Generation/Test/GenerationCharacterization.gd")
+const Reachability = preload("res://Location/Location Generation/Chunk Generation/ChunkReachability.gd")
 
 var _map: Node
 var _startedAtUsec := 0
 var _lastProcessAtUsec := 0
 var _initialChunkAtUsec := 0
+var _entryNeighborhoodAtUsec := 0
 var _initialUsedCells := 0
 var _maxFrameGap := 0.0
+var _allLayoutRequested := false
 var _failures := 0
 var _reportedGeometryFailures := 0
 
@@ -62,9 +65,9 @@ func _process(_delta: float) -> void:
 	# startup freeze this test covers.
 	var elapsed := (now - _startedAtUsec) / 1_000_000.0
 	if _initialChunkAtUsec == 0 and elapsed >= INITIAL_CHUNK_TIMEOUT_SECONDS:
-		_fail("timed out; generated=%d, empty=%d, idle=%s, models=%s" % [
+		_fail("timed out; generated=%d, pending=%d, idle=%s, models=%s" % [
 			_map.generatedChunks.size(),
-			_map.emptyChunks.size(),
+			_map.pendingGenerationCount(),
 			str(_map.idleGenerators),
 			str(WaveFunctionCollapse.models.keys())
 		])
@@ -88,6 +91,12 @@ func _process(_delta: float) -> void:
 		_lastProcessAtUsec = now
 		return
 
+	if _entryNeighborhoodAtUsec == 0 and _entryNeighborhoodGenerated() and _map.isGenerationIdle():
+		_entryNeighborhoodAtUsec = now
+		_checkNeighborhoodDemand()
+		_requestWholeLayout()
+		_allLayoutRequested = true
+
 	var frameGap := (now - _lastProcessAtUsec) / 1_000_000.0
 	_maxFrameGap = maxf(_maxFrameGap, frameGap)
 	_lastProcessAtUsec = now
@@ -98,13 +107,16 @@ func _process(_delta: float) -> void:
 		return
 	var backgroundElapsed := (now - _initialChunkAtUsec) / 1_000_000.0
 	if backgroundElapsed >= BACKGROUND_GENERATION_TIMEOUT_SECONDS:
-		_fail("background generation timed out; generated=%d, empty=%d, idle=%s" % [
+		_fail("background generation timed out; generated=%d, pending=%d, idle=%s" % [
 			_map.generatedChunks.size(),
-			_map.emptyChunks.size(),
+			_map.pendingGenerationCount(),
 			str(_map.idleGenerators)
 		])
 		return
-	if not _map.emptyChunks.is_empty() or _map.idleGenerators.size() < 3:
+	if !_allLayoutRequested:
+		return
+	var layoutTiles: Array = _map.get_node("ChunkGenerators/LocationMapLayoutGeneration").tiles
+	if _map.generatedChunks.size() < layoutTiles.size() or !_map.isGenerationIdle():
 		return
 	set_process(false)
 	_finish(backgroundElapsed)
@@ -116,10 +128,12 @@ func _finish(backgroundElapsed: float) -> void:
 		print("CLEARWATER GROVE SCENE TEST: FAIL - %d check(s) failed" % _failures)
 		get_tree().quit(1)
 		return
-	print("CLEARWATER GROVE SCENE TEST: PASS (%d chunks generated, %d displayed cells, initial %.2f s, max post-load frame gap %.3f s)" % [
+	print("CLEARWATER GROVE SCENE TEST: PASS (%d chunks generated, %d displayed cells, initial %.2f s, neighborhood %.2f s, background %.2f s, max post-load frame gap %.3f s)" % [
 		_map.generatedChunks.size(),
 		_initialUsedCells,
 		(_initialChunkAtUsec - _startedAtUsec) / 1_000_000.0,
+		(_entryNeighborhoodAtUsec - _startedAtUsec) / 1_000_000.0,
+		backgroundElapsed,
 		_maxFrameGap
 	])
 	get_tree().quit(0)
@@ -142,7 +156,7 @@ func _geometryFailure(message: String) -> void:
 
 
 func _characterize(backgroundElapsed: float) -> void:
-	var chunkSize: Vector2i = HelperVariables.locationChunkSize
+	var chunkSize: Vector2i = _map.session.chunkSize
 	_check(chunkSize == CHARACTERIZED_CHUNK_SIZE, "the characterized chunk size is %s, now %s" % [
 		str(CHARACTERIZED_CHUNK_SIZE), str(chunkSize)
 	])
@@ -165,7 +179,7 @@ func _characterize(backgroundElapsed: float) -> void:
 		chunkRecords.size(), treeTiles, paddingTiles
 	])
 
-	var display := _displayRecord()
+	var display = await _displayRecord()
 	var transition := await _transitionRecord()
 	var characterization := {
 		"location": "Clearwater Grove",
@@ -179,10 +193,76 @@ func _characterize(backgroundElapsed: float) -> void:
 	}
 	var timings := {
 		"initialChunkSeconds": snappedf((_initialChunkAtUsec - _startedAtUsec) / 1_000_000.0, 0.001),
+		"entryNeighborhoodSeconds": snappedf((_entryNeighborhoodAtUsec - _startedAtUsec) / 1_000_000.0, 0.001),
 		"backgroundGenerationSeconds": snappedf(backgroundElapsed, 0.001),
 		"maxFrameGapSeconds": snappedf(_maxFrameGap, 0.001),
 	}
+	var buildTiming := _buildTimingStats()
+	for key in buildTiming:
+		timings[key] = buildTiming[key]
+	print("worker build timings: %d samples, avg solve %.1f ms, post %.1f ms, total %.1f ms" % [
+		int(buildTiming.buildSampleCount),
+		float(buildTiming.averageSolveMs),
+		float(buildTiming.averagePostProcessMs),
+		float(buildTiming.averageBuildMs),
+	])
 	_compareBaseline(characterization, timings)
+
+
+func _buildTimingStats() -> Dictionary:
+	var solveTotal := 0.0
+	var postTotal := 0.0
+	var buildTotal := 0.0
+	for sampleValue in _map.buildStats:
+		var sample: Dictionary = sampleValue
+		solveTotal += float(sample.get("solveMs", 0.0))
+		postTotal += float(sample.get("postProcessMs", 0.0))
+		buildTotal += float(sample.get("buildMs", 0.0))
+	var count: int = _map.buildStats.size()
+	return {
+		"buildSampleCount": count,
+		"averageSolveMs": snappedf(solveTotal / maxf(float(count), 1.0), 0.1),
+		"averagePostProcessMs": snappedf(postTotal / maxf(float(count), 1.0), 0.1),
+		"averageBuildMs": snappedf(buildTotal / maxf(float(count), 1.0), 0.1),
+	}
+
+
+## True once every existing immediate logical neighbor of the entry chunk has a
+## generated record. Missing layout directions are ignored.
+func _entryNeighborhoodGenerated() -> bool:
+	if _map == null or _map.session == null:
+		return false
+	var neighbors: Dictionary = _map.session.openNeighbors(ENTRY_CHUNK)
+	for neighborValue in neighbors.values():
+		if neighborValue is Vector2i and !_map.generatedChunks.has(neighborValue):
+			return false
+	return true
+
+
+## Assert that an idle scheduler generated only the entry chunk and its immediate
+## logical neighbors before the characterization requests the full layout.
+func _checkNeighborhoodDemand() -> void:
+	var expected := { ENTRY_CHUNK: true }
+	var neighbors: Dictionary = _map.session.openNeighbors(ENTRY_CHUNK)
+	for neighborValue in neighbors.values():
+		if neighborValue is Vector2i:
+			expected[neighborValue] = true
+	_check(_map.generatedChunks.size() == expected.size(), "idle generation covers only the entry neighborhood (%d of %d)" % [
+		_map.generatedChunks.size(), expected.size(),
+	])
+	var layoutTiles: Array = _map.get_node("ChunkGenerators/LocationMapLayoutGeneration").tiles
+	for chunkValue in layoutTiles:
+		var chunk := Vector2i(chunkValue)
+		if !expected.has(chunk):
+			_check(!_map.generatedChunks.has(chunk), "distant chunk %s stays ungenerated at idle" % str(chunk))
+			if _map.generatedChunks.has(chunk):
+				break
+
+
+func _requestWholeLayout() -> void:
+	var layoutTiles: Array = _map.get_node("ChunkGenerators/LocationMapLayoutGeneration").tiles
+	for chunkValue in layoutTiles:
+		_map.requestChunk(Vector2i(chunkValue))
 
 
 func _fail(message: String) -> void:
@@ -335,19 +415,52 @@ func _displayRecord() -> Dictionary:
 	_check(!_isOnEntryBorderBand(playerCell), "the initial player does not spawn in a border band")
 
 	var vegetation: Array = _map.generatedChunks[ENTRY_CHUNK].get("vegetation", [])
-	var disabledTreeColliders := 0
-	var missingTreeColliders := 0
-	for tree in _map.get_node("Entities/OutdoorObjects").get_children():
-		var collision = tree.get_node_or_null("CollisionShape2D")
-		if collision == null:
-			missingTreeColliders += 1
-		elif collision.disabled:
-			disabledTreeColliders += 1
-	_check(missingTreeColliders == 0 and disabledTreeColliders == 0, "every displayed Clearwater Grove tree has an active collision shape")
+	var recordSprites := []
+	var blockingRecords := 0
+	for entryValue in vegetation:
+		var entry: Dictionary = entryValue
+		recordSprites.append(str(entry.get("sprite", "")))
+		if bool(entry.get("blocking", false)):
+			blockingRecords += 1
+	recordSprites.sort()
+	var activeBlockingColliders := 0
+	var invalidBlockingColliders := 0
+	var activeDecorativeColliders := 0
+	var invalidPresentation := 0
+	var revealKinds := ["tree", "large_bush", "mushroom", "rock"]
+	var expectedOffsets := {
+		"tree": Vector2(0, -36),
+		"bush": Vector2(0, -8),
+		"large_bush": Vector2(0, -24),
+		"flower": Vector2.ZERO,
+	}
+	for object in _map.get_node("Entities/OutdoorObjects").get_children():
+		var collision = object.get_node_or_null("CollisionShape2D")
+		if object.hitboxEnabled:
+			activeBlockingColliders += 1
+			if collision == null or collision.disabled:
+				invalidBlockingColliders += 1
+		elif collision != null and !collision.disabled:
+			activeDecorativeColliders += 1
+		var kind := str(object.get_meta("vegetation_kind", ""))
+		if expectedOffsets.has(kind):
+			var sprite: Sprite2D = object.get_node_or_null("Sprite2D")
+			if sprite == null or sprite.offset != expectedOffsets[kind]:
+				invalidPresentation += 1
+		if object.is_in_group("revealable") != revealKinds.has(kind):
+			invalidPresentation += 1
+	_check(invalidBlockingColliders == 0, "every blocking vegetation record has an active collision shape")
+	_check(activeDecorativeColliders == 0, "decorative vegetation has no active collision shape")
+	_check(activeBlockingColliders == blockingRecords, "active vegetation colliders match blocking records (%d of %d)" % [
+		activeBlockingColliders, blockingRecords,
+	])
+	_check(invalidPresentation == 0, "vegetation presentation offsets and reveal membership match their kinds")
 	var treeSprites := _treeSpriteNames()
 	_check(treeSprites.size() == vegetation.size(), "the displayed vegetation matches the records (%d sprites, %d records)" % [
 		treeSprites.size(), vegetation.size()
 	])
+	_check(treeSprites == recordSprites, "the displayed sprites reproduce the recorded sprite identities")
+	await _traverseEntryRoute(_map.generatedChunks[ENTRY_CHUNK], blockingRecords)
 	var placements: Dictionary = _map.generatedChunks[ENTRY_CHUNK].get("interactables", {})
 	var placedIds := _worldInteractableSourceIds()
 	_check(placedIds.size() == placements.size(), "one world interactable per recorded source (%d of %d)" % [
@@ -380,8 +493,8 @@ func _displayRecord() -> Dictionary:
 	}
 
 
-## Sprite identity is chosen at display time, so the digest records the current
-## renderer's selection rather than chunk state.
+## Sprite identity is recorded by generation and reproduced by the renderer; the
+## digest verifies that recorded identity, not a display-time random choice.
 func _treeSpriteNames() -> Array:
 	var names := []
 	for tree in _map.get_node("Entities/OutdoorObjects").get_children():
@@ -392,6 +505,140 @@ func _treeSpriteNames() -> Array:
 		names.append(path.get_file().get_basename())
 	names.sort()
 	return names
+
+
+## Walks the real CharacterBody2D along the chunk's required corridor with every
+## tree collider active. Sensors are disabled only while the body traverses the
+## interior, then the player returns to the safe spawn before they resume.
+func _traverseEntryRoute(record: Dictionary, blockingRecords: int) -> void:
+	var spawn = record.get("entrySpawn", null)
+	if !(spawn is Vector2i):
+		var arrivals: Dictionary = record.get("arrivalTiles", {})
+		var arrivalBorder := str(_map.entryBorder)
+		if arrivals.get(arrivalBorder, null) is Vector2i:
+			spawn = arrivals[arrivalBorder]
+		elif !arrivals.is_empty():
+			spawn = arrivals.values()[0]
+	if !_check(spawn is Vector2i, "the entry chunk exposes a safe spawn (spawn=%s, keys=%s)" % [
+		str(spawn), str(record.keys()),
+	]):
+		return
+	var route := _safeTraversalRoute(record, Vector2i(spawn))
+	if !_check(!route.is_empty(), "a clear generated route leads through the entry chunk"):
+		return
+	var tileMap: TileMap = _map.get_node("Map")
+	var start: Vector2i = route.start
+	var startPosition := Vector2(tileMap.map_to_local(start))
+	var player = _map.getPlayer()
+	_map._setSensorsEnabled(false)
+	await get_tree().physics_frame
+	player.position = startPosition
+	player.paused = false
+	await get_tree().physics_frame
+	var reached := await _walkCells(tileMap, player, route.path)
+	player.position = startPosition
+	await get_tree().physics_frame
+	_map._setSensorsEnabled(true)
+	await get_tree().physics_frame
+	_check(reached, "the real player traverses a generated 32x64 route")
+	_check(_activeBlockingColliders() == blockingRecords, "the traversal keeps every blocking vegetation collider active (%d of %d)" % [
+		_activeBlockingColliders(), blockingRecords,
+	])
+
+
+## Finds a route whose cells have body clearance from the original tree hulls.
+## Tries a 5x5 footprint, then 3x3, then any ground component so the traversal
+## still exercises the real body on dense seeds.
+func _safeTraversalRoute(record: Dictionary, spawn: Vector2i) -> Dictionary:
+	var tiles: Dictionary = record.get("tiles", {})
+	var blocking := {}
+	for entryValue in record.get("vegetation", []):
+		var entry: Dictionary = entryValue
+		if bool(entry.get("blocking", false)):
+			blocking[entry.get("tile", Vector2i(-1, -1))] = true
+	for radius in [2, 1, 0]:
+		var safe := {}
+		for tileValue in tiles:
+			var cell := Vector2i(tileValue)
+			if int(tiles[cell]) != 1 or blocking.has(cell):
+				continue
+			var clear := true
+			for dx in range(-radius, radius + 1):
+				for dy in range(-radius, radius + 1):
+					var neighbor := cell + Vector2i(dx, dy)
+					if int(tiles.get(neighbor, -1)) != 1 or blocking.has(neighbor):
+						clear = false
+						break
+				if !clear:
+					break
+			if clear:
+				safe[cell] = true
+		if safe.is_empty():
+			continue
+		var ordered := safe.keys()
+		ordered.sort_custom(func(a, b):
+			return Vector2(a).distance_squared_to(Vector2(spawn)) < Vector2(b).distance_squared_to(Vector2(spawn))
+		)
+		for startValue in ordered:
+			var start := Vector2i(startValue)
+			var component := Reachability.reachableGround(safe, [start])
+			if component.size() < 6:
+				continue
+			var target := start
+			var targetDistance := -1.0
+			for cellValue in component:
+				var cell := Vector2i(cellValue)
+				var distance := Vector2(cell).distance_squared_to(Vector2(start))
+				if distance > targetDistance:
+					targetDistance = distance
+					target = cell
+			var path := Reachability.groundPath(safe, start, target)
+			if path.size() >= 6:
+				return { "start": start, "target": target, "path": path }
+	return {}
+
+
+func _walkCells(tileMap: TileMap, player, path: Array) -> bool:
+	for cellValue in path:
+		var cell := Vector2i(cellValue)
+		var targetPosition := Vector2(tileMap.map_to_local(cell))
+		if player.position.distance_to(targetPosition) <= 2.0:
+			continue
+		var frames := 0
+		while player.position.distance_to(targetPosition) > 2.0 and frames < 120:
+			frames += 1
+			var delta: Vector2 = targetPosition - player.position
+			var pressed := []
+			if delta.x > 1.0:
+				pressed.append("MOVE_RIGHT")
+			elif delta.x < -1.0:
+				pressed.append("MOVE_LEFT")
+			if delta.y > 1.0:
+				pressed.append("MOVE_DOWN")
+			elif delta.y < -1.0:
+				pressed.append("MOVE_UP")
+			for action in pressed:
+				Input.action_press(action)
+			await get_tree().physics_frame
+			for action in pressed:
+				Input.action_release(action)
+		if player.position.distance_to(targetPosition) > 8.0:
+			var colliders := []
+			for index in player.get_slide_collision_count():
+				var collision = player.get_slide_collision(index)
+				var collider = collision.get_collider()
+				colliders.append(collider.name if collider != null else "null")
+			printerr("FAIL: route walk stopped at ", player.position, " for ", targetPosition, " cell ", cell, " colliders ", colliders)
+			return false
+	return true
+
+
+func _activeBlockingColliders() -> int:
+	var count := 0
+	for object in _map.get_node("Entities/OutdoorObjects").get_children():
+		if object.hitboxEnabled:
+			count += 1
+	return count
 
 
 ## One real crossing through the production border signal, recorded as the

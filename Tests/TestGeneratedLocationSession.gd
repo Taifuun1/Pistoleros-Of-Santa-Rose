@@ -6,6 +6,14 @@ extends SceneTree
 
 const SessionScript = preload("res://Location/Location Generation/GeneratedLocationSession.gd")
 const GeneratedLocationsScript = preload("res://Globals/GeneratedLocations.gd")
+const DEFINITION_SIZES := {
+	"res://Data/Location Generation/ClearwaterGrove.gd": Vector2i(32, 64),
+	"res://Data/Location Generation/DonnafolkCave.gd": Vector2i(32, 64),
+	"res://Data/Location Generation/WestFieldMines.gd": Vector2i(32, 64),
+	"res://Data/Location Generation/BankRobberyHerb1.gd": Vector2i(24, 48),
+	"res://Data/Location Generation/BankRobberyHerb2.gd": Vector2i(24, 48),
+	"res://Data/Location Generation/BankRobberyHerb3.gd": Vector2i(24, 48),
+}
 
 var failures := 0
 
@@ -17,7 +25,10 @@ func _init() -> void:
 func _run() -> void:
 	testSeededGeneration()
 	testLayoutAndDiscovery()
+	testDiscoverySignal()
 	testDepletion()
+	testDefinitionDimensions()
+	testChunkRecordVersioning()
 	testSnapshotRoundTrip()
 	testSnapshotRejections()
 	testStaticOwnership()
@@ -37,6 +48,7 @@ func testSeededGeneration() -> void:
 	var first := _draw(session, "post", Vector2i(1, 2), 8)
 	var replay := _draw(session, "post", Vector2i(1, 2), 8)
 	_check(first == replay, "the same purpose and chunk replay the same draws")
+	_check(session.rngFor("post", Vector2i(1, 2)).seed == session.seedFor("post", Vector2i(1, 2)), "rngFor uses the exposed deterministic seed")
 	_check(first != _draw(session, "post", Vector2i(1, 3), 8), "a different chunk draws a different sequence")
 	_check(first != _draw(session, "vegetation", Vector2i(1, 2), 8), "a different purpose draws a different sequence")
 	var otherSession = _session()
@@ -60,6 +72,38 @@ func testLayoutAndDiscovery() -> void:
 	_check(!session.discover(Vector2i(0, 0)), "a repeated discovery reports no change")
 
 
+func testDiscoverySignal() -> void:
+	print("")
+	print("--- Discovery signals only new persisted chunks ---")
+	var session = _session()
+	session.setLayout([Vector2i(0, 0), Vector2i(1, 0)])
+	var events := []
+	session.chunkDiscovered.connect(func(chunk): events.append(chunk))
+	_check(!session.discover(Vector2i(5, 5)) and events.is_empty(), "an out-of-layout discovery emits nothing")
+	_check(session.discover(Vector2i(0, 0)), "the first in-layout discovery is inserted")
+	_check(events == [Vector2i(0, 0)], "a new discovery emits its chunk once")
+	_check(!session.discover(Vector2i(0, 0)) and events == [Vector2i(0, 0)], "a repeated discovery emits nothing")
+	_check(session.discover(Vector2i(1, 0)) and events == [Vector2i(0, 0), Vector2i(1, 0)], "a second new discovery emits in display order")
+
+	var generated = _session()
+	generated.setLayout([Vector2i(0, 0), Vector2i(1, 0)])
+	var generatedEvents := []
+	generated.chunkDiscovered.connect(func(chunk): generatedEvents.append(chunk))
+	generated.setChunkRecord(Vector2i(1, 0), { "tiles": { Vector2i.ZERO: 1 } })
+	_check(generatedEvents.is_empty() and !generated.isDiscovered(Vector2i(1, 0)), "generation alone never emits discovery")
+
+	var snapshotSession = _session()
+	snapshotSession.setLayout([Vector2i(0, 0), Vector2i(1, 0)])
+	snapshotSession.discover(Vector2i(0, 0))
+	var state: Dictionary = snapshotSession.exportState()
+	var restored = _session()
+	var restoredEvents := []
+	restored.chunkDiscovered.connect(func(chunk): restoredEvents.append(chunk))
+	_check(bool(restored.importState(JSON.parse_string(JSON.stringify(state))).get("success", false)), "a discovered snapshot imports")
+	_check(restored.isDiscovered(Vector2i(0, 0)), "the restored session keeps persisted discovery")
+	_check(restoredEvents.is_empty(), "restoring discovery emits no new-discovery signal")
+
+
 func testDepletion() -> void:
 	print("")
 	print("--- Harvested sources deplete once ---")
@@ -69,6 +113,54 @@ func testDepletion() -> void:
 	_check(!session.markHarvested("static:x|0,0|3,4"), "a repeated source reports no change")
 	_check(session.isHarvested("static:x|0,0|3,4"), "the source reads back as harvested")
 	_check(!session.isHarvested("other"), "other sources stay available")
+
+
+func testDefinitionDimensions() -> void:
+	print("")
+	print("--- Authored definition dimensions ---")
+	for path in DEFINITION_SIZES:
+		var definition = load(path).new()
+		var size: Vector2i = definition.generationVariables.chunkSize
+		_check(size == DEFINITION_SIZES[path], "%s authors %s" % [path.get_file(), str(DEFINITION_SIZES[path])])
+		definition.free()
+	var largeSession = SessionScript.create("Large Test", "ClearwaterGrove", "Clearwater Grove", DEFINITION_SIZES["res://Data/Location Generation/ClearwaterGrove.gd"])
+	var herbSession = SessionScript.create("Herb Test", "BankRobberyHerb1", "Clearwater Grove", DEFINITION_SIZES["res://Data/Location Generation/BankRobberyHerb1.gd"])
+	_check(largeSession.chunkSize == Vector2i(32, 64), "a new original-Location session is 32x64")
+	_check(herbSession.chunkSize == Vector2i(24, 48), "a new herb session remains 24x48")
+	_check(_vegetationDefault("res://Data/Location Generation/ClearwaterGrove.gd", "treeKind") == "tree", "grassland uses tree vegetation")
+	_check(_vegetationDefault("res://Data/Location Generation/DonnafolkCave.gd", "treeKind") == "mushroom", "the cave retains mushroom vegetation")
+	_check(_vegetationDefault("res://Data/Location Generation/WestFieldMines.gd", "bushKind") == "rock", "the mines retain rock vegetation")
+	_check(_vegetationPresentation("res://Data/Location Generation/ClearwaterGrove.gd", "tree", "spriteOffset") == Vector2(0, -36), "presentation owns the tree sprite offset")
+	_check(_vegetationPresentation("res://Data/Location Generation/DonnafolkCave.gd", "mushroom", "collider") == "tree", "presentation owns mushroom collision choice")
+	_check(_vegetationPresentation("res://Data/Location Generation/WestFieldMines.gd", "rock", "reveal") == true, "presentation owns rock reveal eligibility")
+
+
+func _vegetationPresentation(path: String, kind: String, key: String):
+	var definition = load(path).new()
+	var value = definition.generationVariables.get("vegetationPresentation", {}).get(kind, {}).get(key, null)
+	definition.free()
+	return value
+
+
+func _vegetationDefault(path: String, key: String) -> String:
+	var definition = load(path).new()
+	var value := str(definition.generationVariables.get("vegetationDefaults", {}).get(key, ""))
+	definition.free()
+	return value
+
+
+func testChunkRecordVersioning() -> void:
+	print("")
+	print("--- Runtime chunk records are versioned ---")
+	var session = _session()
+	var record := { "tiles": { Vector2i.ZERO: 1 } }
+	session.setChunkRecord(Vector2i.ZERO, record)
+	_check(int(record.get("generationVersion", -1)) == SessionScript.GENERATION_VERSION, "stored records receive the current version")
+	_check(session.hasChunkRecord(Vector2i.ZERO), "a current record is available")
+	session.chunks[Vector2i.ZERO] = { "generationVersion": SessionScript.GENERATION_VERSION - 1, "tiles": {} }
+	_check(session.getChunkRecord(Vector2i.ZERO).is_empty(), "a stale record is refused")
+	_check(!session.hasChunkRecord(Vector2i.ZERO), "a refused stale record is evicted")
+	_check(!session.chunks.has(Vector2i.ZERO), "the stale cache entry is removed")
 
 
 func testSnapshotRoundTrip() -> void:
@@ -81,6 +173,8 @@ func testSnapshotRoundTrip() -> void:
 	session.discover(Vector2i(0, 0))
 	session.discover(Vector2i(1, 0))
 	session.markHarvested("static:x|0,0|3,4")
+	var vegetationDraws := _draw(session, "vegetation", Vector2i(1, 0), 6)
+	var postSeed: int = session.seedFor("post", Vector2i(1, 0))
 	var state: Dictionary = session.exportState()
 	var parsed = JSON.parse_string(JSON.stringify(state))
 	_check(parsed is Dictionary, "the snapshot survives a JSON round trip")
@@ -89,8 +183,11 @@ func testSnapshotRoundTrip() -> void:
 	_check(bool(imported.get("success", false)), "the JSON snapshot imports: %s" % str(imported))
 	_check(restored.exportState() == state, "the imported session exports the same snapshot")
 	_check(restored.hasChunk(Vector2i(1, 0)) and restored.currentChunk == Vector2i(1, 0), "layout and current chunk are restored")
+	_check(restored.chunkSize == Vector2i(24, 48), "a legacy 24x48 snapshot keeps its recorded size")
 	_check(restored.isDiscovered(Vector2i(0, 0)) and !restored.isDiscovered(Vector2i(0, 1)), "only recorded discoveries are restored")
 	_check(restored.isHarvested("static:x|0,0|3,4"), "depletion is restored")
+	_check(restored.seedFor("post", Vector2i(1, 0)) == postSeed, "the restored session keeps each chunk's generation seed")
+	_check(_draw(restored, "vegetation", Vector2i(1, 0), 6) == vegetationDraws, "the restored session reproduces the vegetation draw sequence")
 	_check(restored.chunks.is_empty(), "chunk records are not part of the snapshot")
 
 

@@ -7,13 +7,17 @@ extends RefCounted
 ## Pure data: it owns the session seed, the logical layout, discovery and
 ## depletion state, and the runtime chunk cache. It never renders nodes, writes
 ## saves or grants rewards. Vegetation and interactables are regenerated from
-## `sessionSeed + instanceId + chunkPosition + GENERATION_VERSION`, never
-## serialized.
+## stable purpose seeds derived from the session and chunk, while
+## GENERATION_VERSION invalidates stale records whenever generation rules change.
+## Runtime chunk records are never serialized.
 
 const FORMAT_VERSION := 1
 ## Bumped whenever the deterministic generation contract changes; it invalidates
 ## cached chunk records without touching the saved session shape.
-const GENERATION_VERSION := 1
+const GENERATION_VERSION := 2
+## Stable across generation-output versions so structural and retry behavior does
+## not churn when rendering/content rules change.
+const SEED_CONTRACT_VERSION := 1
 const SNAPSHOT_KEYS := [
 	"formatVersion", "locationId", "definitionId", "inputSetId", "instanceId",
 	"sessionSeed", "chunkSize", "entryChunk", "currentChunk", "layoutChunks",
@@ -27,6 +31,9 @@ const CARDINAL_DIRECTIONS := {
 	"bottom": Vector2i(0, 1),
 }
 
+## Emitted only when a newly displayed chunk is inserted into persisted discovery.
+signal chunkDiscovered(chunk: Vector2i)
+
 var formatVersion := FORMAT_VERSION
 ## Static or expedition-runtime Location id.
 var locationId := ""
@@ -37,7 +44,7 @@ var inputSetId := ""
 ## Stable session identity: `static:<location>` for static sessions.
 var instanceId := ""
 var sessionSeed := 0
-var chunkSize := Vector2i(24, 48)
+var chunkSize := Vector2i.ZERO
 var entryChunk := Vector2i.ZERO
 var layoutChunks: Array = []
 var currentChunk := Vector2i.ZERO
@@ -65,15 +72,18 @@ static func create(location: String, definition: String, inputSet: String, size:
 	return session
 
 
+## Deterministic seed for one generation purpose of one chunk.
+func seedFor(purpose: String, chunkPosition: Vector2i) -> int:
+	var parts := [sessionSeed, SEED_CONTRACT_VERSION, locationId, instanceId, purpose, chunkPosition.x, chunkPosition.y]
+	return hash(parts)
+
+
 ## Local RNG for one deterministic generation purpose of one chunk. Dictionary
 ## iteration order must never influence the result: sort candidate tiles before
 ## drawing from this generator.
 func rngFor(purpose: String, chunkPosition: Vector2i) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([
-		sessionSeed, GENERATION_VERSION, locationId, instanceId, purpose,
-		chunkPosition.x, chunkPosition.y,
-	])
+	rng.seed = seedFor(purpose, chunkPosition)
 	return rng
 func setLayout(layout: Array) -> void:
 	var sorted := []
@@ -109,15 +119,23 @@ func openNeighbors(chunk: Vector2i) -> Dictionary:
 
 
 func setChunkRecord(chunk: Vector2i, record: Dictionary) -> void:
+	record["generationVersion"] = GENERATION_VERSION
 	chunks[chunk] = record
 
 
+## Rejects and evicts a runtime record generated under a different contract.
 func getChunkRecord(chunk: Vector2i) -> Dictionary:
-	return chunks.get(chunk, {})
+	var record: Dictionary = chunks.get(chunk, {})
+	if record.is_empty():
+		return {}
+	if int(record.get("generationVersion", -1)) != GENERATION_VERSION:
+		chunks.erase(chunk)
+		return {}
+	return record
 
 
 func hasChunkRecord(chunk: Vector2i) -> bool:
-	return chunks.has(chunk)
+	return !getChunkRecord(chunk).is_empty()
 
 
 ## Read-only runtime lookup for one stable interactable source. Returns a copy
@@ -143,6 +161,7 @@ func discover(chunk: Vector2i) -> bool:
 	if !layoutChunks.has(chunk) or discoveredChunks.has(chunk):
 		return false
 	discoveredChunks[chunk] = true
+	chunkDiscovered.emit(chunk)
 	return true
 
 

@@ -9,8 +9,10 @@ extends Node
 ## Run as: godot --headless --path . res://Tests/SaveRestartVerify.tscn -- money=640 ...
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
+const Characterization = preload("res://Location/Location Generation/Test/GenerationCharacterization.gd")
 const QUEST_ID := "pistoleros_regroup"
 const EXPECTED_RECRUITS := ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
+const RESTART_VEGETATION_PATH := "user://generated_restart_vegetation.json"
 
 var failures := 0
 var lines := []
@@ -111,7 +113,9 @@ func _ready() -> void:
 	coordinates.dispose()
 	_check(Overworld.spawnChunk == expectedCell.chunk and Overworld.spawnTile == expectedCell.tile, "re-entry is anchored on the restored position's cell")
 
-	if resumeMode == "expedition":
+	if resumeMode == "wfc_location":
+		await _verifyGeneratedContinue()
+	elif resumeMode == "expedition":
 		await _verifyExpeditionContinue()
 
 	_writeLog()
@@ -120,6 +124,79 @@ func _ready() -> void:
 	else:
 		print("RESTART VERIFY: %d CHECK(S) FAILED" % failures)
 	get_tree().quit(failures)
+
+
+## Continue must regenerate the same vegetation after a real process restart. The
+## parent wrote the expected production record before saving; this process loads
+## the restored session and compares the freshly generated chunk.
+func _verifyGeneratedContinue() -> void:
+	var expected = null
+	if FileAccess.file_exists(RESTART_VEGETATION_PATH):
+		expected = JSON.parse_string(FileAccess.get_file_as_string(RESTART_VEGETATION_PATH))
+	_check(expected is Dictionary and !str(expected.get("canonical", "")).is_empty(), "the pre-restart vegetation reference is readable")
+	if !(expected is Dictionary):
+		return
+	var expectedChunk = GeneratedLocationSession.parseCell(str(expected.get("chunk", "")))
+	_check(expectedChunk != null, "the pre-restart vegetation reference names its chunk")
+	if expectedChunk == null:
+		return
+
+	var manager = SceneManagerScene.instantiate()
+	manager.initialScene = ""
+	manager.autosaveEnabled = false
+	get_tree().root.add_child.call_deferred(manager)
+	var attachDeadline := Time.get_ticks_msec() + 5000
+	while is_instance_valid(manager) and !manager.is_inside_tree() and Time.get_ticks_msec() < attachDeadline:
+		await get_tree().process_frame
+	await get_tree().process_frame
+	_check(is_instance_valid(manager) and manager.is_inside_tree(), "the fresh process attaches a production SceneManager")
+	if !is_instance_valid(manager) or !manager.is_inside_tree():
+		return
+	_check(manager.hasValidSave(), "the fresh process still reports the generated save")
+	_check(manager.continueGame(), "production Continue accepts the generated resume")
+	var deadline := Time.get_ticks_msec() + 30000
+	while Time.get_ticks_msec() < deadline:
+		if manager.currentSceneKey == "wfc_location" and !manager.transitioning:
+			break
+		await get_tree().process_frame
+	_check(manager.currentSceneKey == "wfc_location" and !manager.transitioning, "Continue enters the generated Location scene")
+	var scene = manager.get_current_scene()
+	if scene == null:
+		_check(false, "Continue returns a generated Location scene")
+		manager.queue_free()
+		await get_tree().process_frame
+		return
+	var readyDeadline := Time.get_ticks_msec() + 30000
+	while Time.get_ticks_msec() < readyDeadline and (
+		is_instance_valid(scene) and (!scene.isResumeReady() or !scene.generatedChunks.has(expectedChunk))
+	):
+		await get_tree().process_frame
+	_check(is_instance_valid(scene) and scene.isResumeReady(), "the freshly loaded generated Location becomes resume-ready")
+	_check(is_instance_valid(scene) and scene.currentChunk == expectedChunk, "the fresh process restores the recorded chunk")
+	if is_instance_valid(scene) and scene.generatedChunks.has(expectedChunk):
+		var vegetation: Array = scene.generatedChunks[expectedChunk].get("vegetation", [])
+		_check(!vegetation.is_empty(), "the restored chunk regenerates vegetation")
+		_check(Characterization.canonical(vegetation) == str(expected.canonical), "the restarted process reproduces the exact vegetation")
+		var blocking := 0
+		for entryValue in vegetation:
+			if bool((entryValue as Dictionary).get("blocking", false)):
+				blocking += 1
+		var activeBlocking := 0
+		var activeDecorations := 0
+		for object in scene.get_node("Entities/OutdoorObjects").get_children():
+			if object.hitboxEnabled:
+				activeBlocking += 1
+			else:
+				var collision = object.get_node_or_null("CollisionShape2D")
+				if collision != null and !collision.disabled:
+					activeDecorations += 1
+		_check(activeBlocking == blocking, "every restored blocking vegetation object keeps its active collider (%d of %d)" % [
+			activeBlocking, blocking,
+		])
+		_check(activeDecorations == 0, "restored decorative vegetation has no active collider")
+	manager.queue_free()
+	await manager.tree_exited
+	await get_tree().process_frame
 
 
 ## Continue is exercised in this fresh process, not just the serialized domains:

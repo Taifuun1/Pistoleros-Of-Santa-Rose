@@ -11,6 +11,8 @@ const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const OverworldCoordinatesScript = preload("res://Overworld/OverworldCoordinates.gd")
 const ItemGenerationScript = preload("res://Globals/ItemGeneration.gd")
 const HerbTrailPlanScript = preload("res://Data/Herbs/HerbTrailPlan.gd")
+const ClearwaterScene = preload("res://Location/Location Generation/Clearwater Grove/ClearwaterGrove.tscn")
+const Characterization = preload("res://Location/Location Generation/Test/GenerationCharacterization.gd")
 
 const VERIFY_SCENE := "res://Tests/SaveRestartVerify.tscn"
 const QUEST_ID := "pistoleros_regroup"
@@ -20,6 +22,8 @@ const EXPECTED_MONEY := 640
 const EXPECTED_REVEAL := "Gold Run"
 const EXPECTED_SESSION_SEED := 864209
 const EXPECTED_HARVEST := "static:clearwater_grove|0,0|12,7"
+const EXPECTED_GENERATED_CHUNK := Vector2i(1, 0)
+const RESTART_VEGETATION_PATH := "user://generated_restart_vegetation.json"
 const EXPECTED_RECRUITS := ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
 const VERIFY_TIMEOUT_SECONDS := 240.0
 
@@ -57,7 +61,7 @@ func _run() -> void:
 	_check(_continueButton(menu).disabled, "Continue is disabled without a save")
 
 	print("\n--- Play a session and save it ---")
-	_playSession()
+	await _playSession()
 	sceneManager.change_scene("overworld")
 	_check(await _awaitSceneKey("overworld"), "the Overworld loads")
 	_check(SaveGame.hasValidSave(), "entering the Overworld writes a checkpoint save")
@@ -252,9 +256,46 @@ func _playSession() -> void:
 		GeneratedLocations.discover("Clearwater Grove", Vector2i(0, 0))
 		GeneratedLocations.discover("Clearwater Grove", Vector2i(1, 0))
 		GeneratedLocations.markHarvested("Clearwater Grove", EXPECTED_HARVEST)
+		await _captureRestartVegetation()
 	# Recruited main-party members are part of the saved session.
 	for memberKey in ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]:
 		_check(bool(Party.recruitMember(memberKey).get("success", false)), "%s joins the party for the saved session" % memberKey)
+
+
+## Generates the restored chunk through the production scene and writes its exact
+## vegetation to a file the fresh process compares after Continue.
+func _captureRestartVegetation() -> void:
+	if FileAccess.file_exists(RESTART_VEGETATION_PATH):
+		DirAccess.remove_absolute(RESTART_VEGETATION_PATH)
+	var previousLocation = Locations.currentLocation
+	Locations.currentLocation = "Clearwater Grove"
+	var map = ClearwaterScene.instantiate()
+	add_child(map)
+	await get_tree().process_frame
+	map.initScene({ "location": "Clearwater Grove" })
+	var deadline := Time.get_ticks_msec() + 30000
+	while Time.get_ticks_msec() < deadline and (
+		!map.isResumeReady() or !map.generatedChunks.has(EXPECTED_GENERATED_CHUNK)
+	):
+		await get_tree().process_frame
+	var vegetation: Array = []
+	if map.generatedChunks.has(EXPECTED_GENERATED_CHUNK):
+		vegetation = map.generatedChunks[EXPECTED_GENERATED_CHUNK].get("vegetation", [])
+	_check(!vegetation.is_empty(), "the production scene produces the recorded vegetation before restart")
+	var stored := false
+	if !vegetation.is_empty():
+		var file := FileAccess.open(RESTART_VEGETATION_PATH, FileAccess.WRITE)
+		if file != null:
+			file.store_string(JSON.stringify({
+				"chunk": GeneratedLocationSession.cellKey(EXPECTED_GENERATED_CHUNK),
+				"canonical": Characterization.canonical(vegetation),
+			}))
+			file.close()
+			stored = true
+	_check(stored, "the expected restart vegetation is written for the fresh process")
+	map.queue_free()
+	await map.tree_exited
+	Locations.currentLocation = previousLocation
 
 
 ## Isolates the restart suite from an interrupted prior run's active slot.
@@ -380,6 +421,8 @@ func _cleanup() -> void:
 	var childLog := OS.get_user_data_dir() + "/save_restart_verify_child.log"
 	if FileAccess.file_exists(childLog):
 		DirAccess.remove_absolute(childLog)
+	if FileAccess.file_exists(RESTART_VEGETATION_PATH):
+		DirAccess.remove_absolute(RESTART_VEGETATION_PATH)
 
 
 func _check(condition: bool, message: String) -> void:

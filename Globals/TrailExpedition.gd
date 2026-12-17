@@ -653,9 +653,10 @@ func _definitionData(definitionId: String) -> Dictionary:
 	var data := {}
 	if variables is Dictionary:
 		var layout: Array = variables.get("layout", [])
-		if !layout.is_empty():
+		var chunkSize = variables.get("chunkSize", null)
+		if !layout.is_empty() and chunkSize is Vector2i and chunkSize.x > 0 and chunkSize.y > 0:
 			data = {
-				"chunkSize": variables.get("chunkSize", Vector2i(24, 48)),
+				"chunkSize": chunkSize,
 				"layout": layout.duplicate(),
 				"entryChunk": variables.get("entryChunk", layout[0]),
 			}

@@ -9,6 +9,12 @@ extends LocationMapBase
 
 const CONCURRENT_CHUNK_GENERATORS := 1
 const DEFINITION_PATH := "res://Data/Location Generation/%s.gd"
+const NEIGHBOR_BORDERS := ["left", "right", "top", "bottom"]
+
+var _generationQueue: Array[Vector2i] = []
+var _queuedChunks: Dictionary = {}
+var _inFlightChunks: Dictionary = {}
+var generationStartCount := 0
 
 
 func _beginGeneration() -> void:
@@ -36,7 +42,12 @@ func _beginGeneration() -> void:
 	generationVariables = definition.generationVariables
 	definitionId = str(generationVariables.get("definitionId", definitionIdHint))
 	inputSetId = str(generationVariables.get("inputSetId", locationId))
-	chunkSize = generationVariables.get("chunkSize", HelperVariables.locationChunkSize)
+	var authoredChunkSize = generationVariables.get("chunkSize", null)
+	if !(authoredChunkSize is Vector2i) or authoredChunkSize.x <= 0 or authoredChunkSize.y <= 0:
+		definition.free()
+		push_error("LocationMap: '%s' must author a positive Vector2i chunkSize." % definitionId)
+		return
+	chunkSize = authoredChunkSize
 	entryChunk = generationVariables.get("entryChunk", Vector2i.ZERO)
 	entryBorder = str(generationVariables.get("entryBorder", "top"))
 	definition.free()
@@ -49,6 +60,11 @@ func _beginGeneration() -> void:
 	if session == null:
 		push_error("LocationMap: '%s' has no owned session." % locationId)
 		return
+	if session.chunkSize.x <= 0 or session.chunkSize.y <= 0:
+		push_error("LocationMap: '%s' has an invalid session chunk size." % locationId)
+		return
+	# Existing sessions keep the dimensions they were generated with, so old
+	# 24x48 saves remain valid after a definition moves to a larger size.
 	chunkSize = session.chunkSize
 	entryChunk = session.entryChunk
 	# A fresh expedition/static session with an authored small layout skips the
@@ -63,6 +79,10 @@ func _beginGeneration() -> void:
 	var revealController = get_node_or_null("Entities/PlayerRevealController")
 	if revealController != null and revealController.has_method("init"):
 		revealController.init(getPlayer())
+	var overview = get_node_or_null("LocationOverviewMap")
+	if overview != null:
+		setOverviewMap(overview)
+		bindOverview()
 
 	set_process(true)
 	# The shared WFC model must exist even when the session already carries a
@@ -122,34 +142,104 @@ func initWFCGenerationFinished() -> void:
 
 func _applyLayout(layout: Array) -> void:
 	currentChunk = _resumeChunk()
-	emptyChunks = []
-	for chunkValue in layout:
-		if chunkValue != currentChunk:
-			emptyChunks.append(chunkValue)
-	chunkPriority = currentChunk
-	for _generator in CONCURRENT_CHUNK_GENERATORS:
-		generateNewChunk()
+	_generationQueue.clear()
+	_queuedChunks.clear()
+	requestChunk(currentChunk, true)
 
 
-## Generates the prioritized chunk first, then the remaining logical chunks on
-## the idle generators. Generation order never changes a chunk's content.
+## Requests one logical chunk. Session-cached records are adopted directly;
+## queued and in-flight chunks are deduplicated, and a prioritized request moves
+## to the front without cancelling an active build.
+func requestChunk(chunk: Vector2i, prioritize: bool = false) -> bool:
+	if session == null or !session.hasChunk(chunk):
+		return false
+	if _adoptCachedChunk(chunk):
+		return true
+	if _inFlightChunks.values().has(chunk):
+		return true
+	if _queuedChunks.has(chunk):
+		if prioritize:
+			_generationQueue.erase(chunk)
+			_generationQueue.push_front(chunk)
+		return true
+	if prioritize:
+		_generationQueue.push_front(chunk)
+	else:
+		_generationQueue.append(chunk)
+	_queuedChunks[chunk] = true
+	generateNewChunk()
+	return true
+
+
+## Queues only the existing immediate logical neighbors of a displayed chunk.
+func requestChunkNeighborhood(center: Vector2i, prioritizeCenter: bool = false) -> void:
+	if session == null:
+		return
+	if prioritizeCenter:
+		requestChunk(center, true)
+	var neighbors: Dictionary = session.openNeighbors(center)
+	for border in NEIGHBOR_BORDERS:
+		var neighbor = neighbors.get(border, null)
+		if neighbor is Vector2i:
+			requestChunk(neighbor)
+
+
+func _adoptCachedChunk(chunk: Vector2i) -> bool:
+	if generatedChunks.has(chunk):
+		return true
+	if session == null or !session.hasChunkRecord(chunk):
+		return false
+	var record: Dictionary = session.getChunkRecord(chunk)
+	if record.is_empty():
+		return false
+	generatedChunks[chunk] = record
+	return true
+
+
+## True when no build or queued chunk remains.
+func isGenerationIdle() -> bool:
+	return _generationQueue.is_empty() and _queuedChunks.is_empty() and _inFlightChunks.is_empty()
+
+
+func pendingGenerationCount() -> int:
+	return _generationQueue.size() + _inFlightChunks.size()
+
+
+func _isChunkAvailable(chunk: Vector2i) -> bool:
+	return generatedChunks.has(chunk) or (session != null and session.hasChunkRecord(chunk))
+
+
+func chunkFinished(generatedChunk: Vector2i, data: Dictionary, idleGenerator: String) -> void:
+	_inFlightChunks.erase(idleGenerator)
+	super.chunkFinished(generatedChunk, data, idleGenerator)
+
+
+func chunkFailed(generatedChunk: Vector2i, errors, idleGenerator: String) -> void:
+	_inFlightChunks.erase(idleGenerator)
+	super.chunkFailed(generatedChunk, errors, idleGenerator)
+
+
+## Pumps at most CONCURRENT_CHUNK_GENERATORS builds from the demand queue.
 func generateNewChunk() -> void:
-	var prioritized := chunkPriority != null and !generatedChunks.has(chunkPriority)
-	if !prioritized and emptyChunks.is_empty():
+	if _inFlightChunks.size() >= CONCURRENT_CHUNK_GENERATORS:
 		return
 	if idleGenerators.is_empty():
 		return
-	var generatorName = idleGenerators.pop_front()
-	var generator = get_node_or_null("ChunkGenerators/{generatorName}".format({ "generatorName": generatorName }))
-	if generator == null:
-		# A missing generator must not consume the request.
-		idleGenerators.push_back(generatorName)
+	while !_generationQueue.is_empty():
+		var nextChunk: Vector2i = _generationQueue.pop_front()
+		_queuedChunks.erase(nextChunk)
+		if _adoptCachedChunk(nextChunk):
+			continue
+		if _inFlightChunks.values().has(nextChunk):
+			continue
+		var generatorName: String = str(idleGenerators.pop_front())
+		var generator = get_node_or_null("ChunkGenerators/{generatorName}".format({ "generatorName": generatorName }))
+		if generator == null:
+			idleGenerators.push_back(generatorName)
+			_generationQueue.push_front(nextChunk)
+			_queuedChunks[nextChunk] = true
+			return
+		_inFlightChunks[generatorName] = nextChunk
+		generationStartCount += 1
+		generator.call_deferred("initGeneration", nextChunk, session.definitionId, session)
 		return
-	if prioritized:
-		var prioritizedChunk: Vector2i = chunkPriority
-		chunkPriority = null
-		emptyChunks.erase(prioritizedChunk)
-		generator.call_deferred("initGeneration", prioritizedChunk, session.definitionId, session)
-		return
-	var nextChunk: Vector2i = emptyChunks.pop_front()
-	generator.call_deferred("initGeneration", nextChunk, session.definitionId, session)
