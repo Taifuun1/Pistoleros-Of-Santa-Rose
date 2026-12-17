@@ -10,9 +10,9 @@ const DEFINITION_SIZES := {
 	"res://Data/Location Generation/ClearwaterGrove.gd": Vector2i(32, 64),
 	"res://Data/Location Generation/DonnafolkCave.gd": Vector2i(32, 64),
 	"res://Data/Location Generation/WestFieldMines.gd": Vector2i(32, 64),
-	"res://Data/Location Generation/BankRobberyHerb1.gd": Vector2i(24, 48),
-	"res://Data/Location Generation/BankRobberyHerb2.gd": Vector2i(24, 48),
-	"res://Data/Location Generation/BankRobberyHerb3.gd": Vector2i(24, 48),
+	"res://Data/Location Generation/BankRobberyHerb1.gd": Vector2i(32, 64),
+	"res://Data/Location Generation/BankRobberyHerb2.gd": Vector2i(32, 64),
+	"res://Data/Location Generation/BankRobberyHerb3.gd": Vector2i(32, 64),
 }
 
 var failures := 0
@@ -126,7 +126,7 @@ func testDefinitionDimensions() -> void:
 	var largeSession = SessionScript.create("Large Test", "ClearwaterGrove", "Clearwater Grove", DEFINITION_SIZES["res://Data/Location Generation/ClearwaterGrove.gd"])
 	var herbSession = SessionScript.create("Herb Test", "BankRobberyHerb1", "Clearwater Grove", DEFINITION_SIZES["res://Data/Location Generation/BankRobberyHerb1.gd"])
 	_check(largeSession.chunkSize == Vector2i(32, 64), "a new original-Location session is 32x64")
-	_check(herbSession.chunkSize == Vector2i(24, 48), "a new herb session remains 24x48")
+	_check(herbSession.chunkSize == Vector2i(32, 64), "a new herb session uses 32x64")
 	_check(_vegetationDefault("res://Data/Location Generation/ClearwaterGrove.gd", "treeKind") == "tree", "grassland uses tree vegetation")
 	_check(_vegetationDefault("res://Data/Location Generation/DonnafolkCave.gd", "treeKind") == "mushroom", "the cave retains mushroom vegetation")
 	_check(_vegetationDefault("res://Data/Location Generation/WestFieldMines.gd", "bushKind") == "rock", "the mines retain rock vegetation")

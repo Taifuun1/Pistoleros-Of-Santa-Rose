@@ -9,7 +9,7 @@ extends Node
 
 const HerbScene = preload("res://Location/Location Generation/BankRobberyHerb/BankRobberyHerb.tscn")
 const Reachability = preload("res://Location/Location Generation/Chunk Generation/ChunkReachability.gd")
-const CHUNK_SIZE := Vector2i(24, 48)
+const CHUNK_SIZE := Vector2i(32, 64)
 const LAYOUT := [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)]
 const CASES := [
 	{ "definition": "BankRobberyHerb1", "seed": 3481914202 },

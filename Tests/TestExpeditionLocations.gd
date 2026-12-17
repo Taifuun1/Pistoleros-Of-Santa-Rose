@@ -194,6 +194,7 @@ func _run() -> void:
 	_check(_generatedNodeAlignment(map), "generated trees, herbs and the exit align with their tiles")
 	_check(_arrivalClearanceRule(map), "arrival rejects one-tile pockets and accepts corridors")
 	_check(map.session != null and str(map.session.instanceId) == str(descriptor.session_id), "the map is bound to the expedition session")
+	_check(map.chunkSize == Vector2i(32, 64) and map.session.chunkSize == map.chunkSize, "the expedition herb Location uses 32x64 chunks")
 	var overview = map.get_node_or_null("LocationOverviewMap")
 	_check(overview != null and map.getOverviewMap() == overview, "the expedition-generated scene binds its overview")
 	_check(overview != null and overview.session == map.session, "the overview reads the expedition session")

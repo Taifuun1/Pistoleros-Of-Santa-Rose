@@ -4,12 +4,12 @@ extends Node
 ## (Docs/System Design/Iterative/Generated Location Polish.md §5.5).
 ##
 ## Shares Clearwater Grove's WFC input set and model; the small authored layout
-## keeps the expedition slice at 24x48 until the Phase E chunk conversion.
+## keeps the expedition slice compact while using the same 32x64 chunk size.
 
 var generationVariables = {
 	"tileset": 0,
 	"trees": "Birch",
-	"chunkSize": Vector2i(24, 48),
+	"chunkSize": Vector2i(32, 64),
 	"entryChunk": Vector2i.ZERO,
 	"entryBorder": "top",
 	"definitionId": "BankRobberyHerb1",

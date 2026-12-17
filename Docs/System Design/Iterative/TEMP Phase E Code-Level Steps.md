@@ -913,7 +913,7 @@ Cover:
 - Exact vegetation after chunk revisit, Location re-entry, and process restart.
 - No nonblocking decoration accidentally acquiring a collider.
 - Real player traversal with every blocking tree collider active.
-- Herb capacity growth and deterministic retries at 24×48.
+- Herb capacity growth and deterministic retries at 32×64 (the slice began at 24×48).
 - Original Location generation and traversal at 32×64.
 
 Update `res://Docs/System Design/PlayerReveal.md` to describe:
@@ -953,7 +953,7 @@ godot --headless --path . --script res://Tests/RunAll.gd -- SaveRestart
   - Rendered sprite names must equal the recorded sprite identities.
   - Adds a clearance-aware generated route (5×5, then 3×3, then ground fallback), places the real `CharacterBody2D` on it and drives the production input actions along the route.
   - Asserts traversal succeeds while every blocking vegetation collider remains active. Sensors are disabled only during traversal and the body returns to its safe start before resuming them.
-- Existing `TestHerbReachability` coverage continues to prove all required borders, arrivals, sources, retry depth and 24×48 herb generation across deterministic seeds.
+- Existing `TestHerbReachability` coverage continues to prove all required borders, arrivals, sources, retry depth and 32×64 herb generation across deterministic seeds. Recorded legacy 24×48 sessions remain compatible.
 - No generation schema or baseline changed; `Tests/ClearwaterGroveSceneBaseline.json` still matches exactly.
 
 Verification passed:
@@ -1351,7 +1351,7 @@ Manual 640×360 pass:
 - Compare vegetation before and after repeated chunk visits.
 - Walk main and side routes with the real player collision shape.
 - Leave through the generated Location exit.
-- Confirm herb expedition Locations still enter, harvest, save, resume, and return safely at 24×48.
+- Confirm herb expedition Locations still enter, harvest, save, resume, and return safely at 32×64, with recorded 24×48 sessions remaining compatible.
 
 **Step 20 status: implemented 2026-12-17.**
 
@@ -1388,6 +1388,8 @@ Verification passed:
 
 **Phase E implementation is complete apart from deferred physical-controller acceptance.**
 
+**Post-Phase E correction (2026-12-17):** the three Bank Robbery herb definitions now author **32×64**, matching Clearwater Grove's input set. Existing recorded 24×48 sessions remain on their recorded size under the established compatibility policy. The 32×64 production seed exposed an isolated leaf-border case, so `ChunkPostProcessor` now carves a deterministic route from any opening whose component lacks a safe arrival to the central safe component. Herb reachability across all six seeded cases, expedition entry/harvest/Continue/return, chunk, generated-Location, restart, and the unchanged Clearwater 32×64 baseline all pass.
+
 ## Final focused verification
 
 Run only the suites affected by the current stage. Run each command separately because plain runner fragments are ANDed.
@@ -1420,7 +1422,7 @@ The unfiltered `RunAll` remains the CI/merge gate after the complete Phase E seq
 - Dimensions have one authored source and no production hardcoded 24×48 geometry.
 - Post-processing is worker-safe with task-local RNG/noise and no scene-node reads.
 - Startup generates only the current chunk and its neighbors.
-- Original Locations run at 32×64; the herb slice remains at 24×48.
+- All new original and herb Locations run at 32×64; recorded 24×48 sessions keep their original dimensions.
 - Weighted routes prefer ground, avoid walls, and provide two-cell clearance.
 - Every border, spawn, and herb is reachable over deterministic seed samples.
 - Vegetation is varied, data-driven, collision-correct, and exactly reproducible.

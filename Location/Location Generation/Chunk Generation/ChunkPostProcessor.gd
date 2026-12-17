@@ -365,9 +365,73 @@ func connectBorderEntrances() -> void:
 				_addWalkablePoint(walkableGraph, tile)
 			for index in path.size():
 				_clearRouteSide(path, index, corridor, clearance)
+	_ensureOpenBorderArrivals(walkableGraph, weightedGraph, centerline, corridor, clearance)
 	chunk.routeCenterlineTiles = _sortedCells(centerline)
 	chunk.routeClearanceTiles = _sortedCells(clearance)
 	chunk.requiredPathTiles = _sortedCells(corridor)
+
+
+## A chunk with only one logical neighbor has no border pair to connect. Carve a
+## deterministic route from any opening whose component lacks a safe arrival to
+## the central safe component before final validation.
+func _ensureOpenBorderArrivals(
+	walkableGraph: AStar2D,
+	weightedGraph: AStar2D,
+	centerline: Dictionary,
+	corridor: Dictionary,
+	clearance: Dictionary
+) -> void:
+	for border in BORDERS:
+		var openBorder = selectedOpenBorderTiles.get(border, null)
+		if openBorder == null:
+			continue
+		var start: Vector2i = openBorder.halfwayPoint
+		if int(chunk.tiles.get(start, -1)) != GROUND_TILE:
+			chunk.tiles[start] = GROUND_TILE
+		var component := Reachability.reachableGround(chunk.tiles, [start])
+		if _componentHasSafeArrival(component):
+			continue
+		var target := _centralSafeArrival(component)
+		if target.x < 0:
+			continue
+		var path := _calculatePath(weightedGraph, start, target)
+		if path.is_empty():
+			continue
+		for tileValue in path:
+			var tile := Vector2i(tileValue)
+			chunk.tiles[tile] = GROUND_TILE
+			centerline[tile] = true
+			corridor[tile] = true
+			weightedGraph.set_point_weight_scale(_id(tile), ROUTE_COST_GROUND)
+			_addWalkablePoint(walkableGraph, tile)
+		for index in path.size():
+			_clearRouteSide(path, index, corridor, clearance)
+
+
+func _componentHasSafeArrival(component: Dictionary) -> bool:
+	for cellValue in component:
+		if Reachability.isSafeArrival(Vector2i(cellValue), chunk.tiles, chunkSize):
+			return true
+	return false
+
+
+func _centralSafeArrival(excluded: Dictionary) -> Vector2i:
+	var center := Vector2(chunkSize) * 0.5
+	var candidates := []
+	for tileValue in chunk.tiles:
+		var cell := Vector2i(tileValue)
+		if excluded.has(cell) or int(chunk.tiles[cell]) != GROUND_TILE:
+			continue
+		if Reachability.isSafeArrival(cell, chunk.tiles, chunkSize):
+			candidates.append(cell)
+	candidates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var aDistance := Vector2(a).distance_squared_to(center)
+		var bDistance := Vector2(b).distance_squared_to(center)
+		if !is_equal_approx(aDistance, bDistance):
+			return aDistance < bDistance
+		return _cellOrder(a, b)
+	)
+	return candidates[0] if !candidates.is_empty() else Vector2i(-1, -1)
 
 
 ## Applies one deterministic lateral companion so the route has a two-cell-thick
