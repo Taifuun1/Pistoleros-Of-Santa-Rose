@@ -1,23 +1,23 @@
 extends Node
 
 
-# Class data (Docs/Combat.md classes). Magazine/moves/beltSpace are balance
-# placeholders. `moves` grants canonical Move ids; `futureAbilities` keeps
-# unimplemented design prose out of the runtime loadout.
+# Gunslinger (Docs/Combat.md classes): damage class. Magazine/moves/beltSpace
+# are balance placeholders. Every supported ability line is an executable
+# `moves` grant: the fanning attack loads its own Cylinder, the raking attack
+# leaves bleeding, Dead Eye raises lead damage and Shake It Off stops bleeding.
 var data = {
 	"name": "Gunslinger",
 	"magazine": [1, 0, 1, -1],
 	"moves": [
 		"Sharp Shot",
 		"Hold Steady",
-		"Duck Down"
+		"Duck Down",
+		"Fan the Hammer",
+		"Grazing Shot",
+		"Dead Eye",
+		"Shake It Off"
 	],
-	"futureAbilities": [
-		"Attack and self cylinder increase",
-		"Attack and bleed affliction",
-		"Self-increase damage type",
-		"Self-cleanse bleed"
-	],
+	"futureAbilities": [],
 	"beltSpace": 1,
 	"defense": { "sand": 1 },
 	"explosiveBase": 0,

@@ -403,17 +403,24 @@ func _testMoveGrants() -> void:
 		var errors := _classGrantErrors(entry.data, moves.names)
 		_check(errors.is_empty(), "class '%s' has canonical unique Move grants: %s" % [entry.data.get("name", entry.file), errors])
 
-	print("\n--- Commit 22: every class ability line is executable ---")
-	var disruptionGrants := { "Line Rider": "Lasso Yank", "Bottle Courage Bulldozer": "Shoulder Charge" }
-	for className in disruptionGrants:
-		var classRecord := _recordNamed(classes.entries, className)
-		_check(!classRecord.is_empty(), "class '%s' is authored" % className)
+	print("\n--- Phase C: every class ability line is executable ---")
+	var executableGrants := {
+		"Line Rider": ["Lasso Yank"],
+		"Bottle Courage Bulldozer": ["Shoulder Charge"],
+		"Gunslinger": ["Fan the Hammer", "Grazing Shot", "Dead Eye", "Shake It Off"],
+	}
+	for entry in classes.entries:
+		var backlogClass := str(entry.data.get("name", entry.file))
+		var backlog = entry.data.get("futureAbilities", [])
+		_check(backlog is Array and (backlog as Array).is_empty(), "class '%s' has no remaining futureAbilities prose: %s" % [backlogClass, backlog])
+	for grantedClassName in executableGrants:
+		var classRecord := _recordNamed(classes.entries, grantedClassName)
+		_check(!classRecord.is_empty(), "class '%s' is authored" % grantedClassName)
 		if classRecord.is_empty():
 			continue
-		var backlog = classRecord.data.get("futureAbilities", [])
-		_check(backlog is Array and (backlog as Array).is_empty(), "class '%s' has no remaining futureAbilities prose: %s" % [className, backlog])
 		var classMoves = classRecord.data.get("moves", [])
-		_check(classMoves is Array and (classMoves as Array).has(disruptionGrants[className]), "class '%s' grants its disruption Move '%s', got %s" % [className, disruptionGrants[className], classMoves])
+		for moveId in executableGrants[grantedClassName]:
+			_check(classMoves is Array and (classMoves as Array).has(moveId), "class '%s' grants its executable Move '%s', got %s" % [grantedClassName, moveId, classMoves])
 
 	var weaponData = WeaponDataScript.new()
 	for family in weaponData.weaponFamilies:

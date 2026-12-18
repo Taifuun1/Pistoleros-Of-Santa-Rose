@@ -35,7 +35,7 @@ This is a design doc: it describes the intended design, and the implementation m
 - Lifecycle wiring in `Shootout.gd`: `onTurnStart` before a turn (bleed kills are checked before the actor acts), `onTurnEnd` in `finishTurn()`, `onRoundEnd`/`onRoundStart` around the turn-order rebuild with a post-poison death sweep; taunt redirect for both sides in the shared target-set pipeline (`resolveActTargetSet()`), including one redirected hit per protected position for multi-target acts.
 - Rodeo ops `apply_effect`, `cleanse_effect` and `modify_cylinder` route into the effect manager (warn-and-skip when it's absent).
 - Positioning disruption (commit 22): the Move effect op `disrupt_position` (`direction`, `amount`) moves its target through the occupancy-aware squeeze movement, clamped to columns 1–4 (a shove past the front or back edge is a no-op), refusing dead targets and classes with `positionImmune` (the Bottle Courage Bulldozer's trait). Because disruption Moves target the opposing side, the shared target-set taunt redirect applies: a shove aimed at a taunted position lands on the taunter. `disruptDestination()` is the single destination calculation used by both the resolver and AI scoring.
-- Move/item `effects` lists are dispatched after instant damage/healing by the action resolver.
+- Move/item `effects` lists are dispatched after instant damage/healing by the action resolver. Attack abilities dispatch their on-hit effects on a hit and none on a Miss or special chamber; an effect may author `target: "self"` to land on the acting actor instead of the resolved target (Gunslinger `Fan the Hammer`).
 - Tests: `Tests/TestEffects.gd` covers every behavior listed in the testing section below.
 
 ### Next slice — effect/stat seams
@@ -45,7 +45,7 @@ This is a design doc: it describes the intended design, and the implementation m
 1. ~~Define the supported combat stat-path registry and modifier payload/order.~~ Done: `Globals/CombatStatRegistry.gd`; `Stat_modifier` is flat-only and validated in `TestContentLint`.
 2. ~~Implement data-driven effect stat modifiers and route initiative, offense and UI through the shared root helper.~~ Done; turn/initiative, damage and the Shootout stat panels all call `Shootout.getModifiedStat()`.
 3. ~~Add taunt's authored defensive buffs with the same lifecycle as its redirect.~~ Done; they live on the taunt payload (Rounds/expiry/death).
-4. Future: author the actual `stat_modifier` and taunt-buff effect-bearing content, and add world-space effect icons. Unsupported equipment affixes and equipment-granted Moves remain separate later work.
+4. `stat_modifier` content is authored: the Gunslinger's `Dead Eye` raises the flat `damage.lead.revolver`/`rifle`/`shotgun` paths for two Turns. Taunt-buff content and world-space effect icons remain future work; unsupported equipment affixes and equipment-granted Moves remain separate later work.
 
 ## Design
 

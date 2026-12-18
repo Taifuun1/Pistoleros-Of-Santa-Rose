@@ -34,12 +34,12 @@ Detailed Bank Robbery review: [Bank Robbery Implementation Plan](Bank%20Robbery%
 
 ### Phase C — P1: combat mechanic closure and measured balance
 
-1. Convert the Gunslinger `futureAbilities` prose into production Moves/effects: self Cylinder increase, bleed affliction, damage-type self-buff and bleed self-cleanse. Route class/equipment grants through `CombatLoadoutProjector`; do not add excluded affixes or a parallel ability list.
+1. **✅ Gunslinger prose closed (implemented 2026-12-18).** The four `futureAbilities` lines are canonical `moves` grants: `Fan the Hammer` (attack ability that loads the shooter's own Cylinder through the new per-effect `target: "self"`), `Grazing Shot` (attack ability that leaves bleed on the target), `Dead Eye` (flat `damage.lead.*` self-buff) and `Shake It Off` (bleed cleanse). Making attack abilities carry effects required the resolver's missing on-hit dispatch, so `ShootoutActionResolver.resolveMoveTargets()` now applies an attack ability's `effects` after each hit (still none on a Miss or special chamber, which also makes the Bobtail Guard's `Venom Shot` poison work). `Gunslinger.futureAbilities` is empty and `TestContentLint` now fails any class that carries backlog prose, with per-class executable-grant assertions. `TestActs` proves the resolver contract and drives all four production Moves end to end. The committed `EncounterMetricsBaseline.json` fixtures replay exactly unchanged.
 2. Author effect-bearing Move/Item content and more equipment-granted Moves only where a consumer exists. Extend `TestEffects`, `TestActs`, `TestMoveGrants` and `TestContentLint`.
 3. Decide and author per-base weapon combat stats if weapons should differ mechanically; family-wide Magazines/ranges otherwise remain the declared rule, not a hidden gap.
 4. Re-run the seeded encounter metrics after the canonical roster/content changes. Address the recorded CanyonRaiders deviation (about three rounds against the 5–10-round target) through authored stats/content, not test masking. Add story Rodeo swaps or further boss conditions only when a canonical quest needs them.
 
-**Exit gate:** Gunslinger has no `futureAbilities` prose left for the supported abilities, every shipped Move has a real production consumer and tests, no new unsupported paid affix mechanics appear, and the metrics baseline is re-recorded with the observed balance documented.
+**Exit gate:** ✅ every `Docs/Combat.md` class ability line is executable and no class carries `futureAbilities` prose (closed by Phase C item 1); every shipped Move has a real production consumer and tests (class grants plus the Journal selection; effect-bearing content breadth remains item 2); no new unsupported paid affix mechanics appear; the seeded metrics baseline still replays exactly after the class-content change, so no re-recording was needed.
 
 ### Phase D — P2: shared economy, Zone content, and minigames
 

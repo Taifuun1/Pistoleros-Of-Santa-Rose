@@ -102,16 +102,17 @@ func resolveMoveTargets(moveName: String, actingActor, targetActors: Array) -> v
 		var abilityDamage = maxi(0, roundi(amount * CylinderManagerScript.CHAMBER_DAMAGE_MULT[quality]))
 		for targetActor in targets:
 			applyHitDamage(targetActor, abilityDamage, quality)
+			applyActEffects(moveData.get("effects", []), targetActor, actingActor.name, actingActor)
 		advanceCylinder(actingActor)
 	elif moveData.get("category", "") == "duck":
 		# Ducks are defensive buffs: effects only, no damage (decided).
 		for targetActor in targets:
-			applyActEffects(moveData.get("effects", []), targetActor, actingActor.name)
+			applyActEffects(moveData.get("effects", []), targetActor, actingActor.name, actingActor)
 	else:
 		# Non-attack abilities don't interact with the Cylinder at all (decided).
 		for targetActor in targets:
 			applyDamage(targetActor, amount)
-			applyActEffects(moveData.get("effects", []), targetActor, actingActor.name)
+			applyActEffects(moveData.get("effects", []), targetActor, actingActor.name, actingActor)
 
 func resolveItem(itemName: String, actingActor, targetActor) -> void:
 	resolveItemTargets(itemName, actingActor, [targetActor])
@@ -136,7 +137,7 @@ func resolveItemTargets(itemName: String, actingActor, targetActors: Array) -> v
 		else:
 			targetActor.hp = mini(targetActor.hp + amount, targetActor.maxHp)
 			shootout.spawnDamageNumber("+{amount}".format({ "amount": amount }), "green", targetActor.position + DAMAGE_NUMBER_OFFSET)
-		applyActEffects(itemData.get("effects", []), targetActor, actingActor.name)
+		applyActEffects(itemData.get("effects", []), targetActor, actingActor.name, actingActor)
 
 
 ## Dead targets are dropped before any cost is charged. The same actor may
@@ -277,14 +278,20 @@ func applyIncomingModifiers(targetActor, damage: float, damageType := "", consum
 	return damage
 
 # Instant damage/healing resolves first, then the act's effect list is applied.
-func applyActEffects(effectList, targetActor, sourceName: String) -> void:
+# An effect may author `target: "self"` to land on the acting actor instead of
+# the selected target (the Gunslinger's attack-and-reload); every other effect
+# lands on the resolved target.
+func applyActEffects(effectList, targetActor, sourceName: String, actingActor = null) -> void:
 	if !(effectList is Array) or targetActor == null:
 		return
 	var effectManager = shootout.get("effectManager")
 	if effectManager == null or !effectManager.has_method("applyEffect"):
 		return
 	for effect in effectList:
-		effectManager.applyEffect(targetActor.name, effect, sourceName)
+		var effectTarget = targetActor
+		if actingActor != null and effect is Dictionary and str((effect as Dictionary).get("target", "")) == "self":
+			effectTarget = actingActor
+		effectManager.applyEffect(effectTarget.name, effect, sourceName)
 
 func getHitQuality(actingActor):
 	var cylinderManager = shootout.get("cylinderManager")
@@ -311,7 +318,7 @@ func resolveSpecialChamber(quality: String, actingActor, targetActor = null) -> 
 				push_warning("ShootoutActionResolver: '{actor}' has no authored Jammed payload".format({ "actor": actingActor.actorName }))
 			else:
 				var jammedTarget = targetActor if str(payload.get("target", "self")) == "selectedActor" else actingActor
-				applyActEffects(payload.get("effects", []), jammedTarget, actingActor.name)
+				applyActEffects(payload.get("effects", []), jammedTarget, actingActor.name, actingActor)
 			shootout.spawnDamageNumber("Jammed!", "yellow", actingActor.position + DAMAGE_NUMBER_OFFSET)
 		_:
 			push_warning("ShootoutActionResolver: unknown special chamber '{quality}'".format({ "quality": quality }))

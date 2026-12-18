@@ -30,8 +30,9 @@ This is a design doc: it describes the intended design, and the implementation m
 - Belt reductions cannot silently truncate the persistent loadout: an equipment swap that would leave more belt items than the projected `beltSpace` fails with **Belt loadout too large** (`belt_loadout_too_large`), shown next to the Equip action, and mutates nothing. The persistent belt arrays are neither copied into nor consumed from shared inventory by this iteration — they remain a separate, deliberately unexamined item source until belt editing is designed.
 - Effects can heal: `effect: "heal"` (instant) and `heal_over_time` (ticks at the actor's turn start for `turns`) in the effect manager; both are beneficial (never picked by random cleanses).
 - Effects can disrupt positioning (commit 22): the `disrupt_position` op (`direction`, `amount`) shoves a target along the row through the occupancy-aware squeeze movement. Ranges come from the Move's authored `positions` (Line Rider's `Lasso Yank` works from columns 2–3 and targets enemy columns 1–2; the Bulldozer's `Shoulder Charge` works from column 1 and targets columns 2–3), the shove is clamped to columns 1–4, and `positionImmune` classes (the Bulldozer) cannot be displaced.
+- Attack abilities apply their `effects` on a hit (none on a Miss or special chamber): `Grazing Shot` leaves bleed on the target and `Fan the Hammer` loads the shooter's own Cylinder. An effect dict may author `target: "self"` to resolve on the acting actor instead of the selected target; every other effect lands on the resolved target.
 - Filtering: `ShootoutTargetingManager.usableMoves()` drops moves unusable from the acting character's current column and (when silenced) everything except Ducks.
-- Tests: `Tests/TestActs.gd` covers loadout caps, item consumption, duck semantics, heal-over-time, the usable-move filter and (since commit 22) positioning disruption through the resolver and turn manager.
+- Tests: `Tests/TestActs.gd` covers loadout caps, item consumption, duck semantics, heal-over-time, the usable-move filter, (since commit 22) positioning disruption through the resolver and turn manager, attack-ability on-hit effects on a hit versus none on a Miss, `target: "self"` effect routing, and the four production Gunslinger Moves end to end.
 
 ## Design
 
@@ -123,7 +124,7 @@ Rationale for not adding `ACT_TYPE_DUCKS`: the UI already has a Moves menu; Duck
 3. ✅ `category` field + effect dispatch in the resolver.
 4. ✅ First Ducks (taunt, heal-over-time) on top of [Effects](Effects.md).
 5. ✅ Silence + position filtering.
-6. Class ability lists + equipment abilities: class grants are authored (commit 11), and commit 17 made every Bobtail Guard, Dust Whisperer, Line Rider and Bottle Courage Bulldozer prose line executable; only the two positioning-disruption designs remain, sequenced as post-18 backlog commit 22.
+6. ✅ Class ability lists + equipment abilities: class grants are authored (commit 11), and every prose line of every class is now an executable grant. Commit 17 covered Bobtail Guard, Dust Whisperer, Line Rider and Bottle Courage Bulldozer; commit 22 added the two positioning-disruption Moves; Phase C closed the Gunslinger's last four lines as `Fan the Hammer` (attack + own Cylinder), `Grazing Shot` (attack + bleed), `Dead Eye` (lead damage self-buff) and `Shake It Off` (bleed cleanse), which required the resolver's attack-ability on-hit effect dispatch and the `target: "self"` effect target. All five classes carry an empty `futureAbilities`, and `TestContentLint` rejects any class that reintroduces prose.
 
 ## Open Questions
 

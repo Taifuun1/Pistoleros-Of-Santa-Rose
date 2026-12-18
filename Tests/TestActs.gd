@@ -50,12 +50,15 @@ class FakeCylinder:
 	extends RefCounted
 	var quality
 	var advances = 0
+	var modifiers = []
 	func _init(qualityValue):
 		quality = qualityValue
 	func hitQuality(_actorName):
 		return quality
 	func advance(_actorName):
 		advances += 1
+	func applyCylinderModifier(actorName, modifier):
+		modifiers.append({ "actor": actorName, "modifier": modifier.duplicate(true) })
 
 
 class FakeClassRegistry:
@@ -169,6 +172,41 @@ func _run() -> void:
 	ctx.resolver.resolveMove("Bleeding Shot", shooter, victim)
 	_check(victim.hp == hpBefore, "a Miss deals no damage")
 	_check(ctx.effectManager.getEffects("Victim", "bleed").is_empty(), "a Miss applies no on-hit effects")
+
+	print("\n--- A hit applies the attack ability's on-hit effects ---")
+	ctx = makeFight()
+	ctx.fake.movesData = {
+		"Bleeding Shot": { "name": "Bleeding Shot", "category": "attack_ability", "side": "enemy",
+			"baseAmount": 4, "effects": [{ "op": "apply_effect", "effect": "bleed", "amount": 2 }] }
+	}
+	ctx.fake.cylinderManager = FakeCylinder.new(2)
+	var bleeder = addActor(ctx, "Bleeder", "enemy team", 1)
+	var slashed = addActor(ctx, "Slashed", "player team", 2)
+	ctx.resolver.resolveMove("Bleeding Shot", bleeder, slashed)
+	_check(slashed.hp == 26, "an attack ability deals its hit damage, got %d" % slashed.hp)
+	_check(!ctx.effectManager.getEffects("Slashed", "bleed").is_empty(), "a hit applies the attack ability's on-hit effect")
+
+	print("\n--- Gunslinger production Moves are executable ---")
+	ctx = makeFight()
+	var gunslingerMoves := {}
+	for moveFile in ["FanTheHammer", "GrazingShot", "DeadEye", "ShakeItOff"]:
+		var moveHolder = load("res://Data/Shootout/Moves/%s.gd" % moveFile).new()
+		gunslingerMoves[str(moveHolder.data.name)] = moveHolder.data
+		moveHolder.free()
+	ctx.fake.movesData = gunslingerMoves
+	ctx.fake.cylinderManager = FakeCylinder.new(2)
+	var gunslinger = addActor(ctx, "Gunslinger", "player team", 1)
+	var outlaw = addActor(ctx, "Outlaw", "enemy team", 2)
+	ctx.resolver.resolveMove("Fan the Hammer", gunslinger, outlaw)
+	_check(outlaw.hp == 27, "Fan the Hammer deals its ability damage, got %d" % outlaw.hp)
+	_check(ctx.fake.cylinderManager.modifiers.size() == 1 and str(ctx.fake.cylinderManager.modifiers[0].actor) == "Gunslinger", "Fan the Hammer loads the shooter's own Cylinder, got %s" % [ctx.fake.cylinderManager.modifiers])
+	ctx.resolver.resolveMove("Grazing Shot", gunslinger, outlaw)
+	_check(outlaw.hp == 25 and !ctx.effectManager.getEffects("Outlaw", "bleed").is_empty(), "Grazing Shot hits and leaves the target bleeding")
+	ctx.resolver.resolveMove("Dead Eye", gunslinger, gunslinger)
+	_check(ctx.effectManager.getStatModifier("Gunslinger", "damage.lead.revolver", 4) == 5, "Dead Eye raises the shooter's lead revolver damage")
+	ctx.effectManager.applyEffect("Gunslinger", { "op": "apply_effect", "effect": "bleed", "amount": 2 }, "Outlaw")
+	ctx.resolver.resolveMove("Shake It Off", gunslinger, gunslinger)
+	_check(ctx.effectManager.getEffects("Gunslinger", "bleed").is_empty(), "Shake It Off stops the shooter's bleeding")
 
 	print("\n--- Ducks are buffs: no damage, effects only ---")
 	ctx = makeFight()
