@@ -44,6 +44,7 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
 - Location vendors: [Location Vendors](System%20Design/Location%20Vendors.md), [Location Vendors Implementation](System%20Design/Iterative/Location%20Vendors%20Implementation.md)
 - On the Trail and attrition gates: [System Coherence](System%20Design/System%20Coherence.md)
 - Generated Location polish: [Generated Location Polish](System%20Design/Iterative/Generated%20Location%20Polish.md)
+- Clean Cut minigame polish: [Clean Cut Polish Implementation Plan](System%20Design/Iterative/Clean%20Cut%20Polish%20Implementation%20Plan.md)
 
 ## Next ordered work
 
