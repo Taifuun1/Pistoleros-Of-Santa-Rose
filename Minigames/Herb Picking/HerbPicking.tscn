@@ -1,10 +1,162 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://oyeyiid2awxe"]
 
-[ext_resource type="Script" path="res://Minigames/Herb Picking/HerbPicking.gd" id="1_picking"]
+[ext_resource type="Texture2D" uid="uid://bwiexga4dk6mx" path="res://Assets/Herb Picking/CuttingBackground.png" id="1_background"]
+[ext_resource type="Theme" uid="uid://c40khsw7ty1da" path="res://Assets/UI/UI.tres" id="1_theme"]
+[ext_resource type="Script" uid="uid://botd8cgvj4a3q" path="res://Minigames/Herb Picking/HerbPicking.gd" id="2_picking"]
 
-[node name="HerbPicking" type="Control"]
-custom_minimum_size = Vector2(240, 240)
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_burst"]
+blend_mode = 1
+
+[node name="HerbPicking" type="TextureRect" unique_id=1535269835]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -120.0
+offset_top = -120.0
+offset_right = 120.0
+offset_bottom = 120.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+theme = ExtResource("1_theme")
+texture = ExtResource("1_background")
+script = ExtResource("2_picking")
+
+[node name="Backdrop" type="ColorRect" parent="." unique_id=169031113]
+visible = false
+layout_mode = 0
 offset_right = 240.0
 offset_bottom = 240.0
-mouse_filter = 0
-script = ExtResource("1_picking")
+mouse_filter = 2
+color = Color(0.06, 0.05, 0.04, 0.6)
+
+[node name="Title" type="Label" parent="." unique_id=871518971]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 6.0
+offset_right = 228.0
+offset_bottom = 20.0
+horizontal_alignment = 1
+
+[node name="HerbArt" type="TextureRect" parent="." unique_id=209278233]
+layout_mode = 0
+offset_left = 84.0
+offset_top = 40.0
+offset_right = 156.0
+offset_bottom = 112.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="HarvestIcons" type="HFlowContainer" parent="." unique_id=1625669878]
+visible = false
+layout_mode = 0
+offset_left = 48.0
+offset_top = 104.0
+offset_right = 192.0
+offset_bottom = 152.0
+mouse_filter = 2
+theme_override_constants/h_separation = 0
+theme_override_constants/v_separation = 0
+alignment = 1
+
+[node name="HarvestCount" type="Label" parent="." unique_id=624843937]
+visible = false
+layout_mode = 0
+offset_top = 52.0
+offset_right = 240.0
+offset_bottom = 96.0
+pivot_offset = Vector2(120, 22)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/font_size = 24
+text = "0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Countdown" type="Label" parent="." unique_id=945617128]
+visible = false
+layout_mode = 0
+offset_top = 114.0
+offset_right = 240.0
+offset_bottom = 170.0
+pivot_offset = Vector2(120, 28)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 24
+text = "3"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Track" type="ColorRect" parent="." unique_id=1361465644]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 168.0
+offset_right = 220.0
+offset_bottom = 180.0
+mouse_filter = 2
+color = Color(0.24, 0.2, 0.16, 1)
+
+[node name="GoodBand" type="ColorRect" parent="Track" unique_id=1034990141]
+layout_mode = 0
+offset_right = 44.0
+offset_bottom = 12.0
+mouse_filter = 2
+color = Color(0.45, 0.78, 0.32, 1)
+
+[node name="PerfectBand" type="ColorRect" parent="Track" unique_id=1874240864]
+layout_mode = 0
+offset_left = 12.0
+offset_right = 32.0
+offset_bottom = 12.0
+mouse_filter = 2
+color = Color(0.97, 0.84, 0.3, 1)
+
+[node name="Marker" type="ColorRect" parent="." unique_id=1439090598]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 164.0
+offset_right = 23.0
+offset_bottom = 184.0
+mouse_filter = 2
+color = Color(0.97, 0.95, 0.88, 1)
+
+[node name="HitBurst" type="CPUParticles2D" parent="." unique_id=796447336]
+material = SubResource("CanvasItemMaterial_burst")
+position = Vector2(120, 174)
+emitting = false
+amount = 10
+lifetime = 0.3
+one_shot = true
+explosiveness = 1.0
+randomness = 0.6
+emission_shape = 1
+emission_sphere_radius = 2.0
+direction = Vector2(0, -1)
+spread = 80.0
+gravity = Vector2(0, 240)
+initial_velocity_min = 40.0
+initial_velocity_max = 90.0
+scale_amount_min = 1.5
+scale_amount_max = 3.0
+color = Color(0.97, 0.84, 0.3, 1)
+
+[node name="CutTimer" type="Timer" parent="." unique_id=1515480559]
+wait_time = 0.35
+one_shot = true
+
+[node name="Status" type="Label" parent="." unique_id=1573206423]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 194.0
+offset_right = 228.0
+offset_bottom = 208.0
+
+[node name="Prompt" type="Label" parent="." unique_id=814410489]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 214.0
+offset_right = 228.0
+offset_bottom = 228.0

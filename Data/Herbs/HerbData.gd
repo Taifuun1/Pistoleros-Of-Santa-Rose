@@ -10,7 +10,7 @@ const HERBS := {
 	"golden_alexander": {
 		"displayName": "Golden Alexander",
 		"worldAnimation": "res://Animations/Locations/Flowers/GoldenAlexanderAnimations.tscn",
-		"closeUpTexture": "res://Assets/Interactables/GoldenAlexanderSway.png",
+		"closeUpTexture": "res://Assets/Interactables/GoldenAlexander.png",
 		"baseYield": 4,
 		"maximumQualityBonus": 8,
 	},

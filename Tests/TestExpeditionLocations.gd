@@ -226,8 +226,15 @@ func _run() -> void:
 			_check(_worldHerbSource(map, sourceId) == null, "the depleted plant is removed from the world")
 			_check(is_instance_valid(overlay) and map._harvestOverlay == overlay, "the committed result remains open until acknowledged")
 			_check(str(overlay._title.text).contains("Golden Alexander"), "the held result names the harvested herb")
-			_check(str(overlay._status.text).contains("Quality 8 - 12 units"), "the held result shows its bounded quality and quantity")
-			_check(str(overlay._progress.text).contains("INTERACT to continue"), "the held result prompts for acknowledgement")
+			var presented := false
+			for _frame in 120:
+				if overlay.isResultPresentationComplete():
+					presented = true
+					break
+				await get_tree().process_frame
+			_check(presented and str(overlay._harvestCount.text) == "12", "the held result counts up the committed herbs")
+			_check(str(overlay._status.text) == "Quality 8", "the held result shows the committed quality")
+			_check(str(overlay._prompt.text).contains("INTERACT to continue"), "the held result prompts for acknowledgement")
 			var harvestPlayer = map.getPlayer()
 			_check(harvestPlayer.paused, "the player remains paused while the result is held")
 			_check(!map.requestChunkCrossing("right"), "chunk transitions are blocked while the result is held")

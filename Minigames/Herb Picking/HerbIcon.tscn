@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://Minigames/Herb Picking/HerbIcon.gd" id="1_icon"]
+
+[node name="HerbIcon" type="TextureRect"]
+custom_minimum_size = Vector2(24, 24)
+offset_right = 24.0
+offset_bottom = 24.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+script = ExtResource("1_icon")
