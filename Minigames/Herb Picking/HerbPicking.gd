@@ -21,7 +21,7 @@ const CUT_DURATION := 2.0
 const CUT_SPEEDUP := 0.6
 const PERFECT_HALF_WIDTH := 0.05
 const GOOD_HALF_WIDTH := 0.11
-const BAND_MIN := 0.3
+const BAND_MIN := 0.25
 const BAND_MAX := 0.85
 ## Opening pause before the first sweep.
 const COUNTDOWN_STEP := 0.33
