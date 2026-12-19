@@ -129,6 +129,8 @@ Tests must prove no duplication across inventory ↔ belt ↔ Bank ↔ equipment
 
 Use one progression projection derived from authoritative main-quest completion. Do not independently increment `Party.level`, `Quests.currentMainQuestLevel`, item rarity and loot bands at different call sites.
 
+**Status:** the projection is implemented. `Data/Progression/ProgressionTable.gd` authors the ladder (one row per main quest: level, rarity, band), `Quests` derives it from completed quests and pushes `Party.level`, and `ItemGeneration.rollRarity()`, the Journal level and the encounter request band all read that one value. `importState()` recomputes the projection rather than trusting the payload. The roster/combat definitions are likewise one source (`Data/Actors` via `Globals/ActorDefinitions.gd`). Rodeo/story unlocks and Stagecoach speed stay open: no Stagecoach system and no authored story Rodeo swap exists yet, so the projection has no consumer for them; item/resource/legendary quest rewards remain Phase B item 8.
+
 | Output | Required behavior |
 |---|---|
 | Party level | Derived or updated once at main-quest completion and consumed by Rodeo scaling and Journal. |

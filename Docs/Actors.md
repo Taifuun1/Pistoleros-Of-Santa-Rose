@@ -2,6 +2,10 @@
 
 Notes for actors types, both in the Overworld as well as in Shootouts.
 
+`Data/Actors/Named People/<Name>.gd` is the single combat definition for every named character: the Party roster reads stats, class, Magazine, Moves and the starting weapon from it through `Globals/ActorDefinitions.gd`, so the roster and combat cannot drift. Party owns only membership (who has joined), the Rodeo for members whose actor file leaves it null, and the starting equipment instance.
+
+The class list below is the design target; the authored actor files currently give Gwyneth and Aiyana `Gunslinger`, Manuel `Bottle Courage Bulldozer` and Morrison `Bobtail Guard`, which remains an open decision ([Issues](Issues.md)).
+
 ## Main party
 
 Walker

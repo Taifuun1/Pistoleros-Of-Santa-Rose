@@ -59,6 +59,7 @@ func _run() -> void:
 
 	print("\n--- Equipment grants and atomic swaps ---")
 	Party.party[MOVER]["moves"] = []
+	Party.party[MOVER]["innateMoves"] = []
 	Party.party[MOVER]["characterClass"] = "Fixture Grantless Class"
 	Party.classesData["Fixture Grantless Class"] = { "name": "Fixture Grantless Class", "magazine": [1, 0, 2], "moves": [], "beltSpace": 1, "defense": { "sand": 0 }, "explosiveBase": 0 }
 	var generator = ItemGenerationScript.new()

@@ -3,11 +3,15 @@
     "encounter": "Canyon Raiders",
     "encounterPath": "res://Data/Shootout/Encounters/CanyonRaiders.gd",
     "guardTripped": false,
-    "hits": 8,
+    "hits": 3,
     "kind": "dustup",
-    "knockdowns": 4,
+    "knockdowns": 3,
     "outcome": "victory",
     "remainingHealth": {
+      "Walker Langley0": {
+        "hp": 12,
+        "maxHp": 12
+      },
       "Walker Langley1": {
         "hp": 12,
         "maxHp": 12
@@ -17,7 +21,7 @@
         "maxHp": 12
       }
     },
-    "rounds": 3,
+    "rounds": 1,
     "seed": 20261117,
     "source": "measurement_driver",
     "teams": [
@@ -28,14 +32,14 @@
       "Pistolero",
       "Pistolero"
     ],
-    "turns": 10,
+    "turns": 3,
     "zoneId": "wild_west"
   },
   "cassidyHillsStandoff": {
     "encounter": "Cassidy Hills Standoff",
     "encounterPath": "res://Data/Shootout/Encounters/CassidyHillsStandoff.gd",
     "guardTripped": false,
-    "hits": 11,
+    "hits": 10,
     "kind": "showdown",
     "knockdowns": 3,
     "outcome": "victory",
@@ -49,11 +53,11 @@
         "maxHp": 11
       },
       "Walker Langley0": {
-        "hp": 8,
+        "hp": 7,
         "maxHp": 12
       }
     },
-    "rounds": 6,
+    "rounds": 7,
     "seed": 20261122,
     "source": "measurement_driver",
     "teams": [
@@ -64,20 +68,20 @@
       "Cassidy Rider",
       "Cassidy Whisperer"
     ],
-    "turns": 30,
+    "turns": 31,
     "zoneId": "cassidy_hills"
   },
   "pinesStandoff": {
     "encounter": "Whiskey Bend Standoff",
     "encounterPath": "res://Data/Shootout/Encounters/PinesStandoff.gd",
     "guardTripped": false,
-    "hits": 12,
+    "hits": 8,
     "kind": "showdown",
     "knockdowns": 3,
     "outcome": "victory",
     "remainingHealth": {
       "Manuel Cárdenas0": {
-        "hp": 9,
+        "hp": 10,
         "maxHp": 13
       },
       "Morrison Branson0": {
@@ -89,7 +93,7 @@
         "maxHp": 12
       }
     },
-    "rounds": 6,
+    "rounds": 5,
     "seed": 20261121,
     "source": "measurement_driver",
     "teams": [
@@ -100,20 +104,20 @@
       "Line Rider",
       "Dust Whisperer"
     ],
-    "turns": 27,
+    "turns": 20,
     "zoneId": "kipley_wilds"
   },
   "pinesWaylay": {
     "encounter": "Whispering Pines Waylay",
     "encounterPath": "res://Data/Shootout/Encounters/PinesWaylay.gd",
     "guardTripped": false,
-    "hits": 8,
+    "hits": 7,
     "kind": "dustup",
     "knockdowns": 3,
     "outcome": "victory",
     "remainingHealth": {
       "Aiyana0": {
-        "hp": 10,
+        "hp": 5,
         "maxHp": 10
       },
       "Gwyneth Remington0": {
@@ -121,11 +125,11 @@
         "maxHp": 11
       },
       "Walker Langley0": {
-        "hp": 12,
+        "hp": 9,
         "maxHp": 12
       }
     },
-    "rounds": 4,
+    "rounds": 3,
     "seed": 20261119,
     "source": "measurement_driver",
     "teams": [
@@ -136,7 +140,7 @@
       "Pistolero",
       "Bobtail Guard"
     ],
-    "turns": 15,
+    "turns": 11,
     "zoneId": "kipley_wilds"
   },
   "wyattGarrettShowdown": {
@@ -165,11 +169,11 @@
         "maxHp": 12
       },
       "Wyatt Garrett0": {
-        "hp": 12,
+        "hp": 9,
         "maxHp": 26
       }
     },
-    "rounds": 2,
+    "rounds": 3,
     "seed": 20261123,
     "source": "measurement_driver",
     "teams": [
@@ -179,7 +183,7 @@
       "Wyatt Garrett",
       "Deputy"
     ],
-    "turns": 9,
+    "turns": 11,
     "zoneId": "wild_west"
   }
 }

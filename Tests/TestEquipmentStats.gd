@@ -107,14 +107,14 @@ func testParty() -> void:
 	starter.configureInventory(catalog, classes)
 	var starterWalker = starter.party["Walker Langley"]
 	_check(!starterWalker.has("weapon"), "legacy weapon field is removed")
-	_check(starterWalker.equipment.weapon.instanceId == "starter_walker_rifle", "starter weapon is a canonical gear instance")
+	_check(starterWalker.equipment.weapon.instanceId == "starter_walker_weapon", "starter weapon is a canonical gear instance")
 	_check(starterWalker.equipment.headwear == null and starterWalker.equipment.justins == null, "all empty slots are explicit")
 	var starterFight = starter.getFightData("Walker Langley")
-	_check(starterFight.weapon.weapon == "rifle" and starterFight.weapon.baseDamage == 4, "starter fight weapon is projected from equipment")
+	_check(starterFight.weapon.weapon == "revolver" and starterFight.weapon.baseDamage == 4, "starter fight weapon is projected from the authored actor weapon")
 	_check(starterFight.beltSpace == 1, "starter Gunslinger belt space is computed")
 	var snapshot = starter.getInventorySnapshot()
 	_check(snapshot.members.size() == 1, "snapshot includes party members")
-	_check(snapshot.members[0].equipment.weapon.instanceId == "starter_walker_rifle", "snapshot exposes deep equipment copies")
+	_check(snapshot.members[0].equipment.weapon.instanceId == "starter_walker_weapon", "snapshot exposes deep equipment copies")
 	_check(snapshot.members[0].fightData.weapon.baseDamage == 4, "snapshot includes current fight projection")
 	starter.free()
 

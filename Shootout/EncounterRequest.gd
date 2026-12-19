@@ -119,9 +119,11 @@ func toDictionary() -> Dictionary:
 ## Quest encounters share one request shape: the Location trigger, the cutscene
 ## hand-off and the Overworld encounter entry all build their options here, so
 ## the objective identity and its band stay identical across entry points.
-## @param band String progression band the Shootout scales the encounter with
+## @param band String progression band the Shootout scales the encounter with;
+##   empty resolves the authoritative Quests projection
 ## @return Dictionary launch options for SceneManager.launchShootout()
-static func questOptions(questId: String, objectiveId: String, encounterPath: String, zoneId: String, band := "early") -> Dictionary:
+static func questOptions(questId: String, objectiveId: String, encounterPath: String, zoneId: String, band := "") -> Dictionary:
+	var resolvedBand := band if band != "" else _progressionBand()
 	return {
 		"encounterPath": encounterPath,
 		"zoneId": zoneId,
@@ -130,9 +132,21 @@ static func questOptions(questId: String, objectiveId: String, encounterPath: St
 		"progression": {
 			"questId": questId,
 			"objectiveId": objectiveId,
-			"band": band,
+			"band": resolvedBand,
 		},
 	}
+
+
+## The authored progression band for the current session. Resolved through the
+## tree (not the autoload identifier) so headless fixtures without autoloads
+## still build a request.
+static func _progressionBand() -> String:
+	var loop = Engine.get_main_loop()
+	if loop is SceneTree:
+		var quests = (loop as SceneTree).root.get_node_or_null("Quests")
+		if quests != null and quests.has_method("getProgressionBand"):
+			return str(quests.getProgressionBand())
+	return "early"
 
 
 func _dictionaryValue(value) -> Dictionary:

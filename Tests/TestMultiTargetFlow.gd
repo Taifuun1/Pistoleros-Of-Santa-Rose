@@ -6,6 +6,7 @@ extends Node
 
 const ShootoutScene = preload("res://Shootout/Shootout.tscn")
 const DamageNumberScene = preload("res://Nodes/Damage Number/DamageNumber.tscn")
+const CylinderManagerScript = preload("res://Shootout/ShootoutCylinderManager.gd")
 
 var failures := 0
 
@@ -110,6 +111,10 @@ func _run() -> void:
 	var protectedA = shootout.getActor(str(enemies[1]))
 	var protectedB = shootout.getActor(str(enemies[2]))
 	var tankHpBefore = tank.hp
+	# The per-hit amount follows the production Chamber the act will roll, so the
+	# check pins the redirect count instead of a weapon-dependent damage value.
+	var quality = shootout.cylinderManager.hitQuality(healer.name)
+	var expectedPerHit := maxi(0, roundi(3 * CylinderManagerScript.CHAMBER_DAMAGE_MULT[quality]))
 	shootout.effectManager.applyEffect(tank.name, {
 		"op": "apply_effect", "effect": "taunt",
 		"positions": [shootout.turnManager.getActorPosition(protectedA.name), shootout.turnManager.getActorPosition(protectedB.name)],
@@ -117,7 +122,7 @@ func _run() -> void:
 	}, tank.name)
 	var redirected = shootout.resolveActTargetSet("Moves", "multiStrike", healer, [protectedA, protectedB])
 	_check(redirected.size() == 2 and redirected[0] == tank and redirected[1] == tank, "both protected positions redirect to the taunt caster")
-	_check(tank.hp == tankHpBefore - 6, "the taunt caster takes one resolved hit per protected position, got %d" % (tankHpBefore - tank.hp))
+	_check(tank.hp == tankHpBefore - expectedPerHit * 2, "the taunt caster takes one resolved hit per protected position, got %d" % (tankHpBefore - tank.hp))
 
 	# A whole multi attack resolves with one Cylinder advance.
 	shootout.effectManager.cleanse(tank.name, "taunt", 99)

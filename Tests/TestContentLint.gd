@@ -80,6 +80,8 @@ const REWARD_CALL_TOKENS := ["generateLoot(", ".applyLoot("]
 const TRAIL_GATE_TOKENS := ["canGrantLoot", "onTrail", "trailState", "applyAttrition"]
 const MOVE_EFFECT_OPS := ["apply_effect", "cleanse_effect", "modify_cylinder", "disrupt_position"]
 const RODEO_EFFECT_OPS := ["modify_stat", "move_position", "modify_loot", "set_hit_quality_floor", "cleanse_effect"]
+const ProgressionTableScript = preload("res://Data/Progression/ProgressionTable.gd")
+const QuestCatalogPath := "res://Data/Quests/QuestCatalog.tres"
 
 var failures := 0
 
@@ -1093,12 +1095,19 @@ func _testZoneReferences() -> void:
 
 	var lootTables := _collectData("res://Data/Shootout/LootTables")
 	for entry in lootTables.entries:
+		var band := str(entry.data.get("band", ""))
+		_check(ProgressionTableScript.BANDS.has(band), "loot table '%s' uses an authored progression band, got '%s'" % [entry.file, band])
 		for lootEntry in entry.data.get("entries", []):
 			if !(lootEntry is Dictionary):
 				continue
 			var zone := str(lootEntry.get("zone", ""))
 			if zone != "":
 				_check(zone == "anywhere" or catalog.hasZone(zone), "loot entry in '%s' uses Zone '%s' or anywhere" % [entry.file, zone])
+
+	var progressionTable = ProgressionTableScript.new()
+	var progressionErrors: Array = progressionTable.validate(_questIds())
+	_check(progressionErrors.is_empty(), "the progression table maps authored quests to authored rarities and bands: %s" % [progressionErrors])
+	progressionTable.free()
 
 	var eventsScript = load("res://Globals/OverworldEvents.gd")
 	var zoneFiles: Dictionary = eventsScript.ZONE_EVENT_FILES
@@ -1111,6 +1120,19 @@ func _testZoneReferences() -> void:
 			_check(!generic.has(eventId), "Zone event '%s' does not shadow a generic event id" % eventId)
 		_validateEventOutcomes(zoneFiles[zoneId], events, catalog)
 	_validateEventOutcomes(GENERIC_EVENT_FILE, generic, catalog)
+
+
+## Authored quest ids from the canonical catalog, for cross-content validation.
+func _questIds() -> Array:
+	var ids := []
+	if !ResourceLoader.exists(QuestCatalogPath):
+		return ids
+	var catalog = load(QuestCatalogPath)
+	if catalog == null:
+		return ids
+	for definition in catalog.definitions:
+		ids.append(str(definition.quest_id))
+	return ids
 
 
 func _testTrailAndAccessGates() -> void:

@@ -8,10 +8,15 @@ extends Node
 ## call startQuest() and completeObjective().
 
 signal questStateChanged(questId: String)
+## Emitted whenever the derived progression projection changes (level, rolled
+## item rarity or loot band). The projection is the only writer of these values.
+signal progressionChanged(level: int, rarity: String, band: String)
 
 const STATUS_ACTIVE := "active"
 const STATUS_COMPLETED := "completed"
 const CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
+const ProgressionTableScript = preload("res://Data/Progression/ProgressionTable.gd")
+const ItemGenerationScript = preload("res://Globals/ItemGeneration.gd")
 ## Save snapshot format for exportState()/importState(). Version 2 stores only
 ## completed ids because availability is derived; version-1 linear saves are
 ## accepted and migrate to version 2 on the next export.
@@ -21,8 +26,12 @@ const DEFAULT_MAIN_QUEST_LEVEL = {
 	"level": 1,
 	"rarity": "common"
 }
+const DEFAULT_PROGRESSION_BAND := "early"
 
+## Derived projection written only by _projectProgression(); importState()
+## recomputes it from the completed quests instead of trusting the payload.
 var currentMainQuestLevel = DEFAULT_MAIN_QUEST_LEVEL.duplicate(true)
+var currentBand := DEFAULT_PROGRESSION_BAND
 
 ## Test/headless seam: the separate quest-fund owner. Null resolves the autoload.
 var fundProvider: Node = null
@@ -32,11 +41,15 @@ var _definitions: Dictionary = {}
 ## quest_id -> {"status", "completed_objective_ids"} in completion order.
 var _states: Dictionary = {}
 var _dataAvailable := false
+var _progressionTable = null
+var _progressionErrors: Array = []
 
 
 func _ready() -> void:
 	if !ResourceLoader.exists(CATALOG_PATH):
 		push_warning("Quests: catalog not found at " + CATALOG_PATH)
+		loadProgressionTable()
+		_projectProgression()
 		return
 	loadCatalog(load(CATALOG_PATH) as QuestCatalog)
 
@@ -49,16 +62,52 @@ func loadCatalog(catalog: QuestCatalog) -> bool:
 	_dataAvailable = false
 	if catalog == null:
 		push_warning("Quests: catalog is missing or has the wrong type.")
+		loadProgressionTable()
+		_projectProgression()
 		return false
 	var errors := catalog.validate()
 	if !errors.is_empty():
 		for error in errors:
 			push_warning("Quests catalog: " + error)
+		loadProgressionTable()
+		_projectProgression()
 		return false
 	for definition in catalog.definitions:
 		_definitions[definition.quest_id] = definition
 	_dataAvailable = true
+	loadProgressionTable()
+	_projectProgression()
 	return true
+
+
+## Loads the authored progression table against the known quest ids. A table
+## with errors is dropped so the projection falls back to the base defaults; the
+## content lint reports the same errors before content ships.
+## @return Array of error strings from the table validation
+func loadProgressionTable() -> Array:
+	if _progressionTable == null:
+		_progressionTable = ProgressionTableScript.new()
+	_progressionErrors = _progressionTable.validate(_definitions.keys())
+	for error in _progressionErrors:
+		push_warning("Progression table: " + str(error))
+	return _progressionErrors
+
+
+## The authoritative progression projection derived from main-quest completion:
+## the shared party level, the rolled-item rarity and the loot band. Readers
+## never derive these independently.
+func getProgression() -> Dictionary:
+	return {
+		"level": int(currentMainQuestLevel.level),
+		"rarity": str(currentMainQuestLevel.rarity),
+		"band": currentBand,
+	}
+
+
+## Loot band the next encounter request carries. Encounter pool selection and
+## loot-table bands read this instead of copying a level or rarity value.
+func getProgressionBand() -> String:
+	return currentBand
 
 
 ## True when a valid catalog (including an empty one) has been loaded.
@@ -113,6 +162,7 @@ func completeObjective(questId: String, objectiveId: String) -> bool:
 	if completedObjectives.size() >= definition.objectives.size():
 		state["status"] = STATUS_COMPLETED
 	_states[questId] = state
+	_projectProgression()
 	questStateChanged.emit(questId)
 	return true
 
@@ -401,7 +451,7 @@ func importState(state) -> Dictionary:
 	var rarity = levelValue.get("rarity", null)
 	if typeof(level) != TYPE_INT or int(level) < 1:
 		return _stateFailure("invalid_state")
-	if typeof(rarity) != TYPE_STRING or str(rarity).is_empty():
+	if typeof(rarity) != TYPE_STRING or !ItemGenerationScript.RARITIES.has(str(rarity)):
 		return _stateFailure("invalid_state")
 	var statesValue = state.get("states", null)
 	if !(statesValue is Dictionary):
@@ -425,8 +475,8 @@ func importState(state) -> Dictionary:
 		validated[questId] = validatedState
 
 	var previous: Array = _states.keys()
-	currentMainQuestLevel = { "level": int(level), "rarity": str(rarity) }
 	_states = validated
+	_projectProgression()
 	for questIdValue in previous:
 		if !validated.has(str(questIdValue)):
 			questStateChanged.emit(str(questIdValue))
@@ -439,9 +489,64 @@ func importState(state) -> Dictionary:
 func resetForNewGame() -> void:
 	var cleared: Array = _states.keys()
 	_states = {}
-	currentMainQuestLevel = DEFAULT_MAIN_QUEST_LEVEL.duplicate(true)
+	_projectProgression()
 	for questId in cleared:
 		questStateChanged.emit(str(questId))
+
+
+## Recomputes the derived progression projection and pushes the level to Party.
+## Called after every quest-state mutation, import and reset, so the level,
+## rarity and band cannot be written at independent call sites.
+func _projectProgression() -> void:
+	var projection := _progressionFor(_completedQuestIds())
+	currentMainQuestLevel = {
+		"level": int(projection.level),
+		"rarity": str(projection.rarity),
+	}
+	currentBand = str(projection.band)
+	_applyProgressionLevel(int(projection.level))
+	progressionChanged.emit(int(projection.level), str(projection.rarity), str(projection.band))
+
+
+## The highest authored row whose quest is completed (or the base row).
+## @param completedQuestIds Array of completed quest ids
+func _progressionFor(completedQuestIds: Array) -> Dictionary:
+	var selected := {
+		"level": int(DEFAULT_MAIN_QUEST_LEVEL.level),
+		"rarity": str(DEFAULT_MAIN_QUEST_LEVEL.rarity),
+		"band": DEFAULT_PROGRESSION_BAND,
+	}
+	if _progressionTable == null or !_progressionErrors.is_empty():
+		return selected
+	for rowValue in _progressionTable.data.get("rows", []):
+		if !(rowValue is Dictionary):
+			continue
+		var row: Dictionary = rowValue
+		var questId := str(row.get("quest_id", ""))
+		if questId != "" and !completedQuestIds.has(questId):
+			continue
+		selected = {
+			"level": int(row.get("level", selected.level)),
+			"rarity": str(row.get("rarity", selected.rarity)),
+			"band": str(row.get("band", selected.band)),
+		}
+	return selected
+
+
+func _completedQuestIds() -> Array:
+	var completed := []
+	for questIdValue in _states:
+		var state = _states[questIdValue]
+		if state is Dictionary and str((state as Dictionary).get("status", "")) == STATUS_COMPLETED:
+			completed.append(str(questIdValue))
+	return completed
+
+
+## Party owns the level value; this service owns the mapping that produces it.
+func _applyProgressionLevel(level: int) -> void:
+	var partyService := _serviceNode("Party")
+	if partyService != null and partyService.has_method("applyProgressionLevel"):
+		partyService.applyProgressionLevel(level)
 
 
 ## A version-2 state is valid when it lists known, unique objective ids in a real

@@ -17,10 +17,29 @@ const InventoryRulesScript = preload("res://Globals/InventoryRules.gd")
 const CharacterStatCalculatorScript = preload("res://Globals/CharacterStatCalculator.gd")
 const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProjector.gd")
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
+const ActorDefinitionsScript = preload("res://Globals/ActorDefinitions.gd")
 const INVENTORY_CAPACITY = 24
 ## Belt entries reference a carried consumable stack. Enemy actor belts are
 ## separate content and stay name-based.
 const RESERVABLE_ITEM_TYPES = ["consumable"]
+## Party membership: the canonical starter plus the prologue recruits. Stats,
+## classes, magazines, Moves and weapons come from Data/Actors through
+## ActorDefinitions, so the roster and the Shootout cannot drift.
+const STARTING_MEMBER := "Walker Langley"
+const RECRUIT_MEMBERS := ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
+## Membership-owned Rodeos for members whose actor file authors none. An actor
+## file that authors `rodeo` is authoritative for that member.
+const MEMBER_RODEOS := {
+	"Gwyneth Remington": "backpocket check",
+	"Aiyana": "happy shot",
+	"Manuel Cárdenas": "camaradería",
+	"Morrison Branson": "camp caretaker",
+}
+## Starter belt reservations: Walker carries one Paregoric at New Game. Every
+## other member starts with an empty belt.
+const STARTER_BELT_RESERVATIONS := {
+	"Walker Langley": [{ "instanceId": "starter_paregoric", "combatId": "Paregoric", "quantity": 1 }],
+}
 
 # Placeholder: MxHP portion lost when fleeing a fight.
 const FLEE_MXHP_LOSS = 0.2
@@ -64,197 +83,92 @@ var _nextInstanceNumber := 1
 ## Canonical New Game baseline captured before any gameplay mutation.
 var _newGameBaseline := {}
 
-var party = {
-	"Walker Langley": {
-		"actorName": "Walker Langley",
-		"hp": 12,
-		"walkingSpeed": 75,
-		"runningSpeed": 25,
-		"stats": {
-			"sixShootin": 3,
-			"highTailin": 6,
-			"taffyin": 2,
-			"damage": {
-				"lead": {
-					"revolver": 1,
-					"rifle": 1,
-					"shotgun": 1
-				},
-				"explosive": {
-					"gunpowder": 1,
-					"liquid": 1,
-					"shrapnel": 1
-				}
-			},
-			"defense": { "style": 2, "sand": 1 },
-			"resistances": { "bleed": 0.0, "poison": 0.0 }
-		},
-		"rodeo": "leaders duck",
-		"baseMaxHp": 12,
+## Walker is the canonical starter; every other member joins through the
+## authored recruit roster below. Combat definitions come from Data/Actors.
+var party = {}
+
+
+## The authored definition of a party member: the actor file plus the
+## Party-owned Rodeo fallback and a starter equipment instance.
+## @param memberKey String authored member key (data.actorName)
+func _buildMember(memberKey: String) -> Dictionary:
+	if !isAuthoredMember(memberKey):
+		return {}
+	var definition: Dictionary = ActorDefinitionsScript.byName(memberKey)
+	if definition.is_empty():
+		push_error("Party: no authored actor definition for '%s'." % memberKey)
+		return {}
+	var moves: Array = _stringArray(definition.get("moves", []))
+	var weapon = definition.get("weapon", {})
+	var family := ""
+	var baseDamage := 0
+	if weapon is Dictionary:
+		family = str((weapon as Dictionary).get("weapon", ""))
+		baseDamage = int((weapon as Dictionary).get("baseDamage", 0))
+	var rodeo = definition.get("rodeo", null)
+	if rodeo == null:
+		rodeo = MEMBER_RODEOS.get(memberKey, null)
+	var member := {
+		"actorName": str(definition.get("actorName", memberKey)),
+		"hp": int(definition.get("hp", 1)),
+		"walkingSpeed": int(definition.get("walkingSpeed", 0)),
+		"runningSpeed": int(definition.get("runningSpeed", 0)),
+		"stats": _duplicateDictionary(definition.get("stats", {})),
+		"rodeo": rodeo,
+		"baseMaxHp": int(definition.get("hp", 1)),
 		"injuryDamage": 0,
-		"injuryRate": 4,
-		"characterClass": "Gunslinger",
-		"moves": ["Sharp Shot", "Hold Steady"],
-		# Persistent belt reservations (Docs/System Design/System Coherence.md,
-		# belt transaction boundaries). Each entry references one carried stack;
-		# belt space counts entries, not reserved quantity.
-		"beltReservations": [
-			{ "instanceId": "starter_paregoric", "combatId": "Paregoric", "quantity": 1 },
-		],
-		"magazine": [1, 0, 2],
-		"equipment": {
-			"weapon": {
-				"instanceId": "starter_walker_rifle",
-				"definitionId": "starter_rifle",
-				"itemType": "weapon",
-				"quantity": 1,
-				"name": "Rifle",
-				"baseName": "Rifle",
-				"family": "rifle",
-				"familyNoun": "Rifle",
-				"baseDamage": 4,
-				"stats": {},
-				"sprite": "",
-				"zone": "anywhere",
-				"rarity": "common",
-				"rarityName": "Trail-Worn",
-				"prefix": {},
-				"suffix": {},
-			},
-			"headwear": null,
-			"bandana": null,
-			"duster": null,
-			"belt": null,
-			"trousers": null,
-			"justins": null,
-		}
+		"injuryRate": DEFAULT_INJURY_RATE,
+		"characterClass": str(definition.get("characterClass", "")),
+		# The authored Moves are both the direct grants and the starter selection.
+		"innateMoves": moves.duplicate(),
+		"moves": moves.duplicate(),
+		"beltReservations": _duplicateArray(STARTER_BELT_RESERVATIONS.get(memberKey, [])),
+		"magazine": _duplicateArray(definition.get("magazine", [])),
+		"equipment": _starterEquipment("starter_%s_weapon" % _memberSlug(memberKey), family, baseDamage),
 	}
-}
+	var innate = definition.get("innateMoves", [])
+	if innate is Array and !(innate as Array).is_empty():
+		member["innateMoves"] = _stringArray(innate)
+	return member
 
 
-## Authored main-party roster. A member joins `party` when the
-## prologue cutscene recruits them; the same data materializes members a restored
-## save already had. This roster is the single membership source besides Walker.
-var _recruitRoster := {}
-
-
+## @param memberKey String authored member key
+## @return Dictionary fresh member definition, or {} for an unknown key
 func _recruitData(memberKey: String) -> Dictionary:
-	_ensureRecruitRoster()
-	return _duplicateDictionary(_recruitRoster.get(memberKey, {}))
+	return _buildMember(memberKey)
 
 
-func _ensureRecruitRoster() -> void:
-	if !_recruitRoster.is_empty():
-		return
-	_recruitRoster = {
-		"Gwyneth Remington": {
-			"actorName": "Gwyneth Remington",
-			"hp": 11,
-			"walkingSpeed": 75,
-			"runningSpeed": 25,
-			"stats": {
-				"sixShootin": 3,
-				"highTailin": 4,
-				"taffyin": 2,
-				"damage": {
-					"lead": { "revolver": 1, "rifle": 1, "shotgun": 1 },
-					"explosive": { "gunpowder": 1, "liquid": 1, "shrapnel": 1 }
-				},
-				"defense": { "style": 1, "sand": 2 },
-				"resistances": { "bleed": 0.0, "poison": 0.0 }
-			},
-			"rodeo": "backpocket check",
-			"baseMaxHp": 11,
-			"injuryDamage": 0,
-			"injuryRate": 4,
-			"characterClass": "Gunslinger",
-			"moves": ["Sharp Shot", "Hold Steady"],
-			"beltReservations": [],
-			"magazine": [0, 1, 2],
-			"equipment": _starterEquipment("starter_gwyneth_weapon", "rifle", 4),
-		},
-		"Aiyana": {
-			"actorName": "Aiyana",
-			"hp": 10,
-			"walkingSpeed": 75,
-			"runningSpeed": 25,
-			"stats": {
-				"sixShootin": 3,
-				"highTailin": 5,
-				"taffyin": 2,
-				"damage": {
-					"lead": { "revolver": 1, "rifle": 1, "shotgun": 1 },
-					"explosive": { "gunpowder": 1, "liquid": 1, "shrapnel": 1 }
-				},
-				"defense": { "style": 2, "sand": 1 },
-				"resistances": { "bleed": 0.0, "poison": 0.0 }
-			},
-			"rodeo": "happy shot",
-			"baseMaxHp": 10,
-			"injuryDamage": 0,
-			"injuryRate": 4,
-			"characterClass": "Gunslinger",
-			"moves": ["Sharp Shot", "Hold Steady"],
-			"beltReservations": [],
-			"magazine": [1, 0, 2],
-			"equipment": _starterEquipment("starter_aiyana_weapon", "revolver", 4),
-		},
-		"Manuel Cárdenas": {
-			"actorName": "Manuel Cárdenas",
-			"hp": 13,
-			"walkingSpeed": 75,
-			"runningSpeed": 25,
-			"stats": {
-				"sixShootin": 1,
-				"highTailin": 3,
-				"taffyin": 3,
-				"damage": {
-					"lead": { "revolver": 1, "rifle": 1, "shotgun": 1 },
-					"explosive": { "gunpowder": 1, "liquid": 1, "shrapnel": 1 }
-				},
-				"defense": { "style": 0, "sand": 3 },
-				"resistances": { "bleed": 0.0, "poison": 0.0 }
-			},
-			"rodeo": "camaradería",
-			"baseMaxHp": 13,
-			"injuryDamage": 0,
-			"injuryRate": 4,
-			"characterClass": "Bottle Courage Bulldozer",
-			# The Bulldozer's class grants are utility-only; the authored Sharp
-			# Shot keeps the member able to finish fights.
-			"innateMoves": ["Sharp Shot"],
-			"moves": ["Sharp Shot", "Bottle Up", "Duck Down"],
-			"beltReservations": [],
-			"magazine": [0, 2, 0, -1],
-			"equipment": _starterEquipment("starter_manuel_weapon", "revolver", 3),
-		},
-		"Morrison Branson": {
-			"actorName": "Morrison Branson",
-			"hp": 11,
-			"walkingSpeed": 75,
-			"runningSpeed": 25,
-			"stats": {
-				"sixShootin": 2,
-				"highTailin": 4,
-				"taffyin": 2,
-				"damage": {
-					"lead": { "revolver": 1, "rifle": 1, "shotgun": 1 },
-					"explosive": { "gunpowder": 1, "liquid": 1, "shrapnel": 1 }
-				},
-				"defense": { "style": 1, "sand": 2 },
-				"resistances": { "bleed": 0.0, "poison": 0.0 }
-			},
-			"rodeo": "camp caretaker",
-			"baseMaxHp": 11,
-			"injuryDamage": 0,
-			"injuryRate": 4,
-			"characterClass": "Bobtail Guard",
-			"moves": ["Venom Shot", "Mark Target", "Cylinder Drop"],
-			"beltReservations": [],
-			"magazine": [0, 1, 0, 1],
-			"equipment": _starterEquipment("starter_morrison_weapon", "rifle", 3),
-		},
-	}
+## Membership source for saves and the Journal: the starter plus the authored
+## recruits. Unknown keys fail closed.
+func isAuthoredMember(memberKey: String) -> bool:
+	return memberKey == STARTING_MEMBER or RECRUIT_MEMBERS.has(memberKey)
+
+
+## Stable instance-id slug for a member key ("Manuel Cárdenas" ->
+## "manuel"), so starter equipment ids never depend on accents and keep the
+## existing short convention.
+func _memberSlug(memberKey: String) -> String:
+	var folded := memberKey.to_lower().strip_edges().get_slice(" ", 0)
+	for pair in [["á", "a"], ["é", "e"], ["í", "i"], ["ó", "o"], ["ú", "u"], ["ñ", "n"]]:
+		folded = folded.replace(str(pair[0]), str(pair[1]))
+	var slug := ""
+	for index in folded.length():
+		var character := folded[index]
+		slug += character if character.is_valid_identifier() or character.is_valid_int() else "_"
+	while slug.contains("__"):
+		slug = slug.replace("__", "_")
+	return slug
+
+
+## Applies the authoritative progression level pushed by Quests. Refuses values
+## below one and emits one whole-party change when the level actually changes.
+## @param levelValue int derived main-quest level from Quests
+func applyProgressionLevel(levelValue: int) -> bool:
+	if levelValue < 1 or levelValue == level:
+		return false
+	level = levelValue
+	partyChanged.emit("")
+	return true
 
 
 ## Starter weapon equipment for a recruited member: authored base identity only,
@@ -292,6 +206,7 @@ func _starterEquipment(instanceId: String, family: String, baseDamage: int) -> D
 ## New Game baseline: capture the canonical starter state before any gameplay
 ## mutation so resetForNewGame() can restore it exactly.
 func _init() -> void:
+	party = { STARTING_MEMBER: _recruitData(STARTING_MEMBER) }
 	_newGameBaseline = {
 		"money": money,
 		"level": level,
@@ -365,15 +280,6 @@ func recruitMember(memberKey: String) -> Dictionary:
 ## True when the member currently belongs to the party (Walker is always present).
 func isRecruited(memberKey: String) -> bool:
 	return party.has(memberKey)
-
-
-## True for the canonical starter and every authored recruit: the only member
-## keys a save payload may carry (SaveGame's payload audit).
-func isAuthoredMember(memberKey: String) -> bool:
-	if (_newGameBaseline.get("party", {}) as Dictionary).has(memberKey):
-		return true
-	_ensureRecruitRoster()
-	return _recruitRoster.has(memberKey)
 
 
 ## Read-only character-sheet projection (Docs/System Design/Journal/
@@ -1663,9 +1569,14 @@ func importState(state) -> Dictionary:
 	_nextInstanceNumber = int(nextInstanceValue)
 	inventory = candidateInventory
 	for memberKey in candidateMembers:
-		if !party.has(memberKey):
-			# Membership comes from the authored roster, never from the payload.
-			party[memberKey] = _recruitData(memberKey)
+		# Definitions always come from the authored actor data, never from the
+		# payload or a stale live entry; the payload only carries state. A live
+		# member that is not authored (headless fixtures) keeps its definition.
+		var authoredDefinition := _recruitData(memberKey)
+		if !authoredDefinition.is_empty():
+			party[memberKey] = authoredDefinition
+		elif !party.has(memberKey):
+			return _stateFailure("invalid_state")
 		var member = party[memberKey]
 		var memberState: Dictionary = candidateMembers[memberKey]
 		member["hp"] = memberState.hp
