@@ -1,6 +1,8 @@
 extends TextureRect
 
 const SceneReferences = preload("res://Globals/SceneReferences.gd")
+const ResourceConversionScript = preload("res://Globals/ResourceConversion.gd")
+const ATTEMPT_SOURCE := "bear_hunt.gathering"
 const TILE_SIZE = 12
 const MAZE_WIDTH = 20
 const MAZE_HEIGHT = 20
@@ -69,6 +71,9 @@ var enemy_tweens = {}
 var loot = []
 var walls = []
 var score = 0
+var _pelt_count := 0
+var _attemptId := ""
+var _lastConversionResult := {}
 var time_remaining = MINIGAME_DURATION
 var game_over = false
 var spawn_timer = 0.0
@@ -108,6 +113,7 @@ var maze = [
 ]
 
 func _ready():
+	_attemptId = ResourceConversionScript.newAttemptId(ATTEMPT_SOURCE)
 	# Build the maze walls
 	_build_maze()
 	
@@ -216,6 +222,7 @@ func _spawn_single_loot():
 	var loot_type = randi() % LOOT_TEXTURES.size()
 	loot_sprite.texture = load(LOOT_TEXTURES[loot_type])
 	loot_item.add_child(loot_sprite)
+	loot_item.set_meta("resource_id", "pelt" if "Pelt" in str(LOOT_TEXTURES[loot_type]) else "")
 	
 	# Add collision shape
 	var collision_shape = CollisionShape2D.new()
@@ -577,6 +584,8 @@ func _reconstruct_path(came_from: Dictionary, current: Vector2i) -> Array:
 func _on_loot_collected(area: Area2D, loot_item: Area2D):
 	if area == player and loot_item.get_meta("is_loot"):
 		score += 1
+		if str(loot_item.get_meta("resource_id", "")) == "pelt":
+			_pelt_count += 1
 		print("Collected loot! Score: ", score)
 		
 		# Spawn particle effect and item number
@@ -685,6 +694,7 @@ func _end_minigame(points: int):
 
 	# Store points in global
 	Locations.minigamePoints["Gathering"] += points
+	_settlePelts()
 
 	# Make sure powerup glow is cleaned up
 	_powerup_glow_stop()
@@ -698,6 +708,17 @@ func _end_minigame(points: int):
 		player_actor.paused = false
 
 	queue_free()
+
+func _settlePelts() -> void:
+	if _pelt_count <= 0:
+		return
+	_lastConversionResult = Party.convertMinigameOutputs({
+		"attempt_id": _attemptId,
+		"source": ATTEMPT_SOURCE,
+		"outputs": [{ "definition_id": "pelt", "quantity": _pelt_count }],
+	})
+	if !bool(_lastConversionResult.get("success", false)):
+		push_warning("Gathering: resource conversion refused: %s" % str(_lastConversionResult.get("reason", "")))
 
 func _spawn_item_number(spawn_position: Vector2, amount: int) -> void:
 	var item_number = ITEM_NUMBER_SCENE.instantiate()

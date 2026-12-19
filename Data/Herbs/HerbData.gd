@@ -14,6 +14,27 @@ const HERBS := {
 		"baseYield": 4,
 		"maximumQualityBonus": 8,
 	},
+	"bee_balm": {
+		"displayName": "Bee Balm",
+		"worldTexture": "res://Assets/Interactables/BeeBalm.png",
+		"closeUpTexture": "res://Assets/Quests/BeeBalm.png",
+		"baseYield": 4,
+		"maximumQualityBonus": 8,
+	},
+	"st_johns_wort": {
+		"displayName": "St. Johns Wort",
+		"worldTexture": "res://Assets/Interactables/StJohnsWort.png",
+		"closeUpTexture": "res://Assets/Quests/StJohnsWort.png",
+		"baseYield": 4,
+		"maximumQualityBonus": 8,
+	},
+	"yarrow": {
+		"displayName": "Yarrow",
+		"worldTexture": "res://Assets/Interactables/Yarrow.png",
+		"closeUpTexture": "res://Assets/Quests/Yarrow.png",
+		"baseYield": 4,
+		"maximumQualityBonus": 8,
+	},
 }
 
 

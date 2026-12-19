@@ -33,6 +33,7 @@ func _refresh() -> void:
 	var lines: Array[String] = []
 	var questLoot := 0
 	var partyLoot := 0
+	var resourceMoney := 0
 	for entryValue in TrailExpedition.getPendingLoot():
 		var entry: Dictionary = entryValue
 		var questId := str(entry.get("quest_id", ""))
@@ -43,9 +44,20 @@ func _refresh() -> void:
 		else:
 			questLoot += amount
 			lines.append("%s trail loot: %d (added to the quest fund)" % [questId.capitalize(), amount])
+	var resourceSummary: Dictionary = TrailExpedition.getPartyResourceSummary()
+	for resourceValue in resourceSummary.get("resources", []):
+		var resource: Dictionary = resourceValue
+		var displayName := str(resource.get("name", resource.get("definition_id", "")))
+		var quantity := int(resource.get("quantity", 0))
+		var earned := int(resource.get("money", 0))
+		resourceMoney += earned
+		if int(resource.get("value", 0)) <= 0:
+			lines.append("%s: %d (removed, no reward)" % [displayName, quantity])
+		else:
+			lines.append("%s: %d (+%d Party money)" % [displayName, quantity, earned])
 	summaryLabel.clear()
 	summaryLabel.append_text("Expedition return\n\n" + "\n".join(lines))
-	statusLabel.text = "Total: %d quest units, %d Party money" % [questLoot, partyLoot]
+	statusLabel.text = "Total: %d quest units, %d Party money" % [questLoot, partyLoot + resourceMoney]
 
 
 ## Applies the Trail Return exactly once. A refusal keeps the screen open and

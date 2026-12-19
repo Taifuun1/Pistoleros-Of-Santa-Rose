@@ -18,6 +18,7 @@ const CharacterStatCalculatorScript = preload("res://Globals/CharacterStatCalcul
 const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProjector.gd")
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const ActorDefinitionsScript = preload("res://Globals/ActorDefinitions.gd")
+const ResourceConversionScript = preload("res://Globals/ResourceConversion.gd")
 const INVENTORY_CAPACITY = 24
 ## Belt entries reference a carried consumable stack. Enemy actor belts are
 ## separate content and stay name-based.
@@ -80,6 +81,8 @@ var _itemCatalog
 var _inventoryDataAvailable := false
 var _characterDataAvailable := false
 var _nextInstanceNumber := 1
+## Process-local settled minigame attempt ids; never part of a save payload.
+var _settledMinigameAttempts := {}
 ## Canonical New Game baseline captured before any gameplay mutation.
 var _newGameBaseline := {}
 
@@ -425,6 +428,193 @@ func canAddItems(items: Array) -> bool:
 		_nextInstanceNumber
 	)
 	return bool(plan.success) and (plan.overflow as Array).is_empty() and !(plan.accepted as Array).is_empty()
+
+
+## Converts one settled minigame attempt to inventory resources exactly once.
+## @param attempt Dictionary: { attempt_id, source, outputs: [{definition_id, quantity}] }
+func convertMinigameOutputs(attempt) -> Dictionary:
+	if !isInventoryDataAvailable():
+		return { "success": false, "reason": "data_unavailable" }
+	var errors: Array = ResourceConversionScript.validateAttempt(attempt, _itemCatalog)
+	if !errors.is_empty():
+		return { "success": false, "reason": ResourceConversionScript.reasonForErrors(errors), "errors": errors }
+	var attemptId := str(attempt.get("attempt_id", ""))
+	if _settledMinigameAttempts.has(attemptId):
+		return { "success": false, "reason": "already_settled" }
+	var locations = _serviceNode("Locations")
+	if locations == null or !locations.has_method("canGrantLoot") or !bool(locations.canGrantLoot()):
+		return { "success": false, "reason": "off_trail" }
+	var stackables := []
+	for output in attempt.outputs:
+		stackables.append(_itemCatalog.makeStackable(str(output.definition_id), int(output.quantity)))
+	if !canAddItems(stackables):
+		return { "success": false, "reason": "inventory_full" }
+	var result := addItems(stackables)
+	if !bool(result.get("success", false)):
+		return { "success": false, "reason": str(result.get("reason", "grant_rejected")), "result": result }
+	_settledMinigameAttempts[attemptId] = true
+	return {
+		"success": true,
+		"reason": "",
+		"granted": (result.get("accepted", []) as Array).duplicate(true),
+		"acceptedInstanceIds": (result.get("acceptedInstanceIds", []) as Array).duplicate(),
+		"source": str(attempt.get("source", "")),
+	}
+
+
+## Total carried units of one authored inventory resource across every stack.
+func getResourceQuantity(definitionId: String) -> int:
+	var total := 0
+	if !isInventoryDataAvailable():
+		return total
+	for entryValue in inventory:
+		if !(entryValue is Dictionary):
+			continue
+		var entry: Dictionary = entryValue
+		if !_isResourceEntry(entry, definitionId):
+			continue
+		total += int(entry.get("quantity", 0))
+	return total
+
+
+## All-or-nothing minigame input consumption. Insufficient stock refuses the whole
+## request without changing any stack; a successful request consumes the full set once.
+## @param inputs Array[{ definition_id: String, quantity: int }]
+func consumeMinigameInputs(inputs) -> Dictionary:
+	if !isInventoryDataAvailable():
+		return { "success": false, "reason": "data_unavailable" }
+	var errors: Array = ResourceConversionScript.validateInputs(inputs, _itemCatalog)
+	if !errors.is_empty():
+		return { "success": false, "reason": ResourceConversionScript.reasonForInputErrors(errors), "errors": errors }
+	var required := {}
+	for inputValue in inputs:
+		var input: Dictionary = inputValue
+		required[str(input.definition_id)] = int(input.quantity)
+	for idValue in required:
+		var available := getResourceQuantity(str(idValue))
+		if available < int(required[idValue]):
+			return {
+				"success": false,
+				"reason": "insufficient_resources",
+				"resource": str(idValue),
+				"required": int(required[idValue]),
+				"available": available,
+			}
+	var working: Array = inventory.duplicate(true)
+	var remaining: Dictionary = required.duplicate()
+	for index in range(working.size() - 1, -1, -1):
+		var entry: Dictionary = working[index]
+		var definitionId := str(entry.get("definitionId", ""))
+		if !remaining.has(definitionId) or int(remaining[definitionId]) <= 0:
+			continue
+		if !_isResourceEntry(entry, definitionId):
+			continue
+		var take := mini(int(remaining[definitionId]), int(entry.get("quantity", 0)))
+		if take <= 0:
+			continue
+		var left := int(entry.get("quantity", 0)) - take
+		if left <= 0:
+			working.remove_at(index)
+		else:
+			entry["quantity"] = left
+		remaining[definitionId] = int(remaining[definitionId]) - take
+	inventory = working
+	_reconcileBeltReservations(false)
+	inventoryChanged.emit()
+	var consumed := []
+	var ids: Array = required.keys()
+	ids.sort()
+	for idValue in ids:
+		consumed.append({ "definition_id": str(idValue), "quantity": int(required[idValue]) })
+	return { "success": true, "reason": "", "consumed": consumed }
+
+
+## Read-only projection of every carried resource stack for the Trail Return.
+## Rock/soil are included with value zero so the return can clean them up.
+func getTrailResourceSummary() -> Dictionary:
+	if !isInventoryDataAvailable():
+		return { "success": false, "reason": "data_unavailable", "hasResources": false, "money": 0, "resources": [] }
+	var counts := {}
+	var names := {}
+	for entryValue in inventory:
+		if !(entryValue is Dictionary):
+			continue
+		var entry: Dictionary = entryValue
+		if !_isResourceEntry(entry):
+			continue
+		var definitionId := str(entry.get("definitionId", ""))
+		counts[definitionId] = int(counts.get(definitionId, 0)) + int(entry.get("quantity", 0))
+		if !names.has(definitionId):
+			var definition: Dictionary = _itemCatalog.getDefinition(definitionId)
+			names[definitionId] = str(definition.get("name", definitionId))
+	var resources := []
+	var total := 0
+	var ids: Array = counts.keys()
+	ids.sort()
+	for idValue in ids:
+		var definitionId := str(idValue)
+		var quantity := int(counts[definitionId])
+		var value := ResourceConversionScript.trailReturnValueFor(definitionId)
+		var earned := quantity * value
+		total += earned
+		resources.append({
+			"definition_id": definitionId,
+			"name": str(names[definitionId]),
+			"quantity": quantity,
+			"value": value,
+			"money": earned,
+		})
+	return { "success": true, "reason": "", "hasResources": !resources.is_empty(), "money": total, "resources": resources }
+
+
+## Trail Return conversion: removes every carried resource stack once and pays the
+## precomputed value; rock/soil are removed with zero reward. The result is computed
+## before any stack is removed, so a refusal cannot half-apply.
+func convertTrailResources() -> Dictionary:
+	if !isInventoryDataAvailable():
+		return { "success": false, "reason": "data_unavailable" }
+	var summary := getTrailResourceSummary()
+	if !bool(summary.get("success", false)):
+		return summary
+	if !bool(summary.get("hasResources", false)):
+		return { "success": true, "reason": "", "money": 0, "removed": [], "resources": [], "changed": false }
+	var earned := int(summary.get("money", 0))
+	var working := []
+	var removed := []
+	for entryValue in inventory:
+		if !(entryValue is Dictionary):
+			working.append(entryValue)
+			continue
+		var entry: Dictionary = entryValue
+		if _isResourceEntry(entry):
+			removed.append(entry.duplicate(true))
+			continue
+		working.append(entry)
+	var moneyBefore: int = int(money)
+	inventory = working
+	money += earned
+	_reconcileBeltReservations(false)
+	inventoryChanged.emit()
+	if money != moneyBefore:
+		moneyChanged.emit()
+	return {
+		"success": true,
+		"reason": "",
+		"money": earned,
+		"removed": removed,
+		"resources": (summary.get("resources", []) as Array).duplicate(true),
+		"changed": true,
+	}
+
+
+func _isResourceEntry(entry: Dictionary, definitionId := "") -> bool:
+	if _itemCatalog == null:
+		return false
+	var entryId := str(entry.get("definitionId", ""))
+	if !definitionId.is_empty() and entryId != definitionId:
+		return false
+	var definition: Dictionary = _itemCatalog.getDefinition(entryId)
+	return !definition.is_empty() and str(definition.get("itemType", "")) == "resources"
 
 
 ## Atomic vendor purchase: the whole batch must fit before money or inventory
@@ -1247,6 +1437,20 @@ func applyLoot(loot: Dictionary) -> Dictionary:
 	return result
 
 
+## Signed, validated Party-money transfer for non-loot gambling settlement.
+## @param delta int requested balance change; non-integers are rejected
+## @return Dictionary { success, reason, delta, money }
+func transferMoney(delta) -> Dictionary:
+	if typeof(delta) != TYPE_INT:
+		return { "success": false, "reason": "invalid_amount", "delta": 0, "money": money }
+	var before := int(money)
+	var next := maxi(0, before + int(delta))
+	money = next
+	if next != before:
+		moneyChanged.emit()
+	return { "success": true, "reason": "", "delta": next - before, "money": money }
+
+
 ## Fleeing costs a portion of MxHp (modeled as journey injury).
 func applyFleeCost(actorName: String) -> void:
 	if _applyFleeCost(actorName):
@@ -1598,6 +1802,7 @@ func resetForNewGame() -> void:
 	level = int(baseline.get("level", 1))
 	_nextInstanceNumber = int(baseline.get("nextInstanceNumber", 1))
 	inventory = _duplicateArray(baseline.get("inventory", []))
+	_settledMinigameAttempts.clear()
 	# Recruited members are removed: the canonical party holds Walker only.
 	var baselineParty: Dictionary = baseline.get("party", {})
 	party.clear()

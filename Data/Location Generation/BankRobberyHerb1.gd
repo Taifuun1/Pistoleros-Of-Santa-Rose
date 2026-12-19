@@ -14,7 +14,7 @@ var generationVariables = {
 	"entryBorder": "top",
 	"definitionId": "BankRobberyHerb1",
 	"inputSetId": "Clearwater Grove",
-	"herbId": "golden_alexander",
+	"herbId": "bee_balm",
 	"ensureInteractableCapacity": true,
 	"layout": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)],
 	"vegetationDefaults": {
@@ -59,8 +59,8 @@ var chunkGenerationTypes = {
 			"recordVegetation": null,
 			"addInteractables": [
 				{
-					"name": "Golden Alexander",
-					"herbId": "golden_alexander",
+					"name": "Bee Balm",
+					"herbId": "bee_balm",
 					"type": "Herbs",
 					"count": [4, 6],
 					"tileType": "ground"
@@ -89,8 +89,8 @@ var chunkGenerationTypes = {
 			"recordVegetation": null,
 			"addInteractables": [
 				{
-					"name": "Golden Alexander",
-					"herbId": "golden_alexander",
+					"name": "Bee Balm",
+					"herbId": "bee_balm",
 					"type": "Herbs",
 					"count": [4, 6],
 					"tileType": "ground"

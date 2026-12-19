@@ -250,6 +250,7 @@ func commitHerbHarvest(locationId: String, result: Dictionary) -> Dictionary:
 	var quantity := int(validated.quantity)
 	(_expedition.loot as Array).append({
 		"quest_id": str(validated.quest_id),
+		"definition_id": str(validated.herb_id),
 		"amount": quantity,
 		"source_id": source,
 	})
@@ -394,26 +395,57 @@ func getPendingLootTotal(questId: String) -> int:
 
 
 
+## Read-only Party resource projection for the Trail Return rewards screen.
+## Rock/soil appear with value zero so the return can remove them without reward.
+func getPartyResourceSummary() -> Dictionary:
+	var party := _resolveParty()
+	if party == null or !party.has_method("getTrailResourceSummary"):
+		return { "success": true, "reason": "", "hasResources": false, "money": 0, "resources": [] }
+	var summary = party.getTrailResourceSummary()
+	if !(summary is Dictionary):
+		return { "success": false, "reason": "party_unavailable", "hasResources": false, "money": 0, "resources": [] }
+	return summary
+
+
+## True when carried Party resources are waiting for Trail Return conversion.
+func hasPartyResources() -> bool:
+	var summary := getPartyResourceSummary()
+	return bool(summary.get("success", false)) and bool(summary.get("hasResources", false))
+
+
 ## Confirms the Trail Return exactly once: quest-tagged loot converts to that
-## quest's fund, untagged loot becomes Party money, and the expedition ends. The
-## conversion runs while the Trail gate is open, so a payout recorded Off Trail
-## cannot exist and one confirmed return cannot be reopened as a second payout.
-## `options.townId`, when given, must be the expedition's return Town.
+## quest's fund, untagged loot becomes Party money, and carried Party resources
+## convert at one money per convertible unit. Rock/soil are removed with zero
+## reward. The conversion runs while the Trail gate is open, so a payout recorded
+## Off Trail cannot exist and one confirmed return cannot be reopened as a second
+## payout. `options.townId`, when given, must be the expedition's return Town when
+## expedition loot is pending.
 func confirmTrailReturn(options := {}) -> Dictionary:
 	var opts: Dictionary = options if options is Dictionary else {}
-	if _expedition == null:
+	var locations := _resolveLocations()
+	var party := _resolveParty()
+	var resourceSummary := { "success": true, "reason": "", "hasResources": false, "money": 0, "resources": [] }
+	if party != null and party.has_method("getTrailResourceSummary"):
+		var summaryValue = party.getTrailResourceSummary()
+		if !(summaryValue is Dictionary):
+			return _failure("party_unavailable")
+		resourceSummary = summaryValue
+		if !bool(resourceSummary.get("success", false)):
+			return _failure(str(resourceSummary.get("reason", "data_unavailable")))
+	var hasResources := bool(resourceSummary.get("hasResources", false))
+	var hasExpedition := _expedition != null
+	if !hasExpedition and !hasResources:
 		return _failure("no_expedition")
 	# The same Trail reward gate as every other payout: a conversion only runs
 	# while the Trail allows loot, so recorded units cannot be paid out later.
-	var locations := _resolveLocations()
 	if locations == null or !locations.has_method("canGrantLoot") or !bool(locations.canGrantLoot()):
 		return _failure("off_trail")
 	var townId := str(opts.get("townId", "")).strip_edges()
 	var returnTownId := getReturnTownId()
-	if !townId.is_empty() and !returnTownId.is_empty() and townId != returnTownId:
-		return _failure("wrong_town")
 	var loot := getPendingLoot()
-	if loot.is_empty():
+	if !townId.is_empty() and !returnTownId.is_empty() and townId != returnTownId and !loot.is_empty():
+		return _failure("wrong_town")
+	if loot.is_empty() and !hasResources:
 		return _failure("no_loot")
 
 	var questTotals := {}
@@ -425,9 +457,10 @@ func confirmTrailReturn(options := {}) -> Dictionary:
 		else:
 			questTotals[entryQuestId] = int(questTotals.get(entryQuestId, 0)) + int(entry.get("amount", 0))
 
-	var party := _resolveParty()
 	var fund := _resolveFund()
-	if partyTotal > 0 and (party == null or !party.has_method("applyLoot")):
+	if (partyTotal > 0 or hasResources) and (party == null or !party.has_method("applyLoot")):
+		return _failure("party_unavailable")
+	if hasResources and !party.has_method("convertTrailResources"):
 		return _failure("party_unavailable")
 	if !questTotals.is_empty() and (fund == null or !fund.has_method("addFromTrailLoot")):
 		return _failure("fund_unavailable")
@@ -453,7 +486,18 @@ func confirmTrailReturn(options := {}) -> Dictionary:
 			_rollbackFunds(fund, appliedFunds)
 			return _failure(str(partyResult.get("reason", "party_rejected")))
 
-	var expeditionQuestId := str(_expedition.get("quest_id", ""))
+	var resourceMoney := 0
+	if hasResources:
+		var convertedValue = party.convertTrailResources()
+		var converted: Dictionary = convertedValue if convertedValue is Dictionary else {}
+		if !bool(converted.get("success", false)):
+			_rollbackFunds(fund, appliedFunds)
+			if partyTotal > 0:
+				party.applyLoot({ "money": -partyTotal })
+			return _failure(str(converted.get("reason", "party_rejected")))
+		resourceMoney = int(converted.get("money", 0))
+
+	var expeditionQuestId := str(_expedition.get("quest_id", "")) if hasExpedition else ""
 	# A confirmed conversion completes the authored fund objective when the
 	# separate fund reached its target; the command is idempotent and only runs
 	# after every payout above was accepted.
@@ -464,8 +508,9 @@ func confirmTrailReturn(options := {}) -> Dictionary:
 			var completed: Dictionary = quests.tryCompleteFundObjective(str(questIdValue))
 			if bool(completed.get("success", false)):
 				completedFundObjectives.append(str(questIdValue))
-	_expedition = null
-	expeditionChanged.emit()
+	if hasExpedition:
+		_expedition = null
+		expeditionChanged.emit()
 	return {
 		"success": true,
 		"reason": "",
@@ -473,7 +518,10 @@ func confirmTrailReturn(options := {}) -> Dictionary:
 		"return_town_id": returnTownId,
 		"funds": appliedFunds,
 		"fund_objectives": completedFundObjectives,
-		"party_money": partyTotal,
+		"party_money": partyTotal + resourceMoney,
+		"party_loot_money": partyTotal,
+		"resource_money": resourceMoney,
+		"resources": (resourceSummary.get("resources", []) as Array).duplicate(true),
 		"loot": loot,
 	}
 
@@ -717,7 +765,7 @@ static func _validatedExpedition(value, version: int = STATE_FORMAT_VERSION) -> 
 		if !(lootEntryValue is Dictionary):
 			return {}
 		var lootEntry: Dictionary = lootEntryValue
-		if !_hasOnlyKeys(lootEntry, ["quest_id", "amount", "source_id"]):
+		if !_hasOnlyKeys(lootEntry, ["quest_id", "amount", "source_id", "definition_id"]):
 			return {}
 		var lootQuestId := str(lootEntry.get("quest_id", ""))
 		if !lootQuestId.is_empty() and (!lootQuestId.is_valid_identifier() or lootQuestId != questId):
@@ -727,7 +775,13 @@ static func _validatedExpedition(value, version: int = STATE_FORMAT_VERSION) -> 
 		var sourceId = lootEntry.get("source_id", null)
 		if typeof(sourceId) != TYPE_STRING or str(sourceId).strip_edges().is_empty():
 			return {}
-		loot.append({ "quest_id": lootQuestId, "amount": int(lootEntry.amount), "source_id": str(sourceId) })
+		var normalizedLoot := { "quest_id": lootQuestId, "amount": int(lootEntry.amount), "source_id": str(sourceId) }
+		if lootEntry.has("definition_id"):
+			var definitionValue = lootEntry.get("definition_id", null)
+			if typeof(definitionValue) != TYPE_STRING or str(definitionValue).strip_edges().is_empty():
+				return {}
+			normalizedLoot["definition_id"] = str(definitionValue).strip_edges()
+		loot.append(normalizedLoot)
 	var descriptors := []
 	var sessions := {}
 	if version >= 2:

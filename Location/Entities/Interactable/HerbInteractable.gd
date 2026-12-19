@@ -36,14 +36,22 @@ func _buildArt() -> void:
 	data.free()
 	if herb.is_empty():
 		return
-	var path := str(herb.get("worldAnimation", ""))
-	if path.is_empty() or !ResourceLoader.exists(path):
+	var animationPath := str(herb.get("worldAnimation", ""))
+	if !animationPath.is_empty() and ResourceLoader.exists(animationPath):
+		_art = load(animationPath).instantiate()
+		_art.name = "Herb"
+		_art.initAnimations("Sway")
+		add_child(_art)
+		_art.playAnimation("Sway")
 		return
-	_art = load(path).instantiate()
-	_art.name = "Herb"
-	_art.initAnimations("Sway")
-	add_child(_art)
-	_art.playAnimation("Sway")
+	var texturePath := str(herb.get("worldTexture", ""))
+	if texturePath.is_empty() or !ResourceLoader.exists(texturePath):
+		return
+	var sprite := Sprite2D.new()
+	sprite.name = "Herb"
+	sprite.texture = load(texturePath)
+	add_child(sprite)
+	_art = sprite
 
 
 func activate() -> void:

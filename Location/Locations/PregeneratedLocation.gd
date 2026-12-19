@@ -9,6 +9,8 @@ func initScene(context: Dictionary) -> void:
 	if !context.has("playerPosition"):
 		return
 	var player = get_node_or_null("Entities/Actors/PlayerActor")
+	if player == null:
+		player = get_node_or_null("PlayerActor")
 	if player is Node2D:
 		player.global_position = context["playerPosition"]
 

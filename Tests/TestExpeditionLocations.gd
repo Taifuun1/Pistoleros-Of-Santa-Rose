@@ -12,6 +12,7 @@ extends Node
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const TrailDepartureScene = preload("res://Location/Entities/Trail/TrailDeparture.tscn")
 const HerbTrailPlan = preload("res://Data/Herbs/HerbTrailPlan.gd")
+const HerbDataScript = preload("res://Data/Herbs/HerbData.gd")
 const Reachability = preload("res://Location/Location Generation/Chunk Generation/ChunkReachability.gd")
 const CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
 const MAP_MANIFEST := "res://Data/Overworld/OverworldMapData.tres"
@@ -210,9 +211,11 @@ func _run() -> void:
 	var source = _firstHerbSource(map)
 	_check(source != null, "a persistent herb source is displayed")
 	var harvestedSourceId := ""
+	var pickedHerbName := ""
 	if source != null:
 		var sourceId := str(source.sourceId)
 		harvestedSourceId = sourceId
+		pickedHerbName = str(HerbDataScript.getHerb(str(source.herbId)).get("displayName", ""))
 		_check(map.requestHerbHarvest(source), "the map opens Clean Cut for the source")
 		await get_tree().process_frame
 		var overlay = map.get_node_or_null("Minigame").get_child(0) if map.get_node_or_null("Minigame").get_child_count() > 0 else null
@@ -225,7 +228,7 @@ func _run() -> void:
 			_check(map.session.isHarvested(sourceId), "the source is depleted by the owner")
 			_check(_worldHerbSource(map, sourceId) == null, "the depleted plant is removed from the world")
 			_check(is_instance_valid(overlay) and map._harvestOverlay == overlay, "the committed result remains open until acknowledged")
-			_check(str(overlay._title.text).contains("Golden Alexander"), "the held result names the harvested herb")
+			_check(str(overlay._title.text).contains(pickedHerbName), "the held result names the harvested herb")
 			var presented := false
 			for _frame in 120:
 				if overlay.isResultPresentationComplete():

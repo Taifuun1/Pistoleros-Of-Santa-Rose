@@ -9,6 +9,8 @@ extends Node
 const HerbPickingScene = preload("res://Minigames/Herb Picking/HerbPicking.tscn")
 const HerbTrailPlanScript = preload("res://Data/Herbs/HerbTrailPlan.gd")
 const HerbDataScript = preload("res://Data/Herbs/HerbData.gd")
+const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
+const TrailReturnScene = preload("res://UI/Trail Return/TrailReturn.tscn")
 const QUEST_ID := "bank_robbery"
 const CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
 const EXPEDITION_IDS := ["Herb Trail 1-01", "Herb Trail 1-02", "Herb Trail 1-03"]
@@ -41,6 +43,7 @@ func _run() -> void:
 	_testOffTrailBlocking()
 	_testFundCommands()
 	await _testExpeditionLifecycle()
+	await _testResourceTrailReturn()
 	await _testTrailEndDiscardsExpedition()
 	await _testRejectedPartyGrantRollsBack()
 	await _testHerbMinigamePayout()
@@ -155,6 +158,93 @@ func _testExpeditionLifecycle() -> void:
 	_check(Locations.isOnTrail(), "the confirmation itself does not end the Trail")
 	Locations.enterTown("Lazysprings")
 	_check(!Locations.isOnTrail(), "entering the return Town ends the Trail")
+
+
+func _addResource(definitionId: String, quantity: int) -> bool:
+	var catalog = ItemCatalogScript.new()
+	var result: Dictionary = Party.addItems([catalog.makeStackable(definitionId, quantity)])
+	return bool(result.get("success", false))
+
+
+func _testResourceTrailReturn() -> void:
+	print("\n--- Trail Return resource conversion ---")
+	_check(_resetSession(), "the catalog reloads")
+	_check(_addResource("rock", 2) and _addResource("gold_nugget", 2), "resources are stocked before the Off-Trail refusal")
+	var offTrailInventory: Array = Party.inventory.duplicate(true)
+	var offTrailMoney: int = int(Party.money)
+	var offTrail: Dictionary = TrailExpedition.confirmTrailReturn({ "townId": "Lazysprings" })
+	_check(str(offTrail.get("reason", "")) == "off_trail", "an Off-Trail resource return is refused")
+	_check(Party.inventory == offTrailInventory and int(Party.money) == offTrailMoney, "the Off-Trail refusal removes and pays nothing")
+
+	_check(_resetSession(), "the catalog reloads")
+	_startTrail()
+	_check(_addResource("rock", 3) and _addResource("soil", 2), "rock and soil are stocked for cleanup")
+	var overworld = load("res://Overworld/Overworld.gd").new()
+	_check(overworld._shouldOfferTrailReturn("Lazysprings", true), "the Town entry offers the resource return before entering vendors")
+	_check(overworld._shouldOfferTrailReturn("Snakeflats", true), "any Town entry offers carried resource cleanup")
+	_check(!overworld._shouldOfferTrailReturn("Lazysprings", false), "a non-town Location never offers a Trail Return")
+	overworld.free()
+	var cleanupMoney: int = int(Party.money)
+	var cleanup: Dictionary = TrailExpedition.confirmTrailReturn({ "townId": "Lazysprings" })
+	_check(bool(cleanup.get("success", false)), "a rock/soil-only return is a valid cleanup: %s" % str(cleanup))
+	_check(int(cleanup.get("resource_money", -1)) == 0 and int(cleanup.get("party_money", -1)) == 0, "rock and soil are removed with zero reward")
+	_check(int(Party.money) == cleanupMoney, "the rock/soil cleanup leaves Party money unchanged")
+	_check(Party.getResourceQuantity("rock") == 0 and Party.getResourceQuantity("soil") == 0, "every rock and soil stack is removed")
+	var cleanupInventory: Array = Party.inventory.duplicate(true)
+	var repeatedCleanup: Dictionary = TrailExpedition.confirmTrailReturn({ "townId": "Lazysprings" })
+	_check(!bool(repeatedCleanup.get("success", true)), "the cleanup return cannot be confirmed twice")
+	_check(Party.inventory == cleanupInventory and int(Party.money) == cleanupMoney, "the repeated cleanup changes nothing")
+
+	_check(_resetSession(), "the catalog reloads")
+	_startTrail()
+	var mixedCounts := {
+		"gold_nugget": 2,
+		"tiny_gold_nugget": 1,
+		"emerald": 1,
+		"rose_quartz": 1,
+		"golden_alexander": 1,
+		"pelt": 1,
+		"rock": 2,
+		"soil": 1,
+	}
+	for definitionId in mixedCounts:
+		_check(_addResource(str(definitionId), int(mixedCounts[definitionId])), "'%s' is stocked for the mixed return" % definitionId)
+	var screen = TrailReturnScene.instantiate()
+	screen.townId = "Lazysprings"
+	add_child(screen)
+	await get_tree().process_frame
+	var summaryText: String = str(screen.summaryLabel.get_parsed_text())
+	_check(summaryText.contains("Gold nugget: 2 (+2 Party money)"), "the rewards screen lists converted gold value: %s" % summaryText)
+	_check(summaryText.contains("Rock: 2 (removed, no reward)"), "the rewards screen shows rock cleanup with no reward: %s" % summaryText)
+	_check(screen.statusLabel.text.contains("7 Party money"), "the rewards screen total counts convertible resources only: %s" % screen.statusLabel.text)
+	var mixedMoney: int = int(Party.money)
+	screen.confirm()
+	var screenResult: Dictionary = screen.last_result
+	await get_tree().process_frame
+	_check(bool(screenResult.get("success", false)), "the rewards screen confirms the mixed return: %s" % str(screenResult))
+	_check(int(screenResult.get("resource_money", -1)) == 7 and int(screenResult.get("party_money", -1)) == 7, "both gold types and every other convertible unit pay once")
+	_check(int(Party.money) == mixedMoney + 7, "Party money rises by exactly the convertible total")
+	_check(Party.getTrailResourceSummary().get("hasResources", true) == false, "the return removes every resource stack")
+	var mixedInventory: Array = Party.inventory.duplicate(true)
+	var repeatedMixed: Dictionary = TrailExpedition.confirmTrailReturn({ "townId": "Lazysprings" })
+	_check(!bool(repeatedMixed.get("success", true)), "the mixed return cannot pay twice")
+	_check(Party.inventory == mixedInventory and int(Party.money) == mixedMoney + 7, "the repeated mixed return changes nothing")
+
+	_check(_resetSession(), "the catalog reloads")
+	_startTrail()
+	_check(bool(TrailExpedition.startExpedition(QUEST_ID, 818, EXPEDITION_IDS).get("success", false)), "an expedition seeds for the combined return")
+	TrailExpedition.recordLoot(QUEST_ID, 5, "herb_gathering")
+	TrailExpedition.recordLoot("", 2, "trail_loot")
+	_check(_addResource("emerald", 1) and _addResource("tiny_gold_nugget", 1) and _addResource("rock", 1), "Party resources are stocked alongside expedition loot")
+	var combinedMoney: int = int(Party.money)
+	var combinedFund: int = int(QuestFund.getFund(QUEST_ID))
+	var combined: Dictionary = TrailExpedition.confirmTrailReturn({ "townId": "Lazysprings" })
+	_check(bool(combined.get("success", false)), "the combined return converts expedition loot and resources: %s" % str(combined))
+	_check(int(QuestFund.getFund(QUEST_ID)) == combinedFund + 5, "quest-tagged loot still reaches the fund")
+	_check(int(Party.money) == combinedMoney + 4, "pending Party loot and convertible resources pay once each")
+	_check(Party.getTrailResourceSummary().get("hasResources", true) == false, "the combined return removes all resource stacks")
+	_check(!TrailExpedition.hasExpedition(), "the combined return ends the expedition")
+	Locations.enterTown("Lazysprings")
 
 
 func _testTrailEndDiscardsExpedition() -> void:
@@ -288,6 +378,8 @@ func _testHerbMinigamePayout() -> void:
 	var committed: Dictionary = TrailExpedition.commitHerbHarvest(locationId, result)
 	_check(bool(committed.get("success", false)), "the owner commits the bounded result: %s" % str(committed))
 	_check(TrailExpedition.getPendingLootTotal(QUEST_ID) == 12, "the harvested units wait for the Trail Return")
+	var pendingLoot: Array = TrailExpedition.getPendingLoot()
+	_check(not pendingLoot.is_empty() and str(pendingLoot[pendingLoot.size() - 1].get("definition_id", "")) == "golden_alexander", "pending herb loot records the picked herb resource")
 	_check(session.isHarvested(sourceId), "the source is depleted by the same command")
 	var duplicate: Dictionary = TrailExpedition.commitHerbHarvest(locationId, result)
 	_check(!bool(duplicate.get("success", true)) and str(duplicate.get("reason", "")) == "already_harvested", "a duplicate result pays nothing")

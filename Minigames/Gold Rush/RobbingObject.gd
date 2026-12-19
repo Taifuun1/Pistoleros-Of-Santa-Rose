@@ -173,7 +173,6 @@ func _spawnPanningMaterialCollectible(materialType: String, bounds: Rect2) -> vo
 	collectible.set_script(load("res://Minigames/Gold Rush/Collectible.gd"))
 	if parentScene != null and parentScene.has_method("_on_collectible_collected"):
 		collectible.collected.connect(Callable(parentScene, "_on_collectible_collected"))
-	collectible.collected.connect(_on_panning_material_collected)
 	parentScene.add_child(collectible)
 
 	collectible.scale = Vector2(0.5, 0.5)
@@ -187,11 +186,6 @@ func _spawnPanningMaterialCollectible(materialType: String, bounds: Rect2) -> vo
 	tween1.tween_callback(collectible.animatingDone)
 	var tween2 = collectible.create_tween()
 	tween2.tween_property(collectible, "position:x", clampedPos.x, 0.4).set_trans(Tween.TRANS_QUAD)
-
-func _on_panning_material_collected(collectibleType: String, _value: int) -> void:
-	if collectibleType == "rock" or collectibleType == "soil":
-		if Locations.collectedPanningMaterials.has(collectibleType):
-			Locations.collectedPanningMaterials[collectibleType] += 1
 
 func _spawnCatchParticles() -> void:
 	var particles = CPUParticles2D.new()

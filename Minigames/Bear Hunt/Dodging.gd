@@ -1,6 +1,8 @@
 extends TextureRect
 
 const SceneReferences = preload("res://Globals/SceneReferences.gd")
+const ResourceConversionScript = preload("res://Globals/ResourceConversion.gd")
+const ATTEMPT_SOURCE := "bear_hunt.dodging"
 
 @onready var player: Area2D
 var projectiles = []
@@ -51,10 +53,14 @@ const COLLECTIBLE_POINTS = 5
 
 var game_over = false
 var score = 0
+var _pelt_count := 0
+var _attemptId := ""
+var _lastConversionResult := {}
 
 var score_label: Label
 
 func _ready():
+	_attemptId = ResourceConversionScript.newAttemptId(ATTEMPT_SOURCE)
 	MAX_PATTERNS = randi() % 5 + 7
 	
 	player = Area2D.new()
@@ -335,6 +341,7 @@ func _on_area_entered(area: Area2D):
 
 func _collect_pelt(collectible: Area2D):
 	score += COLLECTIBLE_POINTS
+	_pelt_count += 1
 	print("Pelt collected! Score: ", score)
 	_spawn_item_number(collectible.position, COLLECTIBLE_POINTS)
 	
@@ -373,6 +380,7 @@ func _end_minigame(points: int):
 	print("Dodging minigame ended. Points: ", points)
 
 	Locations.minigamePoints["Dodging"] += points
+	_settlePelts()
 
 	await get_tree().create_timer(2.0).timeout
 
@@ -381,3 +389,14 @@ func _end_minigame(points: int):
 		player_actor.paused = false
 
 	queue_free()
+
+func _settlePelts() -> void:
+	if _pelt_count <= 0:
+		return
+	_lastConversionResult = Party.convertMinigameOutputs({
+		"attempt_id": _attemptId,
+		"source": ATTEMPT_SOURCE,
+		"outputs": [{ "definition_id": "pelt", "quantity": _pelt_count }],
+	})
+	if !bool(_lastConversionResult.get("success", false)):
+		push_warning("Dodging: resource conversion refused: %s" % str(_lastConversionResult.get("reason", "")))

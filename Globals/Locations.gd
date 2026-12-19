@@ -404,7 +404,7 @@ func importState(state) -> Dictionary:
 
 
 ## New Game starts Off Trail with no departure cycle and no remembered Town.
-## Minigame session score/materials reset here too (Locations owns that state).
+## Minigame session score resets here too (Locations owns that transient state).
 func resetForNewGame() -> void:
 	var changed := onTrail
 	onTrail = false
@@ -413,7 +413,6 @@ func resetForNewGame() -> void:
 	currentLocationIsTown = false
 	_resume = DEFAULT_RESUME.duplicate(true)
 	minigamePoints = MINIGAME_POINTS_DEFAULT.duplicate(true)
-	collectedPanningMaterials = PANNING_MATERIALS_DEFAULT.duplicate(true)
 	if changed:
 		trailStateChanged.emit(false)
 
@@ -436,11 +435,4 @@ const MINIGAME_POINTS_DEFAULT = {
 	"Robbing": 0,
 }
 
-# Materials collected during Mining and Robbing that feed into the Panning minigame
-const PANNING_MATERIALS_DEFAULT = {
-	"rock": 20,
-	"soil": 10,
-}
-
 var minigamePoints = MINIGAME_POINTS_DEFAULT.duplicate(true)
-var collectedPanningMaterials = PANNING_MATERIALS_DEFAULT.duplicate(true)

@@ -1,6 +1,8 @@
 extends TextureRect
 
 const SceneReferences = preload("res://Globals/SceneReferences.gd")
+const ResourceConversionScript = preload("res://Globals/ResourceConversion.gd")
+const ATTEMPT_SOURCE := "gold_rush.robbing"
 
 @onready var robbingObject = preload("res://Minigames/Gold Rush/RobbingObject.tscn")
 
@@ -23,8 +25,12 @@ var activeRobbers: Array = []
 
 var time_label: Label
 var score_label: Label
+var _attemptId := ""
+var _collectedResources := {}
+var _lastConversionResult := {}
 
 func _ready() -> void:
+	_attemptId = ResourceConversionScript.newAttemptId(ATTEMPT_SOURCE)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 	var boundsSize = size
@@ -154,8 +160,10 @@ func _on_robber_caught(robber: AnimatedSprite2D) -> void:
 func _on_robber_tree_exited(robber: AnimatedSprite2D) -> void:
 	activeRobbers.erase(robber)
 
-func _on_collectible_collected(_collectibleType: String, value: int) -> void:
+func _on_collectible_collected(_collectibleType: String, value: int, resourceId: String) -> void:
 	score += value
+	if resourceId != "":
+		_collectedResources[resourceId] = int(_collectedResources.get(resourceId, 0)) + 1
 
 func _end_minigame(points: int) -> void:
 	if game_over:
@@ -165,6 +173,7 @@ func _end_minigame(points: int) -> void:
 	time_label.text = "TIME'S UP! Score: %d" % points
 
 	Locations.minigamePoints["Robbing"] += points
+	_settleResources()
 
 	await get_tree().create_timer(2.0).timeout
 
@@ -173,3 +182,15 @@ func _end_minigame(points: int) -> void:
 		player_actor.paused = false
 
 	queue_free()
+
+func _settleResources() -> void:
+	var outputs = ResourceConversionScript.outputsFromCounts(_collectedResources)
+	if outputs.is_empty():
+		return
+	_lastConversionResult = Party.convertMinigameOutputs({
+		"attempt_id": _attemptId,
+		"source": ATTEMPT_SOURCE,
+		"outputs": outputs,
+	})
+	if !bool(_lastConversionResult.get("success", false)):
+		push_warning("Robbing: resource conversion refused: %s" % str(_lastConversionResult.get("reason", "")))

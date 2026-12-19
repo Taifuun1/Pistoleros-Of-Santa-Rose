@@ -1,6 +1,8 @@
 extends TextureRect
 
 const SceneReferences = preload("res://Globals/SceneReferences.gd")
+const ResourceConversionScript = preload("res://Globals/ResourceConversion.gd")
+const ATTEMPT_SOURCE := "bear_hunt.hunting"
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -57,6 +59,8 @@ var spawn_timer := 0.0
 var shoot_cooldown_timer := 0.0
 var time_remaining := MINIGAME_DURATION
 var game_over := false
+var _attemptId := ""
+var _lastConversionResult := {}
 
 var time_label: Label
 var score_label: Label
@@ -66,6 +70,7 @@ var score_label: Label
 # ---------------------------------------------------------------------------
 
 func _ready() -> void:
+	_attemptId = ResourceConversionScript.newAttemptId(ATTEMPT_SOURCE)
 	_create_labels()
 	_create_player()
 	_create_cooldown_bar()
@@ -523,6 +528,7 @@ func _end_minigame(points: int) -> void:
 	time_label.text = "GAME OVER! Pelts: %d" % points
 
 	Locations.minigamePoints["Hunting"] += points
+	_settlePelts()
 
 	await get_tree().create_timer(2.0).timeout
 
@@ -531,3 +537,14 @@ func _end_minigame(points: int) -> void:
 		player_actor.paused = false
 
 	queue_free()
+
+func _settlePelts() -> void:
+	if pelt_count <= 0:
+		return
+	_lastConversionResult = Party.convertMinigameOutputs({
+		"attempt_id": _attemptId,
+		"source": ATTEMPT_SOURCE,
+		"outputs": [{ "definition_id": "pelt", "quantity": pelt_count }],
+	})
+	if !bool(_lastConversionResult.get("success", false)):
+		push_warning("Hunting: resource conversion refused: %s" % str(_lastConversionResult.get("reason", "")))

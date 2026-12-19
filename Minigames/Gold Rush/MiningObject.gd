@@ -105,11 +105,6 @@ func spawnFinalCollectibles() -> void:
 		if collectible:
 			parentScene.add_child(collectible)
 
-func _track_panning_material(collectibleType: String) -> void:
-	if collectibleType == "rock" or collectibleType == "soil":
-		if Locations.collectedPanningMaterials.has(collectibleType):
-			Locations.collectedPanningMaterials[collectibleType] += 1
-
 func spawnMiningParticles() -> void:
 	var particles = CPUParticles2D.new()
 	parentScene.add_child(particles)
@@ -169,7 +164,6 @@ func createCollectible() -> Node:
 	collectible.texture = load(spritePath)
 	collectible.set_script(load("res://Minigames/Gold Rush/Collectible.gd"))
 	collectible.collected.connect(Callable(parentScene, "_on_collectible_collected"))
-	collectible.collected.connect(_on_panning_material_collected)
 	
 	var xPos
 	if randi() % 2 == 0:
@@ -214,7 +208,6 @@ func createValuableCollectible() -> Node:
 	var targetY = clamp(position.y + offset.y, parentScene.spawnBounds.position.y + 12, parentScene.spawnBounds.position.y + parentScene.spawnBounds.size.y - collectible.size.y - 12)
 	
 	collectible.collected.connect(Callable(parentScene, "_on_collectible_collected"))
-	collectible.collected.connect(_on_panning_material_collected)
 
 	var tween1 = collectible.create_tween()
 	tween1.tween_property(collectible, "position:y", min(offset.y - 50, position.y - 50), 0.25).as_relative()
@@ -224,11 +217,6 @@ func createValuableCollectible() -> Node:
 	tween2.tween_property(collectible, "position:x", targetX, 0.5)
 	
 	return collectible
-
-func _on_panning_material_collected(collectibleType: String, _value: int) -> void:
-	if collectibleType == "rock" or collectibleType == "soil":
-		if Locations.collectedPanningMaterials.has(collectibleType):
-			Locations.collectedPanningMaterials[collectibleType] += 1
 
 func createMiningObject(objectPosition: Vector2, objectTypeParam = null) -> void:
 	position = objectPosition

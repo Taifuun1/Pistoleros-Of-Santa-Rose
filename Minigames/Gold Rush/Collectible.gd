@@ -3,6 +3,7 @@ extends TextureRect
 const ITEM_NUMBER_SCENE = preload("res://Nodes/Item Number/ItemNumber.tscn")
 
 var collectibleType: String = "rock"  # rock, gold, gem
+var resourceId: String = "rock"
 var value: int = 1
 var pickupRange: float = 15.0  # Distance in pixels to pick up
 var isCollected: bool = false
@@ -16,29 +17,53 @@ func _ready() -> void:
 	var texturePath = texture.resource_path
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	
-	if "GoldPiece" in texturePath:
+	if "GoldPieceTiny" in texturePath:
 		collectibleType = "gold"
+		resourceId = "tiny_gold_nugget"
 		value = 5
-	elif "Emerald" in texturePath or "Sapphire" in texturePath or "Morganite" in texturePath or "RoseQuartz" in texturePath:
+	elif "GoldPiece" in texturePath:
+		collectibleType = "gold"
+		resourceId = "gold_nugget"
+		value = 5
+	elif "Emerald" in texturePath:
 		collectibleType = "gem"
+		resourceId = "emerald"
+		value = 25
+	elif "Sapphire" in texturePath:
+		collectibleType = "gem"
+		resourceId = "sapphire"
+		value = 25
+	elif "Morganite" in texturePath:
+		collectibleType = "gem"
+		resourceId = "morganite"
+		value = 25
+	elif "RoseQuartz" in texturePath:
+		collectibleType = "gem"
+		resourceId = "rose_quartz"
 		value = 25
 	elif "CoinPile" in texturePath:
 		collectibleType = "gold"
+		resourceId = "gold_nugget"
 		value = 3
 	elif "CashStack" in texturePath:
 		collectibleType = "gold"
+		resourceId = "gold_nugget"
 		value = 5
 	elif "Coin" in texturePath:
 		collectibleType = "gold"
+		resourceId = "tiny_gold_nugget"
 		value = 1
 	elif "Soil" in texturePath:
 		collectibleType = "soil"
+		resourceId = "soil"
 		value = 1
 	elif "Rock" in texturePath:
 		collectibleType = "rock"
+		resourceId = "rock"
 		value = 1
 	else:
 		collectibleType = "rock"
+		resourceId = "rock"
 		if randi() % 4 == 0:
 			value = 1
 		else:
@@ -64,7 +89,7 @@ func collect() -> void:
 		return
 	isCollected = true
 
-	collected.emit(collectibleType, value)
+	collected.emit(collectibleType, value, resourceId)
 
 	spawnCollectionParticles()
 	spawnItemNumber(value)

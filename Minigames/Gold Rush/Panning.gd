@@ -1,6 +1,8 @@
 extends TextureRect
 
 const SceneReferences = preload("res://Globals/SceneReferences.gd")
+const ResourceConversionScript = preload("res://Globals/ResourceConversion.gd")
+const ATTEMPT_SOURCE := "gold_rush.panning"
 
 @onready var panningObject = preload("res://Minigames/Gold Rush/PanningObject.tscn")
 @onready var collectibleScript = preload("res://Minigames/Gold Rush/Collectible.gd")
@@ -31,6 +33,9 @@ const valuableTextures = {
 	],
 	"morganite": [
 		"res://Assets/Gold Rush/Panning/Morganite.png"
+	],
+	"rose_quartz": [
+		"res://Assets/Gold Rush/Panning/RoseQuartz.png"
 	]
 }
 
@@ -39,7 +44,7 @@ const MATERIAL_TO_VALUABLE_DROP_RATES = {
 	"soil": {"gold": 0.25, "gem": 0.01}
 }
 
-const GEM_TYPES = ["emerald", "sapphire", "morganite"]
+const GEM_TYPES = ["emerald", "sapphire", "morganite", "rose_quartz"]
 const MAX_PAN_OBJECTS = 50
 
 var materialTypes = ["rock", "soil"]
@@ -51,8 +56,12 @@ var score = 0
 
 var time_label: Label
 var score_label: Label
+var _attemptId := ""
+var _collectedResources := {}
+var _lastConversionResult := {}
 
 func _ready() -> void:
+	_attemptId = ResourceConversionScript.newAttemptId(ATTEMPT_SOURCE)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	
 	time_label = Label.new()
@@ -68,16 +77,23 @@ func _ready() -> void:
 	_spawn_pan_objects()
 
 func _spawn_pan_objects() -> void:
-	var availableRocks = min(Locations.collectedPanningMaterials["rock"], MAX_PAN_OBJECTS)
-	var availableSoil = min(Locations.collectedPanningMaterials["soil"], MAX_PAN_OBJECTS - availableRocks)
-	
-	# Clamp total to MAX_PAN_OBJECTS in case soil would push us over
-	if availableRocks + availableSoil > MAX_PAN_OBJECTS:
-		availableSoil = MAX_PAN_OBJECTS - availableRocks
-	
-	# Consume the materials that will be used
-	Locations.collectedPanningMaterials["rock"] -= availableRocks
-	Locations.collectedPanningMaterials["soil"] -= availableSoil
+	var requestedRocks: int = mini(int(Party.getResourceQuantity("rock")), MAX_PAN_OBJECTS)
+	var requestedSoil: int = mini(int(Party.getResourceQuantity("soil")), MAX_PAN_OBJECTS - requestedRocks)
+	var inputs := []
+	if requestedRocks > 0:
+		inputs.append({ "definition_id": "rock", "quantity": requestedRocks })
+	if requestedSoil > 0:
+		inputs.append({ "definition_id": "soil", "quantity": requestedSoil })
+	var consumed := { "success": true, "reason": "" }
+	if !inputs.is_empty():
+		consumed = Party.consumeMinigameInputs(inputs)
+	var availableRocks := 0
+	var availableSoil := 0
+	if bool(consumed.get("success", false)):
+		availableRocks = requestedRocks
+		availableSoil = requestedSoil
+	else:
+		push_warning("Panning: input consumption refused: %s" % str(consumed.get("reason", "")))
 	
 	var objectsToSpawn: Array = []
 	for i in range(availableRocks):
@@ -144,9 +160,10 @@ func _spawn_valuable_collectible(valuableType: String, spawnPosition: Vector2) -
 	
 	collectible.animatingDone()
 
-func _on_valuable_collected(_collectibleType: String, value: int) -> void:
+func _on_valuable_collected(_collectibleType: String, value: int, resourceId: String) -> void:
 	score += value
-	print("Panning score: ", score)
+	if resourceId != "":
+		_collectedResources[resourceId] = int(_collectedResources.get(resourceId, 0)) + 1
 
 func _end_minigame(points: int) -> void:
 	if game_over:
@@ -155,10 +172,9 @@ func _end_minigame(points: int) -> void:
 	print("Panning minigame ended. Points: ", points)
 	time_label.text = "TIME'S UP! Score: %d" % points
 
-	# Store points in global
 	Locations.minigamePoints["Panning"] += points
+	_settleResources()
 
-	# Remove this minigame scene after a short delay so the player can see the score
 	await get_tree().create_timer(2.0).timeout
 
 	# Unpause the player
@@ -167,3 +183,15 @@ func _end_minigame(points: int) -> void:
 		player_actor.paused = false
 
 	queue_free()
+
+func _settleResources() -> void:
+	var outputs = ResourceConversionScript.outputsFromCounts(_collectedResources)
+	if outputs.is_empty():
+		return
+	_lastConversionResult = Party.convertMinigameOutputs({
+		"attempt_id": _attemptId,
+		"source": ATTEMPT_SOURCE,
+		"outputs": outputs,
+	})
+	if !bool(_lastConversionResult.get("success", false)):
+		push_warning("Panning: resource conversion refused: %s" % str(_lastConversionResult.get("reason", "")))

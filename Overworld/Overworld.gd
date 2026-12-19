@@ -559,14 +559,17 @@ func _enterEncounterLocation(entry: Dictionary) -> void:
 		push_warning("Overworld: '%s:%s' encounter was rejected." % [questId, objectiveId])
 
 
-## A Trail Return is offered only at the expedition's own return Town, while the
-## Trail is still active and loot is pending; other Towns simply end the Trail.
+## A Trail Return is offered at the expedition's own return Town while its loot
+## is pending, or at any Town while carried Party resources await conversion.
+## The check runs before the Town load, so resource conversion precedes vendors.
 func _shouldOfferTrailReturn(locationName: String, isTown: bool) -> bool:
 	if !isTown or _trailReturnScreen != null:
 		return false
-	if !Locations.isOnTrail() or !TrailExpedition.hasPendingLoot():
+	if !Locations.isOnTrail():
 		return false
-	return TrailExpedition.getReturnTownId() == locationName
+	if TrailExpedition.hasPendingLoot() and TrailExpedition.getReturnTownId() == locationName:
+		return true
+	return TrailExpedition.hasPartyResources()
 
 
 ## @param entryBeats authored entry beats passed through to the confirmed Town load
