@@ -45,6 +45,7 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
 - On the Trail and attrition gates: [System Coherence](System%20Design/System%20Coherence.md)
 - Generated Location polish: [Generated Location Polish](System%20Design/Iterative/Generated%20Location%20Polish.md)
 - Clean Cut minigame polish: [Clean Cut Polish Implementation Plan](System%20Design/Iterative/Clean%20Cut%20Polish%20Implementation%20Plan.md)
+- Shared economy and Poker: [Shared Economy and Poker Implementation Plan](System%20Design/Iterative/Shared%20Economy%20and%20Poker%20Implementation%20Plan.md)
 
 ## Next ordered work
 

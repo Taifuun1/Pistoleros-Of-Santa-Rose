@@ -130,7 +130,7 @@ The Quests tab also gains a **Quest fund** row for Bank Robbery (`Bank Robbery F
 
 ### Separate Bank Robbery fund
 
-**Implemented as `Globals/QuestFund.gd` (autoload `QuestFund`); never store the fund in `Party.money`, `PokerMoney`, or an ad-hoc scene node.**
+**Implemented as `Globals/QuestFund.gd` (autoload `QuestFund`); never store the fund in `Party.money`, the Poker table wallet, or an ad-hoc scene node.**
 
 API:
 
