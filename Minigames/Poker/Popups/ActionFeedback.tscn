@@ -1,0 +1,34 @@
+[gd_scene format=3 uid="uid://cu72imsnxv2h1"]
+
+[ext_resource type="Theme" uid="uid://c40khsw7ty1da" path="res://Assets/UI/UI.tres" id="1_theme"]
+[ext_resource type="Script" uid="uid://cpyx1l6axchbw" path="res://Minigames/Poker/Popups/ActionFeedback.gd" id="2_feedback"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_feedback"]
+content_margin_left = 8.0
+content_margin_top = 2.0
+content_margin_right = 8.0
+content_margin_bottom = 2.0
+bg_color = Color(0.551901, 0.26188198, 0.75048697, 0.6862745)
+
+[node name="ActionFeedback" type="Control" unique_id=1545950544]
+z_index = 10
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+theme = ExtResource("1_theme")
+script = ExtResource("2_feedback")
+
+[node name="Label" type="Label" parent="." unique_id=485036095]
+layout_mode = 0
+offset_left = -48.0
+offset_top = -12.0
+offset_right = 48.0
+offset_bottom = 12.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+theme_override_styles/normal = SubResource("StyleBoxFlat_feedback")
+text = "Pass"
+horizontal_alignment = 1
+vertical_alignment = 1

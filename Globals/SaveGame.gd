@@ -16,6 +16,7 @@ extends Node
 ## (SceneManager checkpoints), which is what makes the recorded context exact.
 
 const PartyScript = preload("res://Globals/Party.gd")
+const PokerScript = preload("res://Globals/Poker.gd")
 const QuestsScript = preload("res://Globals/Quests.gd")
 const CutsceneScript = preload("res://Globals/Cutscene.gd")
 const LocationsScript = preload("res://Globals/Locations.gd")
@@ -32,8 +33,9 @@ const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProject
 ## adds the per-member active Move loadout; version 4 adds the typed Location
 ## resume context; version 5 adds the separate quest-fund and Trail-expedition
 ## domains; version 6 adds static generated-Location sessions; version 7 re-keys
-## vendor stock after the gunstore/newspaper rename.
-const SAVE_FORMAT_VERSION := 7
+## vendor stock after the gunstore/newspaper rename; version 8 adds the settled
+## Poker table-state domain.
+const SAVE_FORMAT_VERSION := 8
 const LEGACY_FORMAT_VERSION := 1
 ## Migration steps by source version. Every step returns the next full payload
 ## (or an empty Dictionary when the payload cannot be migrated).
@@ -44,6 +46,7 @@ const MIGRATION_STEPS := {
 	4: "migrateQuestEconomy",
 	5: "migrateGeneratedLocations",
 	6: "migrateVendorIds",
+	7: "migratePoker",
 }
 const DEFAULT_SAVE_PATH := "user://savegame.json"
 const TEMP_SUFFIX := ".tmp"
@@ -57,9 +60,10 @@ const SLOT_INDEX_PATH := "user://saves/index.json"
 ## Required domain keys; also the commit order. Party commits first because the
 ## vendor Bank validation reads the restored carried ids, and the Trail state
 ## commits before the expedition that is bound to it.
-const COMMIT_ORDER := ["party", "quests", "locations", "generated_locations", "expedition", "fund", "cutscene", "vendors", "discovery", "overworld"]
+const COMMIT_ORDER := ["party", "poker", "quests", "locations", "generated_locations", "expedition", "fund", "cutscene", "vendors", "discovery", "overworld"]
 const DOMAIN_NODES := {
 	"party": "Party",
+	"poker": "Poker",
 	"quests": "Quests",
 	"locations": "Locations",
 	"generated_locations": "GeneratedLocations",
@@ -401,6 +405,9 @@ func validatePayload(payload) -> Dictionary:
 	var partyAudit := _auditParty(payload.party)
 	if !bool(partyAudit.get("success", false)):
 		return partyAudit
+	var pokerAudit := _auditPoker(payload.poker)
+	if !bool(pokerAudit.get("success", false)):
+		return pokerAudit
 	var vendorAudit := _auditVendors(payload.vendors, partyAudit)
 	if !bool(vendorAudit.get("success", false)):
 		return vendorAudit
@@ -574,6 +581,56 @@ func _auditParty(partyState: Dictionary) -> Dictionary:
 	return { "success": true, "reason": "", "carried": carried, "usedIds": used }
 
 
+
+
+## Settled Poker table state: version, AI player entries, non-negative integer
+## stacks, rotation indices and pending reset fields. Roster completeness and
+## authored personality drift are rejected by Poker.importState so rollback
+## remains observable for content changes.
+func _auditPoker(pokerState: Dictionary) -> Dictionary:
+	if int(pokerState.get("formatVersion", -1)) != int(PokerScript.STATE_FORMAT_VERSION):
+		return _fail("invalid_state")
+	for keyValue in pokerState:
+		if !["formatVersion", "players", "rotation", "ai_reset_pending", "table_town_id"].has(str(keyValue)):
+			return _fail("invalid_state")
+	var playersValue = pokerState.get("players", null)
+	if !(playersValue is Dictionary) or (playersValue as Dictionary).is_empty():
+		return _fail("invalid_state")
+	for playerIdValue in playersValue:
+		if typeof(playerIdValue) != TYPE_STRING or str(playerIdValue).strip_edges().is_empty():
+			return _fail("invalid_state")
+		var playerValue = playersValue[playerIdValue]
+		if !(playerValue is Dictionary):
+			return _fail("invalid_state")
+		var player: Dictionary = playerValue
+		if typeof(player.get("name", null)) != TYPE_STRING or str(player.name).strip_edges().is_empty():
+			return _fail("invalid_state")
+		var playerType = player.get("playerType", null)
+		if typeof(playerType) != TYPE_STRING or !["player", "ai"].has(str(playerType)):
+			return _fail("invalid_state")
+		if typeof(player.get("money", null)) != TYPE_INT or int(player.money) < 0:
+			return _fail("invalid_state")
+		var personalityValue = player.get("personality", null)
+		if personalityValue != null:
+			if !(personalityValue is Dictionary):
+				return _fail("invalid_state")
+			var personality: Dictionary = personalityValue
+			if typeof(personality.get("name", null)) != TYPE_STRING or str(personality.name).strip_edges().is_empty():
+				return _fail("invalid_state")
+			if typeof(personality.get("raiseLimit", null)) != TYPE_INT or int(personality.raiseLimit) < 0:
+				return _fail("invalid_state")
+	var rotationValue = pokerState.get("rotation", null)
+	if !(rotationValue is Dictionary) or (rotationValue as Dictionary).size() != 3:
+		return _fail("invalid_state")
+	for keyValue in ["first_player", "small_blind", "big_blind"]:
+		var indexValue = (rotationValue as Dictionary).get(str(keyValue), null)
+		if typeof(indexValue) != TYPE_INT or int(indexValue) < 0 or int(indexValue) >= 4:
+			return _fail("invalid_state")
+	if typeof(pokerState.get("ai_reset_pending", null)) != TYPE_BOOL:
+		return _fail("invalid_state")
+	if typeof(pokerState.get("table_town_id", null)) != TYPE_STRING:
+		return _fail("invalid_state")
+	return { "success": true, "reason": "" }
 
 
 ## Bank ids must not collide with any Party id, and every rolled stock entry must
@@ -1030,6 +1087,17 @@ func migrateVendorIds(payload: Dictionary) -> Dictionary:
 	return migrated
 
 
+## Version 7 -> 8. Version 7 had no Poker table-state domain, so the canonical
+## New Game roster starts with no settled variation, rotation or reset pending.
+func migratePoker(payload: Dictionary) -> Dictionary:
+	if !(payload.get("party", null) is Dictionary):
+		return {}
+	var migrated: Dictionary = payload.duplicate(true)
+	migrated["poker"] = _canonicalPokerSnapshot()
+	migrated["formatVersion"] = 8
+	return migrated
+
+
 ## Version 1 (the pre-service vendor-audit payload) -> version 3. It carried
 ## Party money/inventory, vendor and discovery states and one scalar departure
 ## id, and no quest, cutscene, Trail or position data. Missing domains come from
@@ -1103,6 +1171,13 @@ func migrateLegacyVendorAudit(legacy: Dictionary) -> Dictionary:
 ## owning script's own export is used, never a hand-written shape.
 func _canonicalPartySnapshot() -> Dictionary:
 	var canonical = PartyScript.new()
+	var snapshot: Dictionary = canonical.exportState()
+	canonical.free()
+	return snapshot
+
+
+func _canonicalPokerSnapshot() -> Dictionary:
+	var canonical = PokerScript.new()
 	var snapshot: Dictionary = canonical.exportState()
 	canonical.free()
 	return snapshot

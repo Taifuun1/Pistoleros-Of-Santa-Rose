@@ -11,6 +11,10 @@
 [ext_resource type="Script" path="res://Nodes/Interaction/SceneDoor.gd" id="9_p45wq"]
 [ext_resource type="PackedScene" path="res://Nodes/Cutscene/Cutscene.tscn" id="10_rgxrt"]
 [ext_resource type="Script" path="res://Nodes/Cutscene/Cutscene.gd" id="11_fksh2"]
+[ext_resource type="Script" path="res://Location/Entities/Interactable/PokerTableInteractable.gd" id="12_poker"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_poker"]
+radius = 18.0
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_88dve"]
 radius = 5.0
@@ -64,6 +68,15 @@ script = ExtResource("6_yoaml")
 visible = false
 z_index = 10
 theme = ExtResource("7_mxuv3")
+
+[node name="Poker Table" type="Area2D" parent="."]
+position = Vector2(480, 220)
+script = ExtResource("12_poker")
+interactionPrompt = "Play Poker"
+town_id = "Lazysprings"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Poker Table"]
+shape = SubResource("CircleShape2D_poker")
 
 [node name="Street Door" type="Area2D" parent="." unique_id=2089214074 instance=ExtResource("8_0auud")]
 position = Vector2(320, 370)

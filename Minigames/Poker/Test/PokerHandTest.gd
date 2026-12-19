@@ -16,6 +16,13 @@ func cards(spec: Array) -> Array:
 		result.append({ "name": "Test", "amount": entry[0], "suit": entry[1] })
 	return result
 
+func cardAmounts(cards: Array) -> Array:
+	var result := []
+	for cardData in cards:
+		result.append(cardData.amount)
+	return result
+
+
 func check(testName: String, actual, expected) -> void:
 	if actual == expected:
 		passed += 1
@@ -34,8 +41,8 @@ func runTests() -> void:
 	var straightFlush: Dictionary = poker.calculateHand(cards([[5, 1], [6, 1], [7, 1], [8, 1], [2, 0], [9, 2], [13, 3]]))
 	check("Straight flush rank", straightFlush.rank, 1)
 	check("Straight flush high card", straightFlush.tiebreak[0], 8)
-	# A straight flush needs consecutive ranks; 5-6-8-J suited is only a flush.
-	var gappedSuited: Dictionary = poker.calculateHand(cards([[5, 1], [6, 1], [8, 1], [11, 1], [2, 0], [9, 2], [13, 3]]))
+	# Gapped suited cards are a flush, not a straight flush.
+	var gappedSuited: Dictionary = poker.calculateHand(cards([[5, 1], [6, 1], [8, 1], [11, 1], [2, 1], [9, 2], [13, 3]]))
 	check("Gapped suited cards not straight flush", gappedSuited.rank, 4)
 
 	# Four of a kind
@@ -53,12 +60,13 @@ func runTests() -> void:
 	var twoTriples: Dictionary = poker.calculateHand(cards([[7, 0], [7, 1], [7, 2], [4, 0], [4, 1], [4, 2], [13, 3]]))
 	check("Two triples make full house", twoTriples.tiebreak, [7, 4])
 
-	# Flush (4-card variant)
-	var flush: Dictionary = poker.calculateHand(cards([[2, 2], [5, 2], [9, 2], [13, 2], [3, 0], [8, 1], [10, 3]]))
+	# Flush (five-card variant)
+	var flush: Dictionary = poker.calculateHand(cards([[2, 2], [5, 2], [6, 2], [9, 2], [13, 2], [3, 0], [8, 1]]))
 	check("Flush rank", flush.rank, 4)
-	check("Flush tiebreak", flush.tiebreak, [13, 9, 5, 2])
-	var notFlush: Dictionary = poker.calculateHand(cards([[2, 2], [5, 2], [9, 2], [13, 0], [3, 0], [8, 1], [10, 3]]))
-	check("Three suited cards not flush", notFlush.rank != 4, true)
+	check("Flush tiebreak", flush.tiebreak, [13, 9, 6, 5, 2])
+	check("Flush selects all five suited cards", cardAmounts(flush.cards), [13, 9, 6, 5, 2])
+	var notFlush: Dictionary = poker.calculateHand(cards([[2, 2], [5, 2], [9, 2], [13, 2], [3, 0], [8, 1], [10, 3]]))
+	check("Four suited cards not flush", notFlush.rank != 4, true)
 
 	# Straight (5-card run)
 	var straight: Dictionary = poker.calculateHand(cards([[2, 0], [3, 1], [4, 2], [5, 3], [6, 0], [9, 1], [13, 2]]))
@@ -75,11 +83,15 @@ func runTests() -> void:
 	var twoPairs: Dictionary = poker.calculateHand(cards([[5, 0], [5, 1], [9, 2], [9, 3], [13, 0], [2, 1], [4, 2]]))
 	check("Two pairs rank", twoPairs.rank, 7)
 	check("Two pairs tiebreak", twoPairs.tiebreak, [9, 5, 13])
+	check("Two pairs select only the two pairs", cardAmounts(twoPairs.cards), [9, 9, 5, 5])
 
 	# One pair
 	var pair: Dictionary = poker.calculateHand(cards([[5, 0], [5, 1], [9, 2], [11, 3], [13, 0], [2, 1], [4, 2]]))
 	check("Pair rank", pair.rank, 8)
 	check("Pair tiebreak", pair.tiebreak, [5, 13, 11, 9])
+	check("A pair selects only the pair, not kickers", cardAmounts(pair.cards), [5, 5])
+	check("Three of a kind selects only the triple", cardAmounts(threeOnly.cards), [7, 7, 7])
+	check("Four of a kind selects only the four", cardAmounts(four.cards), [9, 9, 9, 9])
 
 	# Pairless hands resolve to high card.
 	var highCard: Dictionary = poker.calculateHand(cards([[2, 0], [5, 1], [9, 2], [11, 3], [13, 0], [4, 1], [7, 2]]))

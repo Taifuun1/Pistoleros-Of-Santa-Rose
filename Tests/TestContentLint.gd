@@ -18,6 +18,8 @@ const EquipmentDataScript = preload("res://Data/Items/EquipmentData.gd")
 const ShootoutEnemyAIScript = preload("res://Shootout/ShootoutEnemyAI.gd")
 const ActorAnimationRegistryScript = preload("res://Data/Actors/ActorAnimationRegistry.gd")
 const PartyScript = preload("res://Globals/Party.gd")
+const PokerTableDataScript = preload("res://Data/Poker/PokerTableData.gd")
+const NewGameCoordinatorScript = preload("res://Globals/NewGameCoordinator.gd")
 
 const CUTSCENE_ROOT := "res://Data/Cutscenes"
 const QUEST_CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
@@ -103,6 +105,7 @@ func _run() -> void:
 	_testAiProfiles()
 	_testActorAnimationRegistry()
 	_testNarrativeContent()
+	_testPokerContent()
 	_testLintHasTeeth()
 
 	if failures == 0:
@@ -1444,6 +1447,29 @@ func _bodyHasTrailGate(body: String) -> bool:
 		if body.contains(token):
 			return true
 	return false
+
+
+## Poker table card-back mapping, production entrance and autoload removal.
+func _testPokerContent() -> void:
+	print("\n--- Poker content and wallet ---")
+	var defaultBack = PokerTableDataScript.DEFAULT_CARD_BACK
+	_check(defaultBack is Texture2D and !defaultBack.resource_path.is_empty() and ResourceLoader.exists(defaultBack.resource_path), "the default Poker card back exists")
+	_check(defaultBack is Texture2D and defaultBack.resource_path == "res://Assets/Cards/CardBackRed.png", "the default Poker card back is CardBackRed.png")
+	var cardBacks: Dictionary = PokerTableDataScript.CARD_BACK_BY_TOWN
+	_check(cardBacks.has("Lazysprings") and cardBacks.has("Snakeflats"), "the authored Poker card-back mapping covers Lazysprings and Snakeflats")
+	for townIdValue in cardBacks:
+		var back = cardBacks[townIdValue]
+		_check(back is Texture2D and !str(back.resource_path).is_empty() and ResourceLoader.exists(str(back.resource_path)), "Poker card back for Town '%s' exists" % str(townIdValue))
+	_check(PokerTableDataScript.cardBackForTown("Unknown Town") == defaultBack, "an unknown Town uses the Poker red fallback")
+	var sceneManagerSource := FileAccess.get_file_as_string("res://Nodes/Scene Manager/SceneManager.gd")
+	_check(sceneManagerSource.contains("\"poker\": \"res://Minigames/Poker/Poker.tscn\""), "SceneManager registers the production Poker scene")
+	_check(ResourceLoader.exists("res://Minigames/Poker/Poker.tscn"), "the production Poker scene exists")
+	_check(!NewGameCoordinatorScript.DOMAIN_ORDER.has("PokerMoney"), "NewGameCoordinator no longer lists PokerMoney")
+	_check(ProjectSettings.get_setting("autoload/PokerMoney", null) == null, "the PokerMoney autoload is removed")
+	var saloon = (load("res://Location/Locations/Lazysprings Saloon/Lazysprings Saloon.tscn") as PackedScene).instantiate()
+	var table = saloon.get_node_or_null("Poker Table")
+	_check(table != null and str(table.town_id) == "Lazysprings", "the saloon hosts the production Poker table with its Town id")
+	saloon.free()
 
 
 func _check(condition: bool, message: String) -> void:

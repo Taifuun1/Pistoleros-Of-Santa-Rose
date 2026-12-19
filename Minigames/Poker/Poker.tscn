@@ -9,18 +9,20 @@
 [ext_resource type="PackedScene" uid="uid://csc6o6as7s34f" path="res://Minigames/Poker/Popups/Rules.tscn" id="7_wqdul"]
 [ext_resource type="AudioStream" uid="uid://hvh6kbnnvbta" path="res://Assets/Sounds/Poker/Deal.wav" id="8_wqdul"]
 [ext_resource type="AudioStream" uid="uid://cdswru86afurx" path="res://Assets/Sounds/Poker/Raise.wav" id="9_pqekr"]
-
-[sub_resource type="InputEventKey" id="InputEventKey_5l1q7"]
-keycode = 4194332
+[ext_resource type="PackedScene" uid="uid://b70g3orn0dc1t" path="res://Minigames/Poker/ChipStack.tscn" id="10_chipstack"]
+[ext_resource type="PackedScene" path="res://Minigames/Poker/BoardResult.tscn" id="11_board_result"]
 
 [sub_resource type="InputEventKey" id="InputEventKey_hands"]
 keycode = 4194333
 
-[sub_resource type="Shortcut" id="Shortcut_qoy44"]
-events = [SubResource("InputEventKey_5l1q7")]
-
 [sub_resource type="Shortcut" id="Shortcut_hands"]
 events = [SubResource("InputEventKey_hands")]
+
+[sub_resource type="InputEventKey" id="InputEventKey_5l1q7"]
+keycode = 4194332
+
+[sub_resource type="Shortcut" id="Shortcut_qoy44"]
+events = [SubResource("InputEventKey_5l1q7")]
 
 [sub_resource type="AudioStreamInteractive" id="AudioStreamInteractive_pqekr"]
 clip_count = 2
@@ -61,7 +63,7 @@ size_flags_horizontal = 0
 size_flags_vertical = 4
 
 [node name="Deck" type="TextureRect" parent="Table/TableGrid/DeckContainer/DeckPositionContainer" unique_id=420414282]
-custom_minimum_size = Vector2(54, 78)
+custom_minimum_size = Vector2(62, 78)
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
@@ -84,9 +86,9 @@ layout_mode = 2
 [node name="Player3UITopLabelContainer" type="VBoxContainer" parent="Table/TableGrid/Player3/Player3Container/Player3UITopContainer" unique_id=1250822468]
 layout_mode = 2
 
-[node name="Player" type="Label" parent="Table/TableGrid/Player3/Player3Container/Player3UITopContainer/Player3UITopLabelContainer" unique_id=1480857479]
+[node name="Name" type="Label" parent="Table/TableGrid/Player3/Player3Container/Player3UITopContainer/Player3UITopLabelContainer" unique_id=1480857479]
 layout_mode = 2
-text = "Player"
+text = "Player 3"
 
 [node name="Money" type="Label" parent="Table/TableGrid/Player3/Player3Container/Player3UITopContainer/Player3UITopLabelContainer" unique_id=194758234]
 layout_mode = 2
@@ -101,18 +103,21 @@ layout_mode = 2
 theme_override_constants/margin_left = 12
 
 [node name="Player3UITopNumberContainer" type="VBoxContainer" parent="Table/TableGrid/Player3/Player3Container/Player3UITopContainer/Player3UITopNumberMarginContainer" unique_id=726836274]
+custom_minimum_size = Vector2(52, 0)
 layout_mode = 2
 
-[node name="Player" type="Label" parent="Table/TableGrid/Player3/Player3Container/Player3UITopContainer/Player3UITopNumberMarginContainer/Player3UITopNumberContainer" unique_id=1678095589]
+[node name="NameSpacer" type="Label" parent="Table/TableGrid/Player3/Player3Container/Player3UITopContainer/Player3UITopNumberMarginContainer/Player3UITopNumberContainer" unique_id=1678095589]
 layout_mode = 2
-text = "Player 3"
+text = " "
 
 [node name="Money" type="Label" parent="Table/TableGrid/Player3/Player3Container/Player3UITopContainer/Player3UITopNumberMarginContainer/Player3UITopNumberContainer" unique_id=508012706]
 layout_mode = 2
+clip_text = true
 text = "0"
 
 [node name="Bid" type="Label" parent="Table/TableGrid/Player3/Player3Container/Player3UITopContainer/Player3UITopNumberMarginContainer/Player3UITopNumberContainer" unique_id=1194412311]
 layout_mode = 2
+clip_text = true
 text = "0"
 
 [node name="Player3CardsContainer" type="HBoxContainer" parent="Table/TableGrid/Player3/Player3Container" unique_id=943201959]
@@ -150,9 +155,9 @@ layout_mode = 2
 [node name="Player2UITopLabelContainer" type="VBoxContainer" parent="Table/TableGrid/Player2/Player2Container/Player2UITopContainer" unique_id=1240523700]
 layout_mode = 2
 
-[node name="Player" type="Label" parent="Table/TableGrid/Player2/Player2Container/Player2UITopContainer/Player2UITopLabelContainer" unique_id=779999737]
+[node name="Name" type="Label" parent="Table/TableGrid/Player2/Player2Container/Player2UITopContainer/Player2UITopLabelContainer" unique_id=779999737]
 layout_mode = 2
-text = "Player"
+text = "Player 2"
 
 [node name="Money" type="Label" parent="Table/TableGrid/Player2/Player2Container/Player2UITopContainer/Player2UITopLabelContainer" unique_id=1807348856]
 layout_mode = 2
@@ -169,9 +174,9 @@ theme_override_constants/margin_left = 12
 [node name="Player2UITopNumberContainer" type="VBoxContainer" parent="Table/TableGrid/Player2/Player2Container/Player2UITopContainer/Player2UITopNumberMarginContainer" unique_id=69528143]
 layout_mode = 2
 
-[node name="Player" type="Label" parent="Table/TableGrid/Player2/Player2Container/Player2UITopContainer/Player2UITopNumberMarginContainer/Player2UITopNumberContainer" unique_id=1765238]
+[node name="NameSpacer" type="Label" parent="Table/TableGrid/Player2/Player2Container/Player2UITopContainer/Player2UITopNumberMarginContainer/Player2UITopNumberContainer" unique_id=1765238]
 layout_mode = 2
-text = "Player 2"
+text = " "
 
 [node name="Money" type="Label" parent="Table/TableGrid/Player2/Player2Container/Player2UITopContainer/Player2UITopNumberMarginContainer/Player2UITopNumberContainer" unique_id=710449116]
 layout_mode = 2
@@ -207,10 +212,25 @@ layout_mode = 2
 [node name="TableBetsContainer" type="MarginContainer" parent="Table/TableGrid/TableContainer/TableDataContainer" unique_id=553906077]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/margin_bottom = 24
+theme_override_constants/margin_bottom = 19
 
-[node name="TableBetsCenterContainer" type="CenterContainer" parent="Table/TableGrid/TableContainer/TableDataContainer/TableBetsContainer" unique_id=849948237]
+[node name="TableBetsCenterContainer" type="Control" parent="Table/TableGrid/TableContainer/TableDataContainer/TableBetsContainer" unique_id=849948237]
+custom_minimum_size = Vector2(0, 55)
 layout_mode = 2
+
+[node name="ChipStack" parent="Table/TableGrid/TableContainer/TableDataContainer/TableBetsContainer/TableBetsCenterContainer" unique_id=195109666 instance=ExtResource("10_chipstack")]
+layout_mode = 1
+anchors_preset = 13
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -90.0
+offset_right = 90.0
+offset_bottom = 0.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="BoardResult" parent="Table/TableGrid/TableContainer/TableDataContainer/TableBetsContainer/TableBetsCenterContainer" unique_id=384324616 instance=ExtResource("11_board_result")]
 
 [node name="TableCardsContainer" type="HBoxContainer" parent="Table/TableGrid/TableContainer/TableDataContainer" unique_id=1611345752]
 layout_mode = 2
@@ -274,9 +294,9 @@ layout_mode = 2
 [node name="Player4UITopLabelContainer" type="VBoxContainer" parent="Table/TableGrid/Player4/Player4Container/Player4UITopContainer" unique_id=1129758625]
 layout_mode = 2
 
-[node name="Player" type="Label" parent="Table/TableGrid/Player4/Player4Container/Player4UITopContainer/Player4UITopLabelContainer" unique_id=263402188]
+[node name="Name" type="Label" parent="Table/TableGrid/Player4/Player4Container/Player4UITopContainer/Player4UITopLabelContainer" unique_id=263402188]
 layout_mode = 2
-text = "Player"
+text = "Player 4"
 
 [node name="Money" type="Label" parent="Table/TableGrid/Player4/Player4Container/Player4UITopContainer/Player4UITopLabelContainer" unique_id=1134131086]
 layout_mode = 2
@@ -293,9 +313,9 @@ theme_override_constants/margin_left = 12
 [node name="Player4UITopNumberContainer" type="VBoxContainer" parent="Table/TableGrid/Player4/Player4Container/Player4UITopContainer/Player4UITopNumberMarginContainer" unique_id=706411089]
 layout_mode = 2
 
-[node name="Player" type="Label" parent="Table/TableGrid/Player4/Player4Container/Player4UITopContainer/Player4UITopNumberMarginContainer/Player4UITopNumberContainer" unique_id=1420359335]
+[node name="NameSpacer" type="Label" parent="Table/TableGrid/Player4/Player4Container/Player4UITopContainer/Player4UITopNumberMarginContainer/Player4UITopNumberContainer" unique_id=1420359335]
 layout_mode = 2
-text = "Player 4"
+text = " "
 
 [node name="Money" type="Label" parent="Table/TableGrid/Player4/Player4Container/Player4UITopContainer/Player4UITopNumberMarginContainer/Player4UITopNumberContainer" unique_id=368068962]
 layout_mode = 2
@@ -356,18 +376,18 @@ size_flags_horizontal = 3
 alignment = 2
 
 [node name="Money" type="Label" parent="Table/TableGrid/Player1UILeft/Player1UILeftContainer/Player1UILeftNumberContainer" unique_id=1052591463]
-layout_direction = 3
 layout_mode = 2
+layout_direction = 3
 text = "0"
 
 [node name="Bid" type="Label" parent="Table/TableGrid/Player1UILeft/Player1UILeftContainer/Player1UILeftNumberContainer" unique_id=1908270680]
-layout_direction = 3
 layout_mode = 2
+layout_direction = 3
 text = "0"
 
 [node name="Raise" type="Label" parent="Table/TableGrid/Player1UILeft/Player1UILeftContainer/Player1UILeftNumberContainer" unique_id=1986536232]
-layout_direction = 3
 layout_mode = 2
+layout_direction = 3
 text = "0"
 
 [node name="Player1UILeftAmountContainer" type="VBoxContainer" parent="Table/TableGrid/Player1UILeft/Player1UILeftContainer" unique_id=846019755]
@@ -442,6 +462,7 @@ stretch_mode = 5
 [node name="VBoxContainer2" type="VBoxContainer" parent="Table/TableGrid/Player1/Player1Container" unique_id=642960391]
 layout_mode = 2
 size_flags_horizontal = 3
+alignment = 2
 
 [node name="Control" type="Control" parent="Table/TableGrid/Player1/Player1Container/VBoxContainer2" unique_id=224872310]
 visible = false
@@ -456,19 +477,27 @@ text = "Pass"
 layout_mode = 2
 text = "Call"
 
-[node name="Fold" type="Button" parent="Table/TableGrid/Player1/Player1Container/VBoxContainer2" unique_id=1734345666 groups=["Game"]]
-layout_mode = 2
-text = "Fold"
-
 [node name="HelpContainer" type="MarginContainer" parent="Table/TableGrid" unique_id=722208055]
 layout_mode = 2
-size_flags_horizontal = 10
+size_flags_horizontal = 3
 size_flags_vertical = 10
 theme_override_constants/margin_right = 24
 theme_override_constants/margin_bottom = 12
 
 [node name="HBoxContainer" type="HBoxContainer" parent="Table/TableGrid/HelpContainer" unique_id=928396679]
 layout_mode = 2
+size_flags_vertical = 8
+
+[node name="Fold" type="Button" parent="Table/TableGrid/HelpContainer/HBoxContainer" unique_id=1734345666 groups=["Game"]]
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 8
+text = "Fold"
+
+[node name="HelpSpacer" type="Control" parent="Table/TableGrid/HelpContainer/HBoxContainer" unique_id=1422490626]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
 
 [node name="Hands" type="Button" parent="Table/TableGrid/HelpContainer/HBoxContainer" unique_id=1871515108]
 custom_minimum_size = Vector2(24, 24)
@@ -512,6 +541,6 @@ max_polyphony = 5
 [connection signal="pressed" from="Table/TableGrid/Player1/Player1Container/VBoxContainer/Raise" to="." method="processPlayerTurn" binds= ["player1", 2]]
 [connection signal="pressed" from="Table/TableGrid/Player1/Player1Container/VBoxContainer2/Pass" to="." method="processPlayerTurn" binds= ["player1", 1]]
 [connection signal="pressed" from="Table/TableGrid/Player1/Player1Container/VBoxContainer2/Call" to="." method="processPlayerTurn" binds= ["player1", 3]]
-[connection signal="pressed" from="Table/TableGrid/Player1/Player1Container/VBoxContainer2/Fold" to="." method="processPlayerTurn" binds= ["player1", 4]]
+[connection signal="pressed" from="Table/TableGrid/HelpContainer/HBoxContainer/Fold" to="." method="processPlayerTurn" binds= ["player1", 4]]
 [connection signal="pressed" from="Table/TableGrid/HelpContainer/HBoxContainer/Hands" to="." method="_on_hands_button_pressed"]
 [connection signal="pressed" from="Table/TableGrid/HelpContainer/HBoxContainer/Help" to="." method="_on_help_button_pressed"]

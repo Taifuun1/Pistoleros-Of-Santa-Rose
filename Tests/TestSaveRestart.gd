@@ -13,6 +13,7 @@ const ItemGenerationScript = preload("res://Globals/ItemGeneration.gd")
 const HerbTrailPlanScript = preload("res://Data/Herbs/HerbTrailPlan.gd")
 const ClearwaterScene = preload("res://Location/Location Generation/Clearwater Grove/ClearwaterGrove.tscn")
 const Characterization = preload("res://Location/Location Generation/Test/GenerationCharacterization.gd")
+const PanningScene = preload("res://Minigames/Gold Rush/Panning.tscn")
 
 const VERIFY_SCENE := "res://Tests/SaveRestartVerify.tscn"
 const QUEST_ID := "pistoleros_regroup"
@@ -25,6 +26,16 @@ const EXPECTED_HARVEST := "static:clearwater_grove|0,0|12,7"
 const EXPECTED_GENERATED_CHUNK := Vector2i(1, 0)
 const RESTART_VEGETATION_PATH := "user://generated_restart_vegetation.json"
 const EXPECTED_RECRUITS := ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
+const EXPECTED_POKER_PLAYER2 := 84
+const EXPECTED_POKER_ROTATION := "1,2,3"
+const EXPECTED_RESOURCE_COUNTS := {
+	"rock": 0,
+	"soil": 0,
+	"gold_nugget": 2,
+	"tiny_gold_nugget": 1,
+	"emerald": 1,
+	"rose_quartz": 1,
+}
 const VERIFY_TIMEOUT_SECONDS := 240.0
 
 var failures := 0
@@ -221,6 +232,8 @@ func _playSession() -> void:
 		var reservation: Dictionary = Party.reserveBeltItem("Walker Langley", stackId, 1)
 		_check(bool(reservation.get("success", false)), "the carried stack is reserved on Walker's belt: %s" % str(reservation))
 	Party.money = EXPECTED_MONEY
+	Poker.players["player2"]["money"] = EXPECTED_POKER_PLAYER2
+	Poker.rotation = { "first_player": 1, "small_blind": 2, "big_blind": 3 }
 	# One activated class grant plus an equipped equipment grant: the Fight
 	# loadout and its grant sources must survive the restart.
 	_check(bool(Party.activateMove("Walker Langley", "Duck Down").get("success", false)), "Walker activates the class-granted Duck Down")
@@ -241,6 +254,32 @@ func _playSession() -> void:
 	var claim: Dictionary = Discovery.claimSecretTarget(EXPECTED_REVEAL)
 	_check(bool(claim.get("success", false)), "the revealed secret cache is claimed: %s" % str(claim))
 	_check(Discovery.isClaimed(EXPECTED_REVEAL), "the claimed target id is recorded")
+	var stockAttempt := {
+		"attempt_id": "restart-mining-stock",
+		"source": "test.save_restart_stock",
+		"outputs": [
+			{ "definition_id": "rock", "quantity": 4 },
+			{ "definition_id": "soil", "quantity": 2 },
+		],
+	}
+	var stocked: Dictionary = Party.convertMinigameOutputs(stockAttempt)
+	_check(bool(stocked.get("success", false)), "the Panning input stock converts before the attempt: %s" % str(stocked))
+	var panning = PanningScene.instantiate()
+	add_child(panning)
+	await get_tree().process_frame
+	_check(Party.getResourceQuantity("rock") == 0 and Party.getResourceQuantity("soil") == 0, "the real Panning attempt consumes its Party inputs at start")
+	panning._on_valuable_collected("gold", 5, "gold_nugget")
+	panning._on_valuable_collected("gold", 1, "tiny_gold_nugget")
+	panning._on_valuable_collected("gem", 25, "emerald")
+	panning._on_valuable_collected("gem", 25, "rose_quartz")
+	panning._settleResources()
+	_check(Party.getResourceQuantity("emerald") == 1 and Party.getResourceQuantity("rose_quartz") == 1, "the Panning gem outputs convert once into Party inventory")
+	_check(Party.getResourceQuantity("gold_nugget") == 2 and Party.getResourceQuantity("tiny_gold_nugget") == 1, "both gold resources convert separately alongside the gold claim")
+	var settledInventory: Array = Party.inventory.duplicate(true)
+	panning._settleResources()
+	_check(Party.inventory == settledInventory, "the settled Panning attempt cannot pay twice")
+	panning.queue_free()
+	await get_tree().process_frame
 	Cutscene.playedCutscenes["Finch Pond"] = true
 	# One static generated Location session: seed, layout, discovery and depletion
 	# must survive a real process restart. The generated resume is exercised in its
@@ -308,6 +347,13 @@ func _prepareSaveStorage() -> void:
 		SaveGame.deleteSlot(slotId)
 
 
+func _resourceArgument() -> String:
+	var parts := []
+	for definitionId in EXPECTED_RESOURCE_COUNTS:
+		parts.append("%s:%d" % [str(definitionId), int(EXPECTED_RESOURCE_COUNTS[definitionId])])
+	return "|".join(parts)
+
+
 func _continueButton(menu: Node) -> Button:
 	return menu.get_node("CenterContainer/VBoxContainer/Continue") as Button
 
@@ -346,6 +392,9 @@ func _runVerifyProcess(generatedResume := false, expeditionContext := {}) -> int
 		"pos_y=%s" % String.num(expectedPosition.y, 6),
 		"sessionSeed=%d" % EXPECTED_SESSION_SEED,
 		"harvested=%s" % EXPECTED_HARVEST,
+		"resources=%s" % _resourceArgument(),
+		"poker_player2=%d" % EXPECTED_POKER_PLAYER2,
+		"poker_rotation=%s" % EXPECTED_POKER_ROTATION,
 	]
 	if generatedResume:
 		arguments.append("resume=wfc_location")
@@ -404,6 +453,7 @@ func _cleanup() -> void:
 	Cutscene.resetForNewGame()
 	Discovery.resetForNewGame()
 	Party.resetForNewGame()
+	Poker.resetForNewGame()
 	Overworld.resetForNewGame()
 	OverworldEvents.resetEventState()
 	if is_instance_valid(sceneManager):

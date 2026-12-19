@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" uid="uid://c4vjl0sxsw3s8" path="res://Assets/Cards/ChipRed.png" id="1_chip"]
+[ext_resource type="Script" path="res://Minigames/Poker/Chip.gd" id="2_script"]
+
+[node name="Chip" type="TextureRect"]
+custom_minimum_size = Vector2(12, 10)
+offset_right = 12.0
+offset_bottom = 10.0
+mouse_filter = 2
+texture = ExtResource("1_chip")
+expand_mode = 1
+stretch_mode = 5
+script = ExtResource("2_script")

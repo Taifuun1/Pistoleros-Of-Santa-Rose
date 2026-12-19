@@ -1,0 +1,66 @@
+[gd_scene format=3 uid="uid://b70g3orn0dc1t"]
+
+[ext_resource type="Script" uid="uid://17qh12wn3uth" path="res://Minigames/Poker/ChipStack.gd" id="1_stack"]
+[ext_resource type="Theme" uid="uid://c40khsw7ty1da" path="res://Assets/UI/UI.tres" id="2_theme"]
+
+[node name="ChipStack" type="Control" unique_id=1178054025]
+custom_minimum_size = Vector2(180, 55)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 180.0
+offset_bottom = 55.0
+mouse_filter = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_stack")
+
+[node name="PlayerCaption" type="Label" parent="." unique_id=1210000001]
+custom_minimum_size = Vector2(56, 22)
+layout_mode = 0
+offset_top = 11.0
+offset_right = 56.0
+offset_bottom = 33.0
+text = "Player"
+vertical_alignment = 1
+
+[node name="PlayerAmount" type="Label" parent="." unique_id=1210000002]
+custom_minimum_size = Vector2(56, 22)
+layout_mode = 0
+offset_top = 33.0
+offset_right = 56.0
+offset_bottom = 55.0
+text = "0"
+vertical_alignment = 1
+
+[node name="PlayerStack" type="Control" parent="." unique_id=1052771656]
+anchors_preset = 0
+offset_left = 60.0
+offset_right = 84.0
+offset_bottom = 55.0
+mouse_filter = 2
+
+[node name="TotalCaption" type="Label" parent="." unique_id=1210000003]
+custom_minimum_size = Vector2(56, 22)
+layout_mode = 0
+offset_left = 96.0
+offset_top = 11.0
+offset_right = 152.0
+offset_bottom = 33.0
+text = "Total"
+vertical_alignment = 1
+
+[node name="TotalAmount" type="Label" parent="." unique_id=1210000004]
+custom_minimum_size = Vector2(56, 22)
+layout_mode = 0
+offset_left = 96.0
+offset_top = 33.0
+offset_right = 152.0
+offset_bottom = 55.0
+text = "0"
+vertical_alignment = 1
+
+[node name="PotStack" type="Control" parent="." unique_id=1813867199]
+anchors_preset = 0
+offset_left = 156.0
+offset_right = 180.0
+offset_bottom = 55.0
+mouse_filter = 2

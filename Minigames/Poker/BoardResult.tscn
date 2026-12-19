@@ -1,0 +1,51 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Theme" uid="uid://c40khsw7ty1da" path="res://Assets/UI/UI.tres" id="1_theme"]
+[ext_resource type="Script" path="res://Minigames/Poker/BoardResult.gd" id="2_board_result"]
+
+[node name="BoardResult" type="VBoxContainer"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = 0.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("1_theme")
+theme_override_constants/separation = 0
+alignment = 1
+script = ExtResource("2_board_result")
+
+[node name="ResultSlot" type="Label" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 25)
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+text = "Winner: Player 1"
+horizontal_alignment = 1
+
+[node name="Buttons" type="HBoxContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+alignment = 1
+theme_override_constants/separation = 8
+
+[node name="DealAgain" type="Button" parent="Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(76, 22)
+layout_mode = 2
+text = "Deal Again"
+
+[node name="Leave" type="Button" parent="Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(52, 22)
+layout_mode = 2
+text = "Leave"
+
+[connection signal="pressed" from="Buttons/DealAgain" to="." method="_on_deal_again_pressed"]
+[connection signal="pressed" from="Buttons/Leave" to="." method="_on_leave_pressed"]

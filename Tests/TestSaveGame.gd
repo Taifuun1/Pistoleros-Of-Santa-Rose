@@ -1,12 +1,13 @@
-extends SceneTree
+extends Node
 
-## Headless validation for the disk save service: payload assembly, schema and
+## Scene-run validation for the disk save service: payload assembly, schema and
 ## cross-reference audits, validate-before-commit rollback, format migration and
 ## atomic replacement.
-## Run with: godot --headless --script res://Tests/TestSaveGame.gd
+## Run with: godot --headless --path . res://Tests/TestSaveGame.tscn
 
 const SaveGameScript = preload("res://Globals/SaveGame.gd")
 const PartyScript = preload("res://Globals/Party.gd")
+const PokerScript = preload("res://Globals/Poker.gd")
 const QuestsScript = preload("res://Globals/Quests.gd")
 const CutsceneScript = preload("res://Globals/Cutscene.gd")
 const LocationsScript = preload("res://Globals/Locations.gd")
@@ -32,7 +33,7 @@ const PLAYER_POSITION := Vector2(1200.5, 2400.25)
 var failures := 0
 
 
-func _init() -> void:
+func _ready() -> void:
 	call_deferred("_run")
 
 
@@ -50,7 +51,7 @@ func _run() -> void:
 		print("ALL CHECKS PASSED")
 	else:
 		print("%d CHECK(S) FAILED" % failures)
-	quit(failures)
+	get_tree().quit(failures)
 
 
 func testPayloadAssembly() -> void:
@@ -58,7 +59,10 @@ func testPayloadAssembly() -> void:
 	var context := _makeContext()
 	var payload: Dictionary = context.saveGame.exportPayload()
 	_check(context.saveGame.validatePayload(payload).success, "a clean session exports a valid payload")
-	var expectedKeys := ["cutscene", "discovery", "expedition", "formatVersion", "fund", "generated_locations", "locations", "overworld", "party", "quests", "savedAt", "vendors"]
+	var serializedPayload := JSON.stringify(payload)
+	_check(!serializedPayload.contains("minigamePoints"), "raw minigame points are absent from the save payload")
+	_check(!serializedPayload.contains("collectedPanningMaterials"), "the removed panning counter is absent from the save payload")
+	var expectedKeys := ["cutscene", "discovery", "expedition", "formatVersion", "fund", "generated_locations", "locations", "overworld", "party", "poker", "quests", "savedAt", "vendors"]
 	var actualKeys: Array = payload.keys()
 	actualKeys.sort()
 	_check(actualKeys == expectedKeys, "the payload carries exactly the domain and metadata keys, got %s" % str(actualKeys))
@@ -88,6 +92,19 @@ func testPayloadAssembly() -> void:
 	var missingDomain := payload.duplicate(true)
 	missingDomain.erase("quests")
 	_check(context.saveGame.validatePayload(missingDomain).reason == "invalid_state", "a missing required domain is rejected")
+
+	var malformedPoker := payload.duplicate(true)
+	malformedPoker.poker.players = []
+	_check(context.saveGame.validatePayload(malformedPoker).reason == "invalid_state", "a malformed Poker player map is rejected")
+	var negativePoker := payload.duplicate(true)
+	negativePoker.poker.players["player2"]["money"] = -1
+	_check(context.saveGame.validatePayload(negativePoker).reason == "invalid_state", "a negative Poker wallet is rejected")
+	var badPokerRotation := payload.duplicate(true)
+	badPokerRotation.poker.rotation["small_blind"] = 7
+	_check(context.saveGame.validatePayload(badPokerRotation).reason == "invalid_state", "an out-of-range Poker rotation index is rejected")
+	var transientPoker := payload.duplicate(true)
+	transientPoker.poker["activeHand"] = { "cards": [] }
+	_check(context.saveGame.validatePayload(transientPoker).reason == "invalid_state", "transient Poker hand state in the payload is rejected")
 
 	var withUnknownResume := payload.duplicate(true)
 	withUnknownResume.locations.resume.sceneKey = "cutscene"
@@ -190,8 +207,12 @@ func testRoundTrip() -> void:
 	_check(_capture(context) == savedCapture, "every saved domain value survives the restart-shaped round trip")
 	_check(int(context.fund.getFund("bank_robbery")) == 25, "the quest fund balance survives the restart-shaped round trip")
 	_check(context.expedition.getExpeditionSeed() == 2468, "the active expedition seed survives the restart-shaped round trip")
-	_check(context.expedition.getPendingLootTotal("bank_robbery") == 7, "pending quest loot survives the restart-shaped round trip")
+	_check(int(context.expedition.getPendingLootTotal("bank_robbery")) == 7, "pending quest loot survives the restart-shaped round trip")
 	_check(context.expedition.isLocationCleared("Herb Trail 1-01"), "the cleared generated Location survives the restart-shaped round trip")
+	_check(context.party.getResourceQuantity("pelt") == 5 and context.party.getResourceQuantity("rock") == 2, "resource stacks survive the restart-shaped round trip")
+	_check(int(context.poker.players["player2"]["money"]) == 37, "the settled Poker stack survives the restart-shaped round trip")
+	_check(context.poker.rotation == { "first_player": 2, "small_blind": 3, "big_blind": 0 }, "the Poker rotation survives the restart-shaped round trip")
+	_check(context.poker.ai_reset_pending and context.poker.table_town_id == "Lazysprings", "the Poker sweep reset state survives the restart-shaped round trip")
 	_check(JSON.stringify(_withoutSavedAt(context.saveGame.exportPayload())) == JSON.stringify(_withoutSavedAt(savedPayload)), "export/import/export is byte-stable")
 	_release(context)
 
@@ -241,6 +262,17 @@ func testMalformedRollback() -> void:
 	var badBankResult: Dictionary = context.saveGame.commitPayload(badBank)
 	_check(!badBankResult.success and badBankResult.reason == "invalid_state", "an invalid Bank entry is rejected by the vendor importer")
 	_check(_capture(context) == baseline, "a rejected vendor payload rolls the committed domains back")
+
+	var badPokerRoster := payload.duplicate(true)
+	badPokerRoster.poker.players.erase("player4")
+	var badPokerRosterResult: Dictionary = context.saveGame.commitPayload(badPokerRoster)
+	_check(!badPokerRosterResult.success and badPokerRosterResult.reason == "invalid_state", "an incomplete Poker roster is rejected by the domain importer")
+	_check(_capture(context) == baseline, "a rejected Poker payload rolls the committed Party back")
+	var badPokerContent := payload.duplicate(true)
+	badPokerContent.poker.players["player2"]["personality"]["raiseLimit"] = 99
+	var badPokerContentResult: Dictionary = context.saveGame.commitPayload(badPokerContent)
+	_check(!badPokerContentResult.success and badPokerContentResult.reason == "invalid_state", "authored Poker personality drift is rejected")
+	_check(_capture(context) == baseline, "a Poker content rejection leaves every domain at baseline")
 
 	# A version-1 quest snapshot (linear current_objective_id) commits through the
 	# save service and re-exports as quest format version 2.
@@ -337,6 +369,22 @@ func testMigration() -> void:
 	_check(int(context.fund.exportState().formatVersion) == QuestFundScript.STATE_FORMAT_VERSION, "the migrated fund carries the current domain version")
 	_check(context.fund.getFund("bank_robbery") == 0, "a pre-fund save restores no fund balance")
 	_check(!context.expedition.hasExpedition(), "a pre-fund save restores no expedition")
+
+	print("")
+	print("--- Pre-poker payload migration ---")
+	_dirtySession(context)
+	var prePoker: Dictionary = context.saveGame.exportPayload()
+	prePoker.formatVersion = 7
+	prePoker.erase("poker")
+	_writeRaw(JSON.stringify(prePoker))
+	_resetToNewGame(context)
+	var migratedPoker: Dictionary = context.saveGame.loadSave()
+	_check(migratedPoker.success, "a format-7 payload migrates: %s" % str(migratedPoker))
+	_check(int(migratedPoker.get("migratedFrom", -1)) == 7, "the load reports the format-7 source")
+	_check(int(context.poker.exportState().formatVersion) == PokerScript.STATE_FORMAT_VERSION, "the migrated Poker payload carries the current domain version")
+	_check(int(context.poker.players["player2"]["money"]) == PokerScript.DEFAULT_PLAYER_MONEY, "a format-7 save receives default Poker stacks")
+	_check(context.poker.rotation == PokerScript.DEFAULT_ROTATION and !context.poker.ai_reset_pending and context.poker.table_town_id.is_empty(), "a format-7 save receives the default Poker rotation and reset state")
+	_check(int(context.saveGame.readPayload().payload.formatVersion) == context.saveGame.SAVE_FORMAT_VERSION, "the migrated payload carries save format 8")
 	_release(context)
 
 
@@ -497,6 +545,7 @@ func _makeContext() -> Dictionary:
 		_loadDataFolder("res://Data/Shootout/Rodeos"),
 		_loadDataFolder("res://Data/Shootout/Moves"))
 	party.setInventoryManagementAllowed(true)
+	var poker = PokerScript.new()
 	var quests = QuestsScript.new()
 	quests.loadCatalog(load(QUEST_CATALOG_PATH))
 	var cutscene = CutsceneScript.new()
@@ -521,6 +570,7 @@ func _makeContext() -> Dictionary:
 	var saveGame = SaveGameScript.new()
 	saveGame.configure({
 		"party": party,
+		"poker": poker,
 		"quests": quests,
 		"cutscene": cutscene,
 		"locations": locations,
@@ -533,6 +583,7 @@ func _makeContext() -> Dictionary:
 	}, { "savePath": SAVE_PATH })
 	return {
 		"party": party,
+		"poker": poker,
 		"quests": quests,
 		"cutscene": cutscene,
 		"locations": locations,
@@ -631,6 +682,23 @@ func _dirtySession(context: Dictionary) -> void:
 	context.quests.completeObjective(QUEST_ID, context.quests.getCurrentObjectiveId(QUEST_ID))
 	context.cutscene.playedCutscenes["Finch Pond"] = true
 	context.cutscene.cutsceneName = "Pine Meadows"
+	context.poker.players["player2"]["money"] = 37
+	context.poker.rotation = { "first_player": 2, "small_blind": 3, "big_blind": 0 }
+	context.poker.ai_reset_pending = true
+	context.poker.table_town_id = "Lazysprings"
+	var resourceCatalog = ItemCatalogScript.new()
+	var resourceResult: Dictionary = context.party.addItems([
+		resourceCatalog.makeStackable("rock", 2),
+		resourceCatalog.makeStackable("soil", 1),
+		resourceCatalog.makeStackable("gold_nugget", 1),
+		resourceCatalog.makeStackable("tiny_gold_nugget", 1),
+		resourceCatalog.makeStackable("emerald", 1),
+		resourceCatalog.makeStackable("rose_quartz", 1),
+		resourceCatalog.makeStackable("pelt", 5),
+		resourceCatalog.makeStackable("golden_alexander", 1),
+	])
+	if !bool(resourceResult.get("success", false)):
+		push_warning("TestSaveGame: could not add resource stacks: %s" % str(resourceResult))
 	context.overworld.storeLastKnownPlayerPosition(PLAYER_POSITION)
 	# One static generated Location with a recorded layout, discovery, depletion
 	# and safe resume; the session is persisted by the generated_locations domain.
@@ -648,6 +716,7 @@ func _dirtySession(context: Dictionary) -> void:
 
 func _resetToNewGame(context: Dictionary) -> void:
 	context.party.resetForNewGame()
+	context.poker.resetForNewGame()
 	context.quests.resetForNewGame()
 	context.locations.resetForNewGame()
 	context.generated.resetForNewGame()
@@ -686,6 +755,7 @@ func _legacyPayload() -> Dictionary:
 func _capture(context: Dictionary) -> Dictionary:
 	return {
 		"party": context.party.exportState(),
+		"poker": context.poker.exportState(),
 		"quests": context.quests.exportState(),
 		"cutscene": context.cutscene.exportState(),
 		"locations": context.locations.exportState(),
@@ -722,7 +792,7 @@ func _release(context: Dictionary) -> void:
 	if overworld != null and is_instance_valid(overworld) and overworld._coordinates != null:
 		overworld._coordinates.dispose()
 		overworld._coordinates = null
-	for keyValue in ["party", "quests", "cutscene", "locations", "generated", "expedition", "fund", "vendors", "discovery", "overworld", "saveGame", "itemGenerator"]:
+	for keyValue in ["party", "poker", "quests", "cutscene", "locations", "generated", "expedition", "fund", "vendors", "discovery", "overworld", "saveGame", "itemGenerator"]:
 		var node = context.get(keyValue, null)
 		if node != null and is_instance_valid(node):
 			node.free()

@@ -32,6 +32,8 @@ const SCENES := {
 	"wfc_location": "res://Location/Location Generation/{location}/{file}.tscn",
 	# Generic vendor room shell; loads the interior from VendorCatalog.
 	"vendor_room": "res://Location/Vendors/VendorRoom.tscn",
+	# Production Poker table scene.
+	"poker": "res://Minigames/Poker/Poker.tscn",
 }
 
 ## Scene loaded on game start.
@@ -68,6 +70,8 @@ const GENERATED_LOCATION_READY_TIMEOUT_SECONDS := 15.0
 var _pauseCoordinator: ModalPauseCoordinator
 ## Parent Location + safe door position captured when entering a vendor room.
 var _vendorReturnContext := {}
+## Origin Location/position captured when opening a production Poker table.
+var _pokerReturnContext := {}
 ## Launch request, captured origin and one-shot result state for a Shootout.
 var _shootoutContext := {}
 ## One-shot: New Game leaves the Overworld for the tutorial's first Location, and
@@ -156,6 +160,7 @@ func startNewGame(seedValue := 0) -> void:
 	if journal.isOpen:
 		journal.close()
 	_vendorReturnContext = {}
+	_pokerReturnContext = {}
 	_shootoutContext = {}
 	# New Game always starts from a running, unpaused scene.
 	get_tree().paused = false
@@ -189,6 +194,7 @@ func continueGame() -> bool:
 	if journal.isOpen:
 		journal.close()
 	_vendorReturnContext = {}
+	_pokerReturnContext = {}
 	_shootoutContext = {}
 	get_tree().paused = false
 	var shootoutGlobals = get_node_or_null("/root/Shootout")
@@ -662,6 +668,9 @@ func _swapScene(scenePath: String, context: Dictionary, sceneKey: String) -> voi
 	# A successful transition away from a vendor room completes the return.
 	if sceneKey != "vendor_room" and !_vendorReturnContext.is_empty():
 		_vendorReturnContext = {}
+	# A successful transition away from Poker completes its one-shot return.
+	if sceneKey != "poker" and !_pokerReturnContext.is_empty():
+		_pokerReturnContext = {}
 	# A successful return from a Shootout completes its one-shot context.
 	if sceneKey != "shootout" and !_shootoutContext.is_empty() and bool(_shootoutContext.get("handled", false)):
 		_shootoutContext = {}
@@ -697,10 +706,13 @@ func _fadeIn() -> void:
 
 func _abortTransition(failedSceneKey := "") -> void:
 	loadingScreen.hide()
+	_suppressNextCheckpoint = false
 	# A failed vendor-room entry must not leave a stale return context behind;
 	# a failed return keeps the vendor room and its context intact.
 	if failedSceneKey == "vendor_room":
 		_vendorReturnContext = {}
+	if failedSceneKey == "poker":
+		_pokerReturnContext = {}
 	# A failed Shootout load consumes no results and leaves no stale request.
 	if failedSceneKey == "shootout":
 		var shootoutGlobals = get_node_or_null("/root/Shootout")
@@ -792,6 +804,50 @@ func exitVendorRoom() -> bool:
 		return false
 	Locations.currentLocation = str(returnLocation)
 	change_scene(returnSceneKey, { "location": Locations.currentLocation, "playerPosition": returnPosition })
+	return true
+
+
+## Opens the production Poker table from a Location, recording the exact origin
+## scene, Location and player position for one return.
+func openPoker(context := {}) -> bool:
+	if transitioning or currentSceneKey == "poker" or !_pokerReturnContext.is_empty():
+		return false
+	if journal.isOpen or vendorMenu.isOpen:
+		return false
+	if !journalAllowedScenes.has(currentSceneKey) or currentSceneKey == "overworld" or currentSceneKey == "vendor_room":
+		return false
+	_pokerReturnContext = {
+		"sceneKey": currentSceneKey,
+		"location": _duplicateLocationValue(Locations.currentLocation),
+		"playerPosition": _currentPlayerPosition(),
+	}
+	var pokerContext: Dictionary = (context as Dictionary).duplicate(true) if context is Dictionary else {}
+	change_scene("poker", pokerContext)
+	return true
+
+
+## Restores the exact captured Poker origin once and clears its context.
+func closePoker() -> bool:
+	if transitioning or currentSceneKey != "poker" or _pokerReturnContext.is_empty():
+		return false
+	var returnSceneKey := str(_pokerReturnContext.get("sceneKey", ""))
+	if returnSceneKey == "" or returnSceneKey == "poker" or !SCENES.has(returnSceneKey):
+		return false
+	var returnPosition = _pokerReturnContext.get("playerPosition", Vector2.ZERO)
+	var returnLocation = _duplicateLocationValue(_pokerReturnContext.get("location", Locations.currentLocation))
+	var returnContext := { "playerPosition": returnPosition }
+	if returnLocation is Dictionary:
+		var locationCopy: Dictionary = (returnLocation as Dictionary).duplicate(true)
+		locationCopy["playerPosition"] = returnPosition
+		Locations.currentLocation = locationCopy
+		returnContext["location"] = locationCopy
+	elif typeof(returnLocation) == TYPE_STRING and !str(returnLocation).strip_edges().is_empty():
+		Locations.currentLocation = str(returnLocation)
+		returnContext["location"] = Locations.currentLocation
+	else:
+		return false
+	_suppressNextCheckpoint = true
+	change_scene(returnSceneKey, returnContext)
 	return true
 
 

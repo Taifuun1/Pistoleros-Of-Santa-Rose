@@ -29,6 +29,20 @@ func _ready() -> void:
 		_check(int(restored.get("migratedFrom", -1)) == saveGame.SAVE_FORMAT_VERSION, "the file is the current format")
 
 	_check(Party.money == _expectInt("money", -1), "money restores exactly (%d)" % Party.money)
+	_check(int(Poker.players["player2"]["money"]) == _expectInt("poker_player2", -1), "the settled Poker AI stack restores exactly")
+	var expectedRotation := _expectString("poker_rotation", "").split(",", false)
+	var rotationValues: Array = [Poker.rotation.get("first_player", -1), Poker.rotation.get("small_blind", -1), Poker.rotation.get("big_blind", -1)]
+	_check(expectedRotation.size() == 3 and rotationValues == [int(expectedRotation[0]), int(expectedRotation[1]), int(expectedRotation[2])], "the settled Poker rotation restores exactly")
+	var resourceSpec := _expectString("resources", "")
+	_check(!resourceSpec.is_empty(), "the restart expectation carries the resource stacks")
+	for pairValue in resourceSpec.split("|", false):
+		var parts := str(pairValue).split(":")
+		if parts.size() != 2:
+			_check(false, "the resource expectation '%s' is malformed" % str(pairValue))
+			continue
+		var definitionId := str(parts[0])
+		var expectedQuantity := int(parts[1])
+		_check(_partyResourceQuantity(definitionId) == expectedQuantity, "resource '%s' restores exactly (%d)" % [definitionId, expectedQuantity])
 	_check(Locations.isOnTrail(), "the active Trail is restored")
 	_check(Locations.trailDepartureId == _expectInt("departure", -1), "the departure cycle is restored")
 	_check(Locations.getLastTownId() == "Lazysprings", "the last resupply Town is restored")
@@ -244,6 +258,10 @@ func _verifyExpeditionContinue() -> void:
 	manager.queue_free()
 	await manager.tree_exited
 	await get_tree().process_frame
+
+
+func _partyResourceQuantity(definitionId: String) -> int:
+	return Party.getResourceQuantity(definitionId)
 
 
 func _writeLog() -> void:

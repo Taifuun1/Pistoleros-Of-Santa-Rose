@@ -51,7 +51,15 @@ func _run() -> void:
 	TrailExpedition.recordLoot("bank_robbery", 4, "herb_gathering")
 	QuestFund.addFromTrailLoot("bank_robbery", 12, "herb_gathering")
 	Locations.minigamePoints["Mining"] = 42
-	Locations.collectedPanningMaterials["rock"] = 0
+	var stocked: Dictionary = Party.convertMinigameOutputs({
+		"attempt_id": "new-game-resource-dirty",
+		"source": "test.new_game",
+		"outputs": [
+			{ "definition_id": "rock", "quantity": 2 },
+			{ "definition_id": "gold_nugget", "quantity": 1 },
+		],
+	})
+	_check(bool(stocked.get("success", false)), "minigame resources are dirty before New Game: %s" % str(stocked))
 	Overworld.setSpawn(Vector2i(3, 3), Vector2i(1, 1))
 	Overworld.overworldSpawnpointIdCount = 5
 	Cutscene.playedCutscenes["Finch Pond"] = true
@@ -66,13 +74,16 @@ func _run() -> void:
 		dirtySession.setLayout([Vector2i(0, 0), Vector2i(1, 0)])
 		GeneratedLocations.discover("Clearwater Grove", Vector2i(0, 0))
 		GeneratedLocations.markHarvested("Clearwater Grove", "static:clearwater_grove|0,0|12,7")
-	PokerMoney.money = 7
 	Poker.players["player2"].money = 1
+	Poker.rotation = { "first_player": 2, "small_blind": 3, "big_blind": 0 }
+	Poker.ai_reset_pending = true
+	Poker.table_town_id = "Lazysprings"
 	OverworldEvents.distance_since_last_event = 5.0
 	OverworldEvents.event_active = true
 
 	_check(Party.money == 999, "money is dirty before New Game")
-	_check(Party.inventory.size() == 2 and Party.getBeltSnapshot("Walker Langley").entries[0].instanceId == "dirty_paregoric", "inventory and belts are dirty before New Game")
+	_check(Party.inventory.size() == 4 and Party.getBeltSnapshot("Walker Langley").entries[0].instanceId == "dirty_paregoric", "inventory and belts are dirty before New Game")
+	_check(_partyResourceQuantity("rock") == 2 and _partyResourceQuantity("gold_nugget") == 1, "carried resources are dirty before New Game")
 	_check(questStarted and Quests.hasActiveQuest(), "a quest is active before New Game")
 	_check(Locations.isOnTrail() and Locations.trailDepartureId == 1, "a Trail is active before New Game")
 	_check(TrailExpedition.hasExpedition() and QuestFund.getFund("bank_robbery") == 12, "the quest fund and expedition are dirty before New Game")
@@ -110,7 +121,9 @@ func _run() -> void:
 	var belt: Dictionary = Party.getBeltSnapshot("Walker Langley")
 	_check(belt.used == 1 and belt.entries[0].instanceId == "starter_paregoric", "New Game restores the starter belt reservation")
 
-	_check(Locations.minigamePoints["Mining"] == 0 and Locations.collectedPanningMaterials["rock"] == 20, "New Game resets minigame session state")
+	_check(Locations.minigamePoints["Mining"] == 0, "New Game resets minigame session score")
+	_check(Locations.get("collectedPanningMaterials") == null, "the legacy panning stock is not restored")
+	_check(_partyResourceQuantity("rock") == 0 and _partyResourceQuantity("gold_nugget") == 0, "New Game restores no carried resource stock")
 	_check(!Locations.isOnTrail() and Locations.trailDepartureId == 0 and Locations.getLastTownId() == "", "New Game resets the Trail state")
 	_check(!TrailExpedition.hasExpedition(), "New Game clears the active Trail expedition")
 	_check(QuestFund.getFund("bank_robbery") == 0, "New Game clears quest funds")
@@ -120,8 +133,9 @@ func _run() -> void:
 	_check(!Cutscene.playedCutscenes.has("Missing Cutscene"), "New Game restores only authored cutscene keys")
 	_check(Discovery.exportState().revealedIds.is_empty(), "New Game clears discovery reveals")
 	_check(GeneratedLocations.exportState().sessions.is_empty(), "New Game clears static generated sessions")
-	_check(PokerMoney.money == PokerMoney.DEFAULT_MONEY, "New Game resets the poker bankroll")
-	_check(Poker.players["player2"].money == 100, "New Game restores the poker roster")
+	_check(Poker.players["player2"].money == Poker.DEFAULT_PLAYER_MONEY, "New Game restores the poker AI roster")
+	_check(Poker.rotation == Poker.DEFAULT_ROTATION and !Poker.ai_reset_pending and Poker.table_town_id.is_empty(), "New Game resets the poker rotation and pending table state")
+	_check(!NewGameCoordinator.DOMAIN_ORDER.has("PokerMoney"), "the New Game coordinator no longer lists PokerMoney")
 	_check(Vendors.baseSeed == 777, "New Game applies the requested vendor seed")
 
 	# The Main Menu is the production entry point for the same reset path.
@@ -138,6 +152,10 @@ func _run() -> void:
 	_check(Locations.currentQuest == "Pistoleros Regroup" and str(Locations.currentLocation.get("location", "")) == "Finch Pond", "MainMenu New Game enters Finch Pond")
 	_check(Party.money == canonicalMoney, "MainMenu New Game restores Party state to the canonical starter amount")
 	mainMenu.queue_free()
+
+
+func _partyResourceQuantity(definitionId: String) -> int:
+	return Party.getResourceQuantity(definitionId)
 
 
 func _finishCurrentCutscene() -> bool:
