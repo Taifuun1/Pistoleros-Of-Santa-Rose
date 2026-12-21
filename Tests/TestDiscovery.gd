@@ -45,6 +45,19 @@ func _run() -> void:
 	var manifestEntry = production.mapData.resolveSecretLocation("Gold Run")
 	_check(!manifestEntry.is_empty() and markers[0].cell == manifestEntry["cell"], "Location markers resolve from the manifest")
 
+	print("\n--- The frontier cache map reveals both new caches ---")
+	var frontier = _makeContext(SecretMapDataScript.new())
+	frontier.party.inventory.append(_mapEntry("frontier_map", "frontier_cache_map"))
+	var frontierResult = frontier.discovery.useMap("frontier_map")
+	_check(frontierResult.success and frontierResult.consumed, "the frontier cache map is consumed on use")
+	_check(frontierResult.revealedIds == ["Snowline Cache", "Causeway Cache"], "the frontier map reveals both authored caches")
+	var frontierMarkers = frontier.discovery.getRevealedSecretMarkers()
+	_check(frontierMarkers.size() == 2, "both frontier caches project markers")
+	for marker in frontierMarkers:
+		var frontierManifestEntry = frontier.mapData.resolveSecretLocation(str(marker.targetId))
+		_check(!frontierManifestEntry.is_empty() and marker.cell == frontierManifestEntry["cell"], "frontier marker '%s' resolves from the manifest" % str(marker.targetId))
+	_freeContext(frontier)
+
 	print("\n--- Duplicate and invalid uses change nothing ---")
 	var secondMap = _giveMap(production)
 	_check(secondMap != "", "a second map can be carried")

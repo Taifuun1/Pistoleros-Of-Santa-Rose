@@ -16,7 +16,7 @@ overview_image_size = Vector2i(192, 384)
 chunk_grid = Rect2i(0, 0, 12, 24)
 cell_min = Vector2i(-2, -2)
 cell_max = Vector2i(765, 1533)
-source_fingerprint = "0460abccc06af4444617dc142255fb40"
+source_fingerprint = "d33dfe4de0a73b297d375280cd535e32"
 locations = Array[Dictionary]([{
 "cell": Vector2i(71, 1437),
 "chunk": Vector2i(1, 22),
@@ -41,6 +41,16 @@ locations = Array[Dictionary]([{
 "id": "Twin Creek Mines",
 "image_position": Vector2(692, 1103),
 "tile": Vector2i(45, 15)
+}, {
+"cell": Vector2i(222, 222),
+"chunk": Vector2i(3, 3),
+"display_name": "Snowline Cache",
+"icon": "secret_location",
+"id": "Snowline Cache",
+"image_position": Vector2(896, 224),
+"map_visibility": "secret",
+"secret_id": "Snowline Cache",
+"tile": Vector2i(32, 32)
 }, {
 "cell": Vector2i(234, 939),
 "chunk": Vector2i(3, 14),
@@ -91,4 +101,14 @@ locations = Array[Dictionary]([{
 "id": "Clearsprings",
 "image_position": Vector2(2708, 1222),
 "tile": Vector2i(37, 6)
+}, {
+"cell": Vector2i(670, 1438),
+"chunk": Vector2i(10, 22),
+"display_name": "Causeway Cache",
+"icon": "secret_location",
+"id": "Causeway Cache",
+"image_position": Vector2(2688, 1440),
+"map_visibility": "secret",
+"secret_id": "Causeway Cache",
+"tile": Vector2i(32, 32)
 }])

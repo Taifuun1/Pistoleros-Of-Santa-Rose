@@ -20,5 +20,13 @@ var events = {
 				"outcome": { "kind": "none" }
 			}
 		]
+	},
+	"Ridge Shelter": {
+		"text": "A windbreak of black rock offers the first real shelter you have seen all day. The wind drops behind it, and there is enough dry wood for a small fire.",
+		"image_type": "weather",
+		"choices": [
+			{ "label": "Make camp and rest", "result": "rest_ridge_shelter", "outcome": { "kind": "recover", "amount": 2 } },
+			{ "label": "Push on before the weather turns", "result": "leave_ridge_shelter", "outcome": { "kind": "none" } }
+		]
 	}
 }

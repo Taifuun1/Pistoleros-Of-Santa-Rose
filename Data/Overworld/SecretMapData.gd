@@ -16,6 +16,10 @@ var maps = {
 		"mapId": "canyon_cache_map",
 		"targetIds": ["Gold Run"],
 	},
+	"frontier_cache_map": {
+		"mapId": "frontier_cache_map",
+		"targetIds": ["Snowline Cache", "Causeway Cache"],
+	},
 }
 
 var targets = {
@@ -25,6 +29,20 @@ var targets = {
 		"displayName": "Gold Run",
 		"icon": "secret_location",
 		"reward": "gold_nugget",
+	},
+	"Snowline Cache": {
+		"targetId": "Snowline Cache",
+		"kind": "location",
+		"displayName": "Snowline Cache",
+		"icon": "secret_location",
+		"reward": "sapphire",
+	},
+	"Causeway Cache": {
+		"targetId": "Causeway Cache",
+		"kind": "location",
+		"displayName": "Causeway Cache",
+		"icon": "secret_location",
+		"reward": "emerald",
 	},
 }
 

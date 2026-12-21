@@ -101,6 +101,27 @@ func _run() -> void:
 	_check(Discovery.isClaimed("Gold Run"), "the interaction leaves the one-shot claim intact")
 	_check(sceneManager.currentSceneKey == "overworld", "the player stays on the Overworld")
 
+	print("\n--- The frontier map reveals and claims both new caches ---")
+	var itemCatalog = load("res://Data/Items/ItemCatalog.gd").new()
+	var frontierMap = itemCatalog.makeStackable("frontier_cache_map", 1)
+	var frontierAdded: Dictionary = Party.addItem(frontierMap)
+	var frontierIds: Array = frontierAdded.get("acceptedInstanceIds", [])
+	_check(frontierIds.size() == 1, "the frontier cache map is carried")
+	var frontierUse: Dictionary = Discovery.useMap(str(frontierIds[0]))
+	_check(frontierUse.success and frontierUse.revealedIds == ["Snowline Cache", "Causeway Cache"], "the frontier map reveals Snowline and Causeway caches")
+	overworld.enterLocation(player, "Snowline Cache", true, false, "Snowline Cache")
+	await get_tree().process_frame
+	_check(Discovery.isClaimed("Snowline Cache"), "the real Overworld interaction claims the Snowline cache")
+	overworld.enterLocation(player, "Causeway Cache", true, false, "Causeway Cache")
+	await get_tree().process_frame
+	_check(Discovery.isClaimed("Causeway Cache"), "the real Overworld interaction claims the Causeway cache")
+	var sapphires = Party.inventory.filter(func(entry): return entry.definitionId == "sapphire")
+	var emeralds = Party.inventory.filter(func(entry): return entry.definitionId == "emerald")
+	_check(sapphires.size() == 1, "the Snowline cache grants exactly one sapphire")
+	_check(emeralds.size() == 1, "the Causeway cache grants exactly one emerald")
+	_check(str(Discovery.claimSecretTarget("Snowline Cache").reason) == "already_claimed", "a second Snowline claim is refused")
+	_check(sceneManager.currentSceneKey == "overworld", "claiming the frontier caches keeps the player on the Overworld")
+
 
 func _cleanup() -> void:
 	if is_instance_valid(sceneManager) and sceneManager.currentSceneKey == "overworld":

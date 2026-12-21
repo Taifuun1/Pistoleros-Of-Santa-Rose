@@ -97,11 +97,16 @@ func _testSecretMaps(secretMaps, itemCatalog, mapData) -> void:
 	_check(secretMaps.validate(itemCatalog, mapData).is_empty(), "production secret maps validate: %s" % [secretMaps.validate(itemCatalog, mapData)])
 	var targets = secretMaps.getMapTargets("canyon_cache_map")
 	_check(!targets.is_empty(), "production map has authored targets")
-	for target in targets:
-		_check(!mapData.resolveLocation(target.targetId).is_empty(), "map target '%s' resolves in the manifest" % target.targetId)
-		# Only manifest Locations authored as secret are revealable.
-		var entry: Dictionary = mapData.resolveSecretLocation(target.targetId)
-		_check(!entry.is_empty() and str(entry.get("secret_id", "")) == target.targetId, "map target '%s' is authored as a secret Location" % target.targetId)
+	for mapId in secretMaps.maps:
+		var mapTargets = secretMaps.getMapTargets(mapId)
+		_check(!mapTargets.is_empty(), "production map '%s' has authored targets" % mapId)
+		for target in mapTargets:
+			_check(!mapData.resolveLocation(target.targetId).is_empty(), "map target '%s' resolves in the manifest" % target.targetId)
+			# Only manifest Locations authored as secret are revealable.
+			var entry: Dictionary = mapData.resolveSecretLocation(target.targetId)
+			_check(!entry.is_empty() and str(entry.get("secret_id", "")) == target.targetId, "map target '%s' is authored as a secret Location" % target.targetId)
+	var frontierTargets = secretMaps.getMapTargets("frontier_cache_map")
+	_check(frontierTargets.size() == 2 and frontierTargets[0].reward == "sapphire" and frontierTargets[1].reward == "emerald", "the frontier cache map authors both hidden caches and their rewards")
 	var alwaysVisible = SecretMapDataScript.new()
 	alwaysVisible.maps["always_map"] = { "mapId": "always_map", "targetIds": ["Lazysprings"] }
 	alwaysVisible.targets["Lazysprings"] = { "targetId": "Lazysprings", "kind": "location", "displayName": "Lazysprings", "icon": "secret_location" }
@@ -130,7 +135,7 @@ func _testEncounterPools(zoneCatalog) -> void:
 	var authoredErrors := productionPools.validateAuthoredPools(zoneCatalog, _encounterNames())
 	_check(authoredErrors.is_empty(), "authored Zone pools validate: %s" % [authoredErrors])
 	_check(!productionPools.pools.is_empty(), "at least one Zone publishes a pool")
-	_check(productionPools.getEntries("tillhill_marsh").is_empty() and productionPools.getPublicEntries("tillhill_marsh").is_empty(), "missing pools never fall back to a default encounter")
+	_check(productionPools.getEntries("unpublished_zone").is_empty() and productionPools.getPublicEntries("unpublished_zone").is_empty(), "missing pools never fall back to a default encounter")
 
 	var pools = EncounterPoolDataScript.new()
 	pools.pools["wild_west"] = { "zoneId": "wild_west", "entries": [

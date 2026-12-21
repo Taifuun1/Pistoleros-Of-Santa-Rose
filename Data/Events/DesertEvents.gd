@@ -63,5 +63,13 @@ var events = {
 			{ "label": "Draw on the toll gang", "result": "fight_urie_toll_gang", "outcome": { "kind": "encounter", "poolZone": "urie_prairie" } },
 			{ "label": "Turn back and take another road", "result": "leave_urie_toll_gang", "outcome": { "kind": "none" } }
 		]
+	},
+	"Shaded Well": {
+		"text": "A low stone well sits under a wind-bent tree, its water still cool despite the heat. There is room to rest in the shade and let the worst of the day's aches ease.",
+		"image_type": "nature",
+		"choices": [
+			{ "label": "Rest by the well", "result": "rest_shaded_well", "outcome": { "kind": "recover", "amount": 2 } },
+			{ "label": "Draw water and keep moving", "result": "leave_shaded_well", "outcome": { "kind": "none" } }
+		]
 	}
 }

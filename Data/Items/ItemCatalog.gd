@@ -202,6 +202,17 @@ var definitions = {
 		"sprite": "res://Assets/Journal/MapIcon.png",
 		"effect": { "kind": "reveal_map", "mapId": "canyon_cache_map" },
 	},
+	"frontier_cache_map": {
+		"definitionId": "frontier_cache_map",
+		"itemType": "map",
+		"name": "Frontier Cache Map",
+		"category": "maps",
+		"description": "Reveals the hidden Snowline and Causeway caches on the Overworld map.",
+		"stackLimit": 1,
+		"droppable": true,
+		"sprite": "res://Assets/Journal/MapIcon.png",
+		"effect": { "kind": "reveal_map", "mapId": "frontier_cache_map" },
+	},
 }
 
 
