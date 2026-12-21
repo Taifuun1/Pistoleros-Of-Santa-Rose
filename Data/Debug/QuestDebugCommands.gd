@@ -6,6 +6,7 @@ extends RefCounted
 ## here instead of quest-specific debug code. Validation is pure; apply mutates
 ## only through domain APIs or debug-guarded setters.
 
+const PartyScript = preload("res://Globals/Party.gd")
 const TYPES := ["recruit", "fund", "money", "level"]
 
 
@@ -23,7 +24,14 @@ static func validate(commandType: String, command: Dictionary, _context: Diction
 						errors.append("recruit members must be non-empty strings")
 						break
 					var party = _service("Party")
-					if party == null or !party.has_method("isAuthoredMember") or !bool(party.isAuthoredMember(str(memberValue))):
+					var authored := false
+					if party != null and party.has_method("isAuthoredMember"):
+						authored = bool(party.isAuthoredMember(str(memberValue)))
+					else:
+						var fallbackParty = PartyScript.new()
+						authored = bool(fallbackParty.isAuthoredMember(str(memberValue)))
+						fallbackParty.free()
+					if !authored:
 						errors.append("recruit member '%s' is not authored" % str(memberValue))
 						break
 		"fund":

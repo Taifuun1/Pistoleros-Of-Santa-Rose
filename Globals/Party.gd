@@ -1538,19 +1538,50 @@ func resetInjury() -> void:
 		partyChanged.emit("")
 
 
-## Camp items: reduce journey injuries.
-func reduceInjury(amount: int) -> void:
-	if amount <= 0:
-		return
-	var changed = false
-	for member in party.values():
+## Event/canonical journey injury: adds injury damage to one member when
+## `memberKey` is given, otherwise to the whole party. Trip injuries are
+## attrition, so an Off-Trail call is refused before any member changes.
+func applyInjury(amount: int, memberKey := "") -> Dictionary:
+	if typeof(amount) != TYPE_INT or amount <= 0:
+		return { "success": false, "reason": "invalid_amount" }
+	if memberKey != "" and !party.has(memberKey):
+		return { "success": false, "reason": "unknown_member" }
+	if !bool(_attritionContext().get("applyAttrition", true)):
+		return { "success": false, "reason": "off_trail" }
+	var targets := [memberKey] if memberKey != "" else party.keys()
+	for key in targets:
+		var member = party[key]
+		if !(member is Dictionary):
+			continue
+		member["injuryDamage"] = int(member.get("injuryDamage", 0)) + amount
+		member["hp"] = effectiveMaxHp(member)
+	partyChanged.emit(memberKey if memberKey != "" else "")
+	return { "success": true, "reason": "", "amount": amount, "member": memberKey, "targets": targets.duplicate() }
+
+
+## Camp/recovery command: reduces journey injury for the whole party or one
+## named member, clamps at zero and raises current HP to the restored effective
+## MxHP. Recovery is not attrition, so it is allowed while Off Trail.
+func reduceInjury(amount: int, memberKey := "") -> Dictionary:
+	if typeof(amount) != TYPE_INT or amount <= 0:
+		return { "success": false, "reason": "invalid_amount" }
+	if memberKey != "" and !party.has(memberKey):
+		return { "success": false, "reason": "unknown_member" }
+	var changed := false
+	var targets := [memberKey] if memberKey != "" else party.keys()
+	for key in targets:
+		var member = party[key]
+		if !(member is Dictionary):
+			continue
 		var before = int(member.get("injuryDamage", 0))
 		var after = maxi(0, before - amount)
 		if after != before:
 			changed = true
 			member["injuryDamage"] = after
+			member["hp"] = effectiveMaxHp(member)
 	if changed:
-		partyChanged.emit("")
+		partyChanged.emit(memberKey if memberKey != "" else "")
+	return { "success": true, "reason": "", "amount": amount, "member": memberKey, "changed": changed }
 
 
 ## Full-party-down retreat (Docs/System Design/Shootout/Death Injury and

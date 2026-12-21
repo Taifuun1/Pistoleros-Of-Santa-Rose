@@ -35,6 +35,8 @@ var zoneCatalog = ZoneCatalogScript.new()
 var encounterPools = null
 ## Optional test override for launching an encounter.
 var encounterLauncher: Callable = Callable()
+## Optional test override for typed `scene` outcome transitions.
+var sceneChanger: Callable = Callable()
 ## Optional test override for resolving the running Overworld scene.
 var overworldProvider: Node = null
 
@@ -91,10 +93,41 @@ func resolve_event_choice(event_name: String, event_data: Dictionary, choice: Di
 		"rng": rng,
 		"encounterPools": _encounterPools(),
 		"launchEncounter": Callable(self, "launch_encounter"),
+		"party": _serviceNode("Party"),
+		"locations": _serviceNode("Locations"),
+		"quests": _serviceNode("Quests"),
+		"changeScene": sceneChanger if sceneChanger.is_valid() else Callable(self, "_change_event_scene"),
 	}
 	var resolution: Dictionary = eventOutcomeResolver.resolve(event_name, event_data, choice, context)
 	event_resolved.emit(event_name, choice, resolution)
 	return resolution
+
+
+## Typed event scene transition (Docs/System Design/System Coherence.md): Town
+## locations are allowed Off Trail; non-town Locations are checked by the
+## resolver before this runs. Returns { success, reason }.
+func _change_event_scene(scene: Dictionary) -> Dictionary:
+	var manager = _sceneManagerNode()
+	if manager == null or !manager.has_method("change_scene"):
+		return { "success": false, "reason": "scene_unavailable" }
+	var sceneKey := str(scene.get("sceneKey", ""))
+	if sceneKey == "pregenerated_location":
+		var locationId := str(scene.get("location", "")).strip_edges()
+		if bool(scene.get("isTown", false)):
+			Locations.enterTown(locationId)
+		else:
+			Locations.enterNonTownLocation(locationId)
+		manager.change_scene("pregenerated_location", {
+			"location": locationId,
+			"playerPosition": scene.get("playerPosition", Vector2i.ZERO),
+		})
+		return { "success": true, "reason": "" }
+	if sceneKey == "overworld":
+		if scene.has("chunk") and scene.has("tile"):
+			Overworld.setSpawn(scene.chunk, scene.tile)
+		manager.change_scene("overworld")
+		return { "success": true, "reason": "" }
+	return { "success": false, "reason": "unsupported_scene" }
 
 
 func launch_encounter(request) -> bool:
@@ -154,6 +187,12 @@ func _overworldNode() -> Node:
 
 func _sceneManagerNode() -> Node:
 	return get_tree().root.get_node_or_null("SceneManager")
+
+
+func _serviceNode(nodeName: String) -> Node:
+	if !is_inside_tree():
+		return null
+	return get_tree().root.get_node_or_null(nodeName)
 
 
 func _locationsState() -> Dictionary:

@@ -19,5 +19,21 @@ var events = {
 				"outcome": { "kind": "none" }
 			}
 		]
+	},
+	"Abandoned Stage Line": {
+		"text": "A weathered stagecoach sign leans at the fork ahead. The paint still reads Lazysprings, and the wheel ruts below it are fresh.",
+		"image_type": "document",
+		"choices": [
+			{
+				"label": "Take the stage road to Lazysprings",
+				"result": "ride_stage_to_lazysprings",
+				"outcome": { "kind": "scene", "sceneKey": "pregenerated_location", "location": "Lazysprings", "isTown": true, "playerPosition": Vector2i(320, 320) }
+			},
+			{
+				"label": "Stay on the trail",
+				"result": "ignore_stage_line",
+				"outcome": { "kind": "none" }
+			}
+		]
 	}
 }

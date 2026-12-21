@@ -25,9 +25,9 @@ var events = {
 		"text": "A timber frame has given way over an old shaft, and the hillside is still sliding into the hole. Fresh boot prints lead right up to the collapse and stop.",
 		"image_type": "nature",
 		"choices": [
-			{ "label": "Dig for survivors", "result": "dig_shaft" },
-			{ "label": "Look for another way down", "result": "search_shaft" },
-			{ "label": "Mark it and keep moving", "result": "leave_shaft" }
+			{ "label": "Dig for survivors", "result": "dig_shaft", "outcome": { "kind": "injury", "amount": 2 } },
+			{ "label": "Look for another way down", "result": "search_shaft", "outcome": { "kind": "none" } },
+			{ "label": "Mark it and keep moving", "result": "leave_shaft", "outcome": { "kind": "none" } }
 		]
 	}
 }

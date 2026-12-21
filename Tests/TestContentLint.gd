@@ -77,7 +77,7 @@ const PRODUCTION_ROOTS := [
 
 const CHUNK_DIR := "res://Overworld/Overworld Chunks"
 const GENERIC_EVENT_FILE := "res://Data/Events/GenericEvents.gd"
-const SUPPORTED_OUTCOME_KINDS := ["none", "encounter"]
+const SUPPORTED_OUTCOME_KINDS := ["none", "text", "encounter", "loot", "injury", "recover", "quest", "scene"]
 const REWARD_CALL_TOKENS := ["generateLoot(", ".applyLoot("]
 const TRAIL_GATE_TOKENS := ["canGrantLoot", "onTrail", "trailState", "applyAttrition"]
 const MOVE_EFFECT_OPS := ["apply_effect", "cleanse_effect", "modify_cylinder", "disrupt_position"]
@@ -90,6 +90,7 @@ const WEAPON_SPECIAL_CHAMBERS := ["reload", "jammed"]
 const ANIMAL_ONLY_MOVES := ["Claw"]
 const ProgressionTableScript = preload("res://Data/Progression/ProgressionTable.gd")
 const QuestCatalogPath := "res://Data/Quests/QuestCatalog.tres"
+const QuestDebugCommandsScript = preload("res://Data/Debug/QuestDebugCommands.gd")
 
 var failures := 0
 
@@ -105,6 +106,7 @@ func _run() -> void:
 	_testDuplicateNames()
 	_testReferenceIntegrity()
 	_testZoneReferences()
+	_testEventOutcomeLintTeeth()
 	_testTrailAndAccessGates()
 	_testMoveGrants()
 	_testMoveConsumers()
@@ -113,6 +115,7 @@ func _run() -> void:
 	_testAiProfiles()
 	_testActorAnimationRegistry()
 	_testNarrativeContent()
+	_testQuestMilestones()
 	_testPokerContent()
 	_testLintHasTeeth()
 
@@ -663,6 +666,93 @@ func _recordNamed(records: Array, dataName: String) -> Dictionary:
 ## Validates every authored cutscene schema and gameplay reference, then scene
 ## wiring for the playable prologue. Future arcs keep schema checks but are not
 ## forced to ship placeholder setting scenes or assets.
+## Every catalog quest needs a milestone data file whose entries pass the
+## debug-state validator (Docs/System Design/Iterative/Debug Quest State.md).
+func _testQuestMilestones() -> void:
+	print("\n--- Debug quest milestones cover every catalog quest ---")
+	var catalog = load(QUEST_CATALOG_PATH)
+	_check(catalog is QuestCatalog, "the production quest catalog loads for milestone lint")
+	if !(catalog is QuestCatalog):
+		return
+	var milestoneRoot := "res://Data/Debug/QuestMilestones/"
+	for definition in (catalog as QuestCatalog).definitions:
+		if definition == null:
+			continue
+		var questId := str(definition.quest_id)
+		var path := milestoneRoot + questId + ".gd"
+		_check(ResourceLoader.exists(path), "quest '%s' has a milestone data file" % questId)
+		if !ResourceLoader.exists(path):
+			continue
+		var script = load(path)
+		if script == null:
+			_check(false, "quest '%s' milestone file loads" % questId)
+			continue
+		var holder = script.new()
+		var data = holder.get("data") if holder != null and ("data" in holder) else null
+		_check(data is Dictionary and !(data as Dictionary).is_empty(), "quest '%s' milestone file exposes a non-empty data Dictionary" % questId)
+		if data is Dictionary:
+			_validateQuestMilestoneData(questId, definition, data as Dictionary)
+		if holder is Node:
+			holder.free()
+
+
+func _validateQuestMilestoneData(questId: String, definition, data: Dictionary) -> void:
+	_check(str(data.get("quest_id", "")) == questId, "quest '%s' milestone data declares its own quest_id" % questId)
+	var arc := str(data.get("cutscene_arc", "")).strip_edges()
+	var milestones = data.get("milestones", [])
+	_check(milestones is Array and !(milestones as Array).is_empty(), "quest '%s' milestone file authors milestones" % questId)
+	if !(milestones is Array):
+		return
+	var seen := {}
+	var objectiveIds := []
+	for objective in definition.objectives:
+		if objective != null:
+			objectiveIds.append(str(objective.objective_id))
+	for entryValue in milestones:
+		if !(entryValue is Dictionary):
+			_check(false, "quest '%s' has a non-Dictionary milestone" % questId)
+			continue
+		var entry: Dictionary = entryValue
+		var milestoneId := str(entry.get("id", "")).strip_edges()
+		_check(!milestoneId.is_empty() and !seen.has(milestoneId), "quest '%s' milestone id '%s' is non-empty and unique" % [questId, milestoneId])
+		seen[milestoneId] = true
+		_check(not str(entry.get("label", "")).strip_edges().is_empty(), "quest '%s' milestone '%s' has a label" % [questId, milestoneId])
+		var completed = entry.get("completed_objectives", [])
+		_check(completed is Array, "quest '%s' milestone '%s' completed_objectives is an Array" % [questId, milestoneId])
+		if completed is Array:
+			for objectiveIdValue in completed:
+				_check(objectiveIds.has(str(objectiveIdValue)), "quest '%s' milestone '%s' references authored objective '%s'" % [questId, milestoneId, str(objectiveIdValue)])
+		var cutscenes = entry.get("cutscenes", [])
+		_check(cutscenes is Array, "quest '%s' milestone '%s' cutscenes is an Array" % [questId, milestoneId])
+		if cutscenes is Array:
+			var entryArc := str(entry.get("cutscene_arc", arc)).strip_edges()
+			for cutsceneValue in cutscenes:
+				var cutsceneName := str(cutsceneValue).strip_edges()
+				var pascal := cutsceneName.capitalize().replace(" ", "")
+				_check(!cutsceneName.is_empty() and entryArc != "" and ResourceLoader.exists("res://Data/Cutscenes/%s/%s.gd" % [entryArc, pascal]), "quest '%s' milestone '%s' cutscene '%s' exists under arc '%s'" % [questId, milestoneId, cutsceneName, entryArc])
+		var commands = entry.get("commands", [])
+		_check(commands is Array, "quest '%s' milestone '%s' commands is an Array" % [questId, milestoneId])
+		if commands is Array:
+			for commandValue in commands:
+				if !(commandValue is Dictionary):
+					_check(false, "quest '%s' milestone '%s' command must be a Dictionary" % [questId, milestoneId])
+					continue
+				var command: Dictionary = commandValue
+				_check(QuestDebugCommandsScript.TYPES.has(str(command.get("type", ""))), "quest '%s' milestone '%s' command type '%s' is supported" % [questId, milestoneId, str(command.get("type", ""))])
+				var commandCheck: Dictionary = QuestDebugCommandsScript.validate(str(command.get("type", "")), command, { "quest_id": questId, "completed_objectives": completed if completed is Array else [] })
+				_check(bool(commandCheck.get("success", false)), "quest '%s' milestone '%s' command validates: %s" % [questId, milestoneId, commandCheck.get("errors", [])])
+		var scene = entry.get("scene", null)
+		if scene != null:
+			_check(scene is Dictionary, "quest '%s' milestone '%s' scene is a Dictionary" % [questId, milestoneId])
+			if scene is Dictionary:
+				var sceneKey := str((scene as Dictionary).get("key", ""))
+				_check(["pregenerated_location", "overworld"].has(sceneKey), "quest '%s' milestone '%s' scene key '%s' is supported" % [questId, milestoneId, sceneKey])
+				if sceneKey == "pregenerated_location":
+					_check(!str((scene as Dictionary).get("location", "")).strip_edges().is_empty(), "quest '%s' milestone '%s' location scene names a location" % [questId, milestoneId])
+				elif sceneKey == "overworld":
+					_check(typeof((scene as Dictionary).get("chunk", null)) == TYPE_VECTOR2I and typeof((scene as Dictionary).get("tile", null)) == TYPE_VECTOR2I, "quest '%s' milestone '%s' overworld scene carries chunk/tile" % [questId, milestoneId])
+
+
 func _testNarrativeContent() -> void:
 	print("\n--- Narrative content lint ---")
 	var catalog = load(QUEST_CATALOG_PATH)
@@ -1485,8 +1575,31 @@ func _loadEvents(path: String) -> Dictionary:
 	return events.duplicate(true) if events is Dictionary else {}
 
 
+## Broken event-outcome fixtures must trip the same audit production uses.
+func _testEventOutcomeLintTeeth() -> void:
+	print("\n--- Event outcome validation has teeth ---")
+	var zoneCatalog = ZoneCatalogScript.new()
+	var itemCatalog = ItemCatalogScript.new()
+	var questCatalog = load(QuestCatalogPath) if ResourceLoader.exists(QuestCatalogPath) else null
+	var mapData = load(MAP_MANIFEST_PATH) if ResourceLoader.exists(MAP_MANIFEST_PATH) else null
+	_check(_eventOutcomeErrors({ "kind": "none" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a valid flavor outcome passes the audit")
+	_check(_eventOutcomeErrors(null, zoneCatalog, itemCatalog, questCatalog, mapData).has("missing outcome"), "a missing outcome is rejected")
+	_check(!_eventOutcomeErrors({ "kind": "teleport" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unsupported outcome kind is rejected")
+	_check(!_eventOutcomeErrors({ "kind": "loot", "items": [{ "kind": "item", "definition_id": "missing_item", "quantity": 1 }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unknown loot item is rejected")
+	_check(!_eventOutcomeErrors({ "kind": "injury", "amount": 0 }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a non-positive injury amount is rejected")
+	_check(!_eventOutcomeErrors({ "kind": "recover", "amount": 2, "member": "" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an empty recover member is rejected")
+	_check(!_eventOutcomeErrors({ "kind": "quest", "action": "complete_objective", "quest_id": "missing_quest", "objective_id": "x" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unknown quest outcome is rejected")
+	_check(!_eventOutcomeErrors({ "kind": "quest", "action": "complete_objective", "quest_id": "bank_robbery", "objective_id": "missing_objective" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unknown quest outcome objective is rejected")
+	_check(!_eventOutcomeErrors({ "kind": "scene", "sceneKey": "pregenerated_location", "location": "Nowhere", "isTown": true, "playerPosition": Vector2i.ZERO }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unknown scene outcome location is rejected")
+	_check(!_eventOutcomeErrors({ "kind": "scene", "sceneKey": "shootout" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unsupported scene outcome key is rejected")
+	_check(!_eventOutcomeErrors({ "kind": "none", "extra": true }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unknown outcome key is rejected")
+
+
 func _validateEventOutcomes(filePath: String, events: Dictionary, catalog) -> void:
 	_check(!events.is_empty(), "event file '%s' authors events" % filePath)
+	var itemCatalog = ItemCatalogScript.new()
+	var questCatalog = load(QuestCatalogPath) if ResourceLoader.exists(QuestCatalogPath) else null
+	var mapData = load(MAP_MANIFEST_PATH) if ResourceLoader.exists(MAP_MANIFEST_PATH) else null
 	for eventId in events:
 		var eventData = events[eventId]
 		if !(eventData is Dictionary):
@@ -1494,28 +1607,132 @@ func _validateEventOutcomes(filePath: String, events: Dictionary, catalog) -> vo
 			continue
 		var choices = eventData.get("choices", [])
 		_check(choices is Array and !choices.is_empty(), "event '%s' authors choices" % eventId)
+		if !(choices is Array):
+			continue
 		for choice in choices:
 			if !(choice is Dictionary):
 				_check(false, "event '%s' choices must be Dictionaries" % eventId)
 				continue
-			var outcome = choice.get("outcome", null)
-			if outcome == null:
-				continue
-			_check(outcome is Dictionary and !(outcome as Dictionary).is_empty(), "event '%s' outcome must be a non-empty Dictionary" % eventId)
-			if !(outcome is Dictionary):
-				continue
-			var kind := str(outcome.get("kind", ""))
-			_check(SUPPORTED_OUTCOME_KINDS.has(kind), "event '%s' outcome kind '%s' is implemented" % [eventId, kind])
-			if kind != "encounter":
-				continue
+			var errors := _eventOutcomeErrors(choice.get("outcome", null), catalog, itemCatalog, questCatalog, mapData)
+			_check(errors.is_empty(), "event '%s' choice '%s' outcome is valid: %s" % [eventId, str(choice.get("label", "")), errors])
+
+
+## Pure outcome schema/reference audit shared by production lint and the broken
+## fixture proof. Unknown kinds/keys, missing references and missing outcomes
+## all fail closed.
+func _eventOutcomeErrors(outcomeValue, zoneCatalog, itemCatalog, questCatalog, mapData) -> Array[String]:
+	var errors: Array[String] = []
+	if !(outcomeValue is Dictionary) or (outcomeValue as Dictionary).is_empty():
+		errors.append("missing outcome")
+		return errors
+	var outcome: Dictionary = outcomeValue
+	var kind := str(outcome.get("kind", ""))
+	if !SUPPORTED_OUTCOME_KINDS.has(kind):
+		errors.append("unsupported outcome kind '%s'" % kind)
+		return errors
+	var allowedByKind := {
+		"none": ["kind"],
+		"text": ["kind"],
+		"encounter": ["kind", "encounter", "poolZone", "zone", "zoneId", "sourceId", "seed"],
+		"loot": ["kind", "money", "items"],
+		"injury": ["kind", "amount", "member"],
+		"recover": ["kind", "amount", "member"],
+		"quest": ["kind", "action", "quest_id", "objective_id"],
+		"scene": ["kind", "sceneKey", "location", "isTown", "playerPosition", "chunk", "tile"],
+	}
+	for keyValue in outcome:
+		if !(allowedByKind[kind] as Array).has(str(keyValue)):
+			errors.append("outcome kind '%s' has unknown key '%s'" % [kind, str(keyValue)])
+	match kind:
+		"encounter":
 			var encounterPath := str(outcome.get("encounter", ""))
 			var poolZone := str(outcome.get("poolZone", outcome.get("zone", "")))
 			if encounterPath != "":
-				_check(encounterPath.begins_with("res://") and ResourceLoader.exists(encounterPath), "event '%s' encounter path exists" % eventId)
-				if poolZone != "":
-					_check(catalog.hasZone(poolZone), "event '%s' outcome Zone '%s' is canonical" % [eventId, poolZone])
+				if !encounterPath.begins_with("res://") or !ResourceLoader.exists(encounterPath):
+					errors.append("encounter path '%s' does not exist" % encounterPath)
+			elif poolZone == "" or !zoneCatalog.hasZone(poolZone):
+				errors.append("encounter selects no canonical pool Zone")
+		"loot":
+			var money = outcome.get("money", 0)
+			if typeof(money) != TYPE_INT or int(money) < 0:
+				errors.append("loot money must be a non-negative integer")
+			var items = outcome.get("items", [])
+			if !(items is Array):
+				errors.append("loot items must be an Array")
+				items = []
+			if int(money) == 0 and (items as Array).is_empty():
+				errors.append("loot must carry money or items")
+			for entryValue in items:
+				if !(entryValue is Dictionary):
+					errors.append("loot item must be a Dictionary")
+					continue
+				var entry: Dictionary = entryValue
+				for keyValue in entry:
+					if !["kind", "definition_id", "quantity"].has(str(keyValue)):
+						errors.append("loot item has unknown key '%s'" % str(keyValue))
+				var entryKind := str(entry.get("kind", ""))
+				var definitionId := str(entry.get("definition_id", ""))
+				var quantity = entry.get("quantity", null)
+				if !["item", "resource"].has(entryKind):
+					errors.append("loot item kind '%s' is unsupported" % entryKind)
+				if typeof(quantity) != TYPE_INT or int(quantity) <= 0:
+					errors.append("loot item '%s' needs a positive quantity" % definitionId)
+				var definition: Dictionary = itemCatalog.getDefinition(definitionId) if itemCatalog != null else {}
+				if definition.is_empty():
+					errors.append("loot item '%s' is not a known item" % definitionId)
+				elif entryKind == "resource" and str(definition.get("itemType", "")) != "resources":
+					errors.append("loot resource '%s' is not a resource" % definitionId)
+				elif entryKind == "item" and !["consumable", "map"].has(str(definition.get("itemType", ""))):
+					errors.append("loot item '%s' is not a known item" % definitionId)
+		"injury", "recover":
+			var amount = outcome.get("amount", null)
+			if typeof(amount) != TYPE_INT or int(amount) <= 0:
+				errors.append("%s amount must be a positive integer" % kind)
+			if outcome.has("member") and (typeof(outcome.get("member", null)) != TYPE_STRING or str(outcome.get("member", "")).strip_edges() == ""):
+				errors.append("%s member must be a non-empty String" % kind)
+		"quest":
+			var action := str(outcome.get("action", ""))
+			var questId := str(outcome.get("quest_id", ""))
+			var objectiveId := str(outcome.get("objective_id", ""))
+			var definition = null
+			if questCatalog is QuestCatalog:
+				for candidate in (questCatalog as QuestCatalog).definitions:
+					if candidate != null and candidate.quest_id == questId:
+						definition = candidate
+						break
+			if definition == null:
+				errors.append("quest outcome references unknown quest '%s'" % questId)
+			if !["start", "complete_objective"].has(action):
+				errors.append("quest outcome action '%s' is unsupported" % action)
+			elif action == "complete_objective":
+				if objectiveId == "":
+					errors.append("complete_objective needs an objective_id")
+				elif definition != null and definition.objectiveIndex(objectiveId) < 0:
+					errors.append("quest '%s' has no objective '%s'" % [questId, objectiveId])
+			elif objectiveId != "":
+				errors.append("start action must not carry an objective_id")
+		"scene":
+			var sceneKey := str(outcome.get("sceneKey", ""))
+			if !["pregenerated_location", "overworld"].has(sceneKey):
+				errors.append("scene outcome key '%s' is unsupported" % sceneKey)
+			elif sceneKey == "pregenerated_location":
+				var locationId := str(outcome.get("location", ""))
+				if locationId == "":
+					errors.append("scene outcome needs a location")
+				elif mapData != null and mapData.resolveLocation(locationId).is_empty():
+					errors.append("scene location '%s' is not in the manifest" % locationId)
+				elif !ResourceLoader.exists("res://Location/Locations/%s/%s.tscn" % [locationId, locationId]):
+					errors.append("scene location '%s' has no authored scene" % locationId)
+				if typeof(outcome.get("isTown", null)) != TYPE_BOOL:
+					errors.append("scene outcome isTown must be a Boolean")
+				if typeof(outcome.get("playerPosition", null)) != TYPE_VECTOR2I:
+					errors.append("scene outcome playerPosition must be a Vector2i")
 			else:
-				_check(poolZone != "" and catalog.hasZone(poolZone), "event '%s' selects a canonical encounter pool Zone" % eventId)
+				if outcome.has("chunk") != outcome.has("tile"):
+					errors.append("overworld scene needs both chunk and tile")
+				elif outcome.has("chunk") and (typeof(outcome.get("chunk")) != TYPE_VECTOR2I or typeof(outcome.get("tile")) != TYPE_VECTOR2I):
+					errors.append("overworld scene chunk/tile must be Vector2i")
+	return errors
 
 
 ## Authored Location entries must declare `isTown` as a Boolean when present, so

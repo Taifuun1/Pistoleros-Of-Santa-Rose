@@ -79,10 +79,44 @@ func show_event(event_name: String, event_data: Dictionary) -> void:
 
 func _on_choice_pressed(choice: Dictionary) -> void:
 	_closePopup()
-	OverworldEvents.on_event_closed()
 	var resolution: Dictionary = OverworldEvents.resolve_event_choice(_event_name, _event_data, choice)
 	if !bool(resolution.get("success", false)):
 		push_warning("OverworldEventPopup: choice could not resolve (%s)." % str(resolution.get("reason", "")))
+	_event_name = ""
+	_event_data = {}
+	var overflow = resolution.get("overflow", [])
+	if overflow is Array and !(overflow as Array).is_empty():
+		_show_overflow_result(overflow)
+		show()
+		return
+	OverworldEvents.on_event_closed()
+	hide()
+
+
+func _show_overflow_result(overflow: Array) -> void:
+	var content_box = $PanelContainer/VBoxContainer/MarginContainer2/ScrollContainer/VBoxContainer
+	for child in content_box.get_children():
+		child.queue_free()
+	var leftBehind := []
+	for entryValue in overflow:
+		if !(entryValue is Dictionary):
+			continue
+		var entry: Dictionary = entryValue
+		var definitionId := str(entry.get("definitionId", entry.get("definition_id", "item")))
+		leftBehind.append("%s x%d" % [definitionId, int(entry.get("quantity", 0))])
+	var message_label = Label.new()
+	message_label.text = "Inventory full — left behind: %s" % ", ".join(leftBehind)
+	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	content_box.add_child(message_label)
+	var continue_button = Button.new()
+	continue_button.text = "Continue"
+	continue_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	continue_button.pressed.connect(_on_overflow_continue_pressed)
+	content_box.add_child(continue_button)
+
+
+func _on_overflow_continue_pressed() -> void:
+	OverworldEvents.on_event_closed()
 	_event_name = ""
 	_event_data = {}
 	hide()
