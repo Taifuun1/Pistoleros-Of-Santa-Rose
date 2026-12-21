@@ -17,11 +17,16 @@ const WeaponDataScript = preload("res://Data/Items/WeaponData.gd")
 const EquipmentDataScript = preload("res://Data/Items/EquipmentData.gd")
 const ShootoutEnemyAIScript = preload("res://Shootout/ShootoutEnemyAI.gd")
 const ActorAnimationRegistryScript = preload("res://Data/Actors/ActorAnimationRegistry.gd")
+const MusicDataScript = preload("res://Data/Music/MusicData.gd")
+const FrameDataScript = preload("res://Globals/FrameData.gd")
 const PartyScript = preload("res://Globals/Party.gd")
 const PokerTableDataScript = preload("res://Data/Poker/PokerTableData.gd")
 const NewGameCoordinatorScript = preload("res://Globals/NewGameCoordinator.gd")
 
 const CUTSCENE_ROOT := "res://Data/Cutscenes"
+const MUSIC_ROOT := "res://Assets/Music"
+const MUSIC_LIST_KEYS := ["menu_tracks", "shop_tracks", "shootout_tracks"]
+const MUSIC_DICTIONARY_KEYS := ["zone_tracks", "location_tracks", "shootout_encounter_tracks", "zone_shootout_tracks", "shootout_outcome_tracks"]
 const QUEST_CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
 const MAP_MANIFEST_PATH := "res://Data/Overworld/OverworldMapData.tres"
 const PROLOGUE_ROOT := "res://Location/Locations/Pistoleros Regroup"
@@ -114,6 +119,8 @@ func _run() -> void:
 	_testAffixSupport()
 	_testAiProfiles()
 	_testActorAnimationRegistry()
+	_testCombatHitFrames()
+	_testMusicTracks()
 	_testNarrativeContent()
 	_testQuestMilestones()
 	_testPokerContent()
@@ -336,8 +343,9 @@ func _aiScriptErrors(scriptId: String, data: Dictionary, moveNames: Dictionary, 
 func _testActorAnimationRegistry() -> void:
 	print("\n--- Actor animation registry ---")
 	var registry = ActorAnimationRegistryScript.new()
+	var imageSizes := {}
 	for actorId in registry.actors:
-		var errors := _animationRegistryErrors(actorId, registry.getActor(actorId), registry)
+		var errors := _animationRegistryErrors(actorId, registry.getActor(actorId), registry, imageSizes)
 		_check(errors.is_empty(), "actor '%s' has a valid animation registry entry: %s" % [actorId, errors])
 	var brokenEntry := {
 		"runtime": "cutscene",
@@ -349,11 +357,27 @@ func _testActorAnimationRegistry() -> void:
 	}
 	var broken := _animationRegistryErrors("Broken", brokenEntry, registry)
 	_check(broken.size() == 7, "a broken registry entry trips every rule: %s" % [broken])
-	_check(_animationRegistryErrors("Pistolero", registry.getActor("Pistolero"), registry).is_empty(), "a valid registry actor passes")
+	_check(_animationRegistryErrors("Pistolero", registry.getActor("Pistolero"), registry, imageSizes).is_empty(), "a valid registry actor passes")
+	var walkerIdleSheet := "res://Assets/Characters/Named People/Walker Langley/WalkerLangleyIdle.png"
+	var oversliced := _animationRegistryErrors("Oversliced", {
+		"defaultIdle": "Idle",
+		"states": { "Idle": { "sheet": walkerIdleSheet, "frames": 9 } },
+	}, registry)
+	_check(oversliced.size() == 1 and str(oversliced[0]).contains("provides 8 frames"), "a declared frame count past the sheet's physical frames is rejected: %s" % [oversliced])
+	var badFrameSize := _animationRegistryErrors("BadFrameSize", {
+		"defaultIdle": "Idle",
+		"states": { "Idle": { "sheet": walkerIdleSheet, "frames": 8, "frameSize": Vector2i(0, 40) } },
+	}, registry)
+	_check(badFrameSize.size() == 1 and str(badFrameSize[0]).contains("frameSize must be positive"), "a non-positive animation frame size is rejected: %s" % [badFrameSize])
+	var badFrameSizeType := _animationRegistryErrors("BadFrameSizeType", {
+		"defaultIdle": "Idle",
+		"states": { "Idle": { "sheet": walkerIdleSheet, "frames": 8, "frameSize": Vector2(40, 40) } },
+	}, registry)
+	_check(badFrameSizeType.size() == 1 and str(badFrameSizeType[0]).contains("Vector2i"), "a non-Vector2i animation frame size is rejected: %s" % [badFrameSizeType])
 
 
 ## Pure per-actor checker so the lint can prove it rejects broken entries.
-func _animationRegistryErrors(actorId: String, entry: Dictionary, registry) -> Array:
+func _animationRegistryErrors(actorId: String, entry: Dictionary, registry, imageSizeCache := {}) -> Array:
 	var errors := []
 	if entry.is_empty():
 		errors.append("actor '%s' is not in the registry" % actorId)
@@ -367,15 +391,48 @@ func _animationRegistryErrors(actorId: String, entry: Dictionary, registry) -> A
 	for stateName in states:
 		var state: Dictionary = states[stateName]
 		var sheetPath := str(state.get("sheet", ""))
+		var sheetSize := Vector2i.ZERO
 		if sheetPath == "" or !FileAccess.file_exists(sheetPath):
 			errors.append("state '%s': missing sheet '%s'" % [stateName, sheetPath])
+		else:
+			sheetSize = _cachedImageSize(sheetPath, imageSizeCache)
+			if sheetSize == Vector2i.ZERO:
+				errors.append("state '%s': sheet '%s' is not a readable image" % [stateName, sheetPath])
 		var normalPath := str(state.get("normalMap", ""))
-		if normalPath != "" and !FileAccess.file_exists(normalPath):
-			errors.append("state '%s': missing normalMap '%s'" % [stateName, normalPath])
-		if !bool(state.get("wholeSheet", false)):
-			var frameCount := int(state.get("frames", 0))
+		if normalPath != "":
+			if !FileAccess.file_exists(normalPath):
+				errors.append("state '%s': missing normalMap '%s'" % [stateName, normalPath])
+			else:
+				var normalSize := _cachedImageSize(normalPath, imageSizeCache)
+				if normalSize == Vector2i.ZERO:
+					errors.append("state '%s': normalMap '%s' is not a readable image" % [stateName, normalPath])
+				elif sheetSize != Vector2i.ZERO and normalSize != sheetSize:
+					errors.append("state '%s': normalMap size %s does not match sheet size %s" % [stateName, normalSize, sheetSize])
+		var wholeSheet := bool(state.get("wholeSheet", false))
+		var frameCount := int(state.get("frames", 0))
+		if !wholeSheet:
 			if frameCount <= 0:
 				errors.append("state '%s': frames must be positive" % stateName)
+			if runtime == "overworld":
+				if frameCount > 0 and sheetSize != Vector2i.ZERO and sheetSize.x % frameCount != 0:
+					errors.append("state '%s': sheet width %d is not divisible by the %d overworld frames" % [stateName, sheetSize.x, frameCount])
+			else:
+				var frameSizeValue = state.get("frameSize", registry.DEFAULT_FRAME_SIZE)
+				if !(frameSizeValue is Vector2i):
+					errors.append("state '%s': frameSize must be a Vector2i" % stateName)
+				else:
+					var frameSize := Vector2i(int(frameSizeValue.x), int(frameSizeValue.y))
+					if frameSize.x <= 0 or frameSize.y <= 0:
+						errors.append("state '%s': frameSize must be positive" % stateName)
+					elif sheetSize != Vector2i.ZERO and frameCount > 0:
+						if sheetSize.y != frameSize.y:
+							errors.append("state '%s': sheet height %d does not match frame height %d" % [stateName, sheetSize.y, frameSize.y])
+						elif sheetSize.x % frameSize.x != 0:
+							errors.append("state '%s': sheet width %d is not divisible by frame width %d" % [stateName, sheetSize.x, frameSize.x])
+						else:
+							var physicalFrames := int(sheetSize.x / frameSize.x)
+							if frameCount != physicalFrames:
+								errors.append("state '%s': sheet '%s' provides %d frames of %dx%d, declared %d" % [stateName, sheetPath, physicalFrames, frameSize.x, frameSize.y, frameCount])
 		var sequence = state.get("sequence", null)
 		var playedCount := int(state.get("frames", 0))
 		if sequence != null:
@@ -408,6 +465,275 @@ func _animationRegistryErrors(actorId: String, entry: Dictionary, registry) -> A
 			if !states.has(str(idleByWeapon[weaponId])):
 				errors.append("idleByWeapon['%s'] is not an authored state" % str(weaponId))
 	return errors
+
+
+func _testCombatHitFrames() -> void:
+	print("\n--- Combat hit-frame references ---")
+	var registry = ActorAnimationRegistryScript.new()
+	var actors := _collectActors()
+	var frameHolder = FrameDataScript.new()
+	var frameData = frameHolder.get("frameData") if ("frameData" in frameHolder) else null
+	if frameHolder is Node:
+		frameHolder.free()
+	var productionErrors := _combatHitFrameErrors(actors, registry, frameData if frameData is Dictionary else {})
+	_check(productionErrors.is_empty(), "every combat actor's weapon family has a reachable FrameData hit frame: %s" % [productionErrors])
+	var pistolero := { "entries": [{ "file": "Pistolero.gd", "data": { "actorName": "Pistolero", "weapon": { "weapon": "revolver" } } }] }
+	_check(_combatHitFrameErrors(pistolero, registry, { "animationHits": { "revolver": 5 } }).is_empty(), "a valid combat hit-frame reference passes")
+	_check(_combatHitFrameErrors(pistolero, registry, { "animationHits": { "revolver": 11 } }).size() == 1, "a hit frame outside the attack animation's played frames is rejected")
+	_check(_combatHitFrameErrors(pistolero, registry, { "animationHits": { "rifle": 5 } }).size() == 1, "an actor weapon family missing from FrameData is rejected")
+	_check(_combatHitFrameErrors(pistolero, registry, { "animationHits": { "revolver": "five" } }).size() == 1, "a non-integer hit frame is rejected")
+	var brokenHits := _combatHitFrameErrors({ "entries": [] }, registry, { "animationHits": { "laser": -1 } })
+	_check(brokenHits.size() == 2, "unknown weapon families and negative hit frames are rejected: %s" % [brokenHits])
+	var walkerRifle := { "entries": [{ "file": "WalkerLangley.gd", "data": { "actorName": "Walker Langley", "weapon": { "weapon": "rifle" } } }] }
+	_check(_combatHitFrameErrors(walkerRifle, registry, { "animationHits": { "rifle": 9 } }).is_empty(), "hit frames index the played sequence frames")
+	_check(_combatHitFrameErrors(walkerRifle, registry, { "animationHits": { "rifle": 10 } }).size() == 1, "a hit frame past a sequenced animation's played frames is rejected")
+	var unregistered := { "entries": [{ "file": "Ghost.gd", "data": { "actorName": "Ghost Walker", "weapon": { "weapon": "revolver" } } }] }
+	_check(_combatHitFrameErrors(unregistered, registry, { "animationHits": { "revolver": 5 } }).size() == 1, "an actor without a registry animation entry is rejected")
+
+
+func _combatHitFrameErrors(actors: Dictionary, registry, frameData: Dictionary) -> Array:
+	var errors := []
+	var hitsValue = frameData.get("animationHits", null)
+	if !(hitsValue is Dictionary):
+		return ["FrameData.animationHits must be a Dictionary"]
+	var hits: Dictionary = hitsValue
+	var knownFamilies: Array = WeaponDataScript.FAMILY_FALLBACK_MAGAZINES.keys()
+	for weaponFamily in hits:
+		var family := str(weaponFamily)
+		if !knownFamilies.has(family):
+			errors.append("FrameData hit references unknown weapon family '%s'" % family)
+		var hitValue = hits[weaponFamily]
+		if typeof(hitValue) != TYPE_INT:
+			errors.append("FrameData hit for '%s' must be an integer" % family)
+		elif int(hitValue) < 0:
+			errors.append("FrameData hit for '%s' must not be negative" % family)
+	var entriesValue = actors.get("entries", [])
+	if !(entriesValue is Array):
+		return errors + ["actor records must be an Array"]
+	for entryValue in entriesValue:
+		if !(entryValue is Dictionary):
+			continue
+		var entry := entryValue as Dictionary
+		var dataValue = entry.get("data", {})
+		if !(dataValue is Dictionary):
+			continue
+		var data := dataValue as Dictionary
+		var actorName := str(data.get("actorName", ""))
+		var weaponValue = data.get("weapon", {})
+		var weaponFamily := str((weaponValue as Dictionary).get("weapon", "")) if weaponValue is Dictionary else ""
+		if weaponFamily == "":
+			errors.append("actor '%s' has no weapon family" % actorName)
+			continue
+		if !hits.has(weaponFamily):
+			errors.append("actor '%s' weapon family '%s' has no FrameData animation hit" % [actorName, weaponFamily])
+			continue
+		var hitValue = hits[weaponFamily]
+		if typeof(hitValue) != TYPE_INT:
+			continue
+		var actorId := _registryActorId(actorName)
+		if !registry.hasActor(actorId):
+			errors.append("actor '%s' has no animation registry entry" % actorName)
+			continue
+		var animationEntry: Dictionary = registry.getActor(actorId)
+		var states: Dictionary = animationEntry.get("states", {})
+		var attackStateName := _attackAnimationName(weaponFamily)
+		if !states.has(attackStateName):
+			errors.append("actor '%s' has no '%s' animation state for weapon family '%s'" % [actorName, attackStateName, weaponFamily])
+			continue
+		var playedCount := _playedFrameCount(states[attackStateName])
+		var hit := int(hitValue)
+		if hit < 0 or hit >= playedCount:
+			errors.append("actor '%s' weapon family '%s' hit frame %d is outside '%s' (%d played frames)" % [actorName, weaponFamily, hit, attackStateName, playedCount])
+	return errors
+
+
+func _registryActorId(actorName: String) -> String:
+	var id := str(actorName).capitalize().replace(" ", "")
+	while id.length() > 0 and id.right(1).is_valid_int():
+		id = id.left(id.length() - 1)
+	return id
+
+
+func _attackAnimationName(weaponFamily: String) -> String:
+	if weaponFamily == "revolver":
+		return "Shoot Revolver"
+	if weaponFamily == "rifle":
+		return "Shoot Rifle"
+	return "Melee"
+
+
+func _playedFrameCount(state: Dictionary) -> int:
+	if bool(state.get("wholeSheet", false)):
+		return 1
+	var sequence = state.get("sequence", null)
+	if sequence is Array and !(sequence as Array).is_empty():
+		return (sequence as Array).size()
+	return int(state.get("frames", 0))
+
+
+func _testMusicTracks() -> void:
+	print("\n--- Music and cutscene track assets ---")
+	var availableTracks := {}
+	_scanMusicTracks(MUSIC_ROOT, "", availableTracks)
+	_check(availableTracks.has("Thematic/Adventure/Adventure1"), "the music asset scan finds the prologue track")
+	var dataHolder = MusicDataScript.new()
+	var musicData = dataHolder.get("data") if ("data" in dataHolder) else null
+	if dataHolder is Node:
+		dataHolder.free()
+	_check(musicData is Dictionary, "MusicData exposes its authored decision Dictionary")
+	var musicDataDictionary: Dictionary = musicData if musicData is Dictionary else {}
+	for tableKey in MUSIC_LIST_KEYS + MUSIC_DICTIONARY_KEYS:
+		_check(musicDataDictionary.has(tableKey), "MusicData keeps its authored '%s' table" % str(tableKey))
+	var musicErrors := _musicDataErrors(musicDataDictionary, availableTracks)
+	_check(musicErrors.is_empty(), "every MusicData playlist resolves to an authored OGG track: %s" % [musicErrors])
+	var cutsceneFiles := _gdFiles(CUTSCENE_ROOT)
+	var cutsceneMusicErrors := []
+	for path in cutsceneFiles:
+		cutsceneMusicErrors.append_array(_cutsceneMusicErrors(path, _loadCutsceneData(path), availableTracks))
+	_check(cutsceneMusicErrors.is_empty(), "every cutscene music field and music shot resolves to an authored OGG track: %s" % [cutsceneMusicErrors])
+	var prologueValues := 0
+	for locationName in PROLOGUE_LOCATIONS:
+		var locationTracks = musicDataDictionary.get("location_tracks", {}).get(locationName, null)
+		_check(_trackSelectionErrors("prologue Location '%s'" % locationName, locationTracks, availableTracks).is_empty(), "prologue Location '%s' keeps an authored music mapping" % locationName)
+		var cutsceneName := str((PROLOGUE_LOCATIONS[locationName] as Dictionary).get("cutscene", ""))
+		var path := "%s/Pistoleros Regroup/%s.gd" % [CUTSCENE_ROOT, cutsceneName.capitalize().replace(" ", "")]
+		var cutsceneData = _loadCutsceneData(path)
+		var musicValue = cutsceneData.get("music", null) if cutsceneData is Dictionary else null
+		var fieldValid: bool = typeof(musicValue) == TYPE_STRING and str(musicValue) != "" and availableTracks.has(str(musicValue))
+		_check(fieldValid, "prologue cutscene '%s' keeps a playable music field" % cutsceneName)
+		if fieldValid:
+			prologueValues += 1
+	_check(prologueValues == PROLOGUE_LOCATIONS.size(), "all five prologue cutscenes author their shared music field")
+	var encounters := _collectData("res://Data/Shootout/Encounters")
+	var encounterMusicErrors := []
+	for entry in encounters.entries:
+		if entry.data.has("music"):
+			encounterMusicErrors.append_array(_singleTrackErrors("encounter '%s' music" % str(entry.data.get("name", entry.file)), entry.data.get("music"), availableTracks))
+	_check(encounterMusicErrors.is_empty(), "every encounter music override resolves to an authored OGG track: %s" % [encounterMusicErrors])
+	var eventPaths := [GENERIC_EVENT_FILE]
+	var eventsScript = load("res://Globals/OverworldEvents.gd")
+	var zoneFiles: Dictionary = eventsScript.ZONE_EVENT_FILES if eventsScript != null else {}
+	for zoneId in zoneFiles:
+		eventPaths.append(str(zoneFiles[zoneId]))
+	var eventMusicErrors := []
+	for path in eventPaths:
+		var events := _loadEvents(path)
+		for eventId in events:
+			var eventValue = events[eventId]
+			if eventValue is Dictionary and (eventValue as Dictionary).has("music"):
+				eventMusicErrors.append_array(_singleTrackErrors("%s event '%s' music" % [path.get_file(), eventId], (eventValue as Dictionary).get("music"), availableTracks))
+	_check(eventMusicErrors.is_empty(), "every event music override resolves to an authored OGG track: %s" % [eventMusicErrors])
+	var brokenMusic := _musicDataErrors({
+		"zone_tracks": { "kipley_wilds": ["Missing/ZoneTrack"] },
+		"location_tracks": { "Finch Pond": [] },
+		"menu_tracks": [123],
+		"shop_tracks": ["Missing/ShopTrack"],
+	}, availableTracks)
+	_check(brokenMusic.size() == 4, "broken MusicData fixtures trip missing, empty, wrong-type and unresolved playlist rules: %s" % [brokenMusic])
+	var brokenCutscene := _cutsceneMusicErrors("Broken.gd", {
+		"music": "Missing/Theme",
+		"shots": [
+			{ "object": "music", "data": { "name": "Missing/ShotTrack" } },
+			{ "object": "music", "data": { "name": "" } },
+			{ "object": "music", "data": { "name": 42 } },
+		],
+	}, availableTracks)
+	_check(brokenCutscene.size() == 3, "broken cutscene music fixtures trip unresolved fields, unresolved shots and non-string names: %s" % [brokenCutscene])
+
+
+func _musicDataErrors(musicData: Dictionary, availableTracks: Dictionary) -> Array:
+	var errors := []
+	for key in MUSIC_LIST_KEYS:
+		if musicData.has(key):
+			errors.append_array(_trackSelectionErrors(str(key), musicData[key], availableTracks))
+	for key in MUSIC_DICTIONARY_KEYS:
+		if !musicData.has(key):
+			continue
+		var tableValue = musicData[key]
+		if !(tableValue is Dictionary) or (tableValue as Dictionary).is_empty():
+			errors.append("MusicData '%s' must be a non-empty Dictionary" % str(key))
+			continue
+		var table: Dictionary = tableValue
+		for entryKey in table:
+			errors.append_array(_trackSelectionErrors("%s['%s']" % [str(key), str(entryKey)], table[entryKey], availableTracks))
+	return errors
+
+
+func _trackSelectionErrors(label: String, selection, availableTracks: Dictionary) -> Array:
+	if selection is Array:
+		if (selection as Array).is_empty():
+			return ["%s must not be an empty playlist" % label]
+		var errors := []
+		for index in (selection as Array).size():
+			errors.append_array(_singleTrackErrors("%s[%d]" % [label, index], (selection as Array)[index], availableTracks))
+		return errors
+	if typeof(selection) == TYPE_STRING:
+		return _singleTrackErrors(label, selection, availableTracks)
+	return ["%s must be a track id String or an Array of track ids" % label]
+
+
+func _singleTrackErrors(label: String, value, availableTracks: Dictionary) -> Array:
+	if typeof(value) != TYPE_STRING:
+		return ["%s must be a track id String" % label]
+	var trackId := str(value)
+	if trackId.is_empty():
+		return ["%s must not be empty" % label]
+	if !availableTracks.has(trackId):
+		return ["%s references missing track '%s'" % [label, trackId]]
+	return []
+
+
+func _cutsceneMusicErrors(path: String, data, availableTracks: Dictionary) -> Array:
+	var errors := []
+	if !(data is Dictionary):
+		return errors
+	var dataDictionary: Dictionary = data
+	if dataDictionary.has("music"):
+		errors.append_array(_singleTrackErrors("%s music field" % str(path).get_file(), dataDictionary.get("music"), availableTracks))
+	var shots = dataDictionary.get("shots", [])
+	if !(shots is Array):
+		return errors
+	for index in (shots as Array).size():
+		var shotValue = (shots as Array)[index]
+		if !(shotValue is Dictionary):
+			continue
+		var shot: Dictionary = shotValue
+		if str(shot.get("object", "")) != "music":
+			continue
+		var payloadValue = shot.get("data", null)
+		if !(payloadValue is Dictionary):
+			continue
+		var nameValue = (payloadValue as Dictionary).get("name", null)
+		if typeof(nameValue) != TYPE_STRING:
+			errors.append("%s shot %d (music) name must be a String" % [str(path).get_file(), index])
+		elif str(nameValue) != "" and !availableTracks.has(str(nameValue)):
+			errors.append("%s shot %d (music) references missing track '%s'" % [str(path).get_file(), index, str(nameValue)])
+	return errors
+
+
+func _scanMusicTracks(folderPath: String, prefix: String, result: Dictionary) -> void:
+	if !DirAccess.dir_exists_absolute(folderPath):
+		return
+	for fileName in DirAccess.get_files_at(folderPath):
+		if fileName.ends_with(".ogg"):
+			result[prefix + fileName.get_basename()] = folderPath + "/" + fileName
+	for dirName in DirAccess.get_directories_at(folderPath):
+		_scanMusicTracks(folderPath + "/" + dirName, prefix + dirName + "/", result)
+
+
+func _imageSize(path: String) -> Vector2i:
+	if path == "" or !FileAccess.file_exists(path):
+		return Vector2i.ZERO
+	var image = Image.load_from_file(ProjectSettings.globalize_path(path))
+	if image == null:
+		return Vector2i.ZERO
+	return image.get_size()
+
+
+func _cachedImageSize(path: String, cache: Dictionary) -> Vector2i:
+	if !cache.has(path):
+		cache[path] = _imageSize(path)
+	return cache[path]
 
 
 func _testMoveGrants() -> void:

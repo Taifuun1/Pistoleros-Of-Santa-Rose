@@ -88,7 +88,7 @@ var data = {
 	# Data/Overworld/ZoneData.gd.
 	"zone_shootout_tracks": {
 		"cassidy_hills": ["Shootout/Dusty Cartridge Duel"],
-		"urie_prairie": ["Shootout/Clash on Beat One"],
+		"urie_prairie": ["Shootout/Dusty Hex Duel"],
 		"oakley_peak": ["Shootout/Wily Core"],
 		"kipley_wilds": ["Shootout/Pixel Duel"],
 		"tillhill_marsh": ["Shootout/Last Bullet Canyon"],
