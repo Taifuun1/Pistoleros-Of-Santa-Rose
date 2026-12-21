@@ -40,7 +40,7 @@ Design for one generic way to build and drive actor animations. **Status: fully 
 ## Tests
 
 - New `Tests/TestActorAnimations.gd`: the registry builds a real `SpriteFrames` with the expected frame counts/loop/speed; `idleForWeapon` returns the authored weapon idle and the default fallback; a missing actor or state falls back to Idle with a warning instead of failing; legacy-scene fallback still resolves for unregistered actors.
-- `Tests/TestContentLint` gains registry checks: every sheet path exists, playback speed is positive, hit frames are inside the frame count, and state names come from the canonical set.
+- `Tests/TestContentLint` gains registry checks: every sheet and normal map exists and loads, frame sizes are positive, sheet dimensions and divisibility match the declared physical frame count, normal-map size matches the sheet, sequence indexes and frame times match the played frames, and idle selections resolve to authored states; combat hit frames are validated against `FrameData` and each actor's attack-state played frames.
 
 ## Implementation order (commit 17a)
 
