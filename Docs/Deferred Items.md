@@ -48,7 +48,7 @@ These rows are deferred or out of scope for a specific doc/phase, or are content
 | Item | Source | Notes |
 |---|---|---|
 | Production legendary quest awards | Gaps §2 | The objective reward pipeline now supports unique `legendary` rewards atomically (Phase B item 8); no production quest authors one yet. Do not add legendaries to ordinary Shootout loot. |
-| Authored mid/late loot tables and pool-side band selection | Gaps §2; Testing #8 | The progression band is authoritative; tables and pool-side selection are later content work. |
+| Authored mid/late loot tables and pool-side band selection | Gaps §2; Testing #7 | The progression band is authoritative; tables and pool-side selection are later content work. |
 | Loot coverage and balance values | Gaps §3 | Other enemy parties, progression bands and Zone-specific rewards still need authoring; existing table values are placeholders. |
 | Author content that uses newly supported affixes deliberately | Gaps §2 | Balance-pass work after commit 12's affix support. |
 | General-store offers whose mechanics do not exist | Gaps §2, §3 | Explosives, magazines, cigar packs, one-time boosts and camp recovery items are deliberately not sold. Doctor's Kit and Frontier Cache Map have working mechanics and production offers; recovery events use the existing `Party.reduceInjury()` seam. |
@@ -103,7 +103,6 @@ These rows are deferred or out of scope for a specific doc/phase, or are content
 | Rendered character model / presentation | Character follow-ups; Journal | Static icon remains the fallback; consider a model only when the text/stat layout has spare space. |
 | Live Shootout Journal access decision | Character follow-ups; Journal open decisions | Decide whether Character stays the journey sheet or gets a live-combat provider; exact scenes that permit Journal access (Shootouts/minigames) remain open. |
 | Controller glyphs, global vs remappable tab shortcuts, final tab order and art direction | Journal open decisions; Gaps §4 | Shell handoff is decided; glyph art and global/remappable shortcuts remain open. |
-| Main Menu Settings entry point and Apply/Revert policy | Gaps §3; Next Steps Phase E; Journal open decisions | The Journal Settings tab works; the Main Menu entry and Apply/Revert policy remain. |
 | Quest tab out-of-scope features | [Journal/Quests](System%20Design/Journal/Quests.md) §Out of scope | Accepting/abandoning/restarting/manual tracking; filters/categories/search/side-quest presentation/tracked HUD; optimal ordering hints, optional/failure/timed objectives; arbitrary branching trees or a second quest engine; narrative-only log entries; reward display/claiming and Inventory/Character links; Location/dungeon maps, routes, moving-actor targets, fast travel or on-foot tracking; save format/slot/migration UI ownership; bulk conversion of legacy cutscene data. |
 | Overworld Map out-of-scope features | Overworld Map | Fog of war, fast travel, route finding, Location/dungeon maps, visual-party markers and quest-target tracking of moving parties. Also deferred: fog, Zone shading and decorative treatments, on-screen control hints/legend, optional edge/coast outlines and palette hue tuning. |
 | Other towns' vendors / vendor interior breadth | Gaps §3; Location Vendors | Only Lazysprings has placed vendor interiors; the other four reuse existing art and other towns have none authored. |
@@ -122,12 +121,11 @@ These rows are deferred or out of scope for a specific doc/phase, or are content
 
 | Item | Source | Notes |
 |---|---|---|
-| Bear Hunt automated scoring/completion suite | Gaps §2, §6; Testing #4 | No automated scoring simulations yet; `RobbingTest` is the closest pattern. |
-| Ordinary (non-quest) herb gathering content | Gaps §2; Testing #5 | Bank Robbery's Clean Cut stays on the expedition-owned harvest/depletion contract; ordinary gathering content remains pending. |
+| Ordinary (non-quest) herb gathering content | Gaps §2; Testing #4 | Bank Robbery's Clean Cut stays on the expedition-owned harvest/depletion contract; ordinary gathering content remains pending. |
 | Dynamic animals in generated Locations | Gaps §4; Generated Location Polish | Remains optional beyond the implemented generation/vegetation/route work. |
 | Persisting an active Poker hand/deck/in-flight cards/bets | [Shared Economy plan](System%20Design/Iterative/Shared%20Economy%20and%20Poker%20Implementation%20Plan.md) §Out of scope | Only settled economy results and settled table state persist. |
 | Second currency, Poker escrow or chips-to-resources conversion | Shared Economy plan; [Poker](System%20Design/Poker.md) | Explicitly out of scope: Party money is the only player money pool. |
-| Unified minigame wealth beyond D1–D4 / loot-band selection | Testing #8 | Pending beyond the implemented D1–D4 boundary. |
+| Unified minigame wealth beyond D1–D4 / loot-band selection | Testing #7 | Pending beyond the implemented D1–D4 boundary. |
 
 ## 3. Deferred presentation, art and optional polish
 
@@ -150,15 +148,13 @@ These rows are deferred or out of scope for a specific doc/phase, or are content
 |---|---|---|
 | Physical-controller and full 640×360 manual pass | Next Steps Phase E item 7; Gaps §6; Generated Location Polish; Testing | Physical controller navigation, two-minute Journal audio, Shootout presentation, cutscene fades/backtracking, map reveal and mid-prologue Continue. Deliberately last; must not block P0/P1. |
 | Remaining manual visual reviews | Character; Inventory and Equipment; Overworld Map; Issues; Location Vendors; Testing | Character multi-member visual/controller review; Inventory 640×360 layout review; Overworld Map in-game marker/focus sign-off; music 640×360 audio reconfirmation; Location Vendors manual acceptance pass. Headless tests never close a manual review. |
-| Shutdown/resource-leak warnings | Next Steps Phase E item 2; Gaps §6 | Headless validation still emits ObjectDB/RID/resource-leak warnings in otherwise passing suites (e.g. ClearwaterGroveSceneTest, several combat scripts). A zero exit code alone does not close the clean-exit acceptance. |
-| Non-gating tests and harness debt | Next Steps Phase E item 2; Gaps §6 | Give `.tscn` forms to `--script` suites whose compile graph reaches an autoload identifier (`TestItemGeneration`, `TestVendorNavigation`, `TestCutsceneState` observed), so checks cannot abort and exit 0 or hang. |
-| Scene-flow QA | Next Steps Phase E item 2; Gaps §6; Testing #9 | Event choices for loot/injury/quest/scene outcomes; a larger effect-death/flee/Vamoose/overflow/return-cleanup scene; real return-load failure (Phase A added the missing-origin cleanup path, but the register's remaining line still lists it); real player movement/INTERACT through the other flow triggers; the icon-only ranch marker's discoverability (the Issues fix now hands off via cutscene `nextEncounter`, so verify whether this is stale). |
+| Shutdown/resource-leak warnings | Next Steps Phase E item 2; Gaps §6 | Audited gameplay, content-lint, Shootout-flow, Bear Hunt, Settings, Poker and Clearwater benchmark suites are reduced to the one-Node headless engine baseline. Full `RunAll` clean-exit confirmation remains. |
+| Scene-flow QA | Next Steps Phase E item 2; Gaps §6; Testing #8 | Event choices for loot/injury/quest/scene outcomes; real player movement/INTERACT through the other flow triggers; the icon-only ranch marker's discoverability (the Issues fix now hands off via cutscene `nextEncounter`, so verify whether this is stale). Return-load failure, Location ambush, and the larger effect-death/flee/Vamoose/overflow/return-cleanup scene are covered. |
 | Overworld scene orchestration coverage | Testing #1 | Background parse round trip, retry behavior and `Overworld.gd` crossing/adjacency orchestration lack scene-level regression coverage. |
 | Event distance/cooldown closure coverage | Testing #2 | Needs coverage when the remaining outcome kinds are supported. |
-| Shootout scene seams | Testing #6 | Act-step selection, reposition bookkeeping, outcome mapping, flavor-name uniqueness and stale hover-state guards are candidates for focused scene tests. |
-| Small UI/node smoke coverage | Testing #7 | Dialog, popup, tooltip and rich-text wrappers, item-number display and several small nodes have limited or no smoke coverage. |
-| Progression/economy coverage | Testing #8 | Loot-band selection and unified minigame wealth beyond D1–D4 remain pending. |
-| Bear Hunt scoring simulations | Gaps §6; Testing #4 | No automated scoring/completion simulations yet. |
+| Shootout scene seams | Testing #5 | Act-step selection, reposition bookkeeping, flavor-name uniqueness and stale hover-state guards are candidates for focused scene tests. |
+| Small UI/node smoke coverage | Testing #6 | Dialog, popup, tooltip and rich-text wrappers, item-number display and several small nodes have limited or no smoke coverage. |
+| Progression/economy coverage | Testing #7 | Loot-band selection and unified minigame wealth beyond D1–D4 remain pending. |
 | PlayerReveal manual visual QA | Gaps §3 | Locations outside Clearwater Grove need explicit scene setup and manual QA. |
 | Full `RunAll` + asset/content lint + clean-exit acceptance | Next Steps Phase E exit gate | The exit gate requires the full suite and lint green, understood/removed shutdown warnings, and a manual acceptance checklist recorded separately from historical snapshots. |
 
@@ -172,7 +168,7 @@ These are unresolved decisions, not scheduled implementation tasks; most do not 
 - **Rewards** Q3–Q4: whether money scales with Dust-up vs Showdown difficulty, and whether bosses roll from unique tables with guaranteed drops (quest loot stays quest-handled).
 - **Moves, Items and Ducks** Q2–Q4: Ducks in the Moves folder vs a separate folder; 4-move cap validated at load (warn) or silently truncated; whether duplicate items are allowed.
 - **Enemy AI** Q1: how much enemies know (first pass uses full knowledge).
-- **Journal** open decisions: exact scenes permitting Journal access (Shootouts/minigames), Apply/Revert vs immediate settings, controller glyphs and global/remappable tab shortcuts, final tab order and art direction.
+- **Journal** open decisions: exact scenes permitting Journal access (Shootouts/minigames), controller glyphs and global/remappable tab shortcuts, final tab order and art direction. Settings use the shared preview/Apply/Revert policy on both the Journal tab and Main Menu overlay.
 - **Features** NPC flavour: whether individual NPCs are tracked until the player embarks on a Trail.
 - **Overworld Spawns**: what terrain tags and party compositions are allowed (content decision), and whether ambient wandering is ever justified.
 
@@ -187,7 +183,7 @@ These items were marked deferred or out of scope in a source doc and have since 
 - **Inventory and Equipment** — several out-of-scope items landed: save serialization/migration, New Game reset and the settings/save service (saves, commits 14–15); buying/selling/Bank storage and map use (vendors, patches 1–7); equipment-granted Move/Ability loadouts (commit 11) and supported affix mechanics (commit 12). Its line saying equipment-granted Move/Ability loadouts are unimplemented is stale. Direct unequip, drag-and-drop, rich belt editing, player-selected loot and the other §2.5 rows remain.
 - **Narrative and Session Coherence** — its out-of-scope list landed for quest rewards/level projection (Phase B item 9), recruitment/roster unification (Phase B item 10), the canonical Bank Robbery arc and the legacy `get_tree().current_scene` migration (Phase A). Mid-cutscene/combat saving, full asset lint for unwired arcs and extra backtracking scenes remain.
 - **Location Vendors patch 7 / Phase D item 5–6** — the Wild-West-only pool/newspaper expanded to all six canonical Zones (Kipley Wilds, Cassidy Hills, Oakley Peak, Urie Prairie and Tillhill Marsh in addition to Wild West), the General Store sells Doctor's Kit and Frontier Cache Map, and two reachable secret Location caches exist (Snowline Cache and Causeway Cache); Gold Run is an ordinary always-visible town and the obsolete Canyon Cache Map offer was removed. All five Lazysprings vendors now have authored shopkeeper art, and Flairs plus dynamic visual parties are implemented. Other towns' vendors, production `secret_item` caches and further vendor art remain.
-- **Journal** — "Settings remains an intentional empty/unavailable state" is stale: the Journal Settings tab (music volume, fullscreen) shipped in commit 15. The Main Menu entry point and Apply/Revert policy remain (§2.5).
+- **Journal** — settings and save management are implemented; the Main Menu Settings overlay and shared Apply/Revert policy shipped in Phase E item 2.
 - **Overworld Map** — "Quest targets are not integrated yet" is stale: objective-keyed markers and the Quests/Map provider are implemented. Fog, Zone shading, decorative treatments, hints/legend and the optional art polish remain.
 - **Shared Economy plan** — the poker integration and presentation out-of-scope items landed in D3–D4 (production entrance/wallet, Party-wallet settlement and persistence, per-Town card backs, presentation). Active-hand persistence, a second currency/escrow and new Zones/quests stay out of scope.
 - **Generated Location Polish** — Phases 3–5 and the optional-in-contract work are implemented ("Remaining for Phase E: none inside the implementation contract"); only physical-controller acceptance and the optional solver/dynamic-animal work remain.
