@@ -414,9 +414,10 @@ Shootouts happen in three ways: in Overworld events, in Locations as ambushes, a
 	- Differentiates if the shootout is an attritional one or a difficult one
 	- Dust-ups mainly happen in Locations, and are more numerous
 	- Showdowns are quest fights and sometimes event results, or Shooutouts in Locations that the player can choose to activate
-	- Dust-ups and Showdowns have flavor variation naming, that are used, for example, in Shootout start popup texts etc.
-	- Dust-up flavor variations: Scuffle, Ruckus, Hold-up, and Tussle
-	- Showdown flavor variations: Gunfight, Slingin', High Noon, Bangin'
+- Dust-ups and Showdowns have Flair popups before combat. Canonical text pools live in `Docs/Names.md` and are mirrored by `Shootout.FLAIR_POOLS`:
+	- Dust-up flair pool: Scuffle, Tussle, Brawl, Scrape, Hold-up
+	- Showdown flair pool: Draw, Sling, Duel, Shoot, Blast
+	- Quest flair pool: It's the Feds, El duelo, He's back, Cheats, High Noon
 - Bosses
 	- Bosses are defined by higher stats than average, unique enemies, and game-warping Rodeos
 	- Boss fights can have different win conditions, defeat a character, survive for turns, defeat the party etc.

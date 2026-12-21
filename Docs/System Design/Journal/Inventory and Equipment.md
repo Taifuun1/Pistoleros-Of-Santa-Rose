@@ -187,7 +187,7 @@ No new autoload is required. `Party` instantiates one rules helper and one stat 
 
 ### Item definitions and generated items
 
-`ItemCatalog.gd` contains definitions keyed by `definitionId`. The production catalog contains the functional Shootout consumables (`paregoric`, `multi_heal`) plus map items such as `canyon_cache_map` (Location vendors patch 1). A consumable definition looks like:
+`ItemCatalog.gd` contains definitions keyed by `definitionId`. The production catalog contains the functional Shootout consumables (`paregoric`, `multi_heal`) plus the map item `frontier_cache_map` (Location vendors patch 1). A consumable definition looks like:
 
 ```gdscript
 var definitions = {

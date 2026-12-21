@@ -58,7 +58,7 @@ The canonical game rules and presentation targets are in [Poker](../Poker.md). T
 
 | Item id | Decision and content |
 |---|---|
-| `gold_nugget` | Inventory resource named **Gold nugget**, changing its existing stack limit from 5 to 4. Uses `res://Assets/Gold Rush/Panning/GoldPiece.png` for both the minigame and inventory icon. Preserves the existing Gold Run/loot references and is distinct from `tiny_gold_nugget`. |
+| `gold_nugget` | Inventory resource named **Gold nugget**, changing its existing stack limit from 5 to 4. Uses `res://Assets/Gold Rush/Panning/GoldPiece.png` for both the minigame and inventory icon. Preserves the existing loot references and is distinct from `tiny_gold_nugget`. |
 | `tiny_gold_nugget` | Separate inventory resource named **Tiny gold nugget**, stack limit 4. Uses `res://Assets/Gold Rush/Panning/GoldPieceTiny.png` for its minigame and inventory icon. It is not another name for `gold_nugget`. |
 | `golden_alexander` | Keep the existing interactable and add an inventory resource named **Golden Alexander**. It is reserved for a later minigame in the **fourth quest**, not generic herb-collection Locations or the Bank Robbery herb trail. |
 | `bee_balm` | Clearwater Grove interactable and inventory resource named **Bee Balm**, used in the Bank Robbery quest. Static world sprite `res://Assets/Interactables/BeeBalm.png`; close-up/inventory sprite `res://Assets/Quests/BeeBalm.png`. Picking this plant yields this resource. |

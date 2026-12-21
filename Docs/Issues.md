@@ -191,9 +191,9 @@ Markdown file for listing issues that pop up.
     - New Game writes a safe Finch Pond location checkpoint when no valid save exists; an existing stored session is left untouched
     - `TestPrologueFlow`, `TestNewGameReset` and `TestSaveRestart` cover the initial checkpoint and Continue behavior
 
-- Fixed — Buying a map did not reveal Gold Run
+- Fixed — Buying a map did not reveal its secret caches
     - The purchase correctly adds the map item; Inventory **Use** now has regression coverage for the intended consume-one → `Discovery` reveal path
-    - `TestVendorPersistence` buys the real `canyon_cache_map`, verifies the projected `reveal_map` effect, then asserts `Gold Run` is revealed and the map is fully consumed; `TestInventoryTab` covers the confirmation UI and `TestDiscovery` covers the domain behavior
+    - `TestVendorPersistence` buys the real `frontier_cache_map`, verifies the projected `reveal_map` effect, then asserts the Snowline and Causeway caches are revealed and the map is fully consumed; `TestInventoryTab` covers the confirmation UI and `TestDiscovery` covers the domain behavior
 
 - Closed by decision — Pre-gate saves are incompatible narrative state
     - The fail-closed `narrative_inconsistent` audit remains; the Main Menu now shows the rejection reason instead of silently disabling Continue

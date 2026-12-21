@@ -4,6 +4,8 @@ Flairs are a flashy pop-up before a Shootout starts. The flair itself is a one-w
 
 The texts for the flairs are in [Names.md](../../Names.md).
 
+**Status: implemented in Phase D item 6 — `Shootout.FLAIR_POOLS`, the shared resolver/loader, `UI/Flair`, SceneManager's pre-swap `FlairLayer`, production encounter metadata and `TestFlairs` are live.**
+
 ## Code design
 
 ### Ownership and scene structure
@@ -40,7 +42,7 @@ Add `Shootout.resolveFlairText(encounterData: Dictionary) -> String`. It uses th
 
 `SceneManager` resolves the encounter resource from the active `EncounterRequest` (the same request `Shootout._ready()` will consume), falling back to the direct-debug `RatAmbush.gd` when no request is pending. A shared `Shootout.DEFAULT_ENCOUNTER_PATH` constant is still the proposed way to keep selection and combat initialization from disagreeing about that debug default. Resolving the resource for the flair does **not** consume or clear the pending request; the Shootout scene retains that responsibility.
 
-Resolve and display the text exactly once. Remove the current `flavorName`/`pickFlavorName()` start-banner path from `Shootout/Shootout.gd`; otherwise a random override can be rolled twice and a second popup can appear after combat starts. Directly running `Shootout.tscn` in the editor remains a combat-debug path and does not synthesize a pre-transition flair.
+Resolve and display the text exactly once. The old `flavorName`/`pickFlavorName()` start-banner path is removed from `Shootout/Shootout.gd`; otherwise a random override could be rolled twice and a second popup could appear after combat starts. Directly running `Shootout.tscn` in the editor remains a combat-debug path and does not synthesize a pre-transition flair.
 
 ### Transition integration
 

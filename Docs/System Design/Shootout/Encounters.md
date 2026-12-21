@@ -8,7 +8,7 @@ This is a design doc: it describes the intended design, and the implementation m
 
 - Shootouts happen three ways: **Overworld events** (multiple results based on chosen options), **Location ambushes** (randomly spawned, possibly with a visible indicator), **quest Shootouts** (scripted, prebuilt locations, predefined party compositions; player chooses when to start).
 - Each Shootout is a **Dust-up** (attritional, numerous, mostly Locations) or a **Showdown** (difficult: quest fights, event results, player-activated Location fights).
-- Flavor variation naming used e.g. in Shootout start popups: Dust-ups — Scuffle, Ruckus, Hold-up, Tussle; Showdowns — Gunfight, Slingin', High Noon, Bangin'.
+- Flair variation naming used by the pre-Shootout popup is authored in [Names.md](../../Names.md#shootout-flair-names) and mirrored by `Shootout.FLAIR_POOLS` (dust-up, showdown and quest pools).
 - Bosses: higher stats, unique enemies, game-warping Rodeos; boss fights can have non-standard win conditions (defeat a character, survive N turns, defeat the party); each boss should feel unique.
 - Enemies: basic enemies take 2-4 gang members; stronger ones the full gang plus companions; regions lean on specific classes (see [Enemy AI](Enemy%20AI.md)).
 - Fleeing is possible after 10 turns in Showdowns, instant in Dust-ups (see [Death Injury and Retreat](Death%20Injury%20and%20Retreat.md)).
@@ -17,11 +17,11 @@ This is a design doc: it describes the intended design, and the implementation m
 
 **Implemented** (metadata, typed launcher/return router, deterministic pool selection, win conditions and the shared per-Zone pool data/loader; Location-ambush and quest callers are still pending with those systems):
 
-- Encounter metadata: `name`, `kind` (`dustup`/`showdown`), `flavor`, `background`, `lootTable`, `winCondition` and nested `teams`; the legacy flat format still resolves (`data.get("teams", data)`). `RatAmbush` is the default/debug encounter with full metadata.
+- Encounter metadata: `name`, `kind` (`dustup`/`showdown`), optional `flair`, `flairPool` and legacy `flavor`, `background`, `lootTable`, `winCondition` and nested `teams`; the legacy flat format still resolves (`data.get("teams", data)`). `RatAmbush` is the default/debug encounter with full metadata.
 - Shared Zone pools: `Data/Shootout/EncounterPoolData.gd` merges every authored `Data/Shootout/EncounterPools/<zone>.gd` file through `loadProductionPools()`, so one pool serves both the gameplay launcher and the vendor newspaper; `selectEncounter(zoneId, rng)` performs seeded weighted selection. Authored pools: `wild_west` (`CanyonRaiders`, `CanyonRaiderCamp`), `kipley_wilds` (`PinesPatrol`, `PinesWaylay`, `PinesStandoff` — commit 17, launched through a ForestEvents outcome) and `cassidy_hills` (`CassidyHillsPatrol`, `CassidyHillsWaylay`, `CassidyHillsStandoff` — commit 20, launched through a HillEvents outcome); other Zones still need their own pools and actors.
 - Launcher: `EncounterRequest` validates the encounter path, canonical Zone, source, origin, progression and Trail snapshot. `SceneManager.launchShootout()` installs one pending request, captures the origin, connects `shootoutEnded` before the scene enters the tree, restores the origin once and clears the context. `Shootout._ready()` consumes the request exactly once; a direct scene run uses the debug `RatAmbush`, while a malformed production request is rejected instead of silently falling back.
 - Win conditions in `ShootoutTurnManager`: `rout` (default), `defeat_actor { actorName }` (ends when the named character dies), `survive_rounds { rounds }` (checked at round rebuilds), and per-actor `hp_below { actorName, fraction | amount, stat?: "hp"|"maxHp", winner? }` (the named base actor crossing the threshold ends the fight; checked after damage resolves). Optional `winner` overrides the default winning side.
-- Flavor names: `Shootout.DUSTUP_FLAVORS`/`SHOWDOWN_FLAVORS`; a missing `flavor` picks one at random by `kind`, and `encounterName`/`flavorName` live on the shootout root ready for the start popup (see [Shootout UI](Shootout%20UI.md)).
+- Flair names: `Shootout.FLAIR_POOLS` resolves `flair`/`flairPool`/legacy `flavor` through `Shootout.resolveFlairText()`; SceneManager plays one `UI/Flair` popup before the Shootout swap, and the old in-combat start banner is removed (see [Flairs](Flairs.md)).
 - Region-pool schema: `Data/Shootout/EncounterPoolData.gd` defines per-Zone weighted encounter references and newspaper visibility (patch 1 of [Location vendors](../Iterative/Location%20Vendors%20Implementation.md)); `loadProductionPools()` merges the authored `Data/Shootout/EncounterPools/*.gd` files, so the launcher and the newspaper read the same pools. The Canyon Zone publishes a real pool (patch 6); every other Zone stays unavailable until its encounters are authored, and an unpublished Zone is never substituted with another one or with the debug `RatAmbush`.
 - Tests: `Tests/TestEncounters.gd` validates every encounter file (sides, position ranges, one actor per column, max 4 copies, win condition shape), the metadata/legacy defaults and all four win-condition behaviors; commit 21's pure `winConditionErrors()` checker additionally proves the non-rout conditions reject unknown types, absent `defeat_actor`/`hp_below` actors and non-positive `survive_rounds`. `Tests/TestEncounterFlow.tscn` covers request validation, deterministic pool selection, canonical Zone event dispatch and the real Overworld → Wild West Shootout → exact origin return path, including the commit-21 boss route.
 
@@ -36,7 +36,7 @@ Extend the encounter files with metadata while keeping the actor layout:
 var data = {
 	"name": "Testing Encounter",
 	"kind": "dustup",                  # dustup | showdown
-	"flavor": "Hold-up",               # one of the flavor variations, or picked randomly from kind
+	"flair": "Hold-up",                # explicit override, or omit to pick from flairPool/kind
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"lootTable": "res://Data/Shootout/LootTables/Bandits.gd",   # see Rewards doc
 	"winCondition": { "type": "rout" },                        # rout | defeat_actor | survive_rounds
@@ -47,7 +47,7 @@ var data = {
 }
 ```
 
-`Shootout.init()` reads `data.teams` where it today reads the root Dictionary. Missing metadata defaults to `dustup` / random flavor / rout — old-format files keep working.
+`Shootout.init()` reads `data.teams` where it today reads the root Dictionary. Missing metadata defaults to `dustup` / pool flair / rout — old-format files keep working.
 
 ### Encounter launcher
 
@@ -61,7 +61,7 @@ Implementation follows the Scene Manager conventions (`Docs/System Design/Scene 
 ### Ambushes and random encounters
 
 - Locations spawn ambush markers; interaction/proximity rolls an encounter from the region's encounter pool (`Data/Shootout/Encounters/{Region}/*.gd` or a pool list in region data).
-- Composition: pools list enemy types with counts per party size (2-4 members for basic enemies, full-gang fights for stronger ones); positions within the pool file. Random Dust-ups pick a random flavor name for the start popup.
+- Composition: pools list enemy types with counts per party size (2-4 members for basic enemies, full-gang fights for stronger ones); positions within the pool file. Random Dust-ups resolve a flair from the dustup pool before the scene swap.
 
 ### Win conditions
 
@@ -88,8 +88,8 @@ A boss encounter is a Showdown with: unique enemy actor files (higher stats, uni
 **Modify**
 
 - `Shootout/EncounterRequest.gd` — validated launch contract (implemented).
-- `Globals/Shootout.gd` — single pending request handoff, flavor-name lists (implemented).
-- `Shootout/Shootout.gd` — `init()` reads `teams` + metadata; `_ready()` consumes the request once with a direct-debug fallback; win-condition checks; start popup with flavor name (see [Shootout UI](Shootout%20UI.md)).
+- `Globals/Shootout.gd` — single pending request handoff, canonical `FLAIR_POOLS`, flair resolver and non-consuming encounter loader (implemented).
+- `Shootout/Shootout.gd` — `init()` reads `teams` + metadata; `_ready()` consumes the request once with a direct-debug fallback through the shared encounter loader; win-condition checks (the old start popup is removed; Flairs precede the transition).
 - `Nodes/Scene Manager/SceneManager.gd` — launch/return router (implemented).
 - Location/Overworld/quest code — build an `EncounterRequest` and launch through the Scene Manager.
 
@@ -118,7 +118,7 @@ A boss encounter is a Showdown with: unique enemy actor files (higher stats, uni
 2. Do Location ambushes pick one encounter file per fight, or compose enemies from a pool at spawn time?
 - Use predefined encounter files for party compositions
 3. Where do quest Shootout party compositions come from — the encounter file's `player team` block (current format supports it) or always the live `Party.party`?
-4. Do flavor names have any gameplay effect (e.g. Hold-up = enemies act first) or are they pure flavor? (First pass: pure flavor.)
+4. Do flairs have any gameplay effect (e.g. Hold-up = enemies act first) or are they purely presentational? (First pass: purely presentational.)
 - Flavour
 5. Should `hp_below` also support per-actor thresholds ("the boss under 25%") or is the side total enough? (First pass: side total only.)
 - Should be hp below for a character, specifically for the boss

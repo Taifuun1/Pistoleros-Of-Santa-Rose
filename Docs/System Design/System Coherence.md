@@ -206,7 +206,7 @@ Enable Continue only after a valid save exists and an application-restart test p
 
 ### Dynamic visual parties
 
-Implement the designed pure seeded director and thin Overworld adapter before authoring SpawnData. Use canonical Zone lookup, shared coordinates, atomic party roots, off-screen/player margins and chunk cleanup. Parties never generate encounters, rewards, saves or event triggers. Replace legacy current-scene parenting rather than building on it.
+`Data/Overworld/SpawnData.gd`, the pure seeded `Overworld/OverworldSpawnDirector.gd`, the visual-only `OverworldActor`, `Actors/VisualSpawns` and `Timers/VisualSpawnTimer` are implemented (Phase D item 6). Parties use canonical Zone lookup, shared coordinates, atomic party roots, off-screen/player margins, caps, lifetimes and chunk cleanup, and never generate encounters, rewards, saves or event triggers. Only content/balance tuning, extra party definitions and moving-party navigation remain open.
 
 ### Vendors, newspapers, and secrets
 
@@ -224,7 +224,7 @@ Poker now uses Party money directly through the Off-Trail signed `Party.transfer
 - Settings owns audio volumes and game options; MusicPlayer consumes them without changing playlist decision data. The Settings tab currently adds only the confirmed quit-to-menu route; audio and disk-save controls remain unavailable.
 - Every `MusicPlayer.on_scene_changed()` call invalidates the prior Overworld Zone. The Overworld must then re-request its chunk Zone, so returning to the same Zone starts Zone music rather than continuing a Location track or Shootout stinger.
 - Gameplay input actions carry keyboard and standard gamepad events together. Movement uses left stick plus D-pad, `INTERACT` uses A, and `TOGGLE_JOURNAL` uses Start; real-device 640×360 feel still requires manual acceptance.
-- Implement Flair in SceneManager's pre-swap transition with one shared encounter-loading/selection path, so text and combat cannot disagree. Remove the duplicate in-combat banner afterward.
+- Flair is implemented in SceneManager's pre-swap transition with one shared encounter-loading/selection path, so text and combat cannot disagree; the duplicate in-combat start banner is removed.
 - Finish 640×360 keyboard/controller/visual reviews for Journal, vendors, Shootout, maps and new content. Automated layout assertions do not replace this gate.
 
 ### Scene and service access

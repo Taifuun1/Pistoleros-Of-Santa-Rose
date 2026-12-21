@@ -2,7 +2,7 @@
 
 Zone-driven visual parties for the Overworld: weighted party selection, multi-actor groups, dynamic positions, and chunk-scoped cleanup.
 
-This is a design doc: it describes the intended design, and the implementation may lag behind it. The source feature is `Docs/Features and Issues.md` ("Rework Overworld spawns to be dynamic"). **Status: the shared `ZoneData.gd`/`OverworldZoneCatalog` catalog is implemented; the Zone-driven spawn director and visual-party system are proposed and not implemented.**
+This is a design doc: it describes the intended design, and the implementation may lag behind it. The source feature is `Docs/Features and Issues.md` ("Rework Overworld spawns to be dynamic"). **Status: implemented in Phase D item 6 — the shared `ZoneData.gd`/`OverworldZoneCatalog` catalog, `SpawnData`, seeded `OverworldSpawnDirector`, visual-only `OverworldActor`, `VisualSpawns` hierarchy and chunk/lifetime cleanup are live and covered by `TestOverworldSpawns`; Kipley Wilds authors the initial rabbit parties.**
 
 ## Requirements
 
@@ -22,9 +22,9 @@ This is a design doc: it describes the intended design, and the implementation m
 - Visual parties are transient. Do not serialize their nodes, positions, RNG state, or lifetimes into save data. Loading or re-entering the Overworld starts a fresh population.
 - Do not add human-party content before its animation assets exist. The data format supports any actor type, but content validation must reject missing animation scenes.
 
-## Current state
+## Legacy state (before Phase D item 6)
 
-The existing implementation is fixed spawn points with independent per-actor rolls:
+The pre-refactor implementation was fixed spawn points with independent per-actor rolls:
 
 1. `Overworld/Overworld.gd::setChunk()` reads a chunk root script's `spawnPoints` Dictionary. For each actor it creates an `OverworldSpawnpoint`, using the **first** entry in `tiles` as its fixed world position.
 2. `Overworld/Overworld.tscn` has a 10-second `Timers/SpawnPointTimer`. Its timeout calls `checkActorSpawns()`, which calls `checkForSpawn()` on every loaded spawn point and restarts the timer.
