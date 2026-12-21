@@ -141,6 +141,18 @@ func _testImportKeepsAuthoredDefinitions() -> void:
 	_check(party.party["Gwyneth Remington"].get("stats") == definition.get("stats"), "payload stats never replace the authored stats")
 	_check(str(party.party["Gwyneth Remington"].get("characterClass", "")) == str(definition.get("characterClass", "")), "a payload class never replaces the authored class")
 
+	print("\n--- Save import cannot disarm a Party member ---")
+	var disarmed: Dictionary = payload.duplicate(true)
+	disarmed.members["Gwyneth Remington"].equipment.weapon = null
+	var beforeDisarmed: Dictionary = party.exportState()
+	var disarmedResult: Dictionary = party.importState(disarmed)
+	_check(!bool(disarmedResult.get("success", true)) and str(disarmedResult.get("reason", "")) == "invalid_state", "a null equipped weapon is rejected")
+	_check(party.exportState() == beforeDisarmed, "a rejected disarmed payload leaves the complete Party unchanged")
+	var missingWeapon: Dictionary = payload.duplicate(true)
+	missingWeapon.members["Gwyneth Remington"].equipment.erase("weapon")
+	_check(!bool(party.importState(missingWeapon).get("success", true)), "a missing weapon slot is rejected")
+	_check(party.exportState() == beforeDisarmed, "the missing-slot rejection is also atomic")
+
 
 func _testMembershipValidation() -> void:
 	print("\n--- Membership is validated on import ---")

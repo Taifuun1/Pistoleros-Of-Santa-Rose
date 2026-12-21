@@ -1729,6 +1729,9 @@ func importState(state) -> Dictionary:
 				seenIds[itemId] = true
 				equipment[slot] = item.duplicate(true)
 		var reservations := []
+		var restoredWeapon = equipment.get("weapon", null)
+		if !(restoredWeapon is Dictionary) or str(restoredWeapon.get("itemType", "")) != "weapon":
+			return _stateFailure("invalid_state")
 		var reservationIds := {}
 		for reservationValue in reservationsValue:
 			if !(reservationValue is Dictionary):

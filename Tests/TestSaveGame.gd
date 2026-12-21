@@ -130,6 +130,13 @@ func testPayloadAssembly() -> void:
 	orphanReservation.party.members["Walker Langley"].beltReservations[0].instanceId = "not_carried"
 	_check(context.saveGame.validatePayload(orphanReservation).reason == "invalid_state", "a reservation on an uncarried stack is rejected")
 
+	var disarmed := payload.duplicate(true)
+	disarmed.party.members["Walker Langley"].equipment.weapon = null
+	_check(context.saveGame.validatePayload(disarmed).reason == "invalid_state", "a Party member without an equipped weapon is rejected")
+	var missingWeapon := payload.duplicate(true)
+	missingWeapon.party.members["Walker Langley"].equipment.erase("weapon")
+	_check(context.saveGame.validatePayload(missingWeapon).reason == "invalid_state", "a missing Party weapon slot is rejected")
+
 	var bankClash := payload.duplicate(true)
 	bankClash.vendors.bank = [payload.party.inventory[0].duplicate(true)]
 	_check(context.saveGame.validatePayload(bankClash).reason == "invalid_state", "a Bank entry that duplicates a carried id is rejected")

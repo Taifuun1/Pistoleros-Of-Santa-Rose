@@ -531,18 +531,20 @@ func _auditParty(partyState: Dictionary) -> Dictionary:
 		if !(memberValue is Dictionary):
 			return _fail("invalid_state")
 		var equipmentValue = memberValue.get("equipment", null)
-		if equipmentValue != null and !(equipmentValue is Dictionary):
+		if !(equipmentValue is Dictionary):
 			return _fail("invalid_state")
-		if equipmentValue is Dictionary:
-			for itemValue in (equipmentValue as Dictionary).values():
-				if itemValue == null:
-					continue
-				if !(itemValue is Dictionary):
-					return _fail("invalid_state")
-				var itemId := str((itemValue as Dictionary).get("instanceId", ""))
-				if itemId.is_empty() or used.has(itemId):
-					return _fail("invalid_state")
-				used[itemId] = true
+		var weaponValue = equipmentValue.get("weapon", null)
+		if !(weaponValue is Dictionary) or str(weaponValue.get("itemType", "")) != "weapon":
+			return _fail("invalid_state")
+		for itemValue in equipmentValue.values():
+			if itemValue == null:
+				continue
+			if !(itemValue is Dictionary):
+				return _fail("invalid_state")
+			var itemId := str((itemValue as Dictionary).get("instanceId", ""))
+			if itemId.is_empty() or used.has(itemId):
+				return _fail("invalid_state")
+			used[itemId] = true
 		var reservationsValue = memberValue.get("beltReservations", null)
 		if !(reservationsValue is Array):
 			return _fail("invalid_state")
