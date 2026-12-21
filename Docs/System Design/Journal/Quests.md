@@ -6,11 +6,11 @@ The canonical story sequence and dialogue sources for the prologue and five main
 
 ## Current status
 
-Typed quest definitions live in `Data/Quests/`, and `Globals/Quests.gd` owns validated catalog loading, runtime state, Journal projections, current-objective queries, Map markers, authored objective rewards and a versioned save snapshot. `Globals/QuestFund.gd` owns the separate per-quest fund balances and `Globals/TrailExpedition.gd` owns the Trail-scoped expedition and Trail Return state. `UI/Journal/Tabs/QuestsTab.*` renders the read-only Active/Completed master/detail view against an injectable quest provider and an injectable fund provider. The shell routes **Show on map** through `Journal.showOnMap()`, and `MapTab.focusQuestTarget()` selects the exact quest/objective marker.
+Typed quest definitions live in `Data/Quests/`, and `Globals/Quests.gd` owns validated catalog loading, runtime state, Journal projections, current-objective queries, Map markers, authored objective rewards (money plus atomic item/resource/legendary payloads) and a versioned save snapshot. `Globals/QuestFund.gd` owns the separate per-quest fund balances and `Globals/TrailExpedition.gd` owns the Trail-scoped expedition and Trail Return state. `UI/Journal/Tabs/QuestsTab.*` renders the read-only Active/Completed master/detail view against an injectable quest provider and an injectable fund provider. The shell routes **Show on map** through `Journal.showOnMap()`, and `MapTab.focusQuestTarget()` selects the exact quest/objective marker.
 
 `pistoleros_regroup` is the playable tutorial: New Game starts in Finch Pond, five premade Locations form the chain, four party members are recruited through cutscene shots, the Littlehill Approach Shootout owns `find_morrison`, and the final cutscene completes the quest. All tutorial objectives are intentionally targetless. The production catalog also contains `bank_robbery` with its B2 economy and B3–B5 content: the fork/join definition, the 200-unit fund with its authored `raise_robbery_funds` fund objective, the 500-money bank reward, the Trail expedition and Trail Return screen, the repaired 12-cutscene arc with canonical actor names and `????` Wyatt labels, 12 setting stages, the saloon/ranch/Snakeflats/bank Locations, the two quest encounters, the authored trigger contract (Overworld arrival, Lazysprings join, victory-gated after-fight beats), the new Overworld anchors/map targets, the B3.5a generated-Location foundation, the B3.5b three shared-input herb Locations with persistent herbs and Clean Cut, and the B4 particle explosion. `TestBankRobberyFlow` drives the complete production quest end to end.
 
-Automated coverage lives in `Tests/TestQuests.gd`, `TestQuestsTab.gd`/`.tscn`, `TestQuestTriggers.gd`/`.tscn`, `TestTrailExpedition.gd`/`.tscn`, `TestPrologueFlow.gd`/`.tscn`, `TestEncounterFlow.gd`/`.tscn`, `TestJournal.gd`, `TestOverworldMapTab.gd` and `TestSaveGame.gd`/`TestSaveRestart.gd`. Final visual and controller sign-off remains manual.
+Automated coverage lives in `Tests/TestQuests.gd`, `TestQuestRewards.gd`/`.tscn`, `TestQuestsTab.gd`/`.tscn`, `TestQuestTriggers.gd`/`.tscn`, `TestTrailExpedition.gd`/`.tscn`, `TestPrologueFlow.gd`/`.tscn`, `TestEncounterFlow.gd`/`.tscn`, `TestJournal.gd`, `TestOverworldMapTab.gd` and `TestSaveGame.gd`/`TestSaveRestart.gd`. Final visual and controller sign-off remains manual.
 
 ## Current design decisions
 
@@ -21,7 +21,7 @@ Automated coverage lives in `Tests/TestQuests.gd`, `TestQuestsTab.gd`/`.tscn`, `
 - Show a quest's separate fund balance (`Bank Robbery Fund: X / 200`) only while that quest is active and authors a `fund_target`; the balance comes from the fund provider, the target from the quest projection.
 - Use a two-pane Active/Completed master list and quest detail view, with scrolling and keyboard/controller focus at 640×360.
 - Keep runtime state in the `Quests` autoload across scene changes, with a versioned `exportState()`/`importState()`/`resetForNewGame()` snapshot. Quest progress persists through `Globals/SaveGame.gd` and restores after an application restart; the tab owns no save representation.
-- Grant an objective's authored money reward inside `completeObjective()`: the completion and its payout are one command, gated by the Trail reward state and refused rather than partially applied.
+- Grant every objective reward inside `completeObjective()`: money plus item/resource/legendary payloads are one command, gated by the Trail reward state, capacity-checked and committed all-or-nothing, and refused rather than partially applied.
 
 ## Scope and requirements
 
@@ -166,6 +166,7 @@ class_name QuestObjectiveDefinition
 @export var map_target_id: String = ""             # Optional manifest id.
 @export var prerequisite_objective_ids: Array[String] = [] # Must complete first.
 @export var reward_money: int = 0                  # Party money, granted once on completion.
+@export var rewards: Array[Dictionary] = []       # [{ kind, definition_id, quantity }], granted with reward_money.
 ```
 
 `Data/Quests/QuestDefinition.gd`:
@@ -241,6 +242,7 @@ func getCurrentObjectiveText(questId: String) -> String
 func getCurrentObjectiveTarget() -> String
 func getQuestFundTarget(questId: String) -> int
 func getObjectiveRewardMoney(questId: String, objectiveId: String) -> int
+func getObjectiveRewards(questId: String, objectiveId: String) -> Array
 func exportState() -> Dictionary
 func importState(state) -> Dictionary
 func resetForNewGame() -> void
@@ -259,7 +261,7 @@ A state entry has exactly this shape:
 
 `startQuest()` fails without changing state when data is unavailable, the definition is absent, or the quest is already known. On success it creates an active state with no completed objectives and emits `questStateChanged` once; the authored entry objective (the one without prerequisites) is available immediately.
 
-`completeObjective()` completes any available objective: the quest is active, the objective is authored and incomplete, and every prerequisite is already completed. It grants the objective's authored `reward_money` through the live Party service in the same command and refuses the completion when the reward cannot be granted (Off Trail, or no Party service), so quest state and payout can never disagree. On success it appends that id in completion order and marks the quest completed when the last objective is complete. It emits once. Unknown, duplicate, unavailable, reward-rejected and wrong-quest calls return `false` without mutation or a signal. Parallel objectives may therefore complete in any order, and a join objective only completes after both branches. `completeCurrentObjective()` is a compatibility wrapper that only completes the quest's first available objective for callers that own a single available objective; new content uses `completeObjective()`. There is no generic UI-accessible Dictionary editor.
+`completeObjective()` completes any available objective: the quest is active, the objective is authored and incomplete, and every prerequisite is already completed. It grants the objective's authored money and item/resource/legendary rewards through the live Party service in the same command: Trail eligibility is checked first, then `Party.grantRewards()` pre-checks inventory capacity and commits money plus every item together. Any refusal (Off Trail, missing Party service, invalid reward content, full inventory or insufficient slots) leaves the objective incomplete and Party state unchanged, so quest state and payout can never disagree. On success it appends that id in completion order and marks the quest completed when the last objective is complete. It emits once. Unknown, duplicate, unavailable, reward-rejected and wrong-quest calls return `false` without mutation or a signal. Parallel objectives may therefore complete in any order, and a join objective only completes after both branches. `completeCurrentObjective()` is a compatibility wrapper that only completes the quest's first available objective for callers that own a single available objective; new content uses `completeObjective()`. There is no generic UI-accessible Dictionary editor.
 
 `getAvailableObjectiveIds()`, `getAvailableObjectives()` and `isObjectiveAvailable()` expose the whole available set in authored order and are the primary world-trigger queries. `getCurrentObjectiveId()` is a read-only compatibility query returning the first available id; `isCurrentObjective()` is a deprecated alias of `isObjectiveAvailable()`, not a first-only check. All derive from the same active state on every call, emit nothing and do not expose the mutable state Dictionary. Only the owning gameplay result may call `completeObjective()`.
 
@@ -341,11 +343,14 @@ contracts (implementation: [Bank Robbery Implementation Plan](../Iterative/Bank%
 - **`Quests`** authors the reward and the fund target: `QuestDefinition.fund_target`
   (200 for Bank Robbery, 0 means no fund), `QuestDefinition.fund_objective_id`
   (the objective that completes once the fund reaches the target;
-  `raise_robbery_funds` for Bank Robbery) and
+  `raise_robbery_funds` for Bank Robbery),
   `QuestObjectiveDefinition.reward_money` (500 on `rob_the_snakeflats_bank`,
-  0 elsewhere). A positive `fund_target` requires a known fund objective. Both
-  are read-only queries (`getQuestFundTarget()`, `getFundObjectiveId()`,
-  `getObjectiveRewardMoney()`); completion is the only writer, and
+  0 elsewhere) and `QuestObjectiveDefinition.rewards` (typed-Dictionary entries
+  `{ "kind": "item"|"resource"|"legendary", "definition_id": String, "quantity": int }`,
+  validation-checked against `ItemCatalog` and `LegendaryData`). A positive
+  `fund_target` requires a known fund objective. Read-only queries are
+  `getQuestFundTarget()`, `getFundObjectiveId()`, `getObjectiveRewardMoney()`
+  and `getObjectiveRewards()`; completion is the only writer, and
   `tryCompleteFundObjective()` is the fund-specific entry point.
 - **`Globals/QuestFund.gd`** owns `quest_id -> fund units` balances with
   `getFund()`, `addFromTrailLoot(questId, amount, sourceId)`, `spend()`,
@@ -363,12 +368,15 @@ contracts (implementation: [Bank Robbery Implementation Plan](../Iterative/Bank%
   expedition, so generated Locations never carry over to the next one.
 
 Rewards are transactional with completion: a reward-bearing objective stays
-incomplete when the Party service or the Trail gate refuses the grant, and an
-objective's reward is paid at most once because the completion itself is
-idempotent. Money is the only authored reward type today; item rewards would
-need the capacity/overflow rules from
-[Inventory and Equipment](Inventory%20and%20Equipment.md) before they can be
-authored.
+incomplete when the Trail gate, Party service, invalid reward content or
+inventory capacity refuses the grant, and an objective's reward is paid at most
+once because the completion itself is idempotent. Money is granted alongside
+authored item (`consumable`/`map` catalog definitions), resource (`resources`
+catalog definitions) and legendary (`Data/Items/LegendaryData.gd` keys, quantity
+1) payloads through `Party.grantRewards()`, which pre-checks capacity and commits
+all items plus money together or changes nothing. A full inventory leaves the
+objective available to retry after freeing slots; nothing is silently dropped.
+Bank Robbery still authors only its 500-money reward.
 
 ## Map navigation contract
 
@@ -454,7 +462,12 @@ Use normal Button/Control focus indicators on quest rows and Show on map. Focuse
 
 - Validate unique, non-empty quest/objective ids; valid definition ordering; non-empty display/objective/history text; and current-objective references. Validate every non-empty `map_target_id` against the generated map manifest without copying coordinates into quest data.
 - Starting a quest exposes its available objectives through domain queries and projects every available objective as a Next row; prerequisite-locked objectives stay hidden. Completing objectives appends history in order and advances the Next rows exactly once.
-- Completing a reward-bearing objective grants its authored money once; a duplicate completion, an Off-Trail call or a missing Party service leaves quest state and Party money unchanged.
+- Completing a reward-bearing objective grants its authored money, item,
+  resource and legendary rewards once all together; a duplicate completion, an
+  Off-Trail call, a missing Party service, invalid reward content or a full
+  inventory leaves quest state, Party money and inventory unchanged.
+- Reward validation rejects unknown kinds, ids, legendary keys, invalid
+  quantities, non-unique legendaries, duplicate entries and unknown keys.
 - The separate fund accepts trail loot only On Trail, converts exactly once through the Trail Return, persists through save/restart and clears on New Game.
 - Duplicate or out-of-order trigger delivery leaves state unchanged. Completing the final objective produces a completed projection, preserves all history, and removes its current marker.
 - Multiple active quests produce the expected current-marker array; objectives without targets and completed quests produce none.
@@ -489,6 +502,6 @@ Inspect a real active quest before and after several objective transitions, then
 - **History granularity:** completed objectives are the only history entries. Narrative-only events require a later design and must not be inferred from played cutscenes.
 - **Bank Robbery continuation:** the fork/join definition, its 200-unit fund, the 500-money bank reward, the Trail expedition/Trail Return contract and multiple Next rows are implemented. Production triggers, quest Locations/cutscenes/encounters and the Trail Return screen are also implemented. B3.5a generated-Location correctness and the B3.5b shared-input herb Locations, production expedition lifecycle, persistent herbs and Clean Cut are implemented in [Bank Robbery Implementation Plan](../Iterative/Bank%20Robbery%20Implementation%20Plan.md); the `HerbGathering` prototype is retired.
 - **Persistence growth:** quest progress, the quest fund and the active Trail expedition each have a versioned save/reset snapshot (`SaveGame` format version 5). New fund, expedition or Trail Return state must extend those snapshots with validation and migration rather than bypassing `SaveGame`.
-- **Reward breadth:** money is the only authored objective reward. Items/resources need the capacity-sensitive transaction rules before they can be authored.
+- **Reward breadth:** money plus item/resource/legendary objective rewards are implemented and covered by `TestQuests` and `TestQuestRewards`; authoring production item rewards remains content work when a canonical quest needs one.
 
 

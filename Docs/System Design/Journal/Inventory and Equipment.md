@@ -329,6 +329,7 @@ func addItems(items: Array) -> Dictionary
 func addItem(item: Dictionary) -> Dictionary
 func completePurchase(items: Array, totalPrice: int) -> Dictionary
 func completeSale(instanceId: String, unitPrice: int) -> Dictionary
+func grantRewards(items: Array, moneyAmount: int) -> Dictionary
 func transferGearOut(instanceId: String) -> Dictionary
 func transferGearIn(item: Dictionary) -> Dictionary
 func consumeItem(instanceId: String, expectedType: String) -> Dictionary

@@ -397,7 +397,7 @@ Scope this maintenance pass to the implemented B1 dependency model and its direc
 7. ✅ The Quests tab renders one Next row per available objective with per-row map actions, plus a `Bank Robbery Fund: X / 200` row for an active quest with an authored `fund_target`.
 8. ✅ `Tests/TestTrailExpedition.tscn` covers Off-Trail blocking, the exactly-once Trail Return conversion, a rejected Party grant rollback, duplicate completion, the 500 reward and New Game reset; `TestSaveGame` covers fund/expedition persistence (save format 5 with a version-4 migration) and `TestQuests`/`TestQuestsTab` cover the projection, multi-row rendering and fund row.
 
-Capacity overflow is not reachable yet because every authored Bank Robbery reward and Trail Return payload is money; item rewards must adopt the `Party.addItems` capacity/overflow contract before they can be authored.
+Capacity overflow is not reachable in Bank Robbery because every authored reward and Trail Return payload there is money. Generic item/resource/legendary quest rewards now build prepared items and flow through `Party.grantRewards()` (Phase B item 8), which pre-checks capacity and commits items plus money all-or-nothing; `TestQuestRewards` covers full/partial inventory refusal and retry.
 
 ### B3 — Bank Robbery content
 

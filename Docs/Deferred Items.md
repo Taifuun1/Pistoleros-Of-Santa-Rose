@@ -49,8 +49,7 @@ These rows are deferred or out of scope for a specific doc/phase, or are content
 
 | Item | Source | Notes |
 |---|---|---|
-| Item/resource/legendary quest rewards | Next Steps Phase B item 8; Gaps §2 | The money reward path is implemented. Item/resource/legendary rewards still need capacity-overflow pre-check, all-or-nothing grants and the Off-Trail refusal. |
-| Legendary acquisition path | Gaps §2 | Thirteen definitions and `generateLegendary()` exist, but only the item-generation test calls it. Add quest/authored awards; do not add them randomly to ordinary Shootout loot. |
+| Production legendary quest awards | Gaps §2 | The objective reward pipeline now supports unique `legendary` rewards atomically (Phase B item 8); no production quest authors one yet. Do not add legendaries to ordinary Shootout loot. |
 | Authored mid/late loot tables and pool-side band selection | Gaps §2; Testing #8 | The progression band is authoritative; tables and pool-side selection are later content work. |
 | Loot coverage and balance values | Gaps §3 | Other enemy parties, progression bands and Zone-specific rewards still need authoring; existing table values are placeholders. |
 | Author content that uses newly supported affixes deliberately | Gaps §2 | Balance-pass work after commit 12's affix support. |
