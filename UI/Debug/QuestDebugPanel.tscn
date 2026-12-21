@@ -1,0 +1,173 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://UI/Debug/QuestDebugPanel.gd" id="1_panel"]
+[ext_resource type="Theme" uid="uid://c40khsw7ty1da" path="res://Assets/UI/UI.tres" id="2_theme"]
+
+[node name="QuestDebugPanel" type="Control"]
+process_mode = 3
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_panel")
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0, 0, 0, 0.7)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(620, 336)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 4
+
+[node name="Layout" type="VBoxContainer" parent="Center/Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Header" type="HBoxContainer" parent="Center/Panel/Margin/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="Center/Panel/Margin/Layout/Header"]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Quest Debug (F10)"
+vertical_alignment = 1
+
+[node name="CloseButton" type="Button" parent="Center/Panel/Margin/Layout/Header"]
+custom_minimum_size = Vector2(76, 0)
+layout_mode = 2
+text = "Close"
+
+[node name="QuestRow" type="HBoxContainer" parent="Center/Panel/Margin/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="QuestLabel" type="Label" parent="Center/Panel/Margin/Layout/QuestRow"]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+text = "Quest"
+vertical_alignment = 1
+
+[node name="QuestOption" type="OptionButton" parent="Center/Panel/Margin/Layout/QuestRow"]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ModeTabs" type="TabBar" parent="Center/Panel/Margin/Layout"]
+layout_mode = 2
+
+[node name="ContentHost" type="Control" parent="Center/Panel/Margin/Layout"]
+clip_contents = true
+custom_minimum_size = Vector2(0, 130)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="MilestoneView" type="VBoxContainer" parent="Center/Panel/Margin/Layout/ContentHost"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 2
+
+[node name="MilestoneList" type="ItemList" parent="Center/Panel/Margin/Layout/ContentHost/MilestoneView"]
+custom_minimum_size = Vector2(0, 80)
+layout_mode = 2
+size_flags_vertical = 3
+allow_reselect = true
+
+[node name="MilestoneDetail" type="Label" parent="Center/Panel/Margin/Layout/ContentHost/MilestoneView"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+text = "Select a milestone."
+autowrap_mode = 2
+
+[node name="ObjectiveView" type="VBoxContainer" parent="Center/Panel/Margin/Layout/ContentHost"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 2
+
+[node name="ObjectiveList" type="ItemList" parent="Center/Panel/Margin/Layout/ContentHost/ObjectiveView"]
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+size_flags_vertical = 3
+allow_reselect = true
+
+[node name="ObjectiveDetail" type="Label" parent="Center/Panel/Margin/Layout/ContentHost/ObjectiveView"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+text = "Activate an objective to toggle it and its prerequisites."
+autowrap_mode = 2
+
+[node name="LedgerTitle" type="Label" parent="Center/Panel/Margin/Layout"]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+text = "Command ledger"
+
+[node name="LedgerScroll" type="ScrollContainer" parent="Center/Panel/Margin/Layout"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+focus_mode = 0
+horizontal_scroll_mode = 0
+
+[node name="LedgerText" type="Label" parent="Center/Panel/Margin/Layout/LedgerScroll"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "No debug states applied yet."
+autowrap_mode = 2
+
+[node name="Actions" type="HBoxContainer" parent="Center/Panel/Margin/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="StatusLabel" type="Label" parent="Center/Panel/Margin/Layout/Actions"]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+size_flags_horizontal = 3
+text = ""
+vertical_alignment = 1
+clip_text = true
+
+[node name="ApplyButton" type="Button" parent="Center/Panel/Margin/Layout/Actions"]
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+text = "Apply"
+
+[node name="JumpButton" type="Button" parent="Center/Panel/Margin/Layout/Actions"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+text = "Apply & Jump"

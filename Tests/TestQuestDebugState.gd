@@ -30,6 +30,7 @@ func _run() -> void:
 	await _testIsolation()
 	await _testRejections()
 	await _testCli()
+	await _testExplorerAndLedger()
 	await _testDisabled()
 
 
@@ -193,6 +194,42 @@ func _testCli() -> void:
 	var adHocExecuted: Dictionary = QuestDebug.executeCliArguments(adHocArgs, { "apply_scene": false })
 	_check(bool(adHocExecuted.get("success", false)), "executing a CLI objective list applies its state")
 	_check(Quests.isObjectiveCompleted("bank_robbery", "plan_the_continental_robbery"), "the CLI objective list completes its prefix")
+
+
+func _testExplorerAndLedger() -> void:
+	print("\n--- Panel read models and command ledger ---")
+	var explorer: Array = QuestDebug.getQuestExplorer()
+	_check(explorer.size() == 2, "the explorer lists both catalog quests")
+	var bank: Dictionary = {}
+	for entryValue in explorer:
+		if entryValue is Dictionary and str((entryValue as Dictionary).get("quest_id", "")) == "bank_robbery":
+			bank = entryValue
+	_check(not bank.is_empty() and (bank.get("objectives", []) as Array).size() == 9, "the explorer exposes all Bank Robbery objectives")
+	var objectives: Array = bank.get("objectives", [])
+	if objectives.size() >= 5:
+		_check((objectives[0].get("prerequisites", []) as Array).is_empty(), "the entry objective has no prerequisites")
+		_check((objectives[1].get("prerequisites", []) as Array) == ["arrive_in_lazysprings"], "the plan objective names its prerequisite")
+		var forkPrerequisites = (objectives[4].get("prerequisites", []) as Array).duplicate()
+		forkPrerequisites.sort()
+		_check(forkPrerequisites == ["get_horses_from_texas_freedom", "raise_robbery_funds"], "the join objective names both fork prerequisites")
+	var jump: Dictionary = QuestDebug.getObjectiveJumpScene("bank_robbery", ["arrive_in_lazysprings", "plan_the_continental_robbery", "get_horses_from_texas_freedom"])
+	_check(bool(jump.get("success", false)) and str(jump.get("objective_id", "")) == "get_horses_from_texas_freedom", "an objective with a map target resolves its jump objective")
+	var jumpScene: Dictionary = jump.get("scene", {})
+	_check(str(jumpScene.get("key", "")) == "overworld" and typeof(jumpScene.get("chunk", null)) == TYPE_VECTOR2I, "the objective jump resolves to an Overworld anchor scene")
+	_check(str(QuestDebug.getObjectiveJumpScene("bank_robbery", ["raise_robbery_funds"]).get("reason", "")) == "no_scene", "an objective without a map target reports no scene")
+	_check(str(QuestDebug.getObjectiveJumpScene("missing_quest", []).get("reason", "")) == "unknown_quest", "an unknown quest has no jump scene")
+
+	var applied: Dictionary = QuestDebug.applyMilestone("bank_robbery", "join_ready", { "apply_scene": false, "seed": 4242 })
+	_check(bool(applied.get("success", false)), "the ledger fixture milestone applies")
+	var ledger: Array = QuestDebug.getCommandLedger()
+	_check(not ledger.is_empty(), "applying a state records a command-ledger entry")
+	var last: Dictionary = ledger[ledger.size() - 1]
+	_check(str(last.get("quest_id", "")) == "bank_robbery" and str(last.get("milestone_id", "")) == "join_ready", "the ledger names the applied quest and milestone")
+	_check(bool(last.get("success", false)) and (last.get("commands", []) as Array).size() == 3, "the ledger records success and the applied commands")
+	_check((last.get("objectives", []) as Array).size() == 4 and str(last.get("scene", {}).get("key", "")) == "pregenerated_location", "the ledger keeps objectives and the authored scene")
+	var copied: Array = QuestDebug.getCommandLedger()
+	copied[copied.size() - 1]["success"] = false
+	_check(bool(QuestDebug.getCommandLedger()[ledger.size() - 1].get("success", false)), "the command ledger returns deep copies")
 
 
 func _testDisabled() -> void:

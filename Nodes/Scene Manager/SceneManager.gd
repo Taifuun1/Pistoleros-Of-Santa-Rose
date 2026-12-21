@@ -55,6 +55,7 @@ var transitioning := false
 @onready var loadingScreen: Control = $TransitionLayer/LoadingScreen
 @onready var journal: Journal = $JournalLayer/Journal
 @onready var vendorMenu: Control = $VendorLayer/VendorMenu
+@onready var questDebugPanel: Control = $DebugLayer/QuestDebugPanel
 
 ## Per-scene Journal availability policy (Journal.md): the Overworld and
 ## normal Locations initially. Cutscenes, Shootouts, minigames and the main
@@ -90,6 +91,8 @@ func _ready() -> void:
 	journal.pauseCoordinator = _pauseCoordinator
 	vendorMenu.pauseCoordinator = _pauseCoordinator
 	vendorMenu.musicProvider = get_node_or_null("/root/MusicPlayer")
+	questDebugPanel.pauseCoordinator = _pauseCoordinator
+	questDebugPanel.debugService = get_node_or_null("/root/QuestDebug")
 	scene_change_started.connect(_on_scene_change_started)
 	_syncInventoryPolicy()
 	if initialScene != "":
@@ -159,6 +162,8 @@ func startNewGame(seedValue := 0) -> void:
 		vendorMenu.close()
 	if journal.isOpen:
 		journal.close()
+	if questDebugPanel.isOpen:
+		questDebugPanel.close()
 	_vendorReturnContext = {}
 	_pokerReturnContext = {}
 	_shootoutContext = {}
@@ -193,6 +198,8 @@ func continueGame() -> bool:
 		vendorMenu.close()
 	if journal.isOpen:
 		journal.close()
+	if questDebugPanel.isOpen:
+		questDebugPanel.close()
 	_vendorReturnContext = {}
 	_pokerReturnContext = {}
 	_shootoutContext = {}
@@ -737,7 +744,7 @@ func _syncInventoryPolicy() -> void:
 
 
 func canOpenJournal() -> bool:
-	if transitioning or !journalAllowedScenes.has(currentSceneKey) or vendorMenu.isOpen:
+	if transitioning or !journalAllowedScenes.has(currentSceneKey) or vendorMenu.isOpen or questDebugPanel.isOpen:
 		return false
 	var scene = get_current_scene()
 	if scene != null and scene.has_method("blocksJournal") and bool(scene.blocksJournal()):
@@ -751,7 +758,7 @@ func isJournalOpen() -> bool:
 
 
 func toggleJournal() -> void:
-	if vendorMenu.isOpen:
+	if vendorMenu.isOpen or questDebugPanel.isOpen:
 		return
 	if journal.isOpen:
 		journal.close()
@@ -767,7 +774,7 @@ func enterVendorRoom(vendorId: String, returnPosition := Vector2.ZERO) -> bool:
 		return false
 	if !journalAllowedScenes.has(currentSceneKey) or currentSceneKey == "overworld":
 		return false
-	if journal.isOpen or vendorMenu.isOpen:
+	if journal.isOpen or vendorMenu.isOpen or questDebugPanel.isOpen:
 		return false
 	var vendor = _vendorDefinition(vendorId)
 	if vendor.is_empty():
@@ -812,7 +819,7 @@ func exitVendorRoom() -> bool:
 func openPoker(context := {}) -> bool:
 	if transitioning or currentSceneKey == "poker" or !_pokerReturnContext.is_empty():
 		return false
-	if journal.isOpen or vendorMenu.isOpen:
+	if journal.isOpen or vendorMenu.isOpen or questDebugPanel.isOpen:
 		return false
 	if !journalAllowedScenes.has(currentSceneKey) or currentSceneKey == "overworld" or currentSceneKey == "vendor_room":
 		return false
@@ -852,7 +859,7 @@ func closePoker() -> bool:
 
 
 func openVendor(vendorId: String) -> bool:
-	if transitioning or currentSceneKey != "vendor_room" or journal.isOpen or vendorMenu.isOpen:
+	if transitioning or currentSceneKey != "vendor_room" or journal.isOpen or vendorMenu.isOpen or questDebugPanel.isOpen:
 		return false
 	return vendorMenu.open(vendorId)
 
@@ -862,7 +869,29 @@ func closeVendor() -> void:
 
 
 func canOpenVendor() -> bool:
-	return !transitioning and currentSceneKey == "vendor_room" and !journal.isOpen and !vendorMenu.isOpen
+	return !transitioning and currentSceneKey == "vendor_room" and !journal.isOpen and !vendorMenu.isOpen and !questDebugPanel.isOpen
+
+
+## Debug-only F10 panel policy (Docs/System Design/Iterative/Debug Quest State.md):
+## release builds and non-debug sessions always fail closed.
+func isQuestDebugOpen() -> bool:
+	return questDebugPanel != null and questDebugPanel.isOpen
+
+
+func canOpenQuestDebug() -> bool:
+	if transitioning or questDebugPanel == null or !questDebugPanel.isEnabled():
+		return false
+	return !journal.isOpen and !vendorMenu.isOpen
+
+
+func toggleQuestDebug() -> bool:
+	if questDebugPanel == null or !questDebugPanel.isEnabled():
+		return false
+	if questDebugPanel.isOpen:
+		questDebugPanel.close()
+	elif canOpenQuestDebug():
+		questDebugPanel.open()
+	return questDebugPanel.isOpen
 
 
 func _vendorDefinition(vendorId: String) -> Dictionary:
@@ -877,8 +906,15 @@ func _duplicateLocationValue(value):
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and (event as InputEventKey).pressed and !(event as InputEventKey).echo:
+		var keyEvent: InputEventKey = event
+		if keyEvent.keycode == KEY_F10 or keyEvent.physical_keycode == KEY_F10:
+			if questDebugPanel != null and questDebugPanel.isEnabled():
+				get_viewport().set_input_as_handled()
+				toggleQuestDebug()
+			return
 	if event.is_action_pressed("TOGGLE_JOURNAL"):
-		if vendorMenu.isOpen:
+		if vendorMenu.isOpen or isQuestDebugOpen():
 			get_viewport().set_input_as_handled()
 			return
 		toggleJournal()
@@ -887,6 +923,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_scene_change_started(_sceneKey) -> void:
 	# Modals are not allowed to survive a scene change.
+	if questDebugPanel.isOpen:
+		questDebugPanel.close()
 	if vendorMenu.isOpen:
 		vendorMenu.close()
 	if journal.isOpen:

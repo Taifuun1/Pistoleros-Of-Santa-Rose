@@ -12,12 +12,16 @@ const MILESTONE_ROOT := "res://Data/Debug/QuestMilestones/"
 const COMMANDS_SCRIPT := preload("res://Data/Debug/QuestDebugCommands.gd")
 const CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
 const CATALOG_MANIFEST_PATH := "res://Data/Overworld/OverworldMapData.tres"
+const COMMAND_LEDGER_LIMIT := 40
 
 ## Test seam: null auto-detects the build; a bool forces the service on/off.
 var enabledOverride = null
 var _catalogCache = null
 ## Parsed CLI request for this process, or {} when no debug flags were passed.
 var _cliRequest: Dictionary = {}
+## Session history of applied debug states for the panel's command ledger.
+var _commandLedger: Array[Dictionary] = []
+var _ledgerSequence := 0
 
 
 func _ready() -> void:
@@ -221,6 +225,90 @@ func isEnabled() -> bool:
 	return OS.is_debug_build()
 
 
+## Read projection of every catalog quest and its authored objectives for the
+## debug panel's generic objective explorer.
+func getQuestExplorer() -> Array:
+	var quests := []
+	for definition in _sortedDefinitions():
+		var objectives := []
+		for objective in definition.objectives:
+			if objective == null:
+				continue
+			var prerequisites := []
+			for prerequisiteValue in objective.prerequisite_objective_ids:
+				prerequisites.append(str(prerequisiteValue))
+			objectives.append({
+				"objective_id": str(objective.objective_id),
+				"text": str(objective.objective_text),
+				"history": str(objective.history_text),
+				"map_target_id": str(objective.map_target_id),
+				"prerequisites": prerequisites,
+				"reward_money": int(objective.reward_money),
+			})
+		quests.append({
+			"quest_id": str(definition.quest_id),
+			"title": str(definition.title),
+			"summary": str(definition.summary),
+			"fund_target": int(definition.fund_target),
+			"objectives": objectives,
+		})
+	return quests
+
+
+## Deep-copied session history of debug applications, oldest first.
+func getCommandLedger() -> Array:
+	return _commandLedger.duplicate(true)
+
+
+## Resolves the Overworld anchor scene for the latest completed objective that
+## carries a map target, used by the panel's objective Apply & Jump.
+## @return { success, reason, objective_id, scene: { key, chunk, tile } }
+func getObjectiveJumpScene(questId: String, completedObjectiveIds: Array) -> Dictionary:
+	var definition = _definition(questId)
+	if definition == null:
+		return _failure("unknown_quest")
+	for index in range(completedObjectiveIds.size() - 1, -1, -1):
+		var objective = definition.objectiveById(str(completedObjectiveIds[index]))
+		if objective == null:
+			continue
+		var targetId := str(objective.map_target_id).strip_edges()
+		if targetId.is_empty():
+			continue
+		var resolved := resolveOverworldScene(targetId)
+		if !bool(resolved.get("success", false)):
+			continue
+		return {
+			"success": true,
+			"reason": "",
+			"objective_id": str(objective.objective_id),
+			"scene": resolved.scene,
+		}
+	return _failure("no_scene")
+
+
+## Pure Overworld-scene resolution for a manifest Location id.
+## @return { success, reason, scene: { key, chunk, tile } }
+func resolveOverworldScene(locationId: String) -> Dictionary:
+	var cleanId := locationId.strip_edges()
+	if cleanId.is_empty():
+		return _failure("invalid_location")
+	var manifest = load(CATALOG_MANIFEST_PATH)
+	if manifest == null or !manifest.has_method("resolveLocation"):
+		return _failure("map_data_unavailable")
+	var entry: Dictionary = manifest.resolveLocation(cleanId)
+	if entry.is_empty():
+		return _failure("no_overworld_anchor")
+	var chunk = entry.get("chunk", null)
+	var tile = entry.get("tile", null)
+	if typeof(chunk) != TYPE_VECTOR2I or typeof(tile) != TYPE_VECTOR2I:
+		return _failure("invalid_anchor")
+	return {
+		"success": true,
+		"reason": "",
+		"scene": { "key": "overworld", "chunk": chunk, "tile": tile },
+	}
+
+
 ## Authored milestones for one quest, or [] when the quest has no data file.
 func getMilestones(questId: String) -> Array:
 	var data := _milestoneData(questId)
@@ -342,20 +430,20 @@ func _applyEntry(questId: String, entry: Dictionary, options: Dictionary) -> Dic
 	var questCheck := _applyQuestState(questId, entry.get("completed_objectives", []))
 	report["quests"] = questCheck
 	if !bool(questCheck.get("success", false)):
-		return { "success": false, "reason": str(questCheck.get("reason", "quest_import_failed")), "report": report }
+		return _recordApplication(questId, entry, { "success": false, "reason": str(questCheck.get("reason", "quest_import_failed")), "report": report })
 	var cutsceneCheck := _applyCutsceneState(questId, entry)
 	report["cutscenes"] = cutsceneCheck
 	if !bool(cutsceneCheck.get("success", false)):
-		return { "success": false, "reason": str(cutsceneCheck.get("reason", "cutscene_import_failed")), "report": report }
+		return _recordApplication(questId, entry, { "success": false, "reason": str(cutsceneCheck.get("reason", "cutscene_import_failed")), "report": report })
 	var commandCheck := _applyCommands(questId, entry.get("commands", []))
 	report["commands"] = commandCheck
 	if !bool(commandCheck.get("success", false)):
-		return { "success": false, "reason": str(commandCheck.get("reason", "command_failed")), "report": report }
+		return _recordApplication(questId, entry, { "success": false, "reason": str(commandCheck.get("reason", "command_failed")), "report": report })
 	if bool(options.get("apply_scene", false)) and entry.get("scene", null) != null:
 		var sceneCheck := _applyScene(entry.get("scene"))
 		report["scene"] = sceneCheck
 		if !bool(sceneCheck.get("success", false)):
-			return { "success": false, "reason": str(sceneCheck.get("reason", "scene_failed")), "report": report }
+			return _recordApplication(questId, entry, { "success": false, "reason": str(sceneCheck.get("reason", "scene_failed")), "report": report })
 	var audit := _audit()
 	report["audit"] = audit
 	var result := {
@@ -366,6 +454,35 @@ func _applyEntry(questId: String, entry: Dictionary, options: Dictionary) -> Dic
 		"report": report,
 	}
 	stateApplied.emit(result)
+	return _recordApplication(questId, entry, result)
+
+
+func _recordApplication(questId: String, entry: Dictionary, result: Dictionary) -> Dictionary:
+	_ledgerSequence += 1
+	var completed := []
+	var objectivesValue = entry.get("completed_objectives", [])
+	if objectivesValue is Array:
+		for idValue in objectivesValue:
+			completed.append(str(idValue))
+	var commands := []
+	var commandsValue = entry.get("commands", [])
+	if commandsValue is Array:
+		commands = commandsValue.duplicate(true)
+	var sceneValue = entry.get("scene", null)
+	var scene: Dictionary = sceneValue.duplicate(true) if sceneValue is Dictionary else {}
+	_commandLedger.append({
+		"sequence": _ledgerSequence,
+		"quest_id": questId,
+		"milestone_id": str(entry.get("id", "")),
+		"label": str(entry.get("label", entry.get("id", ""))),
+		"objectives": completed,
+		"commands": commands,
+		"scene": scene,
+		"success": bool(result.get("success", false)),
+		"reason": str(result.get("reason", "")),
+	})
+	if _commandLedger.size() > COMMAND_LEDGER_LIMIT:
+		_commandLedger.pop_front()
 	return result
 
 
@@ -440,21 +557,12 @@ func _applyCommands(questId: String, commands) -> Dictionary:
 ## never visits the Overworld). Interiors without a manifest entry are unchanged.
 ## @return { success, reason, chunk: Vector2i, tile: Vector2i }
 func seedOverworldSpawn(locationId: String) -> Dictionary:
-	var cleanId := locationId.strip_edges()
-	if cleanId.is_empty():
-		return { "success": false, "reason": "invalid_location" }
-	var manifest = load(CATALOG_MANIFEST_PATH)
-	if manifest == null or !manifest.has_method("resolveLocation"):
-		return { "success": false, "reason": "map_data_unavailable" }
-	var entry: Dictionary = manifest.resolveLocation(cleanId)
-	if entry.is_empty():
-		return { "success": false, "reason": "no_overworld_anchor" }
-	var chunk = entry.get("chunk", null)
-	var tile = entry.get("tile", null)
-	if typeof(chunk) != TYPE_VECTOR2I or typeof(tile) != TYPE_VECTOR2I:
-		return { "success": false, "reason": "invalid_anchor" }
-	Overworld.setSpawn(chunk, tile)
-	return { "success": true, "reason": "", "chunk": chunk, "tile": tile }
+	var resolved := resolveOverworldScene(locationId)
+	if !bool(resolved.get("success", false)):
+		return resolved
+	var scene: Dictionary = resolved.scene
+	Overworld.setSpawn(scene.chunk, scene.tile)
+	return { "success": true, "reason": "", "chunk": scene.chunk, "tile": scene.tile }
 
 
 func _applyScene(sceneValue) -> Dictionary:
