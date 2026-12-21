@@ -130,6 +130,41 @@ func _run() -> void:
 	for entry in cassidyBatch:
 		_check(str(entry.get("encounterPath", "")) == cassidyPatrolPath and str(entry.get("zoneId", "")) == "cassidy_hills", "each hills batch row records its request path and Zone")
 
+	print("\n--- Phase D item 5: the Oakley Peak fixtures ---")
+	var oakleyStandoffScript = preload("res://Data/Shootout/Encounters/OakleyPeakStandoff.gd")
+	var oakleyStandoffHolder = oakleyStandoffScript.new()
+	var oakleyStandoff: Dictionary = oakleyStandoffHolder.data
+	oakleyStandoffHolder.free()
+	var oakleyStandoffPath := "res://Data/Shootout/Encounters/OakleyPeakStandoff.gd"
+	var firstOakleyStandoff := await measureEncounter(oakleyStandoff, 20261221, MAX_TURNS, "oakley_peak", oakleyStandoffPath)
+	_check(not bool(firstOakleyStandoff.get("guardTripped", true)), "OakleyPeakStandoff terminates inside the turn budget (%s turns, %s rounds)" % [str(firstOakleyStandoff.get("turns")), str(firstOakleyStandoff.get("rounds"))])
+	_check(str(firstOakleyStandoff.get("outcome", "")) in ["victory", "vamoose"], "the Oakley Peak standoff reports a real outcome, got '%s'" % str(firstOakleyStandoff.get("outcome")))
+	var oakleyStandoffReplay := await measureEncounter(oakleyStandoff, 20261221, MAX_TURNS, "oakley_peak", oakleyStandoffPath)
+	_check(firstOakleyStandoff == oakleyStandoffReplay, "the same seed replays the Oakley Peak standoff identically")
+	var baselineOakleyStandoff: Dictionary = baseline.get("oakleyPeakStandoff", {})
+	if baselineOakleyStandoff.is_empty():
+		baselineOakleyStandoff = firstOakleyStandoff.duplicate(true)
+		baseline["oakleyPeakStandoff"] = baselineOakleyStandoff
+		var oakleyFile := FileAccess.open(BASELINE_PATH, FileAccess.WRITE)
+		if oakleyFile != null:
+			oakleyFile.store_string(JSON.stringify(baseline, "  "))
+			oakleyFile.close()
+		print("NOTE: recorded a new Oakley Peak metric fixture from seed %s" % str(baselineOakleyStandoff.get("seed", "?")))
+	var measuredOakleyStandoff := await measureEncounter(oakleyStandoff, int(baselineOakleyStandoff.get("seed", 20261221)), MAX_TURNS, "oakley_peak", oakleyStandoffPath)
+	_check(measuredOakleyStandoff == baselineOakleyStandoff, "the Oakley Peak standoff fixture replays exactly")
+
+	var oakleyPatrolScript = preload("res://Data/Shootout/Encounters/OakleyPeakPatrol.gd")
+	var oakleyPatrolHolder = oakleyPatrolScript.new()
+	var oakleyPatrol: Dictionary = oakleyPatrolHolder.data
+	oakleyPatrolHolder.free()
+	var oakleyPatrolPath := "res://Data/Shootout/Encounters/OakleyPeakPatrol.gd"
+	var oakleyBatch := []
+	for seedValue in [51, 52, 53]:
+		oakleyBatch.append(await measureEncounter(oakleyPatrol, seedValue, MAX_TURNS, "oakley_peak", oakleyPatrolPath))
+	_check(oakleyBatch.size() == 3 and not oakleyBatch.any(func(entry): return bool(entry.get("guardTripped", true))), "every batched Oakley Peak fight terminates on its own")
+	for entry in oakleyBatch:
+		_check(str(entry.get("encounterPath", "")) == oakleyPatrolPath and str(entry.get("zoneId", "")) == "oakley_peak", "each Oakley Peak batch row records its request path and Zone")
+
 	print("\n--- Commit 21: the boss fixture ---")
 	var bossScript = preload("res://Data/Shootout/Encounters/WyattGarrettShowdown.gd")
 	var bossHolder = bossScript.new()

@@ -21,6 +21,7 @@ const EVENT_CHANCE_PER_TICK: float = 0.15
 const ZONE_EVENT_FILES: Dictionary = {
 	"kipley_wilds": "res://Data/Events/ForestEvents.gd",
 	"cassidy_hills": "res://Data/Events/HillEvents.gd",
+	"oakley_peak": "res://Data/Events/MountainEvents.gd",
 	"urie_prairie": "res://Data/Events/DesertEvents.gd",
 	"tillhill_marsh": "res://Data/Events/SwampEvents.gd",
 	"wild_west": "res://Data/Events/WildWestEvents.gd",

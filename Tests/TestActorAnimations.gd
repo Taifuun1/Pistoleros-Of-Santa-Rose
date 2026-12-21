@@ -170,6 +170,33 @@ func _run() -> void:
 	_check(service.idleForWeapon("CassidyGuard", "rifle") == "Idle Rifle", "the Cassidy Guard's idle comes from idleByWeapon")
 	_check(service.idleForWeapon("CassidyPistolero", "revolver") == "Idle Revolver", "the Cassidy Pistolero's idle comes from idleByWeapon")
 
+	print("\n--- Oakley Peak registry actors ---")
+	var oakleyPistolero = service.forActor("Bandits", "Oakley Pistolero0")
+	_check(oakleyPistolero != null, "the indexed Oakley Pistolero spawn id resolves through the registry")
+	if oakleyPistolero != null:
+		var oakleyPistoleroFrames: SpriteFrames = oakleyPistolero.get_node("AnimationSprite").sprite_frames
+		_check(oakleyPistoleroFrames.has_animation("Idle Revolver") and oakleyPistoleroFrames.get_frame_count("Idle Revolver") == 8, "the Oakley Pistolero builds its revolver idle")
+		_check(oakleyPistoleroFrames.has_animation("Shoot Revolver") and oakleyPistoleroFrames.get_frame_count("Shoot Revolver") == 11, "the Oakley Pistolero builds its shared revolver draw")
+		_check(is_equal_approx(oakleyPistolero.get_node("AnimationPlayer").get_animation("Shoot Revolver").length, 1.65), "the Oakley Peak revolver draw keeps the shared legacy timing")
+		oakleyPistolero.free()
+	var oakleyGuard = service.forActor("Bandits", "Oakley Guard")
+	_check(oakleyGuard != null, "the Oakley Guard resolves through the registry")
+	if oakleyGuard != null:
+		var oakleyGuardFrames: SpriteFrames = oakleyGuard.get_node("AnimationSprite").sprite_frames
+		_check(oakleyGuardFrames.has_animation("Idle Rifle") and oakleyGuardFrames.get_frame_count("Idle Rifle") == 8, "the Oakley Guard builds its rifle idle")
+		var oakleyRifle: Animation = oakleyGuard.get_node("AnimationPlayer").get_animation("Shoot Rifle")
+		_check(oakleyRifle.track_get_key_count(0) == 10 and is_equal_approx(oakleyRifle.length, 1.0), "the Oakley Guard plays the shared ten-entry rifle sequence")
+		oakleyGuard.free()
+	for oakleyRifleName in ["Oakley Whisperer", "Oakley Rider", "Oakley Bulldozer"]:
+		var oakleyRifleActor = service.forActor("Bandits", oakleyRifleName)
+		_check(oakleyRifleActor != null, "the %s resolves through the registry" % oakleyRifleName)
+		if oakleyRifleActor != null:
+			var oakleyRifleFrames: SpriteFrames = oakleyRifleActor.get_node("AnimationSprite").sprite_frames
+			_check(oakleyRifleFrames.has_animation("Idle Rifle") and oakleyRifleFrames.has_animation("Shoot Rifle"), "the %s builds both authored rifle states" % oakleyRifleName)
+			oakleyRifleActor.free()
+	_check(service.idleForWeapon("OakleyGuard", "rifle") == "Idle Rifle", "the Oakley Guard's idle comes from idleByWeapon")
+	_check(service.idleForWeapon("OakleyPistolero", "revolver") == "Idle Revolver", "the Oakley Pistolero's idle comes from idleByWeapon")
+
 	print("\n--- Commit 21 boss and deputy registry actors ---")
 	var wyatt = service.forActor("Named People", "Wyatt Garrett0")
 	_check(wyatt != null, "the indexed Wyatt Garrett spawn id resolves through the registry")

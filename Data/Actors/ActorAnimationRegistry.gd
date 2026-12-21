@@ -205,6 +205,55 @@ var actors = {
 			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/WhiskeyBulldozerAnimationCassidyHillsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
 		},
 	},
+	# Oakley Peak bandits: data-only mountain variants reusing the existing
+	# Kipley Wilds sheets through the registry (no new art). The revolver
+	# Pistolero carries the revolver pair; the four rifle fighters carry the
+	# shared rifle pair and recovered draw timings.
+	"OakleyPistolero": {
+		"defaultIdle": "Idle Revolver",
+		"idleByWeapon": { "revolver": "Idle Revolver" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Revolver": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/PistoleroAnimationKipleyWildsIdleRevolver.png", "frames": 8 },
+			"Shoot Revolver": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/PistoleroAnimationKipleyWildsDrawRevolver.png", "frames": 11, "frameTimes": [0.5, 0.05, 0.15, 0.05, 0.05, 0.05, 0.05, 0.45, 0.05, 0.15, 0.1] },
+		},
+	},
+	"OakleyGuard": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/BobtailGuardAnimationKipleyWildsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/BobtailGuardAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
+	"OakleyWhisperer": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/DustWhispererAnimationKipleyWildsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/DustWhispererAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
+	"OakleyRider": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/LineRiderAnimationKipleyWildsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/LineRiderAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
+	"OakleyBulldozer": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/WhiskeyBulldozerAnimationKipleyWildsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/WhiskeyBulldozerAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
 	# Boss and supporting cast. Wyatt Garrett's authored set is
 	# converted from his sheets with the same recovered draw timings; the
 	# Deputy reuses the Kipley Wilds rifle guard sheets, so the first boss

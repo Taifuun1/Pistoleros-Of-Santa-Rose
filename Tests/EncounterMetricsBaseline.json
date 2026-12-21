@@ -67,6 +67,42 @@
     "turns": 28,
     "zoneId": "cassidy_hills"
   },
+  "oakleyPeakStandoff": {
+    "encounter": "Oakley Peak Standoff",
+    "encounterPath": "res://Data/Shootout/Encounters/OakleyPeakStandoff.gd",
+    "guardTripped": false,
+    "hits": 12,
+    "kind": "showdown",
+    "knockdowns": 3,
+    "outcome": "victory",
+    "remainingHealth": {
+      "Manuel Cárdenas0": {
+        "hp": 13,
+        "maxHp": 13
+      },
+      "Morrison Branson0": {
+        "hp": 11,
+        "maxHp": 11
+      },
+      "Walker Langley0": {
+        "hp": 11,
+        "maxHp": 12
+      }
+    },
+    "rounds": 6,
+    "seed": 20261221,
+    "source": "measurement_driver",
+    "teams": [
+      "Walker Langley",
+      "Morrison Branson",
+      "Manuel Cárdenas",
+      "Oakley Bulldozer",
+      "Oakley Rider",
+      "Oakley Whisperer"
+    ],
+    "turns": 31,
+    "zoneId": "oakley_peak"
+  },
   "pinesStandoff": {
     "encounter": "Whiskey Bend Standoff",
     "encounterPath": "res://Data/Shootout/Encounters/PinesStandoff.gd",

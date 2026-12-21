@@ -108,6 +108,27 @@ func _run() -> void:
 	hillsNames.sort()
 	_check(hillsNames == ["CassidyHillsPatrol", "CassidyHillsStandoff", "CassidyHillsWaylay"], "the three authored hills encounters are published, got %s" % [hillsNames])
 
+	print("\n--- The fourth authored Zone projects real news ---")
+	var oakleyReport = builder.buildReport("oakley_peak", productionPools, _resolver(), productionCopy)
+	_check(oakleyReport.success and oakleyReport.available, "the Oakley Peak report is available")
+	_check(oakleyReport.zoneId == "oakley_peak", "the Oakley Peak report keeps its Zone")
+	_check(str(oakleyReport.headline) == productionCopy.getHeadline("oakley_peak"), "the Oakley Peak headline comes from the authored copy")
+	_check(oakleyReport.parties.size() == productionPools.getPublicEntries("oakley_peak").size(), "every published Oakley Peak entry is projected")
+	for party in oakleyReport.parties:
+		_check(!party.composition.is_empty(), "Oakley Peak party '%s' lists at least one enemy" % party.encounterId)
+		_check(!party.damageTypes.is_empty(), "Oakley Peak party '%s' names its damage types" % party.encounterId)
+		_check(party.mechanics == productionCopy.getEncounterTips("oakley_peak", str(party.encounterId)) and !party.mechanics.is_empty(), "Oakley Peak party '%s' carries its authored tips" % party.encounterId)
+		var oakleyEntry := _findPoolEntry(productionPools, "oakley_peak", str(party.encounterId))
+		_check(!oakleyEntry.is_empty(), "Oakley Peak party '%s' is published by the Zone pool" % party.encounterId)
+		if !oakleyEntry.is_empty():
+			var oakleyEncounter = _loadEncounter(str(oakleyEntry.encounter))
+			_check(_compositionMatches(party.composition, oakleyEncounter.get("teams", {})), "Oakley Peak party '%s' composition matches the authored enemy team" % party.encounterId)
+	var oakleyNames := []
+	for party in oakleyReport.parties:
+		oakleyNames.append(str(party.encounterId))
+	oakleyNames.sort()
+	_check(oakleyNames == ["OakleyPeakPatrol", "OakleyPeakStandoff", "OakleyPeakWaylay"], "the three authored Oakley Peak encounters are published, got %s" % [oakleyNames])
+
 	print("\n--- Aggregation, ordering and exclusions ---")
 	var fixturePools = EncounterPoolDataScript.new()
 	fixturePools.pools["wild_west"] = { "zoneId": "wild_west", "entries": [

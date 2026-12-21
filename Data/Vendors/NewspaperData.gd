@@ -80,6 +80,31 @@ var zones = {
 			],
 		},
 	},
+	"oakley_peak": {
+		"zoneId": "oakley_peak",
+		"headline": "Mountain Crews Hold the Snowline Pass",
+		"editorial": "The high passes above Oakley Peak have become a toll road for anyone who is not carrying enough guns. Crews work the ridge in shifts: rifles over the snowline, a bruiser planted where the road narrows, and a whisperer waiting behind them. The weather is not on your side, and neither is the ground.",
+		"generalTips": [
+			"Their guard takes the high columns; a rifle reaches down the whole pass, so cover buys you less than you think.",
+			"Poison and marks linger in the cold. Cleanse early, not when the fight turns.",
+			"If the road is blocked, count the rifles before you count the coin.",
+		],
+		"encounterTips": {
+			"OakleyPeakPatrol": [
+				"Three revolvers and no tricks: they shoot sharp and duck behind the rocks when hurt.",
+				"Each carries one paregoric, so a wounded mountain Pistolero can undo your best shot.",
+			],
+			"OakleyPeakWaylay": [
+				"Two pistols keep your front busy while the ridge guard marks and poisons from column three.",
+				"His Cylinder Drop rattles your shots; reload beats fighting a dead cylinder.",
+			],
+			"OakleyPeakStandoff": [
+				"The bulldozer plants himself in the pass and hardens his Sand — aim around him or pierce him.",
+				"The rider spurs his own shots through armor; drop him before he settles on the ridge.",
+				"The whisperer weakens and poisons from the rear; she barely fights, so she dies last or first, your choice.",
+			],
+		},
+	},
 }
 
 

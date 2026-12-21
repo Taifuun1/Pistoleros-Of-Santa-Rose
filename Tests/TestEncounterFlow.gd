@@ -32,6 +32,11 @@ const HILLS_WAYLAY := "res://Data/Shootout/Encounters/CassidyHillsWaylay.gd"
 const HILLS_STANDOFF := "res://Data/Shootout/Encounters/CassidyHillsStandoff.gd"
 const HILLS_ZONE := "cassidy_hills"
 const HILL_EVENTS := "res://Data/Events/HillEvents.gd"
+const OAKLEY_PATROL := "res://Data/Shootout/Encounters/OakleyPeakPatrol.gd"
+const OAKLEY_WAYLAY := "res://Data/Shootout/Encounters/OakleyPeakWaylay.gd"
+const OAKLEY_STANDOFF := "res://Data/Shootout/Encounters/OakleyPeakStandoff.gd"
+const OAKLEY_ZONE := "oakley_peak"
+const OAKLEY_EVENTS := "res://Data/Events/MountainEvents.gd"
 const BOSS_ENCOUNTER := "res://Data/Shootout/Encounters/WyattGarrettShowdown.gd"
 const PRODUCTION_QUEST_CATALOG := "res://Data/Quests/QuestCatalog.tres"
 const QUEST_ID := "pistoleros_regroup"
@@ -62,6 +67,7 @@ func _run() -> void:
 	_testEventOutcomeDispatch()
 	await _testKipleyWildsRoute()
 	await _testCassidyHillsRoute()
+	await _testOakleyPeakRoute()
 	await _testBossRoute()
 	await _testSceneRouter()
 	await _testFailedReturnQuestResultOnce()
@@ -144,7 +150,7 @@ func _testPoolSelection() -> void:
 		seen[selected.encounterPath] = true
 	_check(seen.size() == 2, "both weighted canyon encounters can be selected")
 
-	_check(pools.selectEncounter("oakley_peak", rng, catalog).reason == "no_pool", "a canonical Zone without a pool fails closed")
+	_check(pools.selectEncounter("urie_prairie", rng, catalog).reason == "no_pool", "a canonical Zone without a pool fails closed")
 	_check(pools.selectEncounter("not_a_zone", rng, catalog).reason == "invalid_zone", "a non-canonical Zone fails closed")
 	_check(pools.selectEncounter("wild_west", null, catalog).reason == "invalid_rng", "selection requires an injected RNG")
 
@@ -177,6 +183,21 @@ func _testPoolSelection() -> void:
 		_check(hillsSelected.success, "hills random selection %d succeeds" % index)
 		hillsSeen[hillsSelected.encounterPath] = true
 	_check(hillsSeen.size() == 3, "all three weighted hills encounters can be selected, got %s" % [hillsSeen])
+
+	print("\n--- Deterministic Oakley Peak pool selection ---")
+	_check(pools.hasZone(OAKLEY_ZONE), "the Oakley Peak pool is authored")
+	var oakleyFirst: Dictionary = pools.selectEncounter(OAKLEY_ZONE, _seededRng(12345), catalog)
+	var oakleySecond: Dictionary = pools.selectEncounter(OAKLEY_ZONE, _seededRng(12345), catalog)
+	_check(oakleyFirst.success and oakleySecond.success, "valid Oakley Peak pools select an encounter")
+	_check(oakleyFirst.encounterPath == oakleySecond.encounterPath, "the same seed selects the same Oakley Peak encounter")
+	_check(oakleyFirst.encounterPath in [OAKLEY_PATROL, OAKLEY_WAYLAY, OAKLEY_STANDOFF], "selection returns an authored Oakley Peak encounter")
+	var oakleySeen := {}
+	var oakleyRng := _seededRng(999)
+	for index in 90:
+		var oakleySelected: Dictionary = pools.selectEncounter(OAKLEY_ZONE, oakleyRng, catalog)
+		_check(oakleySelected.success, "Oakley random selection %d succeeds" % index)
+		oakleySeen[oakleySelected.encounterPath] = true
+	_check(oakleySeen.size() == 3, "all three weighted Oakley Peak encounters can be selected, got %s" % [oakleySeen])
 
 func _testEventOutcomeDispatch() -> void:
 	print("\n--- Canonical Zone pools and event outcomes ---")
@@ -293,6 +314,35 @@ func _testEventOutcomeDispatch() -> void:
 	var leaveClaim: Dictionary = resolver.resolve("Claim Jumpers", claimData, leaveClaimChoice, hillsContext)
 	_check(leaveClaim.success and !leaveClaim.launched and hillsLaunches.size() == 1, "the hills flavor choice closes without launching")
 	hillEvents.free()
+
+	print("\n--- The Oakley Peak event outcome launches its pool ---")
+	var oakleyPool = PoolScript.new()
+	oakleyPool.loadProductionPools()
+	var oakleyEvents = load(OAKLEY_EVENTS).new()
+	var lookoutData: Dictionary = oakleyEvents.events["Snowline Lookout"]
+	var lookoutChoice: Dictionary = lookoutData.choices[0]
+	var leaveLookoutChoice: Dictionary = lookoutData.choices[1]
+	_check(resolver.canResolve(lookoutChoice, catalog).success, "the Oakley Peak encounter choice validates")
+	var oakleyLaunches := []
+	var oakleyContext := {
+		"zoneId": OAKLEY_ZONE,
+		"zoneCatalog": catalog,
+		"origin": { "sceneKey": "overworld" },
+		"trailState": Locations.exportState(),
+		"progression": {},
+		"rng": _seededRng(6421),
+		"encounterPools": oakleyPool,
+		"launchEncounter": func(request): oakleyLaunches.append(request); return true,
+	}
+	var oakleyResult: Dictionary = resolver.resolve("Snowline Lookout", lookoutData, lookoutChoice, oakleyContext)
+	_check(oakleyResult.success and oakleyResult.launched, "the Oakley Peak lookout choice launches")
+	_check(oakleyLaunches.size() == 1 and oakleyLaunches[0].isValid(), "the launched Oakley Peak request is valid")
+	_check(oakleyLaunches[0].encounterPath in [OAKLEY_PATROL, OAKLEY_WAYLAY, OAKLEY_STANDOFF], "the request resolves through the Oakley Peak pool")
+	_check(oakleyLaunches[0].zoneId == OAKLEY_ZONE and oakleyLaunches[0].source == "overworld_event", "the Oakley Peak request keeps Zone and source")
+	_check(oakleyLaunches[0].sourceId == "Snowline Lookout", "the Oakley Peak request keeps the event identity")
+	var leaveLookout: Dictionary = resolver.resolve("Snowline Lookout", lookoutData, leaveLookoutChoice, oakleyContext)
+	_check(leaveLookout.success and !leaveLookout.launched and oakleyLaunches.size() == 1, "the Oakley Peak flavor choice closes without launching")
+	oakleyEvents.free()
 
 
 ## A seeded Kipley Wilds encounter runs the real launch/return route, and its
@@ -476,6 +526,96 @@ func _testCassidyHillsRoute() -> void:
 	shootout._on_end_screen_continue_pressed()
 	_check(await _awaitSceneKey("overworld"), "the hills result returns to the launch origin")
 	_check(!sceneManager.hasPendingShootout(), "the hills return context is consumed once")
+
+
+## Oakley Peak runs the same proven launch/return route on its canonical Zone
+## boundaries with the mountain package and its morganite resource drop.
+func _testOakleyPeakRoute() -> void:
+	print("\n--- Oakley Peak launch, loot and return ---")
+	var catalog = ZoneCatalogScript.new()
+	sceneManager.change_scene("overworld")
+	_check(await _awaitSceneKey("overworld"), "the Overworld loads for the Oakley Peak launch")
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	var request = RequestScript.make({
+		"encounterPath": OAKLEY_WAYLAY,
+		"zoneId": OAKLEY_ZONE,
+		"source": "overworld_event",
+		"sourceId": "fight_oakley_ridge",
+		"origin": { "sceneKey": "overworld" },
+		"progression": { "band": "early" },
+		"trailState": Locations.exportState(),
+		"seed": 8646,
+	}, catalog, Locations)
+	_check(request.isValid(), "the seeded Oakley Peak request validates")
+	_check(sceneManager.launchShootout(request), "the router accepts the Oakley Peak request")
+	_check(await _awaitSceneKey("shootout"), "the Oakley Peak Shootout scene loads")
+	var shootout = sceneManager.get_current_scene()
+	_check(shootout.encounterName == "Oakley Peak Waylay", "the authored Oakley Peak encounter initializes instead of the debug fallback")
+	_check(shootout.encounterZoneId == OAKLEY_ZONE and shootout.encounterSeed == 8646, "the Shootout keeps the Oakley Peak Zone and seed")
+	_check(shootout.combatRng.seed == 8646, "the Oakley Peak request seed drives the combat RNG")
+
+	# Real fight loot through the production generator.
+	var itemCatalog = ItemCatalogScript.new()
+	var weaponData = WeaponDataScript.new()
+	var weaponIds := {}
+	for family in weaponData.weaponFamilies:
+		for baseValue in weaponData.weaponFamilies[family]:
+			if baseValue is Dictionary:
+				weaponIds[str(baseValue.get("id", ""))] = true
+	var loot: Dictionary = shootout.generateLootForFight({}, Shootout.TEAM_PLAYER)
+	_check(int(loot.get("money", -1)) >= 0, "the Oakley Peak fight rolls valid money")
+	for item in loot.get("items", []):
+		var lootId := str(item.get("definitionId", ""))
+		var lootType := str(item.get("itemType", ""))
+		if lootType == "equipment":
+			_check(str(item.get("zone", "")) in [OAKLEY_ZONE, "anywhere"], "Oakley Peak fight equipment '%s' drops in-Zone or anywhere" % str(item.get("baseName", "")))
+		else:
+			_check(itemCatalog.hasDefinition(lootId) or weaponIds.has(lootId), "Oakley Peak fight loot '%s' resolves in the item catalogs" % lootId)
+
+	# Seeded sweep: Zone propagation restricts equipment rolls to the authored
+	# Oakley Peak items and the generic bases.
+	var generator = ItemGenerationScript.new()
+	var oakleyLootHolder = load("res://Data/Shootout/LootTables/OakleyPeakBandits.gd").new()
+	var oakleyTable: Dictionary = oakleyLootHolder.data
+	oakleyLootHolder.free()
+	var equipmentData = EquipmentDataScript.new()
+	var oakleyEquipmentIds := {}
+	for entry in equipmentData.zones[OAKLEY_ZONE]["items"]:
+		oakleyEquipmentIds[str(entry["id"])] = true
+	for slot in equipmentData.slots:
+		oakleyEquipmentIds[str(equipmentData.genericBases[slot]["id"])] = true
+	var sweepRng := _seededRng(24681)
+	var sawEquipment := false
+	var sawMorganite := false
+	for roll in 30:
+		var rolled: Dictionary = generator.generateLoot(oakleyTable, {}, sweepRng, OAKLEY_ZONE)
+		for item in rolled.get("items", []):
+			var rolledId := str(item.get("definitionId", ""))
+			var rolledType := str(item.get("itemType", ""))
+			if rolledType == "equipment":
+				sawEquipment = true
+				_check(oakleyEquipmentIds.has(rolledId), "seeded Oakley Peak equipment '%s' stays Zone-locked" % str(item.get("baseName", "")))
+			else:
+				_check(itemCatalog.hasDefinition(rolledId) or weaponIds.has(rolledId), "seeded Oakley Peak loot '%s' resolves in the item catalogs" % rolledId)
+			if rolledId == "morganite":
+				sawMorganite = true
+	_check(sawEquipment, "the seeded Oakley Peak sweep rolls at least one equipment item")
+	_check(sawMorganite, "the Oakley Peak loot table rolls its mountain resource")
+
+	shootout.battleOver = true
+	shootout.presentFightResults({
+		"winningSide": Shootout.TEAM_PLAYER,
+		"fled": false,
+		"outcome": "victory",
+		"party": {},
+		"rodeoLoot": {},
+		"loot": { "money": 0, "items": [] },
+	})
+	shootout._on_end_screen_continue_pressed()
+	_check(await _awaitSceneKey("overworld"), "the Oakley Peak result returns to the launch origin")
+	_check(!sceneManager.hasPendingShootout(), "the Oakley Peak return context is consumed once")
 
 
 ## The boss fight runs through the real launch/return route, keeps its non-rout
