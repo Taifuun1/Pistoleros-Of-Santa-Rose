@@ -17,6 +17,7 @@ const STATUS_COMPLETED := "completed"
 const CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
 const ProgressionTableScript = preload("res://Data/Progression/ProgressionTable.gd")
 const ItemGenerationScript = preload("res://Globals/ItemGeneration.gd")
+const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 ## Save snapshot format for exportState()/importState(). Version 2 stores only
 ## completed ids because availability is derived; version-1 linear saves are
 ## accepted and migrate to version 2 on the next export.
@@ -35,6 +36,8 @@ var currentBand := DEFAULT_PROGRESSION_BAND
 
 ## Test/headless seam: the separate quest-fund owner. Null resolves the autoload.
 var fundProvider: Node = null
+## Test/headless seam: the Party owner used by reward grants and progression.
+var partyProvider: Node = null
 
 ## quest_id -> QuestDefinition.
 var _definitions: Dictionary = {}
@@ -381,24 +384,107 @@ func getObjectiveRewardMoney(questId: String, objectiveId: String) -> int:
 	return maxi(0, int(objective.reward_money)) if objective != null else 0
 
 
-## Authored reward boundary shared by completion: money rewards are granted once,
-## inside the completion command, and stay blocked while the world is Off Trail.
-## A missing Party service leaves the objective incomplete so a payout is never
-## silently skipped in production.
+## Read-only projection of one objective's authored non-money rewards.
+## @return Array[{ kind, definition_id, quantity }]
+func getObjectiveRewards(questId: String, objectiveId: String) -> Array:
+	var rewards := []
+	if !_dataAvailable or !_definitions.has(questId):
+		return rewards
+	var definition: QuestDefinition = _definitions[questId]
+	var objective := definition.objectiveById(objectiveId)
+	if objective == null:
+		return rewards
+	for reward in objective.rewards:
+		rewards.append({
+			"kind": str(reward.get("kind", "")),
+			"definition_id": str(reward.get("definition_id", "")),
+			"quantity": int(reward.get("quantity", 0)),
+		})
+	return rewards
+
+
+## Authored reward boundary shared by completion: money plus item/resource/
+## legendary rewards are granted once, inside the completion command, and stay
+## blocked while the world is Off Trail. Trail eligibility is checked first, then
+## the Party service validates inventory capacity and commits everything
+## atomically; any refusal leaves the objective incomplete and state unchanged.
 func _grantObjectiveReward(objective: QuestObjectiveDefinition) -> Dictionary:
 	var amount := maxi(0, int(objective.reward_money))
-	if amount == 0:
-		return { "success": true, "reason": "", "money": 0 }
-	var partyService := _serviceNode("Party")
-	if partyService == null or !partyService.has_method("applyLoot"):
-		return { "success": false, "reason": "party_unavailable" }
+	var hasItemRewards := !objective.rewards.is_empty()
+	if amount == 0 and !hasItemRewards:
+		return { "success": true, "reason": "", "money": 0, "items": [] }
 	var locationsService := _serviceNode("Locations")
 	if locationsService != null and locationsService.has_method("canGrantLoot") and !bool(locationsService.canGrantLoot()):
 		return { "success": false, "reason": "off_trail" }
-	var applied = partyService.applyLoot({ "money": amount })
+	var partyService := _resolveParty()
+	if partyService == null or !partyService.has_method("grantRewards"):
+		return { "success": false, "reason": "party_unavailable" }
+	var built := _buildRewardItems(objective)
+	if !bool(built.get("success", false)):
+		return { "success": false, "reason": str(built.get("reason", "invalid_reward")) }
+	var applied = partyService.grantRewards(built.items, amount)
 	if applied is Dictionary and !bool(applied.get("success", true)):
-		return { "success": false, "reason": str(applied.get("reason", "party_rejected")) }
-	return { "success": true, "reason": "", "money": amount }
+		return {
+			"success": false,
+			"reason": str(applied.get("reason", "party_rejected")),
+			"overflow": applied.get("overflow", []),
+		}
+	var accepted = []
+	if applied is Dictionary and applied.get("accepted", []) is Array:
+		accepted = (applied.get("accepted", []) as Array).duplicate(true)
+	return { "success": true, "reason": "", "money": amount, "items": accepted }
+
+
+## Builds prepared Party reward items from authored objective rewards. Validation
+## still re-checks definitions so a hand-built fixture cannot bypass content lint.
+func _buildRewardItems(objective: QuestObjectiveDefinition) -> Dictionary:
+	var items := []
+	if objective.rewards.is_empty():
+		return { "success": true, "reason": "", "items": items }
+	var catalog = ItemCatalogScript.new()
+	for reward in objective.rewards:
+		var kind := str(reward.get("kind", "")).strip_edges()
+		var definitionId := str(reward.get("definition_id", "")).strip_edges()
+		var quantityValue = reward.get("quantity", null)
+		if typeof(quantityValue) != TYPE_INT:
+			return { "success": false, "reason": "invalid_reward", "items": [] }
+		var quantity := int(quantityValue)
+		if quantity <= 0:
+			return { "success": false, "reason": "invalid_reward", "items": [] }
+		match kind:
+			"item", "resource":
+				var item = catalog.makeStackable(definitionId, quantity)
+				if item.is_empty():
+					return { "success": false, "reason": "invalid_reward", "items": [] }
+				var itemType := str(item.get("itemType", ""))
+				if kind == "resource" and itemType != "resources":
+					return { "success": false, "reason": "invalid_reward", "items": [] }
+				if kind == "item" and !["consumable", "map"].has(itemType):
+					return { "success": false, "reason": "invalid_reward", "items": [] }
+				items.append(item)
+			"legendary":
+				if quantity != 1:
+					return { "success": false, "reason": "invalid_reward", "items": [] }
+				var legendary = _generateLegendaryReward(definitionId)
+				if legendary.is_empty():
+					return { "success": false, "reason": "invalid_reward", "items": [] }
+				items.append(legendary)
+			_:
+				return { "success": false, "reason": "invalid_reward", "items": [] }
+	return { "success": true, "reason": "", "items": items }
+
+
+func _generateLegendaryReward(legendaryId: String) -> Dictionary:
+	var generator = _serviceNode("ItemGeneration")
+	var temporary := generator == null
+	if temporary:
+		generator = ItemGenerationScript.new()
+	var item: Dictionary = {}
+	if generator != null and generator.has_method("generateLegendary"):
+		item = generator.generateLegendary(legendaryId)
+	if temporary and generator != null:
+		generator.free()
+	return item
 
 
 ## Autoload lookup used only for the authored reward boundary. A service that is
@@ -407,6 +493,13 @@ func _serviceNode(nodeName: String) -> Node:
 	if !is_inside_tree():
 		return null
 	return get_tree().root.get_node_or_null(nodeName)
+
+
+## Party service seam: tests may inject a stand-in; production resolves /root/Party.
+func _resolveParty() -> Node:
+	if partyProvider != null:
+		return partyProvider
+	return _serviceNode("Party")
 
 
 ## status and completed-objective order. Availability is derived from those ids
@@ -544,7 +637,7 @@ func _completedQuestIds() -> Array:
 
 ## Party owns the level value; this service owns the mapping that produces it.
 func _applyProgressionLevel(level: int) -> void:
-	var partyService := _serviceNode("Party")
+	var partyService := _resolveParty()
 	if partyService != null and partyService.has_method("applyProgressionLevel"):
 		partyService.applyProgressionLevel(level)
 

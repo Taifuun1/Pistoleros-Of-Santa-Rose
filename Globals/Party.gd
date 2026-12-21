@@ -624,6 +624,48 @@ func _isResourceEntry(entry: Dictionary, definitionId := "") -> bool:
 	return !definition.is_empty() and str(definition.get("itemType", "")) == "resources"
 
 
+## All-or-nothing quest-reward grant: items are capacity-checked first and
+## committed together, then money is credited in the same command. Any invalid
+## item, overflow or refusal leaves inventory, money and the id counter
+## untouched. `moneyAmount` is non-negative. Returns the accepted/overflow-style
+## result plus the credited `money` and resulting `moneyAfter`.
+func grantRewards(items: Array, moneyAmount: int) -> Dictionary:
+	if !isInventoryDataAvailable():
+		return _addFailure("data_unavailable")
+	if typeof(moneyAmount) != TYPE_INT or moneyAmount < 0:
+		return _addFailure("invalid_amount")
+	var rewardItems: Array = items
+	var result = { "success": true, "reason": "", "accepted": [], "acceptedInstanceIds": [], "overflow": [] }
+	var plan = {}
+	if !rewardItems.is_empty():
+		plan = _inventoryRules.planAdd(
+			inventory,
+			rewardItems,
+			INVENTORY_CAPACITY,
+			_itemCatalog,
+			_nextInstanceNumber
+		)
+		if !bool(plan.get("success", false)):
+			return _addFailure(str(plan.get("reason", "invalid_item")))
+		if !(plan.get("overflow", []) as Array).is_empty():
+			return _addFailure("insufficient_capacity")
+		if (plan.get("accepted", []) as Array).is_empty():
+			return _addFailure("invalid_item")
+		result = _publicAddResult(plan)
+	if !rewardItems.is_empty():
+		inventory = plan.inventory
+		_nextInstanceNumber = int(plan.nextInstanceNumber)
+	var moneyBefore: int = int(money)
+	money += moneyAmount
+	if !rewardItems.is_empty():
+		inventoryChanged.emit()
+	if money != moneyBefore:
+		moneyChanged.emit()
+	result["money"] = moneyAmount
+	result["moneyAfter"] = int(money)
+	return result
+
+
 ## Atomic vendor purchase: the whole batch must fit before money or inventory
 ## changes. Partial acceptance is failure here, unlike loot overflow.
 func completePurchase(items: Array, totalPrice: int) -> Dictionary:

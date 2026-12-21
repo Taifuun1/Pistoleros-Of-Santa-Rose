@@ -98,6 +98,44 @@ func testValidation() -> void:
 	negativeReward.objectives[0].reward_money = -5
 	_check(_hasError(negativeReward.validate(), "negative reward_money"), "a negative objective reward is rejected")
 
+	var validRewards := _makeDefinition("quest_item_reward", "Q", "S", 0, [_makeObjective("entry", "E", "E", "")])
+	validRewards.objectives[0].rewards.assign([
+		_makeReward("item", "paregoric", 2),
+		_makeReward("resource", "gold_nugget", 3),
+		_makeReward("legendary", "widowmaker", 1),
+	])
+	_check(validRewards.validate().is_empty(), "valid item/resource/legendary rewards pass: %s" % [validRewards.validate()])
+	var badRewardKind := _makeDefinition("quest_bad_kind", "Q", "S", 0, [_makeObjective("entry", "E", "E", "")])
+	badRewardKind.objectives[0].rewards.assign([_makeReward("teleport", "widowmaker", 1)])
+	_check(_hasError(badRewardKind.validate(), "unsupported kind"), "an unsupported reward kind is rejected")
+	var emptyRewardId := _makeDefinition("quest_empty_reward", "Q", "S", 0, [_makeObjective("entry", "E", "E", "")])
+	emptyRewardId.objectives[0].rewards.assign([_makeReward("item", "", 1)])
+	_check(_hasError(emptyRewardId.validate(), "needs a definition_id"), "an empty reward definition id is rejected")
+	var badRewardQuantity := _makeDefinition("quest_bad_quantity", "Q", "S", 0, [_makeObjective("entry", "E", "E", "")])
+	badRewardQuantity.objectives[0].rewards.assign([_makeReward("resource", "gold_nugget", 0)])
+	_check(_hasError(badRewardQuantity.validate(), "invalid quantity"), "a non-positive reward quantity is rejected")
+	var duplicateReward := _makeDefinition("quest_dup_reward", "Q", "S", 0, [_makeObjective("entry", "E", "E", "")])
+	duplicateReward.objectives[0].rewards.assign([_makeReward("item", "paregoric", 1), _makeReward("item", "paregoric", 2)])
+	_check(_hasError(duplicateReward.validate(), "duplicate reward"), "a duplicate reward entry is rejected")
+	var unknownRewardItem := _makeDefinition("quest_unknown_item", "Q", "S", 0, [_makeObjective("entry", "E", "E", "")])
+	unknownRewardItem.objectives[0].rewards.assign([_makeReward("item", "missing_item", 1)])
+	_check(_hasError(unknownRewardItem.validate(), "is not a known item"), "an unknown reward item is rejected")
+	var wrongRewardItemKind := _makeDefinition("quest_wrong_kind", "Q", "S", 0, [_makeObjective("entry", "E", "E", "")])
+	wrongRewardItemKind.objectives[0].rewards.assign([_makeReward("item", "gold_nugget", 1)])
+	_check(_hasError(wrongRewardItemKind.validate(), "is not a known item"), "a resource authored as a plain item is rejected")
+	var wrongRewardResourceKind := _makeDefinition("quest_wrong_resource", "Q", "S", 0, [_makeObjective("entry", "E", "E", "")])
+	wrongRewardResourceKind.objectives[0].rewards.assign([_makeReward("resource", "paregoric", 1)])
+	_check(_hasError(wrongRewardResourceKind.validate(), "is not a known resource"), "an item authored as a resource is rejected")
+	var unknownLegendaryReward := _makeDefinition("quest_unknown_legendary", "Q", "S", 0, [_makeObjective("entry", "E", "E", "")])
+	unknownLegendaryReward.objectives[0].rewards.assign([_makeReward("legendary", "missing_legendary", 1)])
+	_check(_hasError(unknownLegendaryReward.validate(), "is not authored"), "an unknown legendary reward is rejected")
+	var stackedLegendaryReward := _makeDefinition("quest_stacked_legendary", "Q", "S", 0, [_makeObjective("entry", "E", "E", "")])
+	stackedLegendaryReward.objectives[0].rewards.assign([_makeReward("legendary", "widowmaker", 2)])
+	_check(_hasError(stackedLegendaryReward.validate(), "must use quantity 1"), "a legendary reward must be unique")
+	var unknownRewardKey := _makeDefinition("quest_unknown_key", "Q", "S", 0, [_makeObjective("entry", "E", "E", "")])
+	unknownRewardKey.objectives[0].rewards.assign([{ "kind": "item", "definition_id": "paregoric", "quantity": 1, "extra": true }])
+	_check(_hasError(unknownRewardKey.validate(), "unknown key"), "an unknown reward key is rejected")
+
 	var duplicateQuestCatalog := _makeCatalog([validDefinition, validDefinition])
 	_check(_hasError(duplicateQuestCatalog.validate(), "duplicate quest_id"), "duplicate quest ids are rejected")
 	var nullQuestCatalog := _makeCatalog([])
@@ -190,6 +228,7 @@ func testProductionCatalog() -> void:
 		_check(service.getObjectiveRewardMoney("bank_robbery", "rob_the_snakeflats_bank") == 500, "the bank robbery pays the authored 500")
 		_check(service.getObjectiveRewardMoney("bank_robbery", "escape_snakeflats") == 0, "no other Bank Robbery objective pays money")
 		_check(service.getObjectiveRewardMoney("bank_robbery", "missing_objective") == 0, "an unknown objective pays nothing")
+		_check(service.getObjectiveRewards("bank_robbery", "rob_the_snakeflats_bank").is_empty(), "Bank Robbery authors no extra item rewards yet")
 		var paidObjectives := []
 		for objective in bankRobbery.objectives:
 			if int(objective.reward_money) != 0:
@@ -566,10 +605,25 @@ func testRewardCompletion() -> void:
 		_makeObjective("entry", "Enter", "Entered", ""),
 	])
 	definition.objectives[0].reward_money = 100
+	definition.objectives[0].rewards.assign([
+		_makeReward("item", "paregoric", 2),
+		_makeReward("resource", "gold_nugget", 3),
+		_makeReward("legendary", "widowmaker", 1),
+	])
 	_check(service.loadCatalog(_makeCatalog([definition])), "the reward catalog loads")
 	_check(service.startQuest("reward_quest"), "the reward quest starts")
 	_check(service.getObjectiveRewardMoney("reward_quest", "entry") == 100, "the authored reward is exposed read-only")
-	_check(!service.completeObjective("reward_quest", "entry"), "a money reward cannot complete without the live Party service")
+	_check(service.getObjectiveRewards("reward_quest", "entry") == [
+		{ "kind": "item", "definition_id": "paregoric", "quantity": 2 },
+		{ "kind": "resource", "definition_id": "gold_nugget", "quantity": 3 },
+		{ "kind": "legendary", "definition_id": "widowmaker", "quantity": 1 },
+	], "the authored item rewards are projected read-only")
+	var projected: Array = service.getObjectiveRewards("reward_quest", "entry")
+	projected[0]["quantity"] = 99
+	_check(service.getObjectiveRewards("reward_quest", "entry")[0]["quantity"] == 2, "the reward projection cannot mutate authored data")
+	_check(service.getObjectiveRewards("missing_quest", "entry").is_empty(), "an unknown quest projects no rewards")
+	_check(service.getObjectiveRewards("reward_quest", "missing_objective").is_empty(), "an unknown objective projects no rewards")
+	_check(!service.completeObjective("reward_quest", "entry"), "a reward cannot complete without the live Party service")
 	_check(!service.isObjectiveCompleted("reward_quest", "entry"), "a rejected reward leaves the objective incomplete")
 	var entry := _entryById(service.getQuestJournalEntries(), "reward_quest")
 	_check(entry["current_objectives"].size() == 1, "the rejected completion keeps the objective available")
@@ -640,6 +694,10 @@ func _makeObjective(objectiveId: String, objectiveText: String, historyText: Str
 	objective.map_target_id = mapTargetId
 	objective.prerequisite_objective_ids.assign(prerequisites)
 	return objective
+
+
+func _makeReward(kind: String, definitionId: String, quantity: int) -> Dictionary:
+	return { "kind": kind, "definition_id": definitionId, "quantity": quantity }
 
 
 func _makeDefinition(questId: String, title: String, summary: String, sortOrder: int, objectives: Array) -> QuestDefinition:

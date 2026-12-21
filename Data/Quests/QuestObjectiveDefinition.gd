@@ -22,3 +22,7 @@ class_name QuestObjectiveDefinition
 ## payout. The grant is part of the completion command and stays blocked while
 ## the world is Off Trail.
 @export var reward_money: int = 0
+## Authored item/resource/legendary rewards, granted atomically with
+## reward_money inside completeObjective(). Each entry is
+## { "kind": "item"|"resource"|"legendary", "definition_id": String, "quantity": int }.
+@export var rewards: Array[Dictionary] = []

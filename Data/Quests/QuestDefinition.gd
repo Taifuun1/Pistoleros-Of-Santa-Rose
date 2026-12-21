@@ -6,6 +6,11 @@ class_name QuestDefinition
 ## so a quest may expose several objectives at once (parallel branches) and a
 ## join objective becomes available only after every branch completes.
 
+const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
+const LegendaryDataScript = preload("res://Data/Items/LegendaryData.gd")
+const REWARD_KINDS := ["item", "resource", "legendary"]
+const REWARD_KEYS := ["kind", "definition_id", "quantity"]
+
 @export var quest_id: String = ""
 @export var title: String = ""
 @export_multiline var summary: String = ""
@@ -54,6 +59,7 @@ func validate() -> Array[String]:
 			errors.append("quest '%s' objective '%s' has a whitespace map_target_id" % [quest_id, objective.objective_id])
 		if objective.reward_money < 0:
 			errors.append("quest '%s' objective '%s' has a negative reward_money" % [quest_id, objective.objective_id])
+		errors.append_array(_objectiveRewardErrors(objective))
 	if !objectives.is_empty():
 		errors.append_array(_prerequisiteErrors(seenObjectiveIds))
 	var fundObjective := fund_objective_id.strip_edges()
@@ -65,6 +71,63 @@ func validate() -> Array[String]:
 		errors.append("quest '%s' authors fund_objective_id without a positive fund_target" % quest_id)
 	if !seenObjectiveIds.has(fundObjective):
 		errors.append("quest '%s' fund_objective_id '%s' is not an authored objective" % [quest_id, fundObjective])
+	return errors
+
+
+## Validates every item/resource/legendary reward entry against the live
+## catalogs. All errors are returned so content fixes stay one pass.
+func _objectiveRewardErrors(objective: QuestObjectiveDefinition) -> Array[String]:
+	var errors: Array[String] = []
+	if objective.rewards.is_empty():
+		return errors
+	var catalog = ItemCatalogScript.new()
+	var legendaries = LegendaryDataScript.new()
+	var seen := {}
+	var prefix := "quest '%s' objective '%s'" % [quest_id, objective.objective_id]
+	for index in objective.rewards.size():
+		var reward = objective.rewards[index]
+		if reward == null:
+			errors.append("%s reward %d is null" % [prefix, index])
+			continue
+		var hasUnknownKey := false
+		for keyValue in reward:
+			if !REWARD_KEYS.has(str(keyValue)):
+				errors.append("%s reward %d has unknown key '%s'" % [prefix, index, str(keyValue)])
+				hasUnknownKey = true
+		if hasUnknownKey:
+			continue
+		var kind := str(reward.get("kind", "")).strip_edges()
+		if !REWARD_KINDS.has(kind):
+			errors.append("%s reward %d has unsupported kind '%s'" % [prefix, index, kind])
+			continue
+		var definitionId := str(reward.get("definition_id", "")).strip_edges()
+		if definitionId == "":
+			errors.append("%s reward %d needs a definition_id" % [prefix, index])
+			continue
+		var quantity = reward.get("quantity", null)
+		if typeof(quantity) != TYPE_INT or int(quantity) <= 0:
+			errors.append("%s reward '%s:%s' has an invalid quantity" % [prefix, kind, definitionId])
+			continue
+		if kind == "legendary" and int(quantity) != 1:
+			errors.append("%s legendary reward '%s' must use quantity 1" % [prefix, definitionId])
+			continue
+		var key := kind + ":" + definitionId
+		if seen.has(key):
+			errors.append("%s has duplicate reward '%s'" % [prefix, key])
+			continue
+		seen[key] = true
+		match kind:
+			"item":
+				var definition = catalog.getDefinition(definitionId)
+				if definition.is_empty() or !["consumable", "map"].has(str(definition.get("itemType", ""))):
+					errors.append("%s reward item '%s' is not a known item" % [prefix, definitionId])
+			"resource":
+				var definition = catalog.getDefinition(definitionId)
+				if definition.is_empty() or str(definition.get("itemType", "")) != "resources":
+					errors.append("%s reward resource '%s' is not a known resource" % [prefix, definitionId])
+			"legendary":
+				if !legendaries.legendaries.has(definitionId):
+					errors.append("%s reward legendary '%s' is not authored" % [prefix, definitionId])
 	return errors
 
 
