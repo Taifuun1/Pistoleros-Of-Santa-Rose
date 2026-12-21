@@ -7,7 +7,7 @@ extends Node
 var data = {
 	"name": "Tillhill Marsh Patrol",
 	"kind": "dustup",
-	"flavor": "Scuffle",
+	"flair": "Scuffle",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"lootTable": "Tillhill Marsh Bandits",
 	"winCondition": { "type": "rout" },

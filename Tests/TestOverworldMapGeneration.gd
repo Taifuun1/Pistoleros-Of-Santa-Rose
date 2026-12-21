@@ -76,7 +76,7 @@ func testReaderScripts() -> void:
 		authored.free()
 		_check(lazysprings["Lazysprings"]["tiles"] == authoredTiles and lazysprings["Lazysprings"]["pregenerated"] == true, "Lazysprings anchor tile %s is passed through unchanged" % authoredTiles[0])
 	var spawnChunk: Dictionary = reader.readChunk(Vector2i(8, 16), load(WorldData.getChunkPath(Vector2i(8, 16))))
-	_check(spawnChunk["spawnPoints"].has("Fluffy Rabbit") and spawnChunk["locations"].has("Texas Freedom Ranch"), "chunk (8,16) passes through its spawnPoints and authored Location")
+	_check(spawnChunk["spawnPoints"].is_empty() and spawnChunk["locations"].has("Texas Freedom Ranch"), "chunk (8,16) carries its authored Location and no legacy spawnPoints")
 	var plainChunk: Dictionary = reader.readChunk(Vector2i(8, 12), load(WorldData.getChunkPath(Vector2i(8, 12))))
 	_check(plainChunk["locations"].is_empty() and plainChunk["spawnPoints"].is_empty(), "a chunk without a data script reads empty script data")
 	var missingScene := reader.readChunk(Vector2i(0, 0), null)

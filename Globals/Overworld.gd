@@ -15,7 +15,6 @@ const DEFAULT_SPAWN_TILE := Vector2i(40, 38)
 const STATE_FORMAT_VERSION := 1
 
 var overworldActorIdCount = 0
-var overworldSpawnpointIdCount = 0
 
 var _livePlayerActor: Node2D = null
 var _lastKnownPosition := Vector2.ZERO
@@ -74,7 +73,6 @@ func resetForNewGame() -> void:
 	spawnChunk = DEFAULT_SPAWN_CHUNK
 	spawnTile = DEFAULT_SPAWN_TILE
 	overworldActorIdCount = 0
-	overworldSpawnpointIdCount = 0
 	_livePlayerActor = null
 	_lastKnownPosition = Vector2.ZERO
 	_hasLastKnownPosition = false

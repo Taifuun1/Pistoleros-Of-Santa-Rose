@@ -8,7 +8,7 @@ extends Node
 var data = {
 	"name": "Texas Freedom Standoff",
 	"kind": "dustup",
-	"flavor": "Land Dispute",
+	"flair": "Land Dispute",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"loot": false,
 	"winCondition": { "type": "survive_rounds", "rounds": 12, "winner": "player team" },

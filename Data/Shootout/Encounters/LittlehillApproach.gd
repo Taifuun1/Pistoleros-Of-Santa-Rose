@@ -6,7 +6,7 @@ extends Node
 var data = {
 	"name": "Littlehill Approach",
 	"kind": "dustup",
-	"flavor": "Ambush",
+	"flair": "Ambush",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"loot": false,
 	"winCondition": { "type": "rout" },

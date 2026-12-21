@@ -34,6 +34,9 @@ layer = 9
 
 [node name="QuestDebugPanel" parent="DebugLayer" instance=ExtResource("6_questdebug")]
 
+[node name="FlairLayer" type="CanvasLayer" parent="."]
+layer = 9
+
 [node name="TransitionLayer" type="CanvasLayer" parent="."]
 layer = 10
 

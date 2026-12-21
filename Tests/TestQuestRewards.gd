@@ -141,7 +141,7 @@ func _fillInventory(count: int) -> void:
 	for index in count:
 		Party.inventory.append({
 			"instanceId": "filler_%d" % index,
-			"definitionId": "canyon_cache_map",
+			"definitionId": "frontier_cache_map",
 			"itemType": "map",
 			"quantity": 1,
 		})

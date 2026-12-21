@@ -1,13 +1,21 @@
 extends TileMap
 
-@onready var spawnPointInstance = preload("res://Overworld/OverworldSpawnpoint.tscn")
 @onready var cutsceneTriggerScene = preload("res://Nodes/Cutscene/LocationCutsceneTrigger.tscn")
 @onready var trailReturnScene = preload("res://UI/Trail Return/TrailReturn.tscn")
 const FLOATING_ICON_SCENE := preload("res://Nodes/Floating Icon/FloatingIcon.tscn")
 const EXPEDITION_ENTRANCE_ICON := preload("res://Assets/Icons/ClearwaterGroveIcon.png")
+const SpawnDataScript = preload("res://Data/Overworld/SpawnData.gd")
+const SpawnDirectorScript = preload("res://Overworld/OverworldSpawnDirector.gd")
+const VISUAL_ACTOR_SCENE := preload("res://Actors/Overworld/OverworldActor.tscn")
 
 ## Trail Return screen instance while the expedition loot is pending.
 var _trailReturnScreen = null
+## Dynamic visual party state (Docs/System Design/Overworld Spawns.md).
+var _visualSpawnDirector = null
+var _spawnClock := 0.0
+var _visualPartiesById := {}
+var _presentLocalTilesByChunk := {}
+var _reservedLocalTilesByChunk := {}
 
 var currentChunk = null
 var currentlyLoadedChunks = []
@@ -37,7 +45,10 @@ func _getChunkReader() -> OverworldChunkReader:
 	return _chunkReader
 
 
-func _process(_delta):
+func _process(delta):
+	if _visualSpawnDirector != null:
+		_spawnClock += delta
+		_updateVisualParties(_spawnClock)
 	if currentChunk == null:
 		init()
 	pollChunkScenes()
@@ -90,9 +101,12 @@ func init() -> void:
 		if !expedition.is_connected("expeditionChanged", callback):
 			expedition.connect("expeditionChanged", callback)
 	reconcileExpeditionLocations()
+	_initializeVisualSpawner()
+	_planVisualSpawnTick()
 
 
 func _exit_tree() -> void:
+	_disposeVisualSpawner()
 	var expedition = get_node_or_null("/root/TrailExpedition")
 	if expedition != null and expedition.has_signal("expeditionChanged"):
 		var callback := Callable(self, "reconcileExpeditionLocations")
@@ -139,24 +153,13 @@ func setChunk(chunkLocation: Vector2i = currentChunk) -> bool:
 	streamCache.loadedChunkCells[chunkLocation] = true
 	if !streamCache.presentChunkCells.has(chunkLocation):
 		queueCellOp(chunkLocation, cellData, true)
-	# Per-chunk data scripts (locations / spawnPoints) are read by the shared
-	# chunk reader on a bare script instance; the scene never enters the tree.
+	# Per-chunk data scripts (locations) are read by the shared chunk reader on
+	# a bare script instance; the scene never enters the tree.
 	var locations = chunkRead["locations"]
+	_cacheChunkSpawnTiles(chunkLocation, cellData, locations)
 	for location in locations:
 		if !isOverworldObjectLoaded(location, "Locations"):
 			createLocation(location, chunkLocation, locations[location].tiles, bool(locations[location].get("pregenerated", false)), bool(locations[location].get("isTown", false)), str(locations[location].get("secret_id", "")), locations[location])
-	var spawnPoints = chunkRead["spawnPoints"]
-	for actorName in spawnPoints:
-		if !isOverworldObjectLoaded(actorName, "Spawnpoints"):
-			createSpawnPoint(
-				actorName,
-				spawnPoints[actorName].type,
-				# Use canonical shared-coordinate placement so map projection, actor spawn
-				# and coordinate conversion agree.
-				_getCoordinates().chunkTileToWorld(chunkLocation, spawnPoints[actorName].tiles[0]),
-				spawnPoints[actorName].chance,
-				spawnPoints[actorName].maximum
-			)
 	var triggers = chunkRead.get("triggers", {})
 	for triggerName in triggers:
 		if !isOverworldObjectLoaded(triggerName, "Triggers"):
@@ -282,6 +285,8 @@ func unloadChunk(chunk: Vector2i) -> void:
 	# Unload by erasing the chunk's cached cells from the merged layer
 	# (queued; processed a slice per frame).
 	streamCache.unload(chunk)
+	_presentLocalTilesByChunk.erase(chunk)
+	_reservedLocalTilesByChunk.erase(chunk)
 	
 
 ##########################
@@ -640,13 +645,6 @@ func createTrigger(triggerName: String, chunkPosition: Vector2i, entry: Dictiona
 	trigger.onlyOnTrail = bool(entry.get("onlyOnTrail", false))
 	$Triggers.add_child(trigger)
 
-func createSpawnPoint(actorName, actorType, spawnPosition, spawnChance, spawnMaximum):
-	var newSpawnPoint = spawnPointInstance.instantiate()
-	newSpawnPoint.name = actorName + str(Overworld.overworldSpawnpointIdCount)
-	Overworld.overworldSpawnpointIdCount += 1
-	newSpawnPoint.init(actorName, actorType, spawnPosition, spawnChance, spawnMaximum)
-	$Spawnpoints.add_child(newSpawnPoint)
-
 func isOverworldObjectLoaded(objectName, objectType):
 	for object in get_node("{objectType}".format({ "objectType": objectType })).get_children():
 		if object.name.find(objectName) != -1:
@@ -660,9 +658,7 @@ func removeFarawayObjects():
 		var locationArea = location.get_child(0)
 		if !OverworldChunkStreamCache.isKept(local_to_map(locationArea.position), currentChunk, currentlyLoadedChunks):
 			location.queue_free()
-	for spawnpoint in $Spawnpoints.get_children():
-		if !OverworldChunkStreamCache.isKept(local_to_map(spawnpoint.spawnPoint), currentChunk, currentlyLoadedChunks):
-			spawnpoint.queue_free()
+	_despawnVisualPartiesOutsideLoaded()
 
 ########################
 ### Helper functions ###
@@ -690,14 +686,235 @@ func createCollisionWithPosition(collisionPosition: Vector2i, chunkPosition: Vec
 	areaShape.z_index = 1
 	return areaShape
 
-#######################
-### Timer functions ###
-#######################
+#############################
+### Visual party functions ###
+#############################
 
-func _on_animal_spawn_point_timer_timeout():
-	checkActorSpawns()
+func _initializeVisualSpawner() -> void:
+	if _visualSpawnDirector != null:
+		return
+	_visualSpawnDirector = SpawnDirectorScript.new(SpawnDataScript.new().data, OverworldZoneCatalog.new())
+	for error in _visualSpawnDirector.errors:
+		push_warning("Overworld visual spawns: %s" % str(error))
+	_spawnClock = 0.0
+	_visualPartiesById.clear()
+	var timer = get_node_or_null("Timers/VisualSpawnTimer")
+	if timer != null:
+		timer.wait_time = maxf(0.05, _visualSpawnDirector.tickSeconds())
+		timer.stop()
+		timer.start()
 
-func checkActorSpawns():
-	for spawnPoint in get_node("Spawnpoints").get_children():
-		spawnPoint.checkForSpawn()
-	$Timers/SpawnPointTimer.start()
+
+func _disposeVisualSpawner() -> void:
+	var timer = get_node_or_null("Timers/VisualSpawnTimer")
+	if timer != null:
+		timer.stop()
+	for partyId in _visualPartiesById.keys():
+		_despawnVisualParty(partyId)
+	_visualPartiesById.clear()
+	_visualSpawnDirector = null
+
+
+func _on_visual_spawn_timer_timeout() -> void:
+	_planVisualSpawnTick()
+	var timer = get_node_or_null("Timers/VisualSpawnTimer")
+	if timer != null:
+		timer.start()
+
+
+func _planVisualSpawnTick() -> void:
+	if _visualSpawnDirector == null or currentChunk == null:
+		return
+	var presentChunks := _presentSpawnChunks()
+	if presentChunks.is_empty():
+		return
+	var plans: Array = _visualSpawnDirector.planTick(
+		presentChunks,
+		_visualPartyRecords(),
+		_spawnClock,
+		_buildSpawnPlacementContext(presentChunks)
+	)
+	for plan in plans:
+		_applyVisualPartyPlan(plan)
+
+
+func _cacheChunkSpawnTiles(chunkLocation: Vector2i, cellData: PackedInt32Array, locations: Dictionary) -> void:
+	var coordinates := _getCoordinates()
+	var tiles := {}
+	var index := 0
+	while index + 5 < cellData.size():
+		var cell := Vector2i(cellData[index], cellData[index + 1])
+		var local: Dictionary = coordinates.cellToChunkTile(cell)
+		if local.chunk == chunkLocation:
+			tiles[local.tile] = true
+		index += 6
+	_presentLocalTilesByChunk[chunkLocation] = tiles
+	var reserved := {}
+	for locationName in locations:
+		var entry = locations[locationName]
+		if !(entry is Dictionary):
+			continue
+		for tileValue in entry.get("tiles", PackedVector2Array()):
+			reserved[Vector2i(tileValue)] = true
+	_reservedLocalTilesByChunk[chunkLocation] = reserved
+
+
+func _presentSpawnChunks() -> Array:
+	var chunks := []
+	var seen := {}
+	for value in [currentChunk] + currentlyLoadedChunks:
+		if !(value is Vector2i) or seen.has(value):
+			continue
+		if !streamCache.presentChunkCells.has(value):
+			continue
+		if (_presentLocalTilesByChunk.get(value, {}) as Dictionary).is_empty():
+			continue
+		seen[value] = true
+		chunks.append(value)
+	chunks.sort_custom(func(a, b): return a.x < b.x or (a.x == b.x and a.y < b.y))
+	return chunks
+
+
+func _buildSpawnPlacementContext(presentChunks: Array) -> Dictionary:
+	var chunkTiles := {}
+	var reservedTiles := {}
+	for chunk in presentChunks:
+		chunkTiles[chunk] = _presentLocalTilesByChunk.get(chunk, {})
+		reservedTiles[chunk] = _reservedLocalTilesByChunk.get(chunk, {})
+	return {
+		"chunk_size": HelperVariables.overworldChunkSize,
+		"chunk_tiles": chunkTiles,
+		"reserved_tiles": reservedTiles,
+		"visible_rect": _visibleWorldRect(),
+		"player_position": _playerWorldPosition(),
+		"coordinates": _getCoordinates(),
+	}
+
+
+func _visibleWorldRect() -> Rect2:
+	var viewport := get_viewport()
+	if viewport == null:
+		return Rect2()
+	var screenRect := viewport.get_visible_rect()
+	var inverse := viewport.get_canvas_transform().affine_inverse()
+	var topLeft: Vector2 = inverse * screenRect.position
+	var bottomRight: Vector2 = inverse * (screenRect.position + screenRect.size)
+	return Rect2(topLeft, bottomRight - topLeft).abs()
+
+
+func _playerWorldPosition() -> Vector2:
+	var player = get_node_or_null("Actors/PlayerOverworldActor")
+	return player.global_position if player is Node2D else Vector2.ZERO
+
+
+func _visualPartyRecords() -> Array:
+	var records := []
+	for recordValue in _visualPartiesById.values():
+		if !(recordValue is Dictionary):
+			continue
+		var record: Dictionary = recordValue
+		records.append({
+			"definitionId": str(record.get("definitionId", "")),
+			"zone": str(record.get("zone", "")),
+			"chunk": record.get("chunk", Vector2i.ZERO),
+			"actorCount": int(record.get("actorCount", 1)),
+			"expiresAt": float(record.get("expiresAt", INF)),
+			"despawnWhenHidden": bool(record.get("despawnWhenHidden", false)),
+		})
+	return records
+
+
+func _applyVisualPartyPlan(plan: Dictionary) -> bool:
+	if !(plan is Dictionary) or plan.is_empty():
+		return false
+	var chunk = plan.get("chunk", null)
+	if !(chunk is Vector2i) or !OverworldChunkStreamCache.isKept(chunk, currentChunk, currentlyLoadedChunks):
+		return false
+	var spawnRoot = get_node_or_null("Actors/VisualSpawns")
+	if spawnRoot == null:
+		return false
+	var partyId := int(plan.get("partyId", 0))
+	if partyId <= 0 or _visualPartiesById.has(partyId):
+		return false
+	var members: Array = plan.get("members", [])
+	if members.is_empty():
+		return false
+	var partyRoot := Node2D.new()
+	partyRoot.name = "VisualParty%d" % partyId
+	partyRoot.position = plan.get("anchor", Vector2.ZERO)
+	partyRoot.y_sort_enabled = true
+	for memberValue in members:
+		if !(memberValue is Dictionary):
+			partyRoot.free()
+			return false
+		var member: Dictionary = memberValue
+		var actor = VISUAL_ACTOR_SCENE.instantiate()
+		var actorName := str(member.get("name", ""))
+		var actorType := str(member.get("type", ""))
+		if !actor.initOverworldActor(actorName, actorType, member.get("offset", Vector2.ZERO)):
+			actor.free()
+			partyRoot.free()
+			push_warning("Overworld: visual party '%s' rolled back; no animations for member '%s'." % [str(plan.get("definitionId", "")), actorName])
+			return false
+		actor.name = "%s%d" % [actorName.replace(" ", ""), Overworld.overworldActorIdCount]
+		Overworld.overworldActorIdCount += 1
+		partyRoot.add_child(actor)
+	spawnRoot.add_child(partyRoot)
+	_visualPartiesById[partyId] = {
+		"definitionId": str(plan.get("definitionId", "")),
+		"zone": str(plan.get("zone", "")),
+		"chunk": chunk,
+		"actorCount": members.size(),
+		"expiresAt": float(plan.get("expiresAt", INF)),
+		"despawnWhenHidden": false,
+		"node": partyRoot,
+	}
+	return true
+
+
+func _updateVisualParties(nowSeconds: float) -> void:
+	for partyId in _visualPartiesById.keys():
+		var record = _visualPartiesById.get(partyId, null)
+		if !(record is Dictionary) or !is_instance_valid(record.get("node", null)):
+			_visualPartiesById.erase(partyId)
+			continue
+		if !bool(record.get("despawnWhenHidden", false)) and float(record.get("expiresAt", INF)) <= nowSeconds:
+			record["despawnWhenHidden"] = true
+		if bool(record.get("despawnWhenHidden", false)) and !_visualPartyVisible(record.node):
+			_despawnVisualParty(partyId)
+
+
+func _visualPartyVisible(partyRoot: Node2D) -> bool:
+	var viewport := get_viewport()
+	if viewport == null:
+		return false
+	var margin := float(_visualSpawnDirector.offscreenMarginPixels()) if _visualSpawnDirector != null else 0.0
+	var visibleRect := viewport.get_visible_rect().grow(margin)
+	for child in partyRoot.get_children():
+		if child is CanvasItem and visibleRect.has_point((child as CanvasItem).get_global_transform_with_canvas().origin):
+			return true
+	return false
+
+
+func _despawnVisualParty(partyId) -> void:
+	var record = _visualPartiesById.get(partyId, null)
+	_visualPartiesById.erase(partyId)
+	if !(record is Dictionary):
+		return
+	var node = record.get("node", null)
+	if is_instance_valid(node):
+		var parent = node.get_parent()
+		if parent != null:
+			parent.remove_child(node)
+		node.queue_free()
+
+
+func _despawnVisualPartiesOutsideLoaded() -> void:
+	for partyId in _visualPartiesById.keys():
+		var record = _visualPartiesById.get(partyId, null)
+		if !(record is Dictionary) or !is_instance_valid(record.get("node", null)):
+			_visualPartiesById.erase(partyId)
+			continue
+		var chunk = record.get("chunk", null)
+		if !(chunk is Vector2i) or !OverworldChunkStreamCache.isKept(chunk, currentChunk, currentlyLoadedChunks):
+			_despawnVisualParty(partyId)

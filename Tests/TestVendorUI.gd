@@ -236,7 +236,7 @@ func _makeCatalogVendors() -> Dictionary:
 			"parentLocationId": "Lazysprings", "zoneId": "wild_west", "roomScene": ROOM_SCENE,
 			"stock": { "mode": "fixed", "offers": [
 				{ "offerId": "paregoric", "definitionId": "paregoric", "unitPrice": 20 },
-				{ "offerId": "canyon_cache_map", "definitionId": "canyon_cache_map", "unitPrice": 75 },
+				{ "offerId": "frontier_cache_map", "definitionId": "frontier_cache_map", "unitPrice": 75 },
 			] },
 		},
 		"test_gunsmith": {
@@ -333,20 +333,20 @@ func _testShopPurchase() -> void:
 	_check(_shopState() == beforeFailedBuy, "a failed purchase changes no money, inventory or offers")
 	context.party.money = 500
 	shopMenu.refresh()
-	var mapRow = shopMenu._rowFor("canyon_cache_map")
+	var mapRow = shopMenu._rowFor("frontier_cache_map")
 	_check(!bool(mapRow.get("stackable", true)), "map offers are not stackable")
-	shopMenu._select("canyon_cache_map")
+	shopMenu._select("frontier_cache_map")
 	_check(shopMenu.quantityLabel.text == "1" and shopMenu.incrementButton.disabled, "single-copy offers lock the quantity to one")
 	_check(shopMenu.totalLabel.text == "75", "the single-copy total shows the unit price")
 	shopMenu.actionButton.pressed.emit()
 	_check(context.party.money == 425, "the map purchase debits its price")
 	var mapOffer = {}
 	for offer in context.vendors.getVendorSnapshot("test_general").get("offers", []):
-		if str(offer.get("offerId", "")) == "canyon_cache_map":
+		if str(offer.get("offerId", "")) == "frontier_cache_map":
 			mapOffer = offer
 	_check(str(mapOffer.get("reason", "")) == "already_owned" and !bool(mapOffer.get("available", true)), "a carried map offer is exhausted")
 	shopMenu.refresh()
-	var mapControl = shopMenu._rowControl("canyon_cache_map")
+	var mapControl = shopMenu._rowControl("frontier_cache_map")
 	_check(mapControl != null and mapControl.disabled, "the exhausted offer is listed disabled")
 	shopMenu.close()
 

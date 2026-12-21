@@ -53,8 +53,8 @@ func _ready() -> void:
 	var claimedTarget := _expectString("claimed", "")
 	_check(claimedTarget != "" and Discovery.isClaimed(claimedTarget), "the claimed target id is restored")
 	_check(Discovery.isRevealed(claimedTarget), "the claimed target stays revealed")
-	var nuggets = Party.inventory.filter(func(entry): return entry.definitionId == "gold_nugget")
-	_check(nuggets.size() == 1, "the granted secret reward is restored, got %s" % str(Party.inventory))
+	var sapphires = Party.inventory.filter(func(entry): return entry.definitionId == "sapphire")
+	_check(sapphires.size() == 1, "the granted secret reward is restored, got %s" % str(Party.inventory))
 	_check(int(Vendors.exportState().baseSeed) == _expectInt("seed", -1), "the vendor run seed is restored")
 	_check(int(Vendors.exportState().activeDepartureId) == Locations.trailDepartureId, "the vendor stock cycle stays synchronized with the Trail")
 

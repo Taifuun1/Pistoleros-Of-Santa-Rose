@@ -81,7 +81,7 @@ func _testGeneralPurchases() -> void:
 	_check(snapshot.success and snapshot.offers.size() == 2, "general snapshot exposes both fixed offers")
 	_check(snapshot.money == 200 and snapshot.capacity == 24, "snapshot carries money and capacity")
 	var paregoric = _findOffer(snapshot.offers, "paregoric")
-	var cacheMap = _findOffer(snapshot.offers, "canyon_cache_map")
+	var cacheMap = _findOffer(snapshot.offers, "frontier_cache_map")
 	_check(!paregoric.is_empty() and paregoric.available, "Paregoric starts available")
 	_check(cacheMap.available, "map starts available")
 
@@ -93,18 +93,18 @@ func _testGeneralPurchases() -> void:
 	var unchanged = _findOffer(context.vendors.getVendorSnapshot("test_general").offers, "paregoric")
 	_check(unchanged.available, "fixed offer remains available after purchase")
 
-	result = context.vendors.buy("test_general", "canyon_cache_map", 1)
+	result = context.vendors.buy("test_general", "frontier_cache_map", 1)
 	_check(result.success and context.party.money == 85, "map purchase debits its price")
 	_check(context.party.inventory.size() == 2, "map enters shared inventory")
-	var ownedMap = _findOffer(context.vendors.getVendorSnapshot("test_general").offers, "canyon_cache_map")
+	var ownedMap = _findOffer(context.vendors.getVendorSnapshot("test_general").offers, "frontier_cache_map")
 	_check(!ownedMap.available and ownedMap.reason == "already_owned", "carried unrevealed map blocks another copy")
 	var beforeBuy = _state(context)
-	result = context.vendors.buy("test_general", "canyon_cache_map", 1)
+	result = context.vendors.buy("test_general", "frontier_cache_map", 1)
 	_check(!result.success and result.reason == "already_owned", "duplicate map purchase fails")
 	_check(_state(context) == beforeBuy, "duplicate map failure is atomic")
 
-	context.discovery.revealed["canyon_cache_map"] = true
-	var revealedMap = _findOffer(context.vendors.getVendorSnapshot("test_general").offers, "canyon_cache_map")
+	context.discovery.revealed["frontier_cache_map"] = true
+	var revealedMap = _findOffer(context.vendors.getVendorSnapshot("test_general").offers, "frontier_cache_map")
 	_check(!revealedMap.available and revealedMap.reason == "already_revealed", "revealed map is exhausted")
 
 	context.party.money = 0
@@ -423,7 +423,7 @@ func _makeCatalog():
 			"parentLocationId": "Lazysprings", "zoneId": "wild_west", "roomScene": ROOM_SCENE,
 			"stock": { "mode": "fixed", "offers": [
 				{ "offerId": "paregoric", "definitionId": "paregoric", "unitPrice": 20 },
-				{ "offerId": "canyon_cache_map", "definitionId": "canyon_cache_map", "unitPrice": 75 },
+				{ "offerId": "frontier_cache_map", "definitionId": "frontier_cache_map", "unitPrice": 75 },
 			] },
 		},
 		"test_gunsmith": {

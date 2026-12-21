@@ -13,6 +13,7 @@ const SecretMapDataScript = preload("res://Data/Overworld/SecretMapData.gd")
 const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
 const NewspaperDataScript = preload("res://Data/Vendors/NewspaperData.gd")
 const EncounterPoolDataScript = preload("res://Data/Shootout/EncounterPoolData.gd")
+const ActorAnimationRegistryScript = preload("res://Data/Actors/ActorAnimationRegistry.gd")
 
 const MAP_MANIFEST := "res://Data/Overworld/OverworldMapData.tres"
 const COMBAT_ITEM_DIR := "res://Data/Shootout/Items"
@@ -110,6 +111,10 @@ func _testRoom(vendor: Dictionary) -> void:
 	var room = load(roomScene).instantiate()
 	var actor = _findInteractable(room, vendorId)
 	_check(actor != null, "vendor '%s' room contains its vendor actor" % vendorId)
+	if actor != null:
+		var animationId = str(actor.get("animationId"))
+		_check(animationId != "", "vendor '%s' actor selects authored art" % vendorId)
+		_check(ActorAnimationRegistryScript.new().hasActor(animationId), "vendor '%s' animation '%s' resolves in the registry" % [vendorId, animationId])
 	var spawnNode = _findDescendantNamed(room, "PlayerSpawn")
 	_check(spawnNode is Marker2D, "vendor '%s' room authors a player spawn marker" % vendorId)
 	var exitNode = _findDescendantNamed(room, "ExitMarker")

@@ -231,7 +231,7 @@ func _testDuplicateRetryAndCapacity() -> void:
 	var catalog = ItemCatalogScript.new()
 	var fillers := []
 	for i in 23:
-		fillers.append(catalog.makeStackable("canyon_cache_map", 1))
+		fillers.append(catalog.makeStackable("frontier_cache_map", 1))
 	party.addItems(fillers)
 	_check(party.inventory.size() == party.INVENTORY_CAPACITY, "the inventory is filled to capacity, got %d" % party.inventory.size())
 	var fullAttempt := _attempt("full-attempt", [{ "definition_id": "rock", "quantity": 1 }])

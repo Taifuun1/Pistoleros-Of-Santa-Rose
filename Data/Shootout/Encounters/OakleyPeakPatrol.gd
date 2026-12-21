@@ -7,7 +7,7 @@ extends Node
 var data = {
 	"name": "Oakley Peak Patrol",
 	"kind": "dustup",
-	"flavor": "Scuffle",
+	"flair": "Scuffle",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"lootTable": "Oakley Peak Bandits",
 	"winCondition": { "type": "rout" },

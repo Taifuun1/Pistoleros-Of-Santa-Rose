@@ -53,7 +53,7 @@ func _run() -> void:
 			_checkLocation(locationName, data.locations[locationName], chunk, chunkTiles, byCell, tileSet, coordinates, manifestById)
 		data.free()
 
-	_check(checked == 9, "all nine authored Locations are linted (found %d)" % checked)
+	_check(checked == 11, "all eleven authored Locations are linted (found %d)" % checked)
 	coordinates.dispose()
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
@@ -73,8 +73,9 @@ func _checkLocation(locationName: String, entry: Dictionary, chunk: Vector2i, ch
 	var tileRecord: Vector3i = byCell.get(anchorCell, Vector3i(-1, -1, -1))
 	_check(tileRecord.x >= 0, "%s entrance %s has terrain in chunk %s" % [locationName, anchorCell, chunk])
 	_check(_walkable(tileSet, tileRecord), "%s entrance %s is walkable" % [locationName, anchorCell])
-	var propGap := _nearestPropGap(byCell, anchorCell)
-	_check(propGap <= 1, "%s entrance sits on the town prop (gap %d)" % [locationName, propGap])
+	if str(entry.get("map_visibility", "always")) != "secret":
+		var propGap := _nearestPropGap(byCell, anchorCell)
+		_check(propGap <= 1, "%s entrance sits on the town prop (gap %d)" % [locationName, propGap])
 
 	var manifestEntry: Dictionary = manifestById.get(locationName, {})
 	_check(!manifestEntry.is_empty(), "%s appears in the map manifest" % locationName)
@@ -83,6 +84,16 @@ func _checkLocation(locationName: String, entry: Dictionary, chunk: Vector2i, ch
 	_check(Vector2i(manifestEntry.get("chunk", Vector2i(-1, -1))) == chunk, "%s manifest chunk matches its data script" % locationName)
 	_check(Vector2i(manifestEntry.get("tile", Vector2i(-1, -1))) == tile, "%s manifest tile matches its authored entrance" % locationName)
 	_check(Vector2i(manifestEntry.get("cell", Vector2i(-1, -1))) == anchorCell, "%s manifest cell matches the shared-cell conversion" % locationName)
+	if locationName == "Gold Run":
+		_check(bool(entry.get("isTown", false)), "Gold Run is authored as a town")
+		_check(str(entry.get("map_visibility", "always")) == "always", "Gold Run is always visible, not a secret")
+		_check(str(manifestEntry.get("icon", "")) == "location", "Gold Run uses the ordinary Location map icon")
+		var goldRunScenePath := "res://Location/Locations/Gold Run/Gold Run.tscn"
+		_check(ResourceLoader.exists(goldRunScenePath), "Gold Run has an enterable pregenerated scene")
+		if ResourceLoader.exists(goldRunScenePath):
+			var goldRunScene = load(goldRunScenePath).instantiate()
+			_check(goldRunScene.get_node_or_null("Entities/Actors/PlayerActor") != null and goldRunScene.get_node_or_null("Entities/TownExit") != null and goldRunScene.get_node_or_null("Entities/InteractionDirector") != null, "Gold Run authors a player, town exit and interaction director")
+			goldRunScene.free()
 
 
 func _readCells(reader: OverworldChunkReader, chunk: Vector2i, packed) -> Dictionary:

@@ -6,7 +6,6 @@ signal shootoutEnded(winningSide, results)
 
 const ShootoutActorScene = preload("res://Actors/Shootout/ShootoutActor.tscn")
 const DamageNumberScene = preload("res://Nodes/Damage Number/DamageNumber.tscn")
-const DefaultEncounter = preload("res://Data/Shootout/Encounters/RatAmbush.gd")
 const TurnManagerScript = preload("res://Shootout/ShootoutTurnManager.gd")
 const TargetingManagerScript = preload("res://Shootout/ShootoutTargetingManager.gd")
 const ActionResolverScript = preload("res://Shootout/ShootoutActionResolver.gd")
@@ -67,7 +66,6 @@ var playerAction = false
 var battleOver = false
 var pendingResolution = false
 var encounterName = ""
-var flavorName = ""
 var fled = false
 var lootTableName = ""
 var encounterLootEnabled = true
@@ -147,9 +145,9 @@ func _ready() -> void:
 	add_child(repositionMarkersRoot)
 	move_child(repositionMarkersRoot, 0)
 	actorDone.connect(_on_actor_done)
+	var encounterData: Dictionary = Shootout.loadPendingEncounterData()
 	encounterRequest = Shootout.consumePendingRequest()
 	setupCombatRandomness(encounterRequest)
-	var encounterData := _encounterDataForRequest(encounterRequest)
 	if encounterData.is_empty():
 		# A production request is validated before this scene loads. Reject an
 		# invalid one instead of silently substituting the debug encounter.
@@ -166,32 +164,6 @@ func _ready() -> void:
 ## Measurement drivers clear this before the scene enters the tree
 ## so _ready skips the debug encounter and they can init their own.
 var autoInit := true
-
-
-## Direct scene runs (F6/tests) have no pending request and intentionally use
-## the debug encounter. A malformed production request returns {}.
-func _encounterDataForRequest(request) -> Dictionary:
-	if request == null:
-		return _dataFromScript(DefaultEncounter)
-	if !request.has_method("isValid") or !request.isValid():
-		return {}
-	var script = load(request.encounterPath)
-	if script == null:
-		return {}
-	return _dataFromScript(script)
-
-
-func _dataFromScript(script) -> Dictionary:
-	if script == null:
-		return {}
-	var holder = script.new()
-	if holder == null or !("data" in holder):
-		if holder != null:
-			holder.free()
-		return {}
-	var data: Dictionary = holder.data.duplicate(true)
-	holder.free()
-	return data
 
 
 func _applyEncounterRequest(request) -> void:
@@ -250,9 +222,7 @@ func init(encounterData: Dictionary, autostart := true) -> void:
 	lootTableName = encounterData.get("lootTable", "")
 	encounterLootEnabled = encounterData.get("loot", true)
 	encounterName = encounterData.get("name", "Shootout")
-	flavorName = encounterData.get("flavor", pickFlavorName(encounterData.get("kind", "dustup")))
-	print("{flavor}! ({name})".format({ "flavor": flavorName, "name": encounterName }))
-	ui.showBanner("{flavor}!".format({ "flavor": flavorName }))
+	print("Shootout: %s" % encounterName)
 	for actor in actorSpawnPlan(teams):
 		spawnActor(actor.side, actor.type, actor.name, actor.position, actor.indexedName)
 	rodeoManager.trigger(Shootout.RODEO_TRIGGER_FIGHT_START)
@@ -265,11 +235,6 @@ func init(encounterData: Dictionary, autostart := true) -> void:
 
 ## The encounter data this fight was initialized with (drivers/log readers).
 var encounterDataUsed: Dictionary = {}
-
-func pickFlavorName(kind: String) -> String:
-	var flavors = Shootout.SHOWDOWN_FLAVORS if kind == "showdown" else Shootout.DUSTUP_FLAVORS
-	return flavors[combatRng.randi_range(0, flavors.size() - 1)]
-
 
 ## One entry per spawned actor: side, type, name, position and the unique
 ## indexed actor name. The index continues across the whole encounter — the

@@ -6,7 +6,7 @@ extends Node
 var data = {
 	"name": "Canyon Raider Camp",
 	"kind": "dustup",
-	"flavor": "Ruckus",
+	"flair": "Ruckus",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"lootTable": "Bandits",
 	"winCondition": { "type": "rout" },

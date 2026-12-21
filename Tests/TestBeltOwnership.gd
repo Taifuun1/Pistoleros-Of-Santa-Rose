@@ -73,7 +73,7 @@ func testReservationValidation() -> void:
 	var party = _freshParty(catalog, 1)
 	var stackResult = party.addItems([_stack("paregoric", 2)])
 	var consumableId = stackResult.acceptedInstanceIds[0]
-	var mapResult = party.addItems([{ "definitionId": "canyon_cache_map", "itemType": "map", "quantity": 1 }])
+	var mapResult = party.addItems([{ "definitionId": "frontier_cache_map", "itemType": "map", "quantity": 1 }])
 	var mapId = mapResult.acceptedInstanceIds[0]
 
 	_check(party.reserveBeltItem("Missing Member", consumableId, 1).reason == "unknown_member", "unknown member is rejected")

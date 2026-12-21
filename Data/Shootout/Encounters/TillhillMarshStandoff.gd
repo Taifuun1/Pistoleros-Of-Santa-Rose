@@ -7,7 +7,7 @@ extends Node
 var data = {
 	"name": "Tillhill Marsh Standoff",
 	"kind": "showdown",
-	"flavor": "Gunfight",
+	"flair": "Gunfight",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"lootTable": "Tillhill Marsh Bandits",
 	"winCondition": { "type": "rout" },

@@ -1,0 +1,48 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://UI/Flair/Flair.gd" id="1_flair"]
+[ext_resource type="Texture2D" path="res://Assets/UI/ShootoutBanner.png" id="2_banner"]
+[ext_resource type="PackedScene" path="res://UI/RichTextLabel Extended/RichTextLabelExtended.tscn" id="3_text"]
+
+[node name="Flair" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_flair")
+
+[node name="Motion" type="Control" parent="."]
+layout_mode = 0
+offset_right = 220.0
+offset_bottom = 56.0
+mouse_filter = 2
+
+[node name="Background" type="NinePatchRect" parent="Motion"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_banner")
+patch_margin_left = 8
+patch_margin_top = 6
+patch_margin_right = 8
+patch_margin_bottom = 6
+
+[node name="Text" parent="Motion" instance=ExtResource("3_text")]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 16.0
+offset_right = 208.0
+offset_bottom = 40.0
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 24)
+fit_content = false
+scroll_active = false
+autowrap_mode = 0
+horizontal_alignment = 1

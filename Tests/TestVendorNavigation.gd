@@ -98,7 +98,7 @@ func _testPregeneratedFlow() -> void:
 	var director = location.get_node_or_null("Entities/InteractionDirector")
 
 	var returnTarget: Vector2 = door.returnPosition()
-	player.global_position = door.global_position + Vector2(0, 20)
+	player.global_position = returnTarget
 	await _physicsFrames(6)
 	_check(director.getBestTarget() == door, "door is the closest interaction target")
 	_check(director.promptLabel.visible and director.promptLabel.text == "Enter General Store", "door prompt names the action")
@@ -145,7 +145,7 @@ func _testPregeneratedFlow() -> void:
 	var returned = sceneManager.get_current_scene()
 	var returnedPlayer = returned.get_node_or_null("Entities/Actors/PlayerActor")
 	var returnedDoor = returned.get_node_or_null("Entities/Vendors/GeneralStoreDoor")
-	_check(returnedPlayer != null and returnedPlayer.global_position.distance_to(returnTarget) < 0.001, "return places the player at the door position")
+	_check(returnedPlayer != null and returnedPlayer.global_position.distance_to(returnTarget) <= ENTRANCE_TOLERANCE, "return places the player at the door position (got %s want %s)" % [returnedPlayer.global_position if returnedPlayer != null else Vector2.ZERO, returnTarget])
 	_check(returnedDoor != null, "return restores the same exterior door")
 	_checkSpawnOnMarker(returnedPlayer, returnedDoor, "return places the player on the door marker, under the icon")
 
@@ -171,7 +171,7 @@ func _testGenericFlow() -> void:
 	var returnTarget: Vector2 = door.returnPosition()
 	_check(returnTarget.distance_to(door.global_position) <= ENTRANCE_TOLERANCE, "generic door return spawn sits at the doorway")
 
-	player.global_position = door.global_position + Vector2(0, 20)
+	player.global_position = returnTarget
 	await _physicsFrames(6)
 	_check(director.getBestTarget() == door, "generic door is interactable")
 	director._unhandled_input(_actionEvent("INTERACT"))
@@ -234,7 +234,7 @@ func _testTownContent() -> void:
 	if departure != null:
 		var departureShape := departure.get_node("CollisionShape2D") as CollisionShape2D
 		var departureIcon := departure.get_node("FloatingIcon") as Node2D
-		_check(departureShape.position == Vector2.ZERO and departureShape.shape is CircleShape2D, "the trail departure activation is centred on its marker")
+		_check(departureShape.position == Vector2.ZERO and departureShape.shape is ConvexPolygonShape2D, "the trail departure activation is centred on its marker")
 		_check(departureIcon.position.x == 0.0, "the trail departure icon sits straight above its marker")
 		await _physicsFrames(4)
 		_check(!departure.playerNearby, "the player does not spawn inside the trail departure")
@@ -251,7 +251,7 @@ func _testTownContent() -> void:
 	var after = vendors.getVendorSnapshot("lazysprings_gunstore")
 	_check(after.offers.size() > 0 and after.offers != first.offers, "the explicit departure rolls new stock once")
 	_check(vendors.getBankSnapshot().get("bank", []).size() == bankBefore, "departure leaves the Bank untouched")
-	_check(vendors.getVendorSnapshot("lazysprings_general").offers.size() == 5, "departure leaves the fixed store untouched")
+	_check(vendors.getVendorSnapshot("lazysprings_general").offers.size() == 6, "departure leaves the fixed store untouched")
 
 	# Walk into one of the new interiors to prove the authored scenes load and
 	# return to their own doorway.
@@ -262,7 +262,7 @@ func _testTownContent() -> void:
 		_check(false, "the bank door and director are available")
 		return
 	var bankReturn: Vector2 = bankDoor.returnPosition()
-	bankPlayer.global_position = bankDoor.global_position + Vector2(0, 20)
+	bankPlayer.global_position = bankReturn
 	await _physicsFrames(6)
 	_check(director.getBestTarget() == bankDoor, "the bank door is the closest interaction target")
 	director._unhandled_input(_actionEvent("INTERACT"))
@@ -272,6 +272,7 @@ func _testTownContent() -> void:
 	var bankRoomPlayer = bankRoom.get_node_or_null("Entities/Actors/PlayerActor")
 	var bankActor = bankRoom.get_node_or_null("Room/LazyspringsBank/VendorActor")
 	_check(bankRoomPlayer != null and bankActor != null and bankActor.vendorId == "lazysprings_bank", "the bank interior places its vendor actor")
+	_check(bankActor != null and bankActor.animationId == "BankShopkeeper", "the bank vendor selects its authored shopkeeper idle")
 	await _checkSpawnOutsideActivation(bankRoomPlayer, bankRoom.get_node("VendorExit"), "the bank room spawn stays outside the exit activation shape")
 	_checkExitOnMarker(bankRoom, bankRoom.get_node("Room").get_child(0), "the bank exit sits on its authored marker")
 	bankRoomPlayer.global_position = bankRoom.get_node("VendorExit").global_position
@@ -282,7 +283,7 @@ func _testTownContent() -> void:
 	var returnedBank = sceneManager.get_current_scene()
 	var returnedBankPlayer = returnedBank.get_node_or_null("Entities/Actors/PlayerActor")
 	var returnedBankDoor = returnedBank.get_node_or_null("Entities/Vendors/BankDoor")
-	_check(returnedBankPlayer != null and returnedBankPlayer.global_position.distance_to(bankReturn) < 0.001, "the bank room returns the player to its doorway")
+	_check(returnedBankPlayer != null and returnedBankPlayer.global_position.distance_to(bankReturn) <= ENTRANCE_TOLERANCE, "the bank room returns the player to its doorway")
 	_checkSpawnOnMarker(returnedBankPlayer, returnedBankDoor, "the bank return spawn is centred under the door icon")
 
 

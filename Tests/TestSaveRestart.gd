@@ -20,7 +20,7 @@ const QUEST_ID := "pistoleros_regroup"
 const GENERAL_STORE := "lazysprings_general"
 const TEST_VENDOR_SEED := 5123
 const EXPECTED_MONEY := 640
-const EXPECTED_REVEAL := "Gold Run"
+const EXPECTED_REVEAL := "Snowline Cache"
 const EXPECTED_SESSION_SEED := 864209
 const EXPECTED_HARVEST := "static:clearwater_grove|0,0|12,7"
 const EXPECTED_GENERATED_CHUNK := Vector2i(1, 0)
@@ -31,8 +31,9 @@ const EXPECTED_POKER_ROTATION := "1,2,3"
 const EXPECTED_RESOURCE_COUNTS := {
 	"rock": 0,
 	"soil": 0,
-	"gold_nugget": 2,
+	"gold_nugget": 1,
 	"tiny_gold_nugget": 1,
+	"sapphire": 1,
 	"emerald": 1,
 	"rose_quartz": 1,
 }
@@ -274,7 +275,7 @@ func _playSession() -> void:
 	panning._on_valuable_collected("gem", 25, "rose_quartz")
 	panning._settleResources()
 	_check(Party.getResourceQuantity("emerald") == 1 and Party.getResourceQuantity("rose_quartz") == 1, "the Panning gem outputs convert once into Party inventory")
-	_check(Party.getResourceQuantity("gold_nugget") == 2 and Party.getResourceQuantity("tiny_gold_nugget") == 1, "both gold resources convert separately alongside the gold claim")
+	_check(Party.getResourceQuantity("gold_nugget") == 1 and Party.getResourceQuantity("tiny_gold_nugget") == 1, "both gold resources convert separately alongside the sapphire claim")
 	var settledInventory: Array = Party.inventory.duplicate(true)
 	panning._settleResources()
 	_check(Party.inventory == settledInventory, "the settled Panning attempt cannot pay twice")

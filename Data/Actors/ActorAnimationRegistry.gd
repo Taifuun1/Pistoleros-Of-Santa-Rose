@@ -456,6 +456,34 @@ var actors = {
 			"Idle": { "sheet": "res://Assets/Characters/NPCs/Vendors/GeneralStoreShopkeeper.png", "frames": 8 },
 		},
 	},
+	"GunstoreShopkeeper": {
+		"defaultIdle": "Idle",
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle": { "sheet": "res://Assets/Characters/NPCs/Vendors/GunstoreShopkeeper.png", "frames": 8 },
+		},
+	},
+	"OutfitterShopkeeper": {
+		"defaultIdle": "Idle",
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle": { "sheet": "res://Assets/Characters/NPCs/Vendors/OutfitterShopkeeper.png", "frames": 8 },
+		},
+	},
+	"BankShopkeeper": {
+		"defaultIdle": "Idle",
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle": { "sheet": "res://Assets/Characters/NPCs/Vendors/BankShopkeeper.png", "frames": 8 },
+		},
+	},
+	"NewspaperShopkeeper": {
+		"defaultIdle": "Idle",
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle": { "sheet": "res://Assets/Characters/NPCs/Vendors/NewspaperShopkeeper.png", "frames": 8 },
+		},
+	},
 	# Overworld wanderer: the first "runtime": "overworld" entry.
 	# The service builds the OverworldAnimations runtime with per-state
 	# Sprite2D nodes, so CanvasTexture normal maps survive the migration.

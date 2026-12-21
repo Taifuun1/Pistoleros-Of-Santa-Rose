@@ -7,7 +7,7 @@ extends Node
 var data = {
 	"name": "Oakley Peak Waylay",
 	"kind": "dustup",
-	"flavor": "Hold-up",
+	"flair": "Hold-up",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"lootTable": "Oakley Peak Bandits",
 	"winCondition": { "type": "rout" },

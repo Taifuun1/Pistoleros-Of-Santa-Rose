@@ -7,7 +7,7 @@ extends Node
 var data = {
 	"name": "Oakley Peak Standoff",
 	"kind": "showdown",
-	"flavor": "Gunfight",
+	"flair": "Gunfight",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"lootTable": "Oakley Peak Bandits",
 	"winCondition": { "type": "rout" },

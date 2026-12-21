@@ -8,7 +8,7 @@ extends Node
 var data = {
 	"name": "Cassidy Hills Patrol",
 	"kind": "dustup",
-	"flavor": "Scuffle",
+	"flair": "Scuffle",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"lootTable": "Cassidy Hills Bandits",
 	"winCondition": { "type": "rout" },

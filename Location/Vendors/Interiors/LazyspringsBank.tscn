@@ -22,6 +22,7 @@ tile_set = ExtResource("2_rvehc")
 [node name="VendorActor" parent="." unique_id=1433252206 instance=ExtResource("4_vendor")]
 position = Vector2(0, -42)
 vendorId = "lazysprings_bank"
+animationId = "BankShopkeeper"
 iconTexture = ExtResource("5_icon")
 interactionPrompt = "Talk to the Clerk"
 

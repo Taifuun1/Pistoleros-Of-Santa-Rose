@@ -8,7 +8,7 @@ extends Node
 var data = {
 	"name": "The Sheriff's Reckoning",
 	"kind": "showdown",
-	"flavor": "High Noon",
+	"flair": "High Noon",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"lootTable": "Wyatt Garrett",
 	"winCondition": { "type": "hp_below", "actorName": "Wyatt Garrett", "fraction": 0.5 },

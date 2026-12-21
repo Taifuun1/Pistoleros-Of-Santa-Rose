@@ -7,7 +7,7 @@ extends Node
 var data = {
 	"name": "Urie Prairie Waylay",
 	"kind": "dustup",
-	"flavor": "Hold-up",
+	"flair": "Hold-up",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"lootTable": "Urie Prairie Bandits",
 	"winCondition": { "type": "rout" },

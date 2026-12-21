@@ -7,7 +7,7 @@ extends Node
 var data = {
 	"name": "Snakeflats Sheriff Ambush",
 	"kind": "dustup",
-	"flavor": "Bank Escape",
+	"flair": "Bank Escape",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"loot": false,
 	"winCondition": { "type": "rout" },

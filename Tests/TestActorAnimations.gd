@@ -301,15 +301,24 @@ func _run() -> void:
 	# The vendor path slices the authored sheet under `NPCs/Vendors`; a stale
 	# sheet path leaves the actor with an empty SpriteFrames, so the vendor
 	# draws nothing instead of failing loudly.
-	var shopkeeper = service.forActor("NPCs", "GeneralStoreShopkeeper")
-	_check(shopkeeper != null, "the general store shopkeeper resolves through the registry")
-	if shopkeeper != null:
+	var vendorSheets := {
+		"GeneralStoreShopkeeper": "GeneralStoreShopkeeper.png",
+		"GunstoreShopkeeper": "GunstoreShopkeeper.png",
+		"OutfitterShopkeeper": "OutfitterShopkeeper.png",
+		"BankShopkeeper": "BankShopkeeper.png",
+		"NewspaperShopkeeper": "NewspaperShopkeeper.png",
+	}
+	for vendorActorId in vendorSheets:
+		var shopkeeper = service.forActor("NPCs", vendorActorId)
+		_check(shopkeeper != null, "%s resolves through the registry" % vendorActorId)
+		if shopkeeper == null:
+			continue
 		var shopkeeperFrames: SpriteFrames = shopkeeper.get_node("AnimationSprite").sprite_frames
-		_check(shopkeeperFrames.has_animation("Idle") and shopkeeperFrames.get_frame_count("Idle") == 8, "the shopkeeper builds its authored 8-frame Idle")
+		_check(shopkeeperFrames.has_animation("Idle") and shopkeeperFrames.get_frame_count("Idle") == 8, "%s builds its authored 8-frame Idle" % vendorActorId)
 		var shopkeeperFrame: Texture2D = shopkeeperFrames.get_frame_texture("Idle", 0)
-		_check(shopkeeperFrame is AtlasTexture and (shopkeeperFrame as AtlasTexture).atlas.resource_path.ends_with("NPCs/Vendors/GeneralStoreShopkeeper.png"), "the shopkeeper idle slices the Vendors sheet")
-		var shopkeeperIdle: String = str(service.registry.defaultIdleFor("GeneralStoreShopkeeper"))
-		_check(shopkeeper.get_node("AnimationPlayer").has_animation(shopkeeperIdle), "the shopkeeper's default idle '%s' is playable" % shopkeeperIdle)
+		_check(shopkeeperFrame is AtlasTexture and (shopkeeperFrame as AtlasTexture).atlas.resource_path.ends_with("NPCs/Vendors/" + str(vendorSheets[vendorActorId])), "%s idle slices its Vendors sheet" % vendorActorId)
+		var shopkeeperIdle: String = str(service.registry.defaultIdleFor(vendorActorId))
+		_check(shopkeeper.get_node("AnimationPlayer").has_animation(shopkeeperIdle), "%s default idle '%s' is playable" % [vendorActorId, shopkeeperIdle])
 		shopkeeper.free()
 
 	print("")

@@ -22,6 +22,7 @@ tile_set = ExtResource("2_o3dh6")
 [node name="VendorActor" parent="." unique_id=610168487 instance=ExtResource("4_vendor")]
 position = Vector2(72, -24)
 vendorId = "lazysprings_newspaper"
+animationId = "NewspaperShopkeeper"
 iconTexture = ExtResource("4_ayf34")
 interactionPrompt = "Read the Newspaper"
 
@@ -29,4 +30,4 @@ interactionPrompt = "Read the Newspaper"
 position = Vector2(79, 10)
 
 [node name="ExitMarker" type="Marker2D" parent="." unique_id=549777471]
-position = Vector2(79, 10)
+position = Vector2(79, 40)

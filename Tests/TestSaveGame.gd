@@ -76,10 +76,10 @@ func testPayloadAssembly() -> void:
 	_check(context.saveGame.validatePayload(withVector).reason == "invalid_state", "engine types (Vector2) are rejected as not JSON-safe")
 
 	var withClaims := payload.duplicate(true)
-	withClaims.discovery["claimedTargetIds"] = ["Gold Run"]
+	withClaims.discovery["claimedTargetIds"] = ["Snowline Cache"]
 	_check(context.saveGame.validatePayload(withClaims).success, "the one-shot claim list passes the audit")
 	var withDuplicateClaims := payload.duplicate(true)
-	withDuplicateClaims.discovery["claimedTargetIds"] = ["Gold Run", "Gold Run"]
+	withDuplicateClaims.discovery["claimedTargetIds"] = ["Snowline Cache", "Snowline Cache"]
 	_check(context.saveGame.validatePayload(withDuplicateClaims).reason == "invalid_state", "duplicate claims are rejected")
 	var withClaimType := payload.duplicate(true)
 	withClaimType.discovery["claimedTargetIds"] = [7]
@@ -629,7 +629,7 @@ func _makeVendors() -> Dictionary:
 			"parentLocationId": "Lazysprings", "zoneId": "wild_west", "roomScene": ROOM_SCENE,
 			"stock": { "mode": "fixed", "offers": [
 				{ "offerId": "paregoric", "definitionId": "paregoric", "unitPrice": 20 },
-				{ "offerId": "canyon_cache_map", "definitionId": "canyon_cache_map", "unitPrice": 75 },
+				{ "offerId": "frontier_cache_map", "definitionId": "frontier_cache_map", "unitPrice": 75 },
 			] },
 		},
 		"test_gunsmith": {
@@ -674,7 +674,7 @@ func _dirtySession(context: Dictionary) -> void:
 	if bool(purchase.get("success", false)):
 		var stackId := str(context.party.inventory[0].instanceId)
 		context.party.reserveBeltItem("Walker Langley", stackId, 1)
-	var mapPurchase: Dictionary = context.vendors.buy("test_general", "canyon_cache_map", 1)
+	var mapPurchase: Dictionary = context.vendors.buy("test_general", "frontier_cache_map", 1)
 	var accepted = mapPurchase.get("acceptedInstanceIds", [])
 	if (accepted as Array).size() > 0:
 		context.discovery.useMap(str(accepted[0]))

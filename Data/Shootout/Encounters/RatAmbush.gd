@@ -5,7 +5,7 @@ extends Node
 var data = {
 	"name": "Testing Encounter",
 	"kind": "dustup",
-	"flavor": "Test",
+	"flair": "Test",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"lootTable": "Bandits",
 	# Per-encounter music override (Docs/System Design/Music player.md):

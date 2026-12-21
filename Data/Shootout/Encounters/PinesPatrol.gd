@@ -7,7 +7,7 @@ extends Node
 var data = {
 	"name": "Whispering Pines Patrol",
 	"kind": "dustup",
-	"flavor": "Scuffle",
+	"flair": "Scuffle",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"lootTable": "Bandits",
 	"winCondition": { "type": "rout" },

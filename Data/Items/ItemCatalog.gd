@@ -191,17 +191,6 @@ var definitions = {
 		"droppable": true,
 		"sprite": "res://Assets/Bear Hunt/Hunting/Pelt.png",
 	},
-	"canyon_cache_map": {
-		"definitionId": "canyon_cache_map",
-		"itemType": "map",
-		"name": "Canyon Cache Map",
-		"category": "maps",
-		"description": "Reveals the hidden Gold Run on the Overworld map.",
-		"stackLimit": 1,
-		"droppable": true,
-		"sprite": "res://Assets/Journal/MapIcon.png",
-		"effect": { "kind": "reveal_map", "mapId": "canyon_cache_map" },
-	},
 	"frontier_cache_map": {
 		"definitionId": "frontier_cache_map",
 		"itemType": "map",

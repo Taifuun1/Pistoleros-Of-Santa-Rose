@@ -33,7 +33,6 @@ var vendors = {
 			{ "offerId": "laudanum", "definitionId": "laudanum", "unitPrice": 30 },
 			{ "offerId": "smelling_salts", "definitionId": "smelling_salts", "unitPrice": 25 },
 			{ "offerId": "nettle_pouch", "definitionId": "nettle_pouch", "unitPrice": 35 },
-			{ "offerId": "canyon_cache_map", "definitionId": "canyon_cache_map", "unitPrice": 75 },
 			{ "offerId": "frontier_cache_map", "definitionId": "frontier_cache_map", "unitPrice": 120 },
 		] },
 	},

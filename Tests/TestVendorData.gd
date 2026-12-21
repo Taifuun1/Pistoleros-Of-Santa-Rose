@@ -34,6 +34,10 @@ func _run() -> void:
 	print("--- Production data lint ---")
 	var catalog = VendorCatalogScript.new()
 	_check(catalog.validate({ "zoneCatalog": zoneCatalog, "itemCatalog": itemCatalog, "secretMapData": secretMaps, "mapData": mapData }).is_empty(), "production vendor data validates")
+	var generalOfferIds := []
+	for offer in catalog.getFixedOffers("lazysprings_general"):
+		generalOfferIds.append(str(offer.get("offerId", "")))
+	_check(!generalOfferIds.has("canyon_cache_map") and generalOfferIds.has("frontier_cache_map"), "the obsolete Canyon Cache Map offer is removed")
 	_testItemCatalog(itemCatalog)
 	_testSecretMaps(secretMaps, itemCatalog, mapData)
 	_testEncounterPools(zoneCatalog)
@@ -78,7 +82,8 @@ func _testItemCatalog(itemCatalog) -> void:
 		if definition.itemType == "consumable":
 			_check(combatNames.has(definition.combatId), "consumable '%s' resolves combat item '%s'" % [definitionId, definition.combatId])
 	_check(itemCatalog.getDefinition("multi_heal").combatId == "multiHeal", "Doctor's Kit maps to the MultiHeal combat item")
-	_check(itemCatalog.getDefinition("canyon_cache_map").itemType == "map", "map item type is supported")
+	_check(itemCatalog.getDefinition("frontier_cache_map").itemType == "map", "map item type is supported")
+	_check(!itemCatalog.definitions.has("canyon_cache_map"), "the obsolete Canyon Cache Map item is removed")
 
 	var broken = ItemCatalogScript.new()
 	broken.definitions["bad_map"] = {
@@ -95,7 +100,7 @@ func _testItemCatalog(itemCatalog) -> void:
 func _testSecretMaps(secretMaps, itemCatalog, mapData) -> void:
 	print("\n--- Secret maps ---")
 	_check(secretMaps.validate(itemCatalog, mapData).is_empty(), "production secret maps validate: %s" % [secretMaps.validate(itemCatalog, mapData)])
-	var targets = secretMaps.getMapTargets("canyon_cache_map")
+	var targets = secretMaps.getMapTargets("frontier_cache_map")
 	_check(!targets.is_empty(), "production map has authored targets")
 	for mapId in secretMaps.maps:
 		var mapTargets = secretMaps.getMapTargets(mapId)
@@ -105,8 +110,9 @@ func _testSecretMaps(secretMaps, itemCatalog, mapData) -> void:
 			# Only manifest Locations authored as secret are revealable.
 			var entry: Dictionary = mapData.resolveSecretLocation(target.targetId)
 			_check(!entry.is_empty() and str(entry.get("secret_id", "")) == target.targetId, "map target '%s' is authored as a secret Location" % target.targetId)
-	var frontierTargets = secretMaps.getMapTargets("frontier_cache_map")
-	_check(frontierTargets.size() == 2 and frontierTargets[0].reward == "sapphire" and frontierTargets[1].reward == "emerald", "the frontier cache map authors both hidden caches and their rewards")
+	_check(secretMaps.getMapTargets("frontier_cache_map").size() == 2 and targets[0].reward == "sapphire" and targets[1].reward == "emerald", "the frontier cache map authors both hidden caches and their rewards")
+	_check(mapData.resolveSecretLocation("Gold Run").is_empty(), "Gold Run is not a secret Location")
+	_check(!mapData.resolveLocation("Gold Run").is_empty() and str(mapData.resolveLocation("Gold Run").get("map_visibility", "always")) == "always", "Gold Run is an ordinary always-visible town")
 	var alwaysVisible = SecretMapDataScript.new()
 	alwaysVisible.maps["always_map"] = { "mapId": "always_map", "targetIds": ["Lazysprings"] }
 	alwaysVisible.targets["Lazysprings"] = { "targetId": "Lazysprings", "kind": "location", "displayName": "Lazysprings", "icon": "secret_location" }
@@ -118,7 +124,7 @@ func _testSecretMaps(secretMaps, itemCatalog, mapData) -> void:
 	_check(!badMap.validate(itemCatalog, mapData).is_empty(), "unknown/duplicate targets fail map validation")
 
 	var badItem = ItemCatalogScript.new()
-	badItem.definitions["canyon_cache_map"]["effect"]["mapId"] = "does_not_exist"
+	badItem.definitions["frontier_cache_map"]["effect"]["mapId"] = "does_not_exist"
 	_check(!secretMaps.validate(badItem, mapData).is_empty(), "item reveal referencing a missing map fails cross-data lint")
 
 	var secretItem = SecretMapDataScript.new()
@@ -210,7 +216,7 @@ func _testVendorFixtures(zoneCatalog, itemCatalog, secretMaps, mapData) -> void:
 	mapOfferCatalog.vendors = { "test_general": {
 		"vendorId": "test_general", "kind": "general", "displayName": "General", "parentLocationId": "Lazysprings",
 		"zoneId": "wild_west", "roomScene": ROOM_SCENE,
-		"stock": { "mode": "fixed", "offers": [{ "offerId": "map", "definitionId": "canyon_cache_map", "unitPrice": 75 }] },
+		"stock": { "mode": "fixed", "offers": [{ "offerId": "map", "definitionId": "frontier_cache_map", "unitPrice": 75 }] },
 	}}
 	_check(!mapOfferCatalog.validate({ "zoneCatalog": zoneCatalog, "itemCatalog": itemCatalog, "secretMapData": emptyMaps }).is_empty(), "map offer without reveal data fails lint")
 
@@ -222,7 +228,7 @@ func _validVendors() -> Dictionary:
 			"parentLocationId": "Lazysprings", "zoneId": "wild_west", "roomScene": ROOM_SCENE,
 			"stock": { "mode": "fixed", "offers": [
 				{ "offerId": "paregoric", "definitionId": "paregoric", "unitPrice": 20 },
-				{ "offerId": "canyon_cache_map", "definitionId": "canyon_cache_map", "unitPrice": 75 },
+				{ "offerId": "frontier_cache_map", "definitionId": "frontier_cache_map", "unitPrice": 75 },
 			] },
 		},
 		"test_gunsmith": {
@@ -280,7 +286,7 @@ func _testMapInventory() -> void:
 	print("\n--- Map inventory support ---")
 	var catalog = ItemCatalogScript.new()
 	var rules = InventoryRulesScript.new()
-	var plan = rules.planAdd([], [catalog.makeStackable("canyon_cache_map", 1)], 2, catalog, 1)
+	var plan = rules.planAdd([], [catalog.makeStackable("frontier_cache_map", 1)], 2, catalog, 1)
 	_check(plan.success and plan.inventory.size() == 1, "map items are valid stackable inventory entries")
 	_check(plan.inventory[0].itemType == "map", "map item identity survives planning")
 

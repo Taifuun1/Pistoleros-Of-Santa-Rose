@@ -16,7 +16,7 @@ overview_image_size = Vector2i(192, 384)
 chunk_grid = Rect2i(0, 0, 12, 24)
 cell_min = Vector2i(-2, -2)
 cell_max = Vector2i(765, 1533)
-source_fingerprint = "d33dfe4de0a73b297d375280cd535e32"
+source_fingerprint = "fdfd3d32062ecd7d0c6660b2110381bc"
 locations = Array[Dictionary]([{
 "cell": Vector2i(71, 1437),
 "chunk": Vector2i(1, 22),
@@ -55,11 +55,9 @@ locations = Array[Dictionary]([{
 "cell": Vector2i(234, 939),
 "chunk": Vector2i(3, 14),
 "display_name": "Gold Run",
-"icon": "secret_location",
+"icon": "location",
 "id": "Gold Run",
 "image_position": Vector2(944, 941),
-"map_visibility": "secret",
-"secret_id": "Gold Run",
 "tile": Vector2i(44, 45)
 }, {
 "cell": Vector2i(513, 1026),

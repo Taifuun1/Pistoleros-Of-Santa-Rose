@@ -31,14 +31,3 @@ var triggers = {
 		"requiresObjectiveCompleted": "bank_robbery:get_horses_from_texas_freedom"
 	}
 }
-
-var spawnPoints = {
-	"Fluffy Rabbit": {
-		"type": "Animals",
-		"tiles": PackedVector2Array([
-			Vector2i(1, 1)
-		]),
-		"chance": 100,
-		"maximum": 3
-	}
-}

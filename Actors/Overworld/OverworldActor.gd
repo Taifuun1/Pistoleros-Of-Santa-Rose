@@ -1,30 +1,20 @@
-extends OverworldActorBase
+extends Node2D
 
 const AnimationServiceScript = preload("res://Globals/ActorAnimationService.gd")
 const ShadowScript = preload("res://Nodes/Actor Shadow/ActorShadow.gd")
 
 
-func initOverworldActor(actorName, actorType, actorPosition) -> bool:
-	# Overworld wanderers resolve through the shared animation registry.
-	# Normal maps are included. Unregistered
-	# actors still fall back to a legacy scene inside the service, and
-	# unresolvable actors skip the spawn with a warning instead of crashing.
+## Visual-only party member: no collision, prompts, events, Shootouts or
+## gameplay registration (Docs/System Design/Overworld Spawns.md).
+func initOverworldActor(actorName, actorType, localOffset) -> bool:
 	var animations = AnimationServiceScript.new().forActor(actorType, actorName, { "overworld": true })
 	if animations == null:
 		push_warning("OverworldActor: no animations for '{actorName}' ({actorType})".format({ "actorName": actorName, "actorType": actorType }))
 		return false
-	name = actorName + str(Overworld.overworldActorIdCount)
+	name = actorName
 	animations.name = actorName
 	animations.playAnimation("Idle")
 	add_child(animations)
-	# Drop shadow under the wanderer (see Nodes/Actor Shadow/ActorShadow.gd).
 	ShadowScript.attachTo(animations)
-	
-	position = actorPosition
+	position = localOffset
 	return true
-
-
-# Called by OverworldEventPopup when the player selects a choice.
-# result is the result string defined in the event data.
-func process_event_result(result: String) -> void:
-	pass

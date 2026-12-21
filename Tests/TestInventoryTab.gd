@@ -69,8 +69,8 @@ class FakeProvider:
 class FakeUseProvider:
 	extends Node
 
-	var previewResult: Dictionary = { "success": true, "reason": "", "mapId": "test_map", "targetNames": ["Gold Run", "Buried cache"] }
-	var useResult: Dictionary = { "success": true, "reason": "", "mapId": "test_map", "revealedIds": ["Gold Run", "Buried cache"], "consumed": true }
+	var previewResult: Dictionary = { "success": true, "reason": "", "mapId": "test_map", "targetNames": ["Snowline Cache", "Buried cache"] }
+	var useResult: Dictionary = { "success": true, "reason": "", "mapId": "test_map", "revealedIds": ["Snowline Cache", "Buried cache"], "consumed": true }
 	var previewCalls: Array = []
 	var useCalls: Array = []
 
@@ -352,11 +352,11 @@ func testMapUseFlow() -> void:
 	print("\n--- Map use (out-of-combat item effect) ---")
 	provider.snapshot = makeSnapshot()
 	provider.snapshot["items"].append({
-		"instanceId": "p_cache_map", "definitionId": "canyon_cache_map", "itemType": "map",
-		"quantity": 1, "stackLimit": 1, "droppable": true, "name": "Canyon Cache Map",
-		"category": "maps", "description": "Reveals the hidden Gold Run on the Overworld map.",
+		"instanceId": "p_cache_map", "definitionId": "frontier_cache_map", "itemType": "map",
+		"quantity": 1, "stackLimit": 1, "droppable": true, "name": "Frontier Cache Map",
+		"category": "maps", "description": "Reveals the hidden Snowline and Causeway caches on the Overworld map.",
 		"sprite": "res://Assets/Journal/MapIcon.png",
-		"effect": { "kind": "reveal_map", "mapId": "canyon_cache_map" },
+		"effect": { "kind": "reveal_map", "mapId": "frontier_cache_map" },
 	})
 	await refreshTab()
 	tab._onInventoryItemPressed("p_paregoric")
@@ -367,8 +367,8 @@ func testMapUseFlow() -> void:
 
 	tab._onUsePressed()
 	check(tab.useOverlay.visible and !tab.canCloseTab(), "Use opens a guarded confirmation")
-	check(tab.useItemLabel.get_parsed_text().contains("Canyon Cache Map"), "the confirmation names the map")
-	check(tab.useItemLabel.get_parsed_text().contains("Gold Run"), "the confirmation lists the map's reveals")
+	check(tab.useItemLabel.get_parsed_text().contains("Frontier Cache Map"), "the confirmation names the map")
+	check(tab.useItemLabel.get_parsed_text().contains("Snowline Cache"), "the confirmation lists the map's reveals")
 	check(tab.useItemLabel.get_parsed_text().contains("One copy will be consumed"), "the confirmation states one copy is spent")
 	check(useProvider.previewCalls == ["p_cache_map"], "the preview resolves the selected instance")
 	tab._onUseCancelled()
@@ -389,14 +389,14 @@ func testMapUseFlow() -> void:
 	check(tab.feedbackLabel.get_parsed_text().contains("already fully revealed"), "domain failures map to readable text")
 	check(tab.useOverlay.visible, "a failed use keeps the confirmation open for a retry")
 	tab._onUseCancelled()
-	useProvider.useResult = { "success": true, "reason": "", "mapId": "test_map", "revealedIds": ["Gold Run"], "consumed": true }
+	useProvider.useResult = { "success": true, "reason": "", "mapId": "test_map", "revealedIds": ["Snowline Cache"], "consumed": true }
 	await get_tree().process_frame
 
 	useProvider.previewResult = { "success": false, "reason": "already_revealed" }
 	tab._onUsePressed()
 	check(!tab.useOverlay.visible, "an unusable map never opens the confirmation")
 	check(tab.feedbackLabel.get_parsed_text().contains("already fully revealed"), "the preview reason is reported")
-	useProvider.previewResult = { "success": true, "reason": "", "mapId": "test_map", "targetNames": ["Gold Run", "Buried cache"] }
+	useProvider.previewResult = { "success": true, "reason": "", "mapId": "test_map", "targetNames": ["Snowline Cache", "Buried cache"] }
 
 	# A blocked inventory policy disables the action instead of consuming.
 	provider.snapshot["managementAllowed"] = false
@@ -408,10 +408,10 @@ func testMapUseFlow() -> void:
 
 	provider.snapshot = makeSnapshot()
 	provider.snapshot["items"].append({
-		"instanceId": "p_cache_map", "definitionId": "canyon_cache_map", "itemType": "map",
-		"quantity": 1, "stackLimit": 1, "droppable": true, "name": "Canyon Cache Map",
+		"instanceId": "p_cache_map", "definitionId": "frontier_cache_map", "itemType": "map",
+		"quantity": 1, "stackLimit": 1, "droppable": true, "name": "Frontier Cache Map",
 		"category": "maps", "description": "", "sprite": "",
-		"effect": { "kind": "reveal_map", "mapId": "canyon_cache_map" },
+		"effect": { "kind": "reveal_map", "mapId": "frontier_cache_map" },
 	})
 	await refreshTab()
 	var cancelEvent := InputEventAction.new()

@@ -6,7 +6,7 @@ extends Node
 var data = {
 	"name": "Canyon Raiders",
 	"kind": "dustup",
-	"flavor": "Scuffle",
+	"flair": "Scuffle",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"lootTable": "Bandits",
 	"winCondition": { "type": "rout" },

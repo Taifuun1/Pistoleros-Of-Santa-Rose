@@ -22,6 +22,7 @@ tile_set = ExtResource("2_kwjdi")
 [node name="VendorActor" parent="." unique_id=1777099514 instance=ExtResource("4_vendor")]
 position = Vector2(8, 39)
 vendorId = "lazysprings_outfitter"
+animationId = "OutfitterShopkeeper"
 iconTexture = ExtResource("5_icon")
 interactionPrompt = "Talk to the Outfitter"
 

@@ -26,37 +26,26 @@ func _run() -> void:
 	var mapItem = _giveMap(production)
 	_check(mapItem != "", "the fixture carries a reveal map")
 	_check(production.discovery.getRevealedSecretMarkers().is_empty(), "nothing is revealed before the map is used")
-	_check(!production.discovery.isRevealed("Gold Run"), "the production secret Location starts hidden")
-	_check(!production.discovery.isMapFullyRevealed("canyon_cache_map"), "an unused map is not fully revealed")
+	_check(!production.discovery.isRevealed("Snowline Cache"), "Snowline Cache starts hidden")
+	_check(!production.discovery.isRevealed("Causeway Cache"), "Causeway Cache starts hidden")
+	_check(!production.discovery.isMapFullyRevealed("frontier_cache_map"), "an unused map is not fully revealed")
 
 	print("\n--- Valid use consumes one map and reveals its targets ---")
 	var signalCount = [0]
 	production.discovery.discoveryChanged.connect(func(): signalCount[0] += 1)
 	var result = production.discovery.useMap(mapItem)
 	_check(result.success and result.consumed, "a valid map is consumed")
-	_check(result.revealedIds == ["Gold Run"], "the map reveals exactly its authored targets")
+	_check(result.revealedIds == ["Snowline Cache", "Causeway Cache"], "the map reveals exactly its authored targets")
 	_check(signalCount[0] == 1, "one discovery signal per successful use")
 	_check(production.party.inventory.is_empty(), "the consumed map leaves the inventory")
-	_check(production.discovery.isRevealed("Gold Run"), "the revealed id is known")
-	_check(production.discovery.isMapFullyRevealed("canyon_cache_map"), "the used map is fully revealed")
+	_check(production.discovery.isRevealed("Snowline Cache") and production.discovery.isRevealed("Causeway Cache"), "the revealed ids are known")
+	_check(production.discovery.isMapFullyRevealed("frontier_cache_map"), "the used map is fully revealed")
 	var markers = production.discovery.getRevealedSecretMarkers()
-	_check(markers.size() == 1 and markers[0].targetId == "Gold Run", "revealed markers list only known ids")
+	_check(markers.size() == 2, "revealed markers list only known ids")
 	_check(typeof(markers[0].cell) == TYPE_VECTOR2I, "revealed markers carry a resolved shared cell")
-	var manifestEntry = production.mapData.resolveSecretLocation("Gold Run")
-	_check(!manifestEntry.is_empty() and markers[0].cell == manifestEntry["cell"], "Location markers resolve from the manifest")
-
-	print("\n--- The frontier cache map reveals both new caches ---")
-	var frontier = _makeContext(SecretMapDataScript.new())
-	frontier.party.inventory.append(_mapEntry("frontier_map", "frontier_cache_map"))
-	var frontierResult = frontier.discovery.useMap("frontier_map")
-	_check(frontierResult.success and frontierResult.consumed, "the frontier cache map is consumed on use")
-	_check(frontierResult.revealedIds == ["Snowline Cache", "Causeway Cache"], "the frontier map reveals both authored caches")
-	var frontierMarkers = frontier.discovery.getRevealedSecretMarkers()
-	_check(frontierMarkers.size() == 2, "both frontier caches project markers")
-	for marker in frontierMarkers:
-		var frontierManifestEntry = frontier.mapData.resolveSecretLocation(str(marker.targetId))
-		_check(!frontierManifestEntry.is_empty() and marker.cell == frontierManifestEntry["cell"], "frontier marker '%s' resolves from the manifest" % str(marker.targetId))
-	_freeContext(frontier)
+	for marker in markers:
+		var manifestEntry = production.mapData.resolveSecretLocation(str(marker.targetId))
+		_check(!manifestEntry.is_empty() and marker.cell == manifestEntry["cell"], "Location marker '%s' resolves from the manifest" % str(marker.targetId))
 
 	print("\n--- Duplicate and invalid uses change nothing ---")
 	var secondMap = _giveMap(production)
@@ -112,28 +101,28 @@ func _run() -> void:
 
 	print("\n--- Snapshots ---")
 	var exported = _makeContext(SecretMapDataScript.new())
-	exported.discovery.importState({ "formatVersion": DiscoveryScript.STATE_FORMAT_VERSION, "revealedIds": ["Gold Run"], "claimedTargetIds": ["Gold Run"] })
+	exported.discovery.importState({ "formatVersion": DiscoveryScript.STATE_FORMAT_VERSION, "revealedIds": ["Snowline Cache"], "claimedTargetIds": ["Snowline Cache"] })
 	var state = exported.discovery.exportState()
-	_check(state.formatVersion == DiscoveryScript.STATE_FORMAT_VERSION and state.revealedIds == ["Gold Run"] and state.claimedTargetIds == ["Gold Run"], "export lists sorted reveals and claims")
+	_check(state.formatVersion == DiscoveryScript.STATE_FORMAT_VERSION and state.revealedIds == ["Snowline Cache"] and state.claimedTargetIds == ["Snowline Cache"], "export lists sorted reveals and claims")
 	var imported = _makeContext(SecretMapDataScript.new())
 	_check(imported.discovery.importState(state).success, "valid state imports")
-	_check(imported.discovery.isRevealed("Gold Run") and imported.discovery.isClaimed("Gold Run"), "import restores reveals and claims")
+	_check(imported.discovery.isRevealed("Snowline Cache") and imported.discovery.isClaimed("Snowline Cache"), "import restores reveals and claims")
 	_check(imported.discovery.exportState() == state, "export/import/export is stable")
 	_check(imported.party.inventory.is_empty(), "import grants nothing")
 	var legacyImport = _makeContext(SecretMapDataScript.new())
-	_check(bool(legacyImport.discovery.importState({ "formatVersion": 1, "revealedIds": ["Gold Run"] }).get("success", false)), "a version 1 snapshot migrates")
-	_check(legacyImport.discovery.isRevealed("Gold Run") and !legacyImport.discovery.isClaimed("Gold Run"), "the v1 migration keeps reveals without phantom claims")
+	_check(bool(legacyImport.discovery.importState({ "formatVersion": 1, "revealedIds": ["Snowline Cache"] }).get("success", false)), "a version 1 snapshot migrates")
+	_check(legacyImport.discovery.isRevealed("Snowline Cache") and !legacyImport.discovery.isClaimed("Snowline Cache"), "the v1 migration keeps reveals without phantom claims")
 	var baseline = imported.discovery.exportState()
 	for malformedState in [
-		{ "formatVersion": 999, "revealedIds": ["Gold Run"] },
-		{ "formatVersion": DiscoveryScript.STATE_FORMAT_VERSION, "revealedIds": "Gold Run" },
+		{ "formatVersion": 999, "revealedIds": ["Snowline Cache"] },
+		{ "formatVersion": DiscoveryScript.STATE_FORMAT_VERSION, "revealedIds": "Snowline Cache" },
 		{ "formatVersion": DiscoveryScript.STATE_FORMAT_VERSION, "revealedIds": ["unknown_target"] },
 		{ "formatVersion": DiscoveryScript.STATE_FORMAT_VERSION, "revealedIds": [7] },
-		{ "formatVersion": DiscoveryScript.STATE_FORMAT_VERSION, "revealedIds": ["Gold Run", "Gold Run"] },
-		{ "formatVersion": DiscoveryScript.STATE_FORMAT_VERSION, "revealedIds": ["Gold Run"], "claimedTargetIds": "Gold Run" },
-		{ "formatVersion": DiscoveryScript.STATE_FORMAT_VERSION, "revealedIds": ["Gold Run"], "claimedTargetIds": ["unknown_target"] },
-		{ "formatVersion": DiscoveryScript.STATE_FORMAT_VERSION, "revealedIds": [], "claimedTargetIds": ["Gold Run"] },
-		{ "formatVersion": DiscoveryScript.STATE_FORMAT_VERSION, "revealedIds": ["Gold Run"], "claimedTargetIds": ["Gold Run", "Gold Run"] },
+		{ "formatVersion": DiscoveryScript.STATE_FORMAT_VERSION, "revealedIds": ["Snowline Cache", "Snowline Cache"] },
+		{ "formatVersion": DiscoveryScript.STATE_FORMAT_VERSION, "revealedIds": ["Snowline Cache"], "claimedTargetIds": "Snowline Cache" },
+		{ "formatVersion": DiscoveryScript.STATE_FORMAT_VERSION, "revealedIds": ["Snowline Cache"], "claimedTargetIds": ["unknown_target"] },
+		{ "formatVersion": DiscoveryScript.STATE_FORMAT_VERSION, "revealedIds": [], "claimedTargetIds": ["Snowline Cache"] },
+		{ "formatVersion": DiscoveryScript.STATE_FORMAT_VERSION, "revealedIds": ["Snowline Cache"], "claimedTargetIds": ["Snowline Cache", "Snowline Cache"] },
 	]:
 		var importResult = imported.discovery.importState(malformedState)
 		_check(!importResult.success and importResult.reason == "invalid_state", "malformed state %s is rejected" % [malformedState])
@@ -163,28 +152,28 @@ func testSecretClaims() -> void:
 	var claims := _makeContext(SecretMapDataScript.new())
 	claims.discovery.locations = FakeLocations.new()
 	claims.discovery.locations.onTrail = false
-	_check(str(claims.discovery.claimSecretTarget("Gold Run").reason) == "off_trail", "an Off-Trail claim is refused first")
+	_check(str(claims.discovery.claimSecretTarget("Snowline Cache").reason) == "off_trail", "an Off-Trail claim is refused first")
 	claims.discovery.locations.onTrail = true
-	_check(str(claims.discovery.claimSecretTarget("Gold Run").reason) == "not_revealed", "an unrevealed cache cannot be claimed")
+	_check(str(claims.discovery.claimSecretTarget("Snowline Cache").reason) == "not_revealed", "an unrevealed cache cannot be claimed")
 	_check(str(claims.discovery.claimSecretTarget("Mystery Cave").reason) == "unknown_target", "an unknown target fails closed")
 	var claimMap = _giveMap(claims)
 	_check(bool(claims.discovery.useMap(claimMap).get("success", false)), "the map reveals the cache")
 
 	var filler := 0
-	while claims.party.canAddItems([claims.itemCatalog.makeStackable("canyon_cache_map", 1)]) and filler < 40:
-		claims.party.addItem(claims.itemCatalog.makeStackable("canyon_cache_map", 1))
+	while claims.party.canAddItems([claims.itemCatalog.makeStackable("frontier_cache_map", 1)]) and filler < 40:
+		claims.party.addItem(claims.itemCatalog.makeStackable("frontier_cache_map", 1))
 		filler += 1
-	_check(!claims.party.canAddItems([claims.itemCatalog.makeStackable("gold_nugget", 1)]), "the inventory is full")
+	_check(!claims.party.canAddItems([claims.itemCatalog.makeStackable("sapphire", 1)]), "the inventory is full")
 	var beforeClaim = _state(claims)
-	var refused: Dictionary = claims.discovery.claimSecretTarget("Gold Run")
+	var refused: Dictionary = claims.discovery.claimSecretTarget("Snowline Cache")
 	_check(!refused.success and refused.reason == "inventory_full", "a full inventory refuses the claim all-or-nothing")
 	_check(_state(claims) == beforeClaim, "the refused claim grants nothing and keeps the cache available")
 	claims.party.inventory.clear()
-	_check(bool(claims.discovery.claimSecretTarget("Gold Run").get("success", false)), "with space free the claim grants the authored reward")
-	_check(claims.discovery.isClaimed("Gold Run") and claims.discovery.getClaimedTargetIds() == ["Gold Run"], "the claim is one-shot and recorded")
-	var nuggets = claims.party.inventory.filter(func(entry): return entry.definitionId == "gold_nugget")
-	_check(nuggets.size() == 1 and int(nuggets[0].quantity) == 1, "exactly one gold nugget was granted")
-	var repeat: Dictionary = claims.discovery.claimSecretTarget("Gold Run")
+	_check(bool(claims.discovery.claimSecretTarget("Snowline Cache").get("success", false)), "with space free the claim grants the authored reward")
+	_check(claims.discovery.isClaimed("Snowline Cache") and claims.discovery.getClaimedTargetIds() == ["Snowline Cache"], "the claim is one-shot and recorded")
+	var sapphires = claims.party.inventory.filter(func(entry): return entry.definitionId == "sapphire")
+	_check(sapphires.size() == 1 and int(sapphires[0].quantity) == 1, "exactly one sapphire was granted")
+	var repeat: Dictionary = claims.discovery.claimSecretTarget("Snowline Cache")
 	_check(!repeat.success and repeat.reason == "already_claimed", "a repeat claim is refused")
 	_check(claims.party.inventory.size() == 1, "the refused repeat grants nothing")
 	_freeContext(claims)
@@ -213,11 +202,11 @@ func _makeContext(secretMapData, mapDataOverride = null) -> Dictionary:
 	return { "discovery": discovery, "party": party, "itemCatalog": itemCatalog, "mapData": mapData, "coordinates": coordinates }
 
 
-## A map that reveals Gold Run, added as a real carried stack entry.
+## A Frontier Cache Map, added as a real carried stack entry.
 func _giveMap(context: Dictionary) -> String:
 	context["mapCounter"] = int(context.get("mapCounter", 0)) + 1
 	var instanceId := "map_%d" % int(context["mapCounter"])
-	context.party.inventory.append(_mapEntry(instanceId, "canyon_cache_map"))
+	context.party.inventory.append(_mapEntry(instanceId, "frontier_cache_map"))
 	return instanceId
 
 
@@ -253,10 +242,10 @@ func _state(context: Dictionary) -> Dictionary:
 ## A map whose second target is unknown, so the whole use must be rejected.
 func _malformedContexts():
 	var data = SecretMapDataScript.new()
-	data.targets["Gold Run"] = {
-		"targetId": "Gold Run", "kind": "location", "displayName": "Gold Run", "icon": "secret_location",
+	data.targets["Fixture Cache"] = {
+		"targetId": "Fixture Cache", "kind": "location", "displayName": "Fixture Cache", "icon": "secret_location",
 	}
-	data.maps["bad_target_map"] = { "mapId": "bad_target_map", "targetIds": ["Gold Run", "missing_target"] }
+	data.maps["bad_target_map"] = { "mapId": "bad_target_map", "targetIds": ["Fixture Cache", "missing_target"] }
 	return data
 
 

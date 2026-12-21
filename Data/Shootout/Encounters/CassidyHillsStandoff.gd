@@ -7,7 +7,7 @@ extends Node
 var data = {
 	"name": "Cassidy Hills Standoff",
 	"kind": "showdown",
-	"flavor": "Gunfight",
+	"flair": "Gunfight",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"lootTable": "Cassidy Hills Bandits",
 	"winCondition": { "type": "rout" },

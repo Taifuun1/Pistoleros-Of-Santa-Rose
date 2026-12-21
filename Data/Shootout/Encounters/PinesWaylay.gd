@@ -7,7 +7,7 @@ extends Node
 var data = {
 	"name": "Whispering Pines Waylay",
 	"kind": "dustup",
-	"flavor": "Hold-up",
+	"flair": "Hold-up",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"lootTable": "Bandits",
 	"winCondition": { "type": "rout" },

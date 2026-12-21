@@ -7,7 +7,7 @@ extends Node
 var data = {
 	"name": "Cassidy Hills Waylay",
 	"kind": "dustup",
-	"flavor": "Hold-up",
+	"flair": "Hold-up",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"lootTable": "Cassidy Hills Bandits",
 	"winCondition": { "type": "rout" },

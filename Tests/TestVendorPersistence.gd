@@ -48,16 +48,16 @@ func _run() -> void:
 	print("--- A play session leaves a full domain state ---")
 	var session = _makeContext(4321, 500)
 	_check(session.vendors.buy("test_general", "paregoric", 2).success, "the session buys a stack")
-	var mapPurchase = session.vendors.buy("test_general", "canyon_cache_map", 1)
+	var mapPurchase = session.vendors.buy("test_general", "frontier_cache_map", 1)
 	_check(mapPurchase.success, "the session buys a reveal map: %s" % str(mapPurchase))
 	# A bought map must expose its authored effect through the inventory
 	# projection, or the Journal's Use action and discovery could never see it.
-	_check(str(_projectedItem(session, "canyon_cache_map").get("effect", {}).get("kind", "")) == "reveal_map", "the inventory projection keeps the map's authored effect")
+	_check(str(_projectedItem(session, "frontier_cache_map").get("effect", {}).get("kind", "")) == "reveal_map", "the inventory projection keeps the map's authored effect")
 	var mapUse = session.discovery.useMap(str(mapPurchase.get("acceptedInstanceIds", [""])[0]))
 	_check(mapUse.success, "the session uses the map: %s" % str(mapUse))
-	_check(mapUse.get("revealedIds", []) == ["Gold Run"], "the used map reveals Gold Run")
-	_check(session.discovery.isRevealed("Gold Run"), "the map purchase/use path marks Gold Run revealed")
-	_check(session.discovery.isMapFullyRevealed("canyon_cache_map"), "the used production map is fully revealed")
+	_check(mapUse.get("revealedIds", []) == ["Snowline Cache", "Causeway Cache"], "the used map reveals both frontier caches")
+	_check(session.discovery.isRevealed("Snowline Cache") and session.discovery.isRevealed("Causeway Cache"), "the map purchase/use path marks both caches revealed")
+	_check(session.discovery.isMapFullyRevealed("frontier_cache_map"), "the used production map is fully revealed")
 	var weapon = _carryWeapon(session)
 	_check(session.vendors.deposit(weapon).success, "the session stores a rolled weapon in the Bank")
 	_check(session.vendors.getVendorSnapshot("test_gunsmith").offers.size() > 0, "the session rolls gunsmith stock")
@@ -215,7 +215,7 @@ func _makeVendors() -> Dictionary:
 			"parentLocationId": "Lazysprings", "zoneId": "wild_west", "roomScene": ROOM_SCENE,
 			"stock": { "mode": "fixed", "offers": [
 				{ "offerId": "paregoric", "definitionId": "paregoric", "unitPrice": 20 },
-				{ "offerId": "canyon_cache_map", "definitionId": "canyon_cache_map", "unitPrice": 75 },
+				{ "offerId": "frontier_cache_map", "definitionId": "frontier_cache_map", "unitPrice": 75 },
 			] },
 		},
 		"test_gunsmith": {

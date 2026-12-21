@@ -40,9 +40,70 @@ func consumePendingRequest():
 func clearPendingRequest() -> void:
 	pendingRequest = null
 
-# Flavor variation names for the Shootout start popup (Docs/Combat.md).
-const DUSTUP_FLAVORS = ["Scuffle", "Ruckus", "Hold-up", "Tussle"]
-const SHOWDOWN_FLAVORS = ["Gunfight", "Slingin'", "High Noon", "Bangin'"]
+
+## Reads the encounter data the next Shootout will consume without consuming or
+## clearing the pending request. No pending request resolves the debug default.
+func loadPendingEncounterData() -> Dictionary:
+	if pendingRequest == null:
+		return _loadEncounterScript(DEFAULT_ENCOUNTER_PATH)
+	if !pendingRequest.has_method("isValid") or !pendingRequest.isValid():
+		return {}
+	return _loadEncounterScript(str(pendingRequest.encounterPath))
+
+
+func _loadEncounterScript(path: String) -> Dictionary:
+	if path == "" or !ResourceLoader.exists(path):
+		return {}
+	var script = load(path)
+	if script == null:
+		return {}
+	var holder = script.new()
+	if holder == null or !("data" in holder):
+		if holder != null:
+			holder.free()
+		return {}
+	var data: Dictionary = holder.data.duplicate(true)
+	holder.free()
+	return data
+
+
+## Encounter-authored flair/flairPool/legacy flavor resolution. Explicit text
+## wins, then the resolved pool, then the dustup fallback; punctuation is never
+## doubled.
+func resolveFlairText(encounterData: Dictionary, rng: RandomNumberGenerator = null) -> String:
+	var explicit := str(encounterData.get("flair", "")).strip_edges()
+	if explicit == "":
+		explicit = str(encounterData.get("flavor", "")).strip_edges()
+	if explicit != "":
+		return _exclaim(explicit)
+	var poolId := str(encounterData.get("flairPool", "")).strip_edges()
+	if poolId == "":
+		poolId = str(encounterData.get("kind", "dustup")).strip_edges()
+	if !FLAIR_POOLS.has(poolId):
+		poolId = "dustup"
+	var pool: Array = FLAIR_POOLS[poolId]
+	if pool.is_empty():
+		return FLAIR_FALLBACK
+	var index := rng.randi_range(0, pool.size() - 1) if rng != null else randi() % pool.size()
+	var text := str(pool[index]).strip_edges()
+	return _exclaim(text) if text != "" else FLAIR_FALLBACK
+
+
+func _exclaim(text: String) -> String:
+	var trimmed := text.strip_edges()
+	if trimmed == "":
+		return FLAIR_FALLBACK
+	return trimmed if trimmed.ends_with("!") else trimmed + "!"
+
+const DEFAULT_ENCOUNTER_PATH := "res://Data/Shootout/Encounters/RatAmbush.gd"
+const FLAIR_FALLBACK := "Shootout!"
+## Canonical pre-Shootout flair pools (Docs/Names.md#shootout-flair-names).
+## Kept here as the sole runtime copy; Names.md remains the content source.
+const FLAIR_POOLS = {
+	"dustup": ["Scuffle!", "Tussle!", "Brawl!", "Scrape!", "Hold-up!"],
+	"showdown": ["Draw!", "Sling!", "Duel!", "Shoot!", "Blast!"],
+	"quest": ["It's the Feds!", "El duelo!", "He's back!", "Cheats!", "High Noon!"],
+}
 
 var shootoutPositions = {
 	"player team": {

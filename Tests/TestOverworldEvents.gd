@@ -231,7 +231,7 @@ func _testEventLoot() -> void:
 	Party.money = 25
 	for index in 24:
 		Party.inventory.append({
-			"instanceId": "filler_%d" % index, "definitionId": "canyon_cache_map",
+			"instanceId": "filler_%d" % index, "definitionId": "frontier_cache_map",
 			"itemType": "map", "quantity": 1,
 		})
 	var overflowBefore: Array = Party.inventory.duplicate(true)

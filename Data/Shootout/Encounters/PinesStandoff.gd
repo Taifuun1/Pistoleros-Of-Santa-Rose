@@ -7,7 +7,7 @@ extends Node
 var data = {
 	"name": "Whiskey Bend Standoff",
 	"kind": "showdown",
-	"flavor": "Gunfight",
+	"flair": "Gunfight",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"lootTable": "Bandits",
 	"winCondition": { "type": "rout" },

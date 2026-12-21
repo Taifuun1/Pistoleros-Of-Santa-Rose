@@ -10,6 +10,7 @@ signal scene_changed(sceneKey)
 
 const EncounterRequestScript = preload("res://Shootout/EncounterRequest.gd")
 const NewGameCoordinatorScript = preload("res://Globals/NewGameCoordinator.gd")
+const FlairScene := preload("res://UI/Flair/Flair.tscn")
 
 ## Authored return-routing sources (no second geometry table): the map manifest
 ## resolves a Location id to its chunk/tile, the chunk data script holds
@@ -46,6 +47,10 @@ const SCENES := {
 ## instead of being the live session, so they turn it off and save explicitly
 ## through the SaveGame service.
 @export var autosaveEnabled := true
+## Optional test overrides; negative values keep the Flair scene defaults.
+@export var flairEntranceDuration := -1.0
+@export var flairHoldDuration := -1.0
+@export var flairExitDuration := -1.0
 
 var currentSceneKey := ""
 var transitioning := false
@@ -53,6 +58,7 @@ var transitioning := false
 @onready var currentSceneContainer: Node = $CurrentScene
 @onready var fadeRect: ColorRect = $TransitionLayer/FadeRect
 @onready var loadingScreen: Control = $TransitionLayer/LoadingScreen
+@onready var flairLayer: CanvasLayer = $FlairLayer
 @onready var journal: Journal = $JournalLayer/Journal
 @onready var vendorMenu: Control = $VendorLayer/VendorMenu
 @onready var questDebugPanel: Control = $DebugLayer/QuestDebugPanel
@@ -576,7 +582,28 @@ func change_scene_to_path(scenePath: String, context := {}, sceneKey := "") -> v
 	transitioning = true
 	_syncInventoryPolicy()
 	scene_change_started.emit(sceneKey)
+	fadeRect.mouse_filter = Control.MOUSE_FILTER_STOP
+	if sceneKey == "shootout":
+		await _playShootoutFlair()
 	_swapScene(scenePath, context, sceneKey)
+
+
+## Plays and frees the pre-swap Shootout flair while the outgoing scene stays
+## current. The pending EncounterRequest is read but not consumed here.
+func _playShootoutFlair() -> void:
+	var encounterData: Dictionary = Shootout.loadPendingEncounterData()
+	var text: String = Shootout.resolveFlairText(encounterData)
+	var flair = FlairScene.instantiate()
+	if flairEntranceDuration >= 0.0:
+		flair.entranceDuration = flairEntranceDuration
+	if flairHoldDuration >= 0.0:
+		flair.holdDuration = flairHoldDuration
+	if flairExitDuration >= 0.0:
+		flair.exitDuration = flairExitDuration
+	flairLayer.add_child(flair)
+	await flair.play(text)
+	flair.queue_free()
+	await get_tree().process_frame
 
 
 func _resolveScenePath(sceneKey: String, context: Dictionary) -> String:

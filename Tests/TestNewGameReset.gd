@@ -61,10 +61,10 @@ func _run() -> void:
 	})
 	_check(bool(stocked.get("success", false)), "minigame resources are dirty before New Game: %s" % str(stocked))
 	Overworld.setSpawn(Vector2i(3, 3), Vector2i(1, 1))
-	Overworld.overworldSpawnpointIdCount = 5
+	Overworld.overworldActorIdCount = 5
 	Cutscene.playedCutscenes["Finch Pond"] = true
 	Cutscene.cutsceneName = "Changed"
-	Discovery.importState({ "formatVersion": 1, "revealedIds": ["Gold Run"] })
+	Discovery.importState({ "formatVersion": 1, "revealedIds": ["Snowline Cache"] })
 	# One static generated session with discovery and depletion must reset too.
 	GeneratedLocations.releaseAllStaticSessions()
 	var dirtySession = GeneratedLocations.ensureStaticSession(
@@ -87,7 +87,7 @@ func _run() -> void:
 	_check(questStarted and Quests.hasActiveQuest(), "a quest is active before New Game")
 	_check(Locations.isOnTrail() and Locations.trailDepartureId == 1, "a Trail is active before New Game")
 	_check(TrailExpedition.hasExpedition() and QuestFund.getFund("bank_robbery") == 12, "the quest fund and expedition are dirty before New Game")
-	_check(Discovery.exportState().revealedIds == ["Gold Run"], "a reveal exists before New Game")
+	_check(Discovery.exportState().revealedIds == ["Snowline Cache"], "a reveal exists before New Game")
 
 	# Enter the Overworld so the Journal can open, then open the modal.
 	sceneManager.change_scene("overworld")
@@ -129,7 +129,7 @@ func _run() -> void:
 	_check(QuestFund.getFund("bank_robbery") == 0, "New Game clears quest funds")
 
 	_check(Overworld.spawnChunk == Vector2i(8, 12) and Overworld.spawnTile == Vector2i(40, 38), "New Game resets the Overworld entry anchor")
-	_check(Overworld.overworldSpawnpointIdCount == 0, "New Game resets Overworld id counters")
+	_check(Overworld.overworldActorIdCount == 0, "New Game resets Overworld id counters")
 	_check(!Cutscene.playedCutscenes.has("Missing Cutscene"), "New Game restores only authored cutscene keys")
 	_check(Discovery.exportState().revealedIds.is_empty(), "New Game clears discovery reveals")
 	_check(GeneratedLocations.exportState().sessions.is_empty(), "New Game clears static generated sessions")

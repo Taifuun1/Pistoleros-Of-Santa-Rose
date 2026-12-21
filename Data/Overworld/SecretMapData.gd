@@ -12,10 +12,6 @@ const HelperVariablesScript = preload("res://Globals/HelperVariables.gd")
 const SUPPORTED_TARGET_KINDS = ["location", "secret_item"]
 
 var maps = {
-	"canyon_cache_map": {
-		"mapId": "canyon_cache_map",
-		"targetIds": ["Gold Run"],
-	},
 	"frontier_cache_map": {
 		"mapId": "frontier_cache_map",
 		"targetIds": ["Snowline Cache", "Causeway Cache"],
@@ -23,13 +19,6 @@ var maps = {
 }
 
 var targets = {
-	"Gold Run": {
-		"targetId": "Gold Run",
-		"kind": "location",
-		"displayName": "Gold Run",
-		"icon": "secret_location",
-		"reward": "gold_nugget",
-	},
 	"Snowline Cache": {
 		"targetId": "Snowline Cache",
 		"kind": "location",
