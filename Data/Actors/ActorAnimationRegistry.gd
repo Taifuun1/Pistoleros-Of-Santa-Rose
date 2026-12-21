@@ -254,6 +254,55 @@ var actors = {
 			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/WhiskeyBulldozerAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
 		},
 	},
+	# Urie Prairie bandits: data-only prairie variants reusing the existing
+	# Cassidy Hills sheets through the registry (no new art). The revolver
+	# Pistolero carries the revolver pair; the four rifle fighters carry the
+	# shared rifle pair and recovered draw timings.
+	"UriePistolero": {
+		"defaultIdle": "Idle Revolver",
+		"idleByWeapon": { "revolver": "Idle Revolver" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Revolver": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/PistoleroAnimationCassidyHillsIdleRevolver.png", "frames": 8 },
+			"Shoot Revolver": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/PistoleroAnimationCassidyHillsDrawRevolver.png", "frames": 11, "frameTimes": [0.5, 0.05, 0.15, 0.05, 0.05, 0.05, 0.05, 0.45, 0.05, 0.15, 0.1] },
+		},
+	},
+	"UrieGuard": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/BobtailGuardAnimationCassidyHillsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/BobtailGuardAnimationCassidyHillsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
+	"UrieWhisperer": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/DustWhispererAnimationCassidyHillsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/DustWhispererAnimationCassidyHillsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
+	"UrieRider": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/LineRiderAnimationCassidyHillsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/LineRiderAnimationCassidyHillsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
+	"UrieBulldozer": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/WhiskeyBulldozerAnimationCassidyHillsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/WhiskeyBulldozerAnimationCassidyHillsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
 	# Boss and supporting cast. Wyatt Garrett's authored set is
 	# converted from his sheets with the same recovered draw timings; the
 	# Deputy reuses the Kipley Wilds rifle guard sheets, so the first boss

@@ -55,5 +55,13 @@ var events = {
 			{ "label": "Scare them off and check", "result": "scare_vultures", "outcome": { "kind": "none" } },
 			{ "label": "Steer well clear", "result": "avoid_vultures", "outcome": { "kind": "none" } }
 		]
+	},
+	"Prairie Toll Gang": {
+		"text": "Riders have strung a rope across the prairie road ahead, and a rifleman watches from the shade of a broken wagon. They want a toll, and they look like they expect you to argue.",
+		"image_type": "encounter",
+		"choices": [
+			{ "label": "Draw on the toll gang", "result": "fight_urie_toll_gang", "outcome": { "kind": "encounter", "poolZone": "urie_prairie" } },
+			{ "label": "Turn back and take another road", "result": "leave_urie_toll_gang", "outcome": { "kind": "none" } }
+		]
 	}
 }

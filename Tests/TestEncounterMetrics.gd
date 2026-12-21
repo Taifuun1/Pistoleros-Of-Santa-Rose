@@ -165,6 +165,41 @@ func _run() -> void:
 	for entry in oakleyBatch:
 		_check(str(entry.get("encounterPath", "")) == oakleyPatrolPath and str(entry.get("zoneId", "")) == "oakley_peak", "each Oakley Peak batch row records its request path and Zone")
 
+	print("\n--- Phase D item 5: the Urie Prairie fixtures ---")
+	var urieStandoffScript = preload("res://Data/Shootout/Encounters/UriePrairieStandoff.gd")
+	var urieStandoffHolder = urieStandoffScript.new()
+	var urieStandoff: Dictionary = urieStandoffHolder.data
+	urieStandoffHolder.free()
+	var urieStandoffPath := "res://Data/Shootout/Encounters/UriePrairieStandoff.gd"
+	var firstUrieStandoff := await measureEncounter(urieStandoff, 20261222, MAX_TURNS, "urie_prairie", urieStandoffPath)
+	_check(not bool(firstUrieStandoff.get("guardTripped", true)), "UriePrairieStandoff terminates inside the turn budget (%s turns, %s rounds)" % [str(firstUrieStandoff.get("turns")), str(firstUrieStandoff.get("rounds"))])
+	_check(str(firstUrieStandoff.get("outcome", "")) in ["victory", "vamoose"], "the Urie Prairie standoff reports a real outcome, got '%s'" % str(firstUrieStandoff.get("outcome")))
+	var urieStandoffReplay := await measureEncounter(urieStandoff, 20261222, MAX_TURNS, "urie_prairie", urieStandoffPath)
+	_check(firstUrieStandoff == urieStandoffReplay, "the same seed replays the Urie Prairie standoff identically")
+	var baselineUrieStandoff: Dictionary = baseline.get("uriePrairieStandoff", {})
+	if baselineUrieStandoff.is_empty():
+		baselineUrieStandoff = firstUrieStandoff.duplicate(true)
+		baseline["uriePrairieStandoff"] = baselineUrieStandoff
+		var urieFile := FileAccess.open(BASELINE_PATH, FileAccess.WRITE)
+		if urieFile != null:
+			urieFile.store_string(JSON.stringify(baseline, "  "))
+			urieFile.close()
+		print("NOTE: recorded a new Urie Prairie metric fixture from seed %s" % str(baselineUrieStandoff.get("seed", "?")))
+	var measuredUrieStandoff := await measureEncounter(urieStandoff, int(baselineUrieStandoff.get("seed", 20261222)), MAX_TURNS, "urie_prairie", urieStandoffPath)
+	_check(measuredUrieStandoff == baselineUrieStandoff, "the Urie Prairie standoff fixture replays exactly")
+
+	var uriePatrolScript = preload("res://Data/Shootout/Encounters/UriePrairiePatrol.gd")
+	var uriePatrolHolder = uriePatrolScript.new()
+	var uriePatrol: Dictionary = uriePatrolHolder.data
+	uriePatrolHolder.free()
+	var uriePatrolPath := "res://Data/Shootout/Encounters/UriePrairiePatrol.gd"
+	var urieBatch := []
+	for seedValue in [61, 62, 63]:
+		urieBatch.append(await measureEncounter(uriePatrol, seedValue, MAX_TURNS, "urie_prairie", uriePatrolPath))
+	_check(urieBatch.size() == 3 and not urieBatch.any(func(entry): return bool(entry.get("guardTripped", true))), "every batched Urie Prairie fight terminates on its own")
+	for entry in urieBatch:
+		_check(str(entry.get("encounterPath", "")) == uriePatrolPath and str(entry.get("zoneId", "")) == "urie_prairie", "each Urie Prairie batch row records its request path and Zone")
+
 	print("\n--- Commit 21: the boss fixture ---")
 	var bossScript = preload("res://Data/Shootout/Encounters/WyattGarrettShowdown.gd")
 	var bossHolder = bossScript.new()

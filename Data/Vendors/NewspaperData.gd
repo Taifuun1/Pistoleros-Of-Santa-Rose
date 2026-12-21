@@ -105,6 +105,31 @@ var zones = {
 			],
 		},
 	},
+	"urie_prairie": {
+		"zoneId": "urie_prairie",
+		"headline": "Dust Road Gangs Charge a Toll",
+		"editorial": "The open routes across Urie Prairie have always been lonely, but they are no longer free. Gangs are stringing rope across the dust roads and calling it a toll, with rifles in the shade and a bruiser waiting for anyone who argues. Keep water close, keep your rifle closer, and do not stop where the road narrows.",
+		"generalTips": [
+			"Their guard works the back columns where the ground is clear; a rifle still reaches the whole road, so cover buys you less than you think.",
+			"Poison and marks linger under the prairie sun. Cleanse early, not when the fight turns.",
+			"If the road is roped off, count the rifles before you count the coin.",
+		],
+		"encounterTips": {
+			"UriePrairiePatrol": [
+				"Three revolvers and no tricks: they shoot sharp and duck behind the wagon ruts when hurt.",
+				"Each carries one paregoric, so a wounded prairie Pistolero can undo your best shot.",
+			],
+			"UriePrairieWaylay": [
+				"Two pistols keep your front busy while the prairie guard marks and poisons from column three.",
+				"His Cylinder Drop rattles your shots; reload beats fighting a dead cylinder.",
+			],
+			"UriePrairieStandoff": [
+				"The bulldozer plants himself on the dust road and hardens his Sand — aim around him or pierce him.",
+				"The rider spurs his own shots through armor; drop him before he settles in the open.",
+				"The whisperer weakens and poisons from the rear; she barely fights, so she dies last or first, your choice.",
+			],
+		},
+	},
 }
 
 

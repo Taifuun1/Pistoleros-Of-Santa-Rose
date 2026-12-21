@@ -37,6 +37,11 @@ const OAKLEY_WAYLAY := "res://Data/Shootout/Encounters/OakleyPeakWaylay.gd"
 const OAKLEY_STANDOFF := "res://Data/Shootout/Encounters/OakleyPeakStandoff.gd"
 const OAKLEY_ZONE := "oakley_peak"
 const OAKLEY_EVENTS := "res://Data/Events/MountainEvents.gd"
+const URIE_PATROL := "res://Data/Shootout/Encounters/UriePrairiePatrol.gd"
+const URIE_WAYLAY := "res://Data/Shootout/Encounters/UriePrairieWaylay.gd"
+const URIE_STANDOFF := "res://Data/Shootout/Encounters/UriePrairieStandoff.gd"
+const URIE_ZONE := "urie_prairie"
+const URIE_EVENTS := "res://Data/Events/DesertEvents.gd"
 const BOSS_ENCOUNTER := "res://Data/Shootout/Encounters/WyattGarrettShowdown.gd"
 const PRODUCTION_QUEST_CATALOG := "res://Data/Quests/QuestCatalog.tres"
 const QUEST_ID := "pistoleros_regroup"
@@ -68,6 +73,7 @@ func _run() -> void:
 	await _testKipleyWildsRoute()
 	await _testCassidyHillsRoute()
 	await _testOakleyPeakRoute()
+	await _testUriePrairieRoute()
 	await _testBossRoute()
 	await _testSceneRouter()
 	await _testFailedReturnQuestResultOnce()
@@ -150,7 +156,7 @@ func _testPoolSelection() -> void:
 		seen[selected.encounterPath] = true
 	_check(seen.size() == 2, "both weighted canyon encounters can be selected")
 
-	_check(pools.selectEncounter("urie_prairie", rng, catalog).reason == "no_pool", "a canonical Zone without a pool fails closed")
+	_check(pools.selectEncounter("tillhill_marsh", rng, catalog).reason == "no_pool", "a canonical Zone without a pool fails closed")
 	_check(pools.selectEncounter("not_a_zone", rng, catalog).reason == "invalid_zone", "a non-canonical Zone fails closed")
 	_check(pools.selectEncounter("wild_west", null, catalog).reason == "invalid_rng", "selection requires an injected RNG")
 
@@ -198,6 +204,21 @@ func _testPoolSelection() -> void:
 		_check(oakleySelected.success, "Oakley random selection %d succeeds" % index)
 		oakleySeen[oakleySelected.encounterPath] = true
 	_check(oakleySeen.size() == 3, "all three weighted Oakley Peak encounters can be selected, got %s" % [oakleySeen])
+
+	print("\n--- Deterministic Urie Prairie pool selection ---")
+	_check(pools.hasZone(URIE_ZONE), "the Urie Prairie pool is authored")
+	var urieFirst: Dictionary = pools.selectEncounter(URIE_ZONE, _seededRng(12345), catalog)
+	var urieSecond: Dictionary = pools.selectEncounter(URIE_ZONE, _seededRng(12345), catalog)
+	_check(urieFirst.success and urieSecond.success, "valid Urie Prairie pools select an encounter")
+	_check(urieFirst.encounterPath == urieSecond.encounterPath, "the same seed selects the same Urie Prairie encounter")
+	_check(urieFirst.encounterPath in [URIE_PATROL, URIE_WAYLAY, URIE_STANDOFF], "selection returns an authored Urie Prairie encounter")
+	var urieSeen := {}
+	var urieRng := _seededRng(999)
+	for index in 90:
+		var urieSelected: Dictionary = pools.selectEncounter(URIE_ZONE, urieRng, catalog)
+		_check(urieSelected.success, "Urie random selection %d succeeds" % index)
+		urieSeen[urieSelected.encounterPath] = true
+	_check(urieSeen.size() == 3, "all three weighted Urie Prairie encounters can be selected, got %s" % [urieSeen])
 
 func _testEventOutcomeDispatch() -> void:
 	print("\n--- Canonical Zone pools and event outcomes ---")
@@ -343,6 +364,35 @@ func _testEventOutcomeDispatch() -> void:
 	var leaveLookout: Dictionary = resolver.resolve("Snowline Lookout", lookoutData, leaveLookoutChoice, oakleyContext)
 	_check(leaveLookout.success and !leaveLookout.launched and oakleyLaunches.size() == 1, "the Oakley Peak flavor choice closes without launching")
 	oakleyEvents.free()
+
+	print("\n--- The Urie Prairie event outcome launches its pool ---")
+	var uriePool = PoolScript.new()
+	uriePool.loadProductionPools()
+	var urieEvents = load(URIE_EVENTS).new()
+	var tollData: Dictionary = urieEvents.events["Prairie Toll Gang"]
+	var tollChoice: Dictionary = tollData.choices[0]
+	var leaveTollChoice: Dictionary = tollData.choices[1]
+	_check(resolver.canResolve(tollChoice, catalog).success, "the Urie Prairie encounter choice validates")
+	var urieLaunches := []
+	var urieContext := {
+		"zoneId": URIE_ZONE,
+		"zoneCatalog": catalog,
+		"origin": { "sceneKey": "overworld" },
+		"trailState": Locations.exportState(),
+		"progression": {},
+		"rng": _seededRng(7531),
+		"encounterPools": uriePool,
+		"launchEncounter": func(request): urieLaunches.append(request); return true,
+	}
+	var urieResult: Dictionary = resolver.resolve("Prairie Toll Gang", tollData, tollChoice, urieContext)
+	_check(urieResult.success and urieResult.launched, "the Urie Prairie toll-gang choice launches")
+	_check(urieLaunches.size() == 1 and urieLaunches[0].isValid(), "the launched Urie Prairie request is valid")
+	_check(urieLaunches[0].encounterPath in [URIE_PATROL, URIE_WAYLAY, URIE_STANDOFF], "the request resolves through the Urie Prairie pool")
+	_check(urieLaunches[0].zoneId == URIE_ZONE and urieLaunches[0].source == "overworld_event", "the Urie Prairie request keeps Zone and source")
+	_check(urieLaunches[0].sourceId == "Prairie Toll Gang", "the Urie Prairie request keeps the event identity")
+	var leaveToll: Dictionary = resolver.resolve("Prairie Toll Gang", tollData, leaveTollChoice, urieContext)
+	_check(leaveToll.success and !leaveToll.launched and urieLaunches.size() == 1, "the Urie Prairie flavor choice closes without launching")
+	urieEvents.free()
 
 
 ## A seeded Kipley Wilds encounter runs the real launch/return route, and its
@@ -616,6 +666,96 @@ func _testOakleyPeakRoute() -> void:
 	shootout._on_end_screen_continue_pressed()
 	_check(await _awaitSceneKey("overworld"), "the Oakley Peak result returns to the launch origin")
 	_check(!sceneManager.hasPendingShootout(), "the Oakley Peak return context is consumed once")
+
+
+## Urie Prairie runs the same proven launch/return route on its canonical Zone
+## boundaries with the prairie package and its tiny gold nugget resource drop.
+func _testUriePrairieRoute() -> void:
+	print("\n--- Urie Prairie launch, loot and return ---")
+	var catalog = ZoneCatalogScript.new()
+	sceneManager.change_scene("overworld")
+	_check(await _awaitSceneKey("overworld"), "the Overworld loads for the Urie Prairie launch")
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	var request = RequestScript.make({
+		"encounterPath": URIE_WAYLAY,
+		"zoneId": URIE_ZONE,
+		"source": "overworld_event",
+		"sourceId": "fight_urie_toll_gang",
+		"origin": { "sceneKey": "overworld" },
+		"progression": { "band": "early" },
+		"trailState": Locations.exportState(),
+		"seed": 7532,
+	}, catalog, Locations)
+	_check(request.isValid(), "the seeded Urie Prairie request validates")
+	_check(sceneManager.launchShootout(request), "the router accepts the Urie Prairie request")
+	_check(await _awaitSceneKey("shootout"), "the Urie Prairie Shootout scene loads")
+	var shootout = sceneManager.get_current_scene()
+	_check(shootout.encounterName == "Urie Prairie Waylay", "the authored Urie Prairie encounter initializes instead of the debug fallback")
+	_check(shootout.encounterZoneId == URIE_ZONE and shootout.encounterSeed == 7532, "the Shootout keeps the Urie Prairie Zone and seed")
+	_check(shootout.combatRng.seed == 7532, "the Urie Prairie request seed drives the combat RNG")
+
+	# Real fight loot through the production generator.
+	var itemCatalog = ItemCatalogScript.new()
+	var weaponData = WeaponDataScript.new()
+	var weaponIds := {}
+	for family in weaponData.weaponFamilies:
+		for baseValue in weaponData.weaponFamilies[family]:
+			if baseValue is Dictionary:
+				weaponIds[str(baseValue.get("id", ""))] = true
+	var loot: Dictionary = shootout.generateLootForFight({}, Shootout.TEAM_PLAYER)
+	_check(int(loot.get("money", -1)) >= 0, "the Urie Prairie fight rolls valid money")
+	for item in loot.get("items", []):
+		var lootId := str(item.get("definitionId", ""))
+		var lootType := str(item.get("itemType", ""))
+		if lootType == "equipment":
+			_check(str(item.get("zone", "")) in [URIE_ZONE, "anywhere"], "Urie Prairie fight equipment '%s' drops in-Zone or anywhere" % str(item.get("baseName", "")))
+		else:
+			_check(itemCatalog.hasDefinition(lootId) or weaponIds.has(lootId), "Urie Prairie fight loot '%s' resolves in the item catalogs" % lootId)
+
+	# Seeded sweep: Zone propagation restricts equipment rolls to the authored
+	# Urie Prairie items and the generic bases.
+	var generator = ItemGenerationScript.new()
+	var urieLootHolder = load("res://Data/Shootout/LootTables/UriePrairieBandits.gd").new()
+	var urieTable: Dictionary = urieLootHolder.data
+	urieLootHolder.free()
+	var equipmentData = EquipmentDataScript.new()
+	var urieEquipmentIds := {}
+	for entry in equipmentData.zones[URIE_ZONE]["items"]:
+		urieEquipmentIds[str(entry["id"])] = true
+	for slot in equipmentData.slots:
+		urieEquipmentIds[str(equipmentData.genericBases[slot]["id"])] = true
+	var sweepRng := _seededRng(35791)
+	var sawEquipment := false
+	var sawTinyGold := false
+	for roll in 30:
+		var rolled: Dictionary = generator.generateLoot(urieTable, {}, sweepRng, URIE_ZONE)
+		for item in rolled.get("items", []):
+			var rolledId := str(item.get("definitionId", ""))
+			var rolledType := str(item.get("itemType", ""))
+			if rolledType == "equipment":
+				sawEquipment = true
+				_check(urieEquipmentIds.has(rolledId), "seeded Urie Prairie equipment '%s' stays Zone-locked" % str(item.get("baseName", "")))
+			else:
+				_check(itemCatalog.hasDefinition(rolledId) or weaponIds.has(rolledId), "seeded Urie Prairie loot '%s' resolves in the item catalogs" % rolledId)
+			if rolledId == "tiny_gold_nugget":
+				sawTinyGold = true
+	_check(sawEquipment, "the seeded Urie Prairie sweep rolls at least one equipment item")
+	_check(sawTinyGold, "the Urie Prairie loot table rolls its prairie resource")
+
+	shootout.battleOver = true
+	shootout.presentFightResults({
+		"winningSide": Shootout.TEAM_PLAYER,
+		"fled": false,
+		"outcome": "victory",
+		"party": {},
+		"rodeoLoot": {},
+		"loot": { "money": 0, "items": [] },
+	})
+	shootout._on_end_screen_continue_pressed()
+	_check(await _awaitSceneKey("overworld"), "the Urie Prairie result returns to the launch origin")
+	_check(!sceneManager.hasPendingShootout(), "the Urie Prairie return context is consumed once")
 
 
 ## The boss fight runs through the real launch/return route, keeps its non-rout

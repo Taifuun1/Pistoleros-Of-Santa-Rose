@@ -129,6 +129,27 @@ func _run() -> void:
 	oakleyNames.sort()
 	_check(oakleyNames == ["OakleyPeakPatrol", "OakleyPeakStandoff", "OakleyPeakWaylay"], "the three authored Oakley Peak encounters are published, got %s" % [oakleyNames])
 
+	print("\n--- The fifth authored Zone projects real news ---")
+	var urieReport = builder.buildReport("urie_prairie", productionPools, _resolver(), productionCopy)
+	_check(urieReport.success and urieReport.available, "the Urie Prairie report is available")
+	_check(urieReport.zoneId == "urie_prairie", "the Urie Prairie report keeps its Zone")
+	_check(str(urieReport.headline) == productionCopy.getHeadline("urie_prairie"), "the Urie Prairie headline comes from the authored copy")
+	_check(urieReport.parties.size() == productionPools.getPublicEntries("urie_prairie").size(), "every published Urie Prairie entry is projected")
+	for party in urieReport.parties:
+		_check(!party.composition.is_empty(), "Urie Prairie party '%s' lists at least one enemy" % party.encounterId)
+		_check(!party.damageTypes.is_empty(), "Urie Prairie party '%s' names its damage types" % party.encounterId)
+		_check(party.mechanics == productionCopy.getEncounterTips("urie_prairie", str(party.encounterId)) and !party.mechanics.is_empty(), "Urie Prairie party '%s' carries its authored tips" % party.encounterId)
+		var urieEntry := _findPoolEntry(productionPools, "urie_prairie", str(party.encounterId))
+		_check(!urieEntry.is_empty(), "Urie Prairie party '%s' is published by the Zone pool" % party.encounterId)
+		if !urieEntry.is_empty():
+			var urieEncounter = _loadEncounter(str(urieEntry.encounter))
+			_check(_compositionMatches(party.composition, urieEncounter.get("teams", {})), "Urie Prairie party '%s' composition matches the authored enemy team" % party.encounterId)
+	var urieNames := []
+	for party in urieReport.parties:
+		urieNames.append(str(party.encounterId))
+	urieNames.sort()
+	_check(urieNames == ["UriePrairiePatrol", "UriePrairieStandoff", "UriePrairieWaylay"], "the three authored Urie Prairie encounters are published, got %s" % [urieNames])
+
 	print("\n--- Aggregation, ordering and exclusions ---")
 	var fixturePools = EncounterPoolDataScript.new()
 	fixturePools.pools["wild_west"] = { "zoneId": "wild_west", "entries": [

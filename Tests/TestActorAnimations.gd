@@ -197,6 +197,33 @@ func _run() -> void:
 	_check(service.idleForWeapon("OakleyGuard", "rifle") == "Idle Rifle", "the Oakley Guard's idle comes from idleByWeapon")
 	_check(service.idleForWeapon("OakleyPistolero", "revolver") == "Idle Revolver", "the Oakley Pistolero's idle comes from idleByWeapon")
 
+	print("\n--- Urie Prairie registry actors ---")
+	var uriePistolero = service.forActor("Bandits", "Urie Pistolero0")
+	_check(uriePistolero != null, "the indexed Urie Pistolero spawn id resolves through the registry")
+	if uriePistolero != null:
+		var uriePistoleroFrames: SpriteFrames = uriePistolero.get_node("AnimationSprite").sprite_frames
+		_check(uriePistoleroFrames.has_animation("Idle Revolver") and uriePistoleroFrames.get_frame_count("Idle Revolver") == 8, "the Urie Pistolero builds its revolver idle")
+		_check(uriePistoleroFrames.has_animation("Shoot Revolver") and uriePistoleroFrames.get_frame_count("Shoot Revolver") == 11, "the Urie Pistolero builds its shared revolver draw")
+		_check(is_equal_approx(uriePistolero.get_node("AnimationPlayer").get_animation("Shoot Revolver").length, 1.65), "the Urie Prairie revolver draw keeps the shared legacy timing")
+		uriePistolero.free()
+	var urieGuard = service.forActor("Bandits", "Urie Guard")
+	_check(urieGuard != null, "the Urie Guard resolves through the registry")
+	if urieGuard != null:
+		var urieGuardFrames: SpriteFrames = urieGuard.get_node("AnimationSprite").sprite_frames
+		_check(urieGuardFrames.has_animation("Idle Rifle") and urieGuardFrames.get_frame_count("Idle Rifle") == 8, "the Urie Guard builds its rifle idle")
+		var urieRifle: Animation = urieGuard.get_node("AnimationPlayer").get_animation("Shoot Rifle")
+		_check(urieRifle.track_get_key_count(0) == 10 and is_equal_approx(urieRifle.length, 1.0), "the Urie Guard plays the shared ten-entry rifle sequence")
+		urieGuard.free()
+	for urieRifleName in ["Urie Whisperer", "Urie Rider", "Urie Bulldozer"]:
+		var urieRifleActor = service.forActor("Bandits", urieRifleName)
+		_check(urieRifleActor != null, "the %s resolves through the registry" % urieRifleName)
+		if urieRifleActor != null:
+			var urieRifleFrames: SpriteFrames = urieRifleActor.get_node("AnimationSprite").sprite_frames
+			_check(urieRifleFrames.has_animation("Idle Rifle") and urieRifleFrames.has_animation("Shoot Rifle"), "the %s builds both authored rifle states" % urieRifleName)
+			urieRifleActor.free()
+	_check(service.idleForWeapon("UrieGuard", "rifle") == "Idle Rifle", "the Urie Guard's idle comes from idleByWeapon")
+	_check(service.idleForWeapon("UriePistolero", "revolver") == "Idle Revolver", "the Urie Pistolero's idle comes from idleByWeapon")
+
 	print("\n--- Commit 21 boss and deputy registry actors ---")
 	var wyatt = service.forActor("Named People", "Wyatt Garrett0")
 	_check(wyatt != null, "the indexed Wyatt Garrett spawn id resolves through the registry")
