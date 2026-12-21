@@ -65,7 +65,9 @@ func _runPlannerTests() -> void:
 	_check(counts.common < 380 and counts.rare > 20, "weighted distribution is reasonably close to 3:1 (%s)" % str(counts))
 
 	var zeroChance = DirectorScript.new(_fixtureData({"spawn_chance": 0.0}), ZoneCatalogScript.new(), 1)
+	var zeroChanceState: int = zeroChance.rng.state
 	_check(zeroChance.planTick([RABBIT_CHUNK], [], 0.0, context).is_empty(), "spawn_chance 0 never spawns")
+	_check(zeroChance.rng.state == zeroChanceState, "spawn_chance 0 skips the roll entirely")
 	var fullChance = DirectorScript.new(_fixtureData({"spawn_chance": 1.0}), ZoneCatalogScript.new(), 1)
 	_check(fullChance.planTick([RABBIT_CHUNK], [], 0.0, context).size() == 1, "spawn_chance 1 attempts one party per Zone per tick")
 
@@ -326,4 +328,3 @@ func _check(condition: bool, message: String) -> void:
 	else:
 		failures += 1
 		printerr("FAIL: ", message)
-

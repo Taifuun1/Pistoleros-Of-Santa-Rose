@@ -14,6 +14,8 @@ const CoordinatesScript = preload("res://Overworld/OverworldCoordinates.gd")
 const LAZYSPRINGS := "res://Location/Locations/Lazysprings/Lazysprings.tscn"
 const LAZYSPRINGS_CHUNK := Vector2i(8, 17)
 const LAZYSPRINGS_TILE := Vector2i(22, 38)
+const GOLD_RUN_CHUNK := Vector2i(3, 14)
+const GOLD_RUN_TILE := Vector2i(44, 45)
 
 var failures := 0
 var sceneManager: Node
@@ -28,6 +30,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await _testEntityContract()
 	await _testTownExitRouting()
+	await _testGoldRunTownRouting()
 	await _testTrailDepartureStillStartsTrail()
 	await _cleanup()
 	if failures == 0:
@@ -117,6 +120,50 @@ func _testTownExitRouting() -> void:
 	var expected: Vector2 = coordinates.chunkTileToWorld(LAZYSPRINGS_CHUNK, LAZYSPRINGS_TILE)
 	coordinates.dispose()
 	_check(player != null and player.global_position.distance_to(expected) < 0.01, "the party returns to the Town's Overworld entrance tile")
+
+
+## Real routing for the second authored Town: Overworld → Gold Run → gate → Overworld.
+func _testGoldRunTownRouting() -> void:
+	print("\n--- Gold Run enters and leaves as an ordinary Town ---")
+	Party.resetForNewGame()
+	Locations.resetForNewGame()
+	Overworld.resetForNewGame()
+	sceneManager.change_scene("overworld")
+	_check(await _awaitSceneKey("overworld"), "the Overworld loads for the Gold Run test")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var overworld = sceneManager.get_current_scene()
+	var overworldPlayer = overworld.get_node_or_null("Actors/PlayerOverworldActor")
+	_check(overworldPlayer != null, "the Overworld player exists for the Gold Run entry")
+	if overworldPlayer == null:
+		return
+	var coordinates = CoordinatesScript.makeHeadless()
+	var expected: Vector2 = coordinates.chunkTileToWorld(GOLD_RUN_CHUNK, GOLD_RUN_TILE)
+	coordinates.dispose()
+	overworldPlayer.global_position = expected
+	overworld.enterLocation(overworldPlayer, "Gold Run", true, true)
+	_check(await _awaitSceneKey("pregenerated_location"), "Gold Run loads as a pregenerated Town interior")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(str(Locations.currentLocation) == "Gold Run" and Locations.isCurrentLocationTown(), "Gold Run entry sets the Town context")
+	var interior = sceneManager.get_current_scene()
+	var exit = interior.get_node_or_null("Entities/TownExit")
+	var interiorPlayer = interior.get_node_or_null("Entities/Actors/PlayerActor")
+	var director = interior.get_node_or_null("Entities/InteractionDirector")
+	_check(exit != null and interiorPlayer != null and director != null, "Gold Run authors a player, town gate and interaction director")
+	if exit == null:
+		return
+	var departureBefore: int = Locations.trailDepartureId
+	exit.playerNearby = true
+	exit.activate()
+	_check(await _awaitSceneKey("overworld"), "the Gold Run gate returns to the Overworld")
+	_check(!Locations.isCurrentLocationTown() and !Locations.isOnTrail(), "leaving Gold Run clears the Town context without starting a Trail")
+	_check(Locations.trailDepartureId == departureBefore, "leaving Gold Run does not advance the departure counter")
+	for _frame in 90:
+		await get_tree().physics_frame
+	_check(sceneManager.currentSceneKey == "overworld", "leaving Gold Run does not immediately re-enter it")
+	var returnedPlayer = sceneManager.get_current_scene().get_node_or_null("Actors/PlayerOverworldActor")
+	_check(returnedPlayer != null and returnedPlayer.global_position.distance_to(expected) < 0.01, "the party returns to Gold Run's Overworld entrance tile")
 
 
 ## Only the explicit trail head still starts a Trail from the Town.

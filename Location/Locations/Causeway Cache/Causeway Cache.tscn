@@ -1,9 +1,11 @@
-[gd_scene load_steps=5 format=3 uid="uid://blwuwmccpt1gr"]
+[gd_scene load_steps=7 format=3 uid="uid://wgjwqouhtfe5"]
 
 [ext_resource type="Script" uid="uid://bbvwfas5cuy4s" path="res://Location/Locations/Lazysprings/Lazysprings.gd" id="1_osdk4"]
 [ext_resource type="TileSet" uid="uid://jcv4fj5jci30" path="res://Tilesets/LocationTileset.tres" id="2_tddsq"]
 [ext_resource type="PackedScene" uid="uid://bv4nj3hnjc8im" path="res://Actors/Location/PlayerLocationActor.tscn" id="3_wwyec"]
-[ext_resource type="Texture2D" uid="uid://be605mr72mv17" path="res://Assets/Buildings/Saloon2.png" id="4_tbr0w"]
+[ext_resource type="Texture2D" uid="uid://1rqx6jgerjl1" path="res://Assets/Buildings/SaloonYellow.png" id="4_tbr0w"]
+[ext_resource type="PackedScene" path="res://Location/Entities/Interactable/GeneratedLocationExit.tscn" id="5_cacheexit"]
+[ext_resource type="PackedScene" path="res://Nodes/Interaction/LocationInteractionDirector.tscn" id="6_director"]
 
 [node name="Causeway Cache" type="Node2D"]
 script = ExtResource("1_osdk4")
@@ -22,6 +24,7 @@ y_sort_enabled = true
 y_sort_enabled = true
 
 [node name="PlayerActor" parent="Entities/Actors" instance=ExtResource("3_wwyec")]
+position = Vector2(180, 150)
 
 [node name="Buildings" type="Node2D" parent="Entities"]
 y_sort_enabled = true
@@ -36,3 +39,8 @@ polygon = PackedVector2Array(-18, 57, -90, 21, -18, -15, 54, 21)
 [node name="Sprite2D" type="Sprite2D" parent="Entities/Buildings/StaticBody2D"]
 texture = ExtResource("4_tbr0w")
 offset = Vector2(0, -20)
+
+[node name="GeneratedLocationExit" parent="Entities" instance=ExtResource("5_cacheexit")]
+position = Vector2(144, 120)
+
+[node name="InteractionDirector" parent="Entities" instance=ExtResource("6_director")]

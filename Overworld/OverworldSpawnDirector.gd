@@ -270,7 +270,10 @@ func planTick(loadedChunks: Array, partyRecords: Array, nowSeconds: float, place
 			actorCount += int(record.get("actorCount", 1))
 		if partyCount >= int(table.max_parties) or actorCount >= int(table.max_actors):
 			continue
-		if rng.randf() > float(table.spawn_chance):
+		var spawnChance := float(table.spawn_chance)
+		if spawnChance <= 0.0:
+			continue
+		if rng.randf() > spawnChance:
 			continue
 		var eligible := []
 		var totalWeight := 0.0
@@ -397,4 +400,3 @@ func formationOffsets(count: int) -> Array:
 		var distance := 8.0 + 16.0 * float(slot >> 1)
 		offsets.append(Vector2(side * distance, float(row) * 8.0))
 	return offsets
-

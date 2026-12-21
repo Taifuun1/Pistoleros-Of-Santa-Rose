@@ -38,7 +38,55 @@ func _run() -> void:
 	await _testPregeneratedFlow()
 	await _testGenericFlow()
 	await _testTownContent()
+	await _testAllVendorRooms()
 	await _testSafeFailures()
+
+
+func _testAllVendorRooms() -> void:
+	print("\n--- Every vendor room round-trips to its own doorway ---")
+	Locations.resetForNewGame()
+	Locations.enterTown("Lazysprings")
+	sceneManager.change_scene("pregenerated_location", { "location": "Lazysprings" })
+	await sceneManager.scene_changed
+	var expected := {
+		"GeneralStoreDoor": "lazysprings_general",
+		"GunstoreDoor": "lazysprings_gunstore",
+		"OutfitterDoor": "lazysprings_outfitter",
+		"BankDoor": "lazysprings_bank",
+		"NewspaperDoor": "lazysprings_newspaper",
+	}
+	for doorName in expected:
+		var location = sceneManager.get_current_scene()
+		var door = location.get_node_or_null("Entities/Vendors/" + doorName)
+		var player = location.get_node_or_null("Entities/Actors/PlayerActor")
+		var director = location.get_node_or_null("Entities/InteractionDirector")
+		_check(door != null and player != null and director != null, "%s has its door, player and director" % doorName)
+		if door == null or player == null or director == null:
+			return
+		var returnTarget: Vector2 = door.returnPosition()
+		player.global_position = returnTarget
+		await _physicsFrames(6)
+		_check(director.getBestTarget() == door, "%s is enterable from its doorway" % doorName)
+		director._unhandled_input(_actionEvent("INTERACT"))
+		await sceneManager.scene_changed
+		var room = sceneManager.get_current_scene()
+		_check(sceneManager.currentSceneKey == "vendor_room" and room.vendorId == expected[doorName], "%s enters its catalog interior" % doorName)
+		var roomPlayer = room.get_node_or_null("Entities/Actors/PlayerActor")
+		var roomExit = room.get_node_or_null("VendorExit")
+		var roomDirector = room.get_node_or_null("LocationInteractionDirector")
+		_check(room.roomReady and roomPlayer != null and roomExit != null and roomDirector != null, "%s room initializes with player, exit and director" % doorName)
+		if roomPlayer == null or roomExit == null or roomDirector == null:
+			return
+		roomPlayer.global_position = roomExit.global_position
+		await _physicsFrames(6)
+		_check(roomDirector.getBestTarget() == roomExit, "%s room exit is interactable" % doorName)
+		roomDirector._unhandled_input(_actionEvent("INTERACT"))
+		await sceneManager.scene_changed
+		var returned = sceneManager.get_current_scene()
+		var returnedPlayer = returned.get_node_or_null("Entities/Actors/PlayerActor")
+		var returnedDoor = returned.get_node_or_null("Entities/Vendors/" + doorName)
+		_check(sceneManager.currentSceneKey == "pregenerated_location" and returnedDoor != null, "%s exit returns to the parent Location and door" % doorName)
+		_check(returnedPlayer != null and returnedPlayer.global_position.distance_to(returnTarget) <= ENTRANCE_TOLERANCE, "%s exit returns the player to its doorway" % doorName)
 
 
 func _testClosestTargetOnly() -> void:

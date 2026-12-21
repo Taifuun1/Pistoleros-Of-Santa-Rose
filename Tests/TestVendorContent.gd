@@ -156,6 +156,8 @@ func _testSecretReachability(catalog, itemCatalog, secretMapData, mapData) -> vo
 			if !soldMapIds.has(mapId):
 				soldMapIds.append(mapId)
 	_check(!soldMapIds.is_empty(), "the shops sell at least one reveal map")
+	var targetSceneUids := {}
+	var goldRunUid: int = ResourceLoader.get_resource_uid(_locationScenePath("Gold Run"))
 	for mapId in soldMapIds:
 		var targets = secretMapData.getMapTargets(mapId)
 		_check(!targets.is_empty(), "sold map '%s' reveals authored targets" % mapId)
@@ -169,7 +171,21 @@ func _testSecretReachability(catalog, itemCatalog, secretMapData, mapData) -> vo
 			if location.is_empty():
 				continue
 			_check(mapData.locationVisibility(location) == "secret", "map '%s' target '%s' is authored as secret" % [mapId, targetId])
-			_check(ResourceLoader.exists(_locationScenePath(targetId)), "map '%s' target '%s' has a reachable scene" % [mapId, targetId])
+			var scenePath := _locationScenePath(targetId)
+			_check(ResourceLoader.exists(scenePath), "map '%s' target '%s' has a reachable scene" % [mapId, targetId])
+			if !ResourceLoader.exists(scenePath):
+				continue
+			var sceneUid: int = ResourceLoader.get_resource_uid(scenePath)
+			_check(sceneUid != ResourceUID.INVALID_ID, "map '%s' target '%s' scene has a resource UID" % [mapId, targetId])
+			_check(sceneUid != goldRunUid and !targetSceneUids.has(sceneUid), "map '%s' target '%s' scene has a unique resource UID" % [mapId, targetId])
+			targetSceneUids[sceneUid] = true
+			var secretScene = load(scenePath).instantiate()
+			_check(secretScene != null and secretScene.get_node_or_null("Entities/Actors/PlayerActor") != null, "map '%s' target '%s' scene instantiates with its player" % [mapId, targetId])
+			if secretScene != null:
+				var sprite = secretScene.get_node_or_null("Entities/Buildings/StaticBody2D/Sprite2D") as Sprite2D
+				_check(sprite != null and sprite.texture != null, "map '%s' target '%s' scene resolves its authored texture" % [mapId, targetId])
+				_check(secretScene.get_node_or_null("Entities/GeneratedLocationExit") != null and secretScene.get_node_or_null("Entities/InteractionDirector") != null, "map '%s' target '%s' scene authors Overworld exit navigation" % [mapId, targetId])
+				secretScene.free()
 
 
 func _testReports(catalog, zoneCatalog) -> void:
