@@ -3,15 +3,11 @@
     "encounter": "Canyon Raiders",
     "encounterPath": "res://Data/Shootout/Encounters/CanyonRaiders.gd",
     "guardTripped": false,
-    "hits": 3,
+    "hits": 10,
     "kind": "dustup",
-    "knockdowns": 3,
+    "knockdowns": 4,
     "outcome": "victory",
     "remainingHealth": {
-      "Walker Langley0": {
-        "hp": 12,
-        "maxHp": 12
-      },
       "Walker Langley1": {
         "hp": 12,
         "maxHp": 12
@@ -21,7 +17,7 @@
         "maxHp": 12
       }
     },
-    "rounds": 1,
+    "rounds": 6,
     "seed": 20261117,
     "source": "measurement_driver",
     "teams": [
@@ -32,14 +28,14 @@
       "Pistolero",
       "Pistolero"
     ],
-    "turns": 3,
+    "turns": 20,
     "zoneId": "wild_west"
   },
   "cassidyHillsStandoff": {
     "encounter": "Cassidy Hills Standoff",
     "encounterPath": "res://Data/Shootout/Encounters/CassidyHillsStandoff.gd",
     "guardTripped": false,
-    "hits": 10,
+    "hits": 11,
     "kind": "showdown",
     "knockdowns": 3,
     "outcome": "victory",
@@ -49,15 +45,15 @@
         "maxHp": 13
       },
       "Morrison Branson0": {
-        "hp": 7,
+        "hp": 11,
         "maxHp": 11
       },
       "Walker Langley0": {
-        "hp": 7,
+        "hp": 6,
         "maxHp": 12
       }
     },
-    "rounds": 7,
+    "rounds": 6,
     "seed": 20261122,
     "source": "measurement_driver",
     "teams": [
@@ -68,20 +64,20 @@
       "Cassidy Rider",
       "Cassidy Whisperer"
     ],
-    "turns": 31,
+    "turns": 28,
     "zoneId": "cassidy_hills"
   },
   "pinesStandoff": {
     "encounter": "Whiskey Bend Standoff",
     "encounterPath": "res://Data/Shootout/Encounters/PinesStandoff.gd",
     "guardTripped": false,
-    "hits": 8,
+    "hits": 11,
     "kind": "showdown",
     "knockdowns": 3,
     "outcome": "victory",
     "remainingHealth": {
       "Manuel Cárdenas0": {
-        "hp": 10,
+        "hp": 13,
         "maxHp": 13
       },
       "Morrison Branson0": {
@@ -93,7 +89,7 @@
         "maxHp": 12
       }
     },
-    "rounds": 5,
+    "rounds": 6,
     "seed": 20261121,
     "source": "measurement_driver",
     "teams": [
@@ -104,32 +100,28 @@
       "Line Rider",
       "Dust Whisperer"
     ],
-    "turns": 20,
+    "turns": 29,
     "zoneId": "kipley_wilds"
   },
   "pinesWaylay": {
     "encounter": "Whispering Pines Waylay",
     "encounterPath": "res://Data/Shootout/Encounters/PinesWaylay.gd",
     "guardTripped": false,
-    "hits": 7,
+    "hits": 13,
     "kind": "dustup",
-    "knockdowns": 3,
+    "knockdowns": 4,
     "outcome": "victory",
     "remainingHealth": {
-      "Aiyana0": {
-        "hp": 5,
-        "maxHp": 10
-      },
       "Gwyneth Remington0": {
         "hp": 11,
         "maxHp": 11
       },
       "Walker Langley0": {
-        "hp": 9,
+        "hp": 6,
         "maxHp": 12
       }
     },
-    "rounds": 3,
+    "rounds": 6,
     "seed": 20261119,
     "source": "measurement_driver",
     "teams": [
@@ -140,40 +132,32 @@
       "Pistolero",
       "Bobtail Guard"
     ],
-    "turns": 11,
+    "turns": 24,
     "zoneId": "kipley_wilds"
   },
   "wyattGarrettShowdown": {
     "encounter": "The Sheriff's Reckoning",
     "encounterPath": "res://Data/Shootout/Encounters/WyattGarrettShowdown.gd",
     "guardTripped": false,
-    "hits": 5,
+    "hits": 13,
     "kind": "showdown",
-    "knockdowns": 0,
+    "knockdowns": 2,
     "outcome": "victory",
     "remainingHealth": {
       "Deputy0": {
-        "hp": 9,
-        "maxHp": 9
+        "hp": 10,
+        "maxHp": 10
       },
       "Manuel Cárdenas0": {
         "hp": 13,
         "maxHp": 13
       },
-      "Morrison Branson0": {
-        "hp": 11,
-        "maxHp": 11
-      },
-      "Walker Langley0": {
-        "hp": 8,
-        "maxHp": 12
-      },
       "Wyatt Garrett0": {
-        "hp": 9,
-        "maxHp": 26
+        "hp": 17,
+        "maxHp": 48
       }
     },
-    "rounds": 3,
+    "rounds": 6,
     "seed": 20261123,
     "source": "measurement_driver",
     "teams": [
@@ -183,7 +167,7 @@
       "Wyatt Garrett",
       "Deputy"
     ],
-    "turns": 11,
+    "turns": 28,
     "zoneId": "wild_west"
   }
 }

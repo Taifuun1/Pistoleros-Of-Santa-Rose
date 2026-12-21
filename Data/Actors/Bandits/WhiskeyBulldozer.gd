@@ -7,7 +7,7 @@ extends Node
 # art follow-up).
 var data = {
 	"actorName": "Whiskey Bulldozer",
-	"hp": 12,
+	"hp": 15,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,
 	"stats": {
@@ -43,6 +43,7 @@ var data = {
 	"weapon": {
 		"type": "lead",
 		"weapon": "rifle",
+		"definitionId": "sharps_1874",
 		"baseDamage": 3
 	}
 }

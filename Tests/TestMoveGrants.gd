@@ -69,9 +69,9 @@ func _testProjection() -> void:
 
 func _testActorDataProjection() -> void:
 	print("\n--- Direct actor data ---")
-	var actorData := { "moves": ["Scratch", "Scratch"] }
+	var actorData := { "moves": ["Claw", "Claw"] }
 	var classData := { "moves": ["Sharp Shot"] }
-	_check(ProjectorScript.resolvedDirectMoves(actorData, classData) == ["Scratch", "Sharp Shot"], "direct actors keep authored order and gain class grants")
+	_check(ProjectorScript.resolvedDirectMoves(actorData, classData) == ["Claw", "Sharp Shot"], "direct actors keep authored order and gain class grants")
 	var equipmentGrants := { "moves": [], "equipment": { "weapon": { "grantedMoves": ["Sharp Shot", "Hold Steady"] } } }
 	_check(ProjectorScript.resolvedDirectMoves(equipmentGrants, {}) == ["Sharp Shot", "Hold Steady"], "direct actors gain equipment grants in slot order")
 	var overCap := { "moves": ["A", "B", "C", "D", "E"] }
@@ -129,7 +129,7 @@ func _testCommands() -> void:
 func _testEquipmentGating() -> void:
 	print("\n--- Equipment swap gating ---")
 	var party := _makeParty()
-	var granting := _weapon("fixture_cattleman", ["Scratch"])
+	var granting := _weapon("fixture_cattleman", ["Claw"])
 	var plain := _weapon("fixture_plain", [])
 	party.inventory = [granting, plain]
 	party.setInventoryManagementAllowed(true)
@@ -139,8 +139,23 @@ func _testEquipmentGating() -> void:
 	_check(party.equipItem(MEMBER_KEY, "fixture_cattleman").success, "the granting weapon equips")
 	_check(party.getMoveLoadoutSnapshot(MEMBER_KEY).available.size() == 6, "the equipment grant joins the available list")
 	_check(party.activateMove(MEMBER_KEY, "Alpha").success, "an offensive Move stays active through the swap")
-	_check(party.activateMove(MEMBER_KEY, "Scratch").success, "the equipment-granted Move activates")
-	_check(party.getFightData(MEMBER_KEY).moves.has("Scratch"), "the fight loadout includes the equipment grant")
+	_check(party.activateMove(MEMBER_KEY, "Claw").success, "the equipment-granted Move activates")
+	_check(party.getFightData(MEMBER_KEY).moves.has("Claw"), "the fight loadout includes the equipment grant")
+
+	var productionGenerator = ItemGenerationScript.new()
+	var stetson: Dictionary = productionGenerator.generateEquipment({ "definitionId": "pine_pitch_stetson", "zone": "kipley_wilds", "rarity": "common" })
+	var smokeBelt: Dictionary = productionGenerator.generateEquipment({ "definitionId": "six_feet_under_belt", "zone": "wild_west", "rarity": "common" })
+	productionGenerator.free()
+	stetson["instanceId"] = "prod_pine_pitch_stetson"
+	smokeBelt["instanceId"] = "prod_six_feet_under_belt"
+	party.inventory.append(stetson)
+	party.inventory.append(smokeBelt)
+	_check(party.equipItem(MEMBER_KEY, "prod_pine_pitch_stetson").success, "the authored granting headwear equips")
+	_check(party.equipItem(MEMBER_KEY, "prod_six_feet_under_belt").success, "the authored granting belt equips")
+	var productionNames := []
+	for entry in party.getMoveLoadoutSnapshot(MEMBER_KEY).available:
+		productionNames.append(str(entry.name))
+	_check(productionNames.has("Keep Your Head") and productionNames.has("Smoke Out"), "the authored equipment grants join the available list, got %s" % [productionNames])
 
 	var before: Dictionary = party.exportState()
 	var refused: Dictionary = party.equipItem(MEMBER_KEY, "fixture_plain")
@@ -148,12 +163,12 @@ func _testEquipmentGating() -> void:
 	_check(party.exportState() == before, "a refused swap mutates nothing")
 	var refusedPreview: Dictionary = party.getEquipmentPreview(MEMBER_KEY, "fixture_plain")
 	_check(!refusedPreview.moveValid and refusedPreview.reason == "move_grant_lost", "the preview explains the blocked swap")
-	_check(party.deactivateMove(MEMBER_KEY, "Scratch").success, "the equipment grant can be deactivated")
+	_check(party.deactivateMove(MEMBER_KEY, "Claw").success, "the equipment grant can be deactivated")
 	_check(party.equipItem(MEMBER_KEY, "fixture_plain").success, "the swap succeeds once the grant is inactive")
 	var grantedNames := []
 	for entry in party.getMoveLoadoutSnapshot(MEMBER_KEY).available:
 		grantedNames.append(str(entry.name))
-	_check(!grantedNames.has("Scratch"), "the equipment grant leaves the available list with its item")
+	_check(!grantedNames.has("Claw"), "the equipment grant leaves the available list with its item")
 	party.free()
 
 
@@ -169,8 +184,15 @@ func _testGeneration() -> void:
 
 	generator.equipmentData = _fixtureEquipmentData()
 	var equipment: Dictionary = generator.generateEquipment({ "zone": "anywhere" })
-	_check(equipment.get("grantedMoves", []) == ["Scratch"], "an authored equipment grant reaches its rolled instance")
+	_check(equipment.get("grantedMoves", []) == ["Claw"], "an authored equipment grant reaches its rolled instance")
 	generator.free()
+
+	var productionGenerator = ItemGenerationScript.new()
+	var stetson: Dictionary = productionGenerator.generateEquipment({ "definitionId": "pine_pitch_stetson", "zone": "kipley_wilds", "rarity": "common" })
+	_check(stetson.get("definitionId") == "pine_pitch_stetson" and stetson.get("grantedMoves", []) == ["Keep Your Head"], "the Pine Pitch Stetson carries its authored equipment grant, got %s" % [stetson.get("grantedMoves", [])])
+	var smokeBelt: Dictionary = productionGenerator.generateEquipment({ "definitionId": "six_feet_under_belt", "zone": "wild_west", "rarity": "common" })
+	_check(smokeBelt.get("definitionId") == "six_feet_under_belt" and smokeBelt.get("grantedMoves", []) == ["Smoke Out"], "the Six Feet Under Belt carries its authored equipment grant, got %s" % [smokeBelt.get("grantedMoves", [])])
+	productionGenerator.free()
 
 
 func _testSnapshots() -> void:
@@ -276,7 +298,9 @@ func _fixtureMoves() -> Dictionary:
 		"Delta": { "name": "Delta", "category": "duck" },
 		"Epsilon": { "name": "Epsilon", "category": "duck" },
 		"Zeta": { "name": "Zeta", "category": "duck" },
-		"Scratch": { "name": "Scratch", "category": "attack_ability", "baseAmount": 2 },
+		"Claw": { "name": "Claw", "category": "attack_ability", "baseAmount": 2 },
+		"Keep Your Head": { "name": "Keep Your Head", "category": "duck" },
+		"Smoke Out": { "name": "Smoke Out", "category": "ability" },
 	}
 
 
@@ -307,7 +331,7 @@ func _weapon(instanceId: String, grantedMoves: Array) -> Dictionary:
 func _fixtureEquipmentData() -> Dictionary:
 	return {
 		"slots": ["belt"],
-		"genericBases": { "belt": { "id": "fixture_belt", "name": "Fixture Belt", "baseStats": {}, "grantedMoves": ["Scratch"] } },
+		"genericBases": { "belt": { "id": "fixture_belt", "name": "Fixture Belt", "baseStats": {}, "grantedMoves": ["Claw"] } },
 		"spritePools": { "belt": [] },
 		"zones": {},
 	}

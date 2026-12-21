@@ -17,6 +17,7 @@ const InventoryRulesScript = preload("res://Globals/InventoryRules.gd")
 const CharacterStatCalculatorScript = preload("res://Globals/CharacterStatCalculator.gd")
 const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProjector.gd")
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
+const WeaponDataScript = preload("res://Data/Items/WeaponData.gd")
 const ActorDefinitionsScript = preload("res://Globals/ActorDefinitions.gd")
 const ResourceConversionScript = preload("res://Globals/ResourceConversion.gd")
 const INVENTORY_CAPACITY = 24
@@ -105,9 +106,11 @@ func _buildMember(memberKey: String) -> Dictionary:
 	var weapon = definition.get("weapon", {})
 	var family := ""
 	var baseDamage := 0
+	var weaponId := ""
 	if weapon is Dictionary:
 		family = str((weapon as Dictionary).get("weapon", ""))
 		baseDamage = int((weapon as Dictionary).get("baseDamage", 0))
+		weaponId = str((weapon as Dictionary).get("definitionId", ""))
 	var rodeo = definition.get("rodeo", null)
 	if rodeo == null:
 		rodeo = MEMBER_RODEOS.get(memberKey, null)
@@ -127,7 +130,7 @@ func _buildMember(memberKey: String) -> Dictionary:
 		"moves": moves.duplicate(),
 		"beltReservations": _duplicateArray(STARTER_BELT_RESERVATIONS.get(memberKey, [])),
 		"magazine": _duplicateArray(definition.get("magazine", [])),
-		"equipment": _starterEquipment("starter_%s_weapon" % _memberSlug(memberKey), family, baseDamage),
+		"equipment": _starterEquipment("starter_%s_weapon" % _memberSlug(memberKey), family, baseDamage, weaponId),
 	}
 	var innate = definition.get("innateMoves", [])
 	if innate is Array and !(innate as Array).is_empty():
@@ -176,18 +179,22 @@ func applyProgressionLevel(levelValue: int) -> bool:
 
 ## Starter weapon equipment for a recruited member: authored base identity only,
 ## no rolled affixes (the member equips better gear through the Journal later).
-func _starterEquipment(instanceId: String, family: String, baseDamage: int) -> Dictionary:
+func _starterEquipment(instanceId: String, family: String, baseDamage: int, weaponId := "") -> Dictionary:
+	var weaponBase := WeaponDataScript.new().getWeaponBase(weaponId)
 	var displayName := family.capitalize()
+	if !weaponBase.is_empty():
+		displayName = str(weaponBase.get("name", displayName))
+	var definitionId := weaponId if weaponId != "" else "starter_" + family
 	return {
 		"weapon": {
 			"instanceId": instanceId,
-			"definitionId": "starter_" + family,
+			"definitionId": definitionId,
 			"itemType": "weapon",
 			"quantity": 1,
 			"name": displayName,
 			"baseName": displayName,
 			"family": family,
-			"familyNoun": displayName,
+			"familyNoun": family.capitalize(),
 			"baseDamage": baseDamage,
 			"stats": {},
 			"sprite": "",

@@ -6,7 +6,7 @@ extends Node
 # utility-only (see Data/Shootout/Classes/DustWhisperer.gd).
 var data = {
 	"actorName": "Cassidy Whisperer",
-	"hp": 8,
+	"hp": 10,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,
 	"stats": {
@@ -37,11 +37,12 @@ var data = {
 	},
 	"characterClass": "Dust Whisperer",
 	"moves": ["Sharp Shot", "Weaken", "Toxin Throw"],
-	"items": ["Paregoric", "Paregoric"],
+	"items": ["Paregoric", "NettlePouch"],
 	"magazine": [-1, 0, 1, 0],
 	"weapon": {
 		"type": "lead",
 		"weapon": "rifle",
+		"definitionId": "remington_rolling_block",
 		"baseDamage": 2
 	}
 }

@@ -40,6 +40,7 @@ var data = {
 	"weapon": {
 		"type": "lead",
 		"weapon": "revolver",
+		"definitionId": "remington_army",
 		"baseDamage": 3
 	}
 }

@@ -9,7 +9,7 @@ extends Node
 ## "name": "Well-Kept Deadeye's Cattleman of the Quickdraw",
 ## "definitionId": "cattleman", "quantity": 1,
 ## "itemType": "weapon", "family": "revolver"
-## "baseName": "Cattleman", "baseDamage": 7,
+## "baseName": "Cattleman", "baseDamage": 5,
 ## "rarity": "rare", "rarityName": "Well-Kept",
 ## "prefix": { "name": "Deadeye's", "stat": "cylinderIncrease", "value": 2 },
 ## "suffix": { "name": "of the Quickdraw", "stat": "highTailin", "value": 3 },
@@ -55,6 +55,7 @@ func _loadData() -> void:
 ## - itemType: "weapon" or "equipment" (default: 50/50 roll)
 ## - zone: zone key from EquipmentData.gd (equipment only, default "anywhere")
 ## - family: "revolver"/"rifle"/"shotgun" (weapons only)
+## - definitionId: force an authored weapon or equipment base id
 ## - rarity: "common"/"uncommon"/"rare"/"epic" to force a rarity
 ## - rng: RandomNumberGenerator for deterministic rolling (default global RNG)
 func generateItem(options := {}) -> Dictionary:
@@ -91,12 +92,36 @@ func generateWeapon(options := {}) -> Dictionary:
 	}
 	_applyGrantedMoves(item, weaponBase)
 	_rollRarityAndAffixes(item, options)
-	# WeaponData has no per-base damage values yet; roll the base damage from
-	# the family's damage range for the rolled rarity (PLACEHOLDER values, see
-	# AffixData.gd statValues).
-	item["baseDamage"] = _rollAffixValue(weaponFamily + "Damage", item["rarity"], rng)
+	_rollWeaponBaseStats(item, weaponBase, item["rarity"], rng)
 	_assembleName(item)
 	return item
+
+
+func _rollWeaponBaseStats(item: Dictionary, weaponBase: Dictionary, rarityKey: String, rng: RandomNumberGenerator = null) -> void:
+	var baseStats = weaponBase.get("baseStats", {})
+	if !(baseStats is Dictionary):
+		item["baseDamage"] = 0
+		return
+	var rarityBonus = int(WeaponDataScript.RARITY_STAT_BONUS.get(rarityKey, 0))
+	for statKey in baseStats:
+		var value := _rollWeaponStatRange(baseStats[statKey], rarityKey, rarityBonus, rng)
+		if str(statKey) == "damage":
+			item["baseDamage"] = value
+		else:
+			item["stats"][str(statKey)] = int(item["stats"].get(str(statKey), 0)) + value
+
+
+func _rollWeaponStatRange(rangeValue, rarityKey: String, rarityBonus: int, rng: RandomNumberGenerator = null) -> int:
+	if !(rangeValue is Dictionary):
+		return 0
+	var bounds = rangeValue
+	var bonus := rarityBonus
+	if (bounds as Dictionary).has(rarityKey):
+		bounds = bounds[rarityKey]
+		bonus = 0
+	if !(bounds is Dictionary) or !(bounds as Dictionary).has("min") or !(bounds as Dictionary).has("max"):
+		return 0
+	return _randomIntRange(rng, int(bounds["min"]) + bonus, int(bounds["max"]) + bonus)
 
 
 ## Authored base lookup for a forced `definitionId` (tests and deterministic
@@ -160,6 +185,15 @@ func generateEquipment(options := {}) -> Dictionary:
 			genericEntry["beltSpace"] = int(generic["beltSpace"])
 		_applyGrantedMoves(genericEntry, generic)
 		pool.append(genericEntry)
+
+	var wantedId := str(options.get("definitionId", ""))
+	if wantedId != "":
+		var matching := []
+		for entry in pool:
+			if str(entry.get("definitionId", "")) == wantedId:
+				matching.append(entry)
+		if !matching.is_empty():
+			pool = matching
 
 	var base = pool[_randomIndex(rng, pool.size())]
 	var item = {

@@ -33,6 +33,7 @@ var data = {
 	"weapon": {
 		"type": "lead",
 		"weapon": "revolver",
+		"definitionId": "cattleman",
 		"baseDamage": 4
 	}
 }

@@ -208,6 +208,96 @@ func _run() -> void:
 	ctx.resolver.resolveMove("Shake It Off", gunslinger, gunslinger)
 	_check(ctx.effectManager.getEffects("Gunslinger", "bleed").is_empty(), "Shake It Off stops the shooter's bleeding")
 
+	print("\n--- Phase C2: Pistolero Draw and animal Claw are executable ---")
+	ctx = makeFight()
+	var phaseCMoves := {}
+	for moveFile in ["Draw", "Claw"]:
+		var moveHolder = load("res://Data/Shootout/Moves/%s.gd" % moveFile).new()
+		phaseCMoves[str(moveHolder.data.name)] = moveHolder.data
+		moveHolder.free()
+	_check(phaseCMoves.has("Draw") and str(phaseCMoves["Draw"].get("category", "")) == "attack_ability", "Draw is an authored attack ability")
+	_check(phaseCMoves.has("Claw") and str(phaseCMoves["Claw"].get("category", "")) == "attack_ability", "Claw is the authored animal attack ability")
+	ctx.fake.movesData = phaseCMoves
+	ctx.fake.cylinderManager = FakeCylinder.new(2)
+	var enemyPistolero = addActor(ctx, "EnemyPistolero", "enemy team", 1)
+	enemyPistolero.stats = { "sixShootin": 4, "damage": { "lead": { "revolver": 1 } } }
+	var partyTarget = addActor(ctx, "PartyTarget", "player team", 2)
+	ctx.resolver.resolveMove("Draw", enemyPistolero, partyTarget)
+	_check(partyTarget.hp == 24, "Draw deals its base amount plus Six Shootin' scaling at Hit quality, got %d" % partyTarget.hp)
+	var wildcat = addActor(ctx, "Wildcat", "enemy team", 2)
+	wildcat.stats = { "sixShootin": 0, "damage": {} }
+	var clawTarget = addActor(ctx, "ClawTarget", "player team", 3)
+	ctx.resolver.resolveMove("Claw", wildcat, clawTarget)
+	_check(clawTarget.hp == 28, "Claw deals its melee ability damage, got %d" % clawTarget.hp)
+
+	print("\n--- Phase C2: production Items carry executable effect content ---")
+	ctx = makeFight()
+	var productionItems := {}
+	for itemFile in ["Laudanum", "SmellingSalts", "NettlePouch"]:
+		var itemHolder = load("res://Data/Shootout/Items/%s.gd" % itemFile).new()
+		productionItems[str(itemHolder.data.name)] = itemHolder.data
+		itemHolder.free()
+	_check(productionItems.size() == 3 and !productionItems["Laudanum"].get("effects", []).is_empty(), "the three production consumables load with effect lists")
+	ctx.fake.itemsData = productionItems
+	var herbalist = addActor(ctx, "Herbalist", "player team", 1)
+	var patient = addActor(ctx, "Patient", "player team", 2)
+	patient.hp = 20
+	herbalist.items = ["Laudanum"]
+	ctx.resolver.resolveItem("Laudanum", herbalist, patient)
+	_check(herbalist.items.is_empty(), "Laudanum consumes one belt use")
+	ctx.effectManager.onTurnStart("Patient")
+	_check(patient.hp == 22, "Laudanum heals over time at turn start, got %d" % patient.hp)
+	ctx.effectManager.onTurnStart("Patient")
+	_check(patient.hp == 24, "Laudanum keeps healing on the second turn, got %d" % patient.hp)
+
+	ctx = makeFight()
+	ctx.fake.itemsData = productionItems
+	var saltUser = addActor(ctx, "SaltUser", "player team", 1)
+	var poisoned = addActor(ctx, "Poisoned", "player team", 2)
+	poisoned.hp = 20
+	ctx.effectManager.applyEffect("Poisoned", { "op": "apply_effect", "effect": "bleed", "amount": 4 }, "Enemy")
+	ctx.effectManager.applyEffect("Poisoned", { "op": "apply_effect", "effect": "poison", "amount": 2, "rounds": 3 }, "Enemy")
+	saltUser.items = ["SmellingSalts"]
+	ctx.resolver.resolveItem("SmellingSalts", saltUser, poisoned)
+	_check(ctx.effectManager.getEffects("Poisoned", "bleed").is_empty() and ctx.effectManager.getEffects("Poisoned", "poison").is_empty(), "Smelling Salts clears bleeding and poison")
+	_check(saltUser.items.is_empty(), "Smelling Salts consumes one belt use")
+
+	ctx = makeFight()
+	ctx.fake.itemsData = productionItems
+	var nettler = addActor(ctx, "Nettler", "player team", 1)
+	var nettleVictim = addActor(ctx, "NettleVictim", "enemy team", 2)
+	nettler.items = ["NettlePouch"]
+	ctx.resolver.resolveItem("NettlePouch", nettler, nettleVictim)
+	_check(!ctx.effectManager.getEffects("NettleVictim", "poison").is_empty() and !ctx.effectManager.getEffects("NettleVictim", "bleed").is_empty(), "Nettle Pouch poisons and bleeds the enemy")
+	_check(nettler.items.is_empty(), "Nettle Pouch consumes one belt use")
+
+	print("\n--- Phase C2: equipment-granted Moves are executable ---")
+	ctx = makeFight()
+	var productionMoves := {}
+	for moveFile in ["KeepYourHead", "SmokeOut"]:
+		var moveHolder = load("res://Data/Shootout/Moves/%s.gd" % moveFile).new()
+		productionMoves[str(moveHolder.data.name)] = moveHolder.data
+		moveHolder.free()
+	_check(productionMoves.has("Keep Your Head") and productionMoves.has("Smoke Out"), "the production equipment Moves load by name")
+	ctx.fake.movesData = productionMoves
+	ctx.fake.cylinderManager = FakeCylinder.new(2)
+	var digger = addActor(ctx, "Digger", "player team", 1)
+	digger.hp = 20
+	ctx.resolver.resolveMove("Keep Your Head", digger, digger)
+	var taunts = ctx.effectManager.getEffects("Digger", "taunt")
+	_check(!taunts.is_empty() and int(taunts[0].get("damageTakenReduction", 0)) == 25 and int(taunts[0].get("mxHpHealPerTurn", 0)) == 1, "Keep Your Head taunts with authored defensive buffs, got %s" % [taunts])
+	var reduced = ctx.effectManager.applyIncomingModifiers(digger, 10.0)
+	_check(is_equal_approx(reduced, 7.5), "Keep Your Head reduces incoming damage while taunting, got %s" % str(reduced))
+	ctx.effectManager.onTurnStart("Digger")
+	_check(digger.hp == 21, "Keep Your Head heals MxHp at turn start, got %d" % digger.hp)
+	ctx = makeFight()
+	ctx.fake.movesData = productionMoves
+	ctx.fake.cylinderManager = FakeCylinder.new(2)
+	var smoker = addActor(ctx, "Smoker", "player team", 1)
+	var silenced = addActor(ctx, "Silenced", "enemy team", 2)
+	ctx.resolver.resolveMove("Smoke Out", smoker, silenced)
+	_check(ctx.effectManager.isSilenced("Silenced"), "Smoke Out silences the target")
+
 	print("\n--- Ducks are buffs: no damage, effects only ---")
 	ctx = makeFight()
 	ctx.fake.movesData = {

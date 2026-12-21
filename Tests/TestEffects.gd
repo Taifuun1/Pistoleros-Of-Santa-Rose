@@ -402,6 +402,42 @@ func _run() -> void:
 	manager.unregisterActor("Tank")
 	_check(manager.redirectTaunt("enemy team", "Weak") == "", "taunts whose caster died are removed")
 
+	print("\n--- Production item and Move effect payloads (Phase C2) ---")
+	ctx = makeManager()
+	fake = ctx.fake
+	manager = ctx.manager
+	var productionPayloads := {}
+	for payloadPath in [
+		"res://Data/Shootout/Items/Laudanum.gd",
+		"res://Data/Shootout/Items/SmellingSalts.gd",
+		"res://Data/Shootout/Items/NettlePouch.gd",
+		"res://Data/Shootout/Moves/KeepYourHead.gd",
+		"res://Data/Shootout/Moves/SmokeOut.gd",
+	]:
+		var payloadHolder = load(payloadPath).new()
+		productionPayloads[str(payloadHolder.data.name)] = payloadHolder.data.get("effects", [])
+		payloadHolder.free()
+	_check(!productionPayloads["Laudanum"].is_empty() and !productionPayloads["SmellingSalts"].is_empty() and !productionPayloads["NettlePouch"].is_empty() and !productionPayloads["Keep Your Head"].is_empty() and !productionPayloads["Smoke Out"].is_empty(), "every new content payload authors effect data")
+	fake.actors["Weak"].hp = 20
+	for effect in productionPayloads["Laudanum"]:
+		manager.applyEffect("Weak", effect, "Weak")
+	manager.onTurnStart("Weak")
+	_check(fake.actors["Weak"].hp == 22, "Laudanum heals over time through the effect manager, got %d" % fake.actors["Weak"].hp)
+	manager.applyEffect("Weak", { "op": "apply_effect", "effect": "bleed", "amount": 4 }, "Rat")
+	manager.applyEffect("Weak", { "op": "apply_effect", "effect": "poison", "amount": 2, "rounds": 3 }, "Rat")
+	for effect in productionPayloads["SmellingSalts"]:
+		manager.applyEffect("Weak", effect, "Weak")
+	_check(manager.getEffects("Weak", "bleed").is_empty() and manager.getEffects("Weak", "poison").is_empty(), "Smelling Salts clears both afflictions through the effect manager")
+	for effect in productionPayloads["NettlePouch"]:
+		manager.applyEffect("Weak", effect, "Weak")
+	_check(!manager.getEffects("Weak", "poison").is_empty() and !manager.getEffects("Weak", "bleed").is_empty(), "Nettle Pouch applies poison and bleed through the effect manager")
+	for effect in productionPayloads["Keep Your Head"]:
+		manager.applyEffect("Weak", effect, "Weak")
+	_check(manager.tauntDamageReduction("Weak") == 25 and manager.tauntHealPerTurn("Weak") == 1, "Keep Your Head taunt buffs are readable through the effect manager")
+	for effect in productionPayloads["Smoke Out"]:
+		manager.applyEffect("Weak", effect, "Rat")
+	_check(manager.isSilenced("Weak"), "Smoke Out applies silence through the effect manager")
+
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
 	else:

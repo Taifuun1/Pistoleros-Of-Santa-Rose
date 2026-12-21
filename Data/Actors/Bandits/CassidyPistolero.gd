@@ -6,7 +6,7 @@ extends Node
 # the registry (Docs/System Design/Actor Animations.md).
 var data = {
 	"actorName": "Cassidy Pistolero",
-	"hp": 7,
+	"hp": 12,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,
 	"stats": {
@@ -36,11 +36,12 @@ var data = {
 	},
 	"characterClass": "Gunslinger",
 	"moves": ["Sharp Shot", "Duck Down"],
-	"items": ["Paregoric"],
+	"items": ["Paregoric", "NettlePouch"],
 	"magazine": [1, 0, 1],
 	"weapon": {
 		"type": "lead",
 		"weapon": "revolver",
+		"definitionId": "pepper_box",
 		"baseDamage": 3
 	}
 }

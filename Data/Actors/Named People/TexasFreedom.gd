@@ -41,6 +41,7 @@ var data = {
 	"weapon": {
 		"type": "lead",
 		"weapon": "rifle",
+		"definitionId": "winchester_37",
 		"baseDamage": 3
 	}
 }

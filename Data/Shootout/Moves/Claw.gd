@@ -1,10 +1,9 @@
 extends Node
 
 
-# Rats fight with authored Moves only (Docs/System Design/System Coherence.md,
-# no basic attacks). Uses the rat's existing scratch weapon animation.
+# Animal melee attack (Docs/Combat.md); uses the "Melee" actor animation.
 var data = {
-	"name": "Scratch",
+	"name": "Claw",
 	"category": "attack_ability",
 	"baseAmount": 2,
 	"side": "enemy",

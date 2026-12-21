@@ -34,6 +34,7 @@ var data = {
 	"weapon": {
 		"type": "lead",
 		"weapon": "rifle",
+		"definitionId": "repeating_carbine",
 		"baseDamage": 3
 	}
 }

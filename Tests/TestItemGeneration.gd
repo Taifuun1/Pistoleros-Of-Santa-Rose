@@ -4,6 +4,7 @@ extends SceneTree
 ## Run with: godot --headless --script res://Tests/TestItemGeneration.gd
 
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
+const WeaponDataScript = preload("res://Data/Items/WeaponData.gd")
 
 var failures = 0
 
@@ -68,6 +69,29 @@ func _run() -> void:
 		var item = generator.generateWeapon({ "family": family, "rarity": "rare" })
 		print(item["name"])
 		_check(item["family"] == family, "family mismatch: %s" % item["name"])
+
+	print("\n--- Per-weapon base stat ranges drive the rolled base damage ---")
+	var sampleWeapons := { "revolver": "colt_paterson", "rifle": "winchester_37", "shotgun": "colt_1839" }
+	for family in sampleWeapons:
+		var definitionId := str(sampleWeapons[family])
+		var weaponBase: Dictionary = generator.weaponData.getWeaponBase(definitionId)
+		var damageRange = weaponBase.get("baseStats", {}).get("damage", null)
+		_check(damageRange is Dictionary and (damageRange as Dictionary).has("min") and (damageRange as Dictionary).has("max"), "weapon base '%s' authors a damage range" % definitionId)
+		if !(damageRange is Dictionary):
+			continue
+		for rarity in ["common", "uncommon", "rare", "epic"]:
+			var bonus := int(WeaponDataScript.RARITY_STAT_BONUS.get(rarity, 0))
+			var observed := {}
+			var rangeRng := RandomNumberGenerator.new()
+			rangeRng.seed = 20261220
+			for i in 25:
+				var rolled = generator.generateWeapon({ "definitionId": definitionId, "family": family, "rarity": rarity, "rng": rangeRng })
+				var damage := int(rolled.get("baseDamage", -1))
+				var low := int(damageRange["min"]) + bonus
+				var high := int(damageRange["max"]) + bonus
+				_check(damage >= low and damage <= high, "'%s' %s base damage %d stays inside the weapon range %d..%d" % [definitionId, rarity, damage, low, high])
+				observed[damage] = true
+			print("%s %s rolled damage values: %s" % [definitionId, rarity, observed.keys()])
 
 	print("\n--- Equipment per zone ---")
 	for zoneKey in generator.getZoneKeys():

@@ -34,6 +34,7 @@ var data = {
 	"weapon": {
 		"type": "lead",
 		"weapon": "revolver",
+		"definitionId": "colt_walker",
 		"baseDamage": 3
 	}
 }

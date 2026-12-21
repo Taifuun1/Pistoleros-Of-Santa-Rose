@@ -225,6 +225,28 @@ func _run() -> void:
 	manager10.registerActor(capped)
 	_check(manager10.getCylinder("CappedCyl").size() == baseLength + manager10.MAX_EQUIPMENT_CHAMBERS, "the equipment bonus clamps at a bounded chamber count")
 
+	print("\n--- Per-weapon Magazines (Phase C3) ---")
+	var weaponData = load("res://Data/Items/WeaponData.gd").new()
+	_check(weaponData.magazines.has("colt_paterson") and weaponData.magazines.has("colt_walker"), "WeaponData exposes per-weapon Magazine entries")
+	_check(weaponData.magazines.has("revolver") and weaponData.magazines["revolver"] == [1, -1, 0], "the family Magazine fallback stays available")
+	var fake11 = FakeShootout.new()
+	root.add_child(fake11)
+	var manager11 = makeManager(fake11)
+	manager11.weaponMagazines = weaponData.magazines
+	var patersonActor = addActor(fake11, "PatersonCyl", [0, 0, 0])
+	patersonActor.weapon = { "type": "lead", "weapon": "revolver", "definitionId": "colt_paterson" }
+	manager11.registerActor(patersonActor)
+	var walkerActor = addActor(fake11, "WalkerCyl", [0, 0, 0])
+	walkerActor.weapon = { "type": "lead", "weapon": "revolver", "definitionId": "colt_walker" }
+	manager11.registerActor(walkerActor)
+	_check(manager11.getCylinder("PatersonCyl") == [1, 0, 0], "a weapon definitionId selects that weapon's Magazine, got %s" % [manager11.getCylinder("PatersonCyl")])
+	_check(manager11.getCylinder("WalkerCyl") == [2, 0, 0], "another weapon in the same family uses its own Magazine, got %s" % [manager11.getCylinder("WalkerCyl")])
+	_check(manager11.getCylinder("PatersonCyl") != manager11.getCylinder("WalkerCyl"), "two weapons in the same family produce different Cylinders")
+	var fallbackActor = addActor(fake11, "FallbackCyl", [0, 0, 0])
+	fallbackActor.weapon = { "type": "lead", "weapon": "revolver" }
+	manager11.registerActor(fallbackActor)
+	_check(manager11.getCylinder("FallbackCyl") == [1, 0, 0], "a weapon without a definitionId falls back to its family Magazine, got %s" % [manager11.getCylinder("FallbackCyl")])
+
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
 	else:

@@ -5,7 +5,7 @@ extends Node
 # mid columns, keeps its own shots piercing and patrols the switchbacks.
 var data = {
 	"actorName": "Cassidy Rider",
-	"hp": 9,
+	"hp": 11,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,
 	"stats": {
@@ -36,11 +36,12 @@ var data = {
 	},
 	"characterClass": "Line Rider",
 	"moves": ["Sharp Shot", "Sharpened Spurs", "Poison Cleanse"],
-	"items": ["Paregoric"],
+	"items": ["Paregoric", "SmellingSalts"],
 	"magazine": [1, 1, -1, 0],
 	"weapon": {
 		"type": "lead",
 		"weapon": "rifle",
+		"definitionId": "winchester_hotchkiss",
 		"baseDamage": 3
 	}
 }

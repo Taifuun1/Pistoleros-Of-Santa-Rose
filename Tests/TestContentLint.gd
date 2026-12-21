@@ -82,6 +82,12 @@ const REWARD_CALL_TOKENS := ["generateLoot(", ".applyLoot("]
 const TRAIL_GATE_TOKENS := ["canGrantLoot", "onTrail", "trailState", "applyAttrition"]
 const MOVE_EFFECT_OPS := ["apply_effect", "cleanse_effect", "modify_cylinder", "disrupt_position"]
 const RODEO_EFFECT_OPS := ["modify_stat", "move_position", "modify_loot", "set_hit_quality_floor", "cleanse_effect"]
+const MIN_WEAPON_MAGAZINE_LENGTH := 2
+const MAX_WEAPON_MAGAZINE_LENGTH := 6
+const WEAPON_SPECIAL_CHAMBERS := ["reload", "jammed"]
+## Moves that are authored for content that does not exist yet (animal Shootout
+## actors) and therefore have no production consumer today.
+const ANIMAL_ONLY_MOVES := ["Claw"]
 const ProgressionTableScript = preload("res://Data/Progression/ProgressionTable.gd")
 const QuestCatalogPath := "res://Data/Quests/QuestCatalog.tres"
 
@@ -101,6 +107,8 @@ func _run() -> void:
 	_testZoneReferences()
 	_testTrailAndAccessGates()
 	_testMoveGrants()
+	_testMoveConsumers()
+	_testWeaponData()
 	_testAffixSupport()
 	_testAiProfiles()
 	_testActorAnimationRegistry()
@@ -456,7 +464,162 @@ func _testMoveGrants() -> void:
 		_check(CombatLoadoutProjectorScript.hasOffensiveMove(resolved, movesData), "combat actor '%s' keeps a legal offensive Move after grants (resolved %s)" % [actorLabel, resolved])
 
 
+## Every shipped Move must have a real production consumer (class, actor or
+## equipment grant); Claw is the declared exception until animal actors exist.
+func _testMoveConsumers() -> void:
+	print("\n--- Every shipped Move has a production consumer ---")
+	var moves := _collectData("res://Data/Shootout/Moves")
+	var referenced := {}
+	var classes := _collectData("res://Data/Shootout/Classes")
+	for entry in classes.entries:
+		for moveName in entry.data.get("moves", []):
+			referenced[str(moveName)] = true
+	var actors := _collectActors()
+	for entry in actors.entries:
+		for field in ["moves", "innateMoves"]:
+			var moveList = entry.data.get(field, [])
+			if moveList is Array:
+				for moveName in moveList:
+					referenced[str(moveName)] = true
+	var weaponData = WeaponDataScript.new()
+	for family in weaponData.weaponFamilies:
+		for base in weaponData.weaponFamilies[family]:
+			if base is Dictionary:
+				for moveName in base.get("grantedMoves", []):
+					referenced[str(moveName)] = true
+	var equipmentData = EquipmentDataScript.new()
+	for slot in equipmentData.genericBases:
+		var generic = equipmentData.genericBases[slot]
+		if generic is Dictionary:
+			for moveName in generic.get("grantedMoves", []):
+				referenced[str(moveName)] = true
+	for zoneId in equipmentData.zones:
+		for itemValue in equipmentData.zones[zoneId].get("items", []):
+			if itemValue is Dictionary:
+				for moveName in itemValue.get("grantedMoves", []):
+					referenced[str(moveName)] = true
+	for moveName in moves.names:
+		if str(moveName) in ANIMAL_ONLY_MOVES:
+			_check(true, "Move '%s' is a declared animal-only Move" % str(moveName))
+			continue
+		_check(referenced.has(str(moveName)), "Move '%s' has a production class/actor/equipment consumer" % str(moveName))
+
+
+func _testWeaponData() -> void:
+	print("\n--- Weapon bases own their stats, Magazine and ranges ---")
+	var weaponData = WeaponDataScript.new()
+	var affixData = AffixDataScript.new()
+	for family in weaponData.weaponFamilies:
+		for baseValue in weaponData.weaponFamilies[family]:
+			var label := str((baseValue as Dictionary).get("id", "?")) if baseValue is Dictionary else "?"
+			var errors := _weaponBaseErrors("weapon '%s'" % label, baseValue, affixData.stats)
+			_check(errors.is_empty(), "weapon '%s' (%s) has complete per-weapon stats: %s" % [label, str(family), errors])
+			if !(baseValue is Dictionary):
+				continue
+			var weaponId := str(baseValue.get("id", ""))
+			_check(weaponData.magazines.has(weaponId) and weaponData.magazines[weaponId] == baseValue.get("magazine", []), "weapon '%s' contributes its own Magazine to the lookup map" % weaponId)
+			_check(weaponData.ranges.has(weaponId) and weaponData.ranges[weaponId] == baseValue.get("ranges", {}), "weapon '%s' contributes its own ranges to the lookup map" % weaponId)
+	_check(weaponData.magazines.has("revolver") and weaponData.ranges.has("revolver"), "family fallbacks remain available for legacy/synthetic weapon ids")
+
+	var actors := _collectActors()
+	for entry in actors.entries:
+		var actorLabel := str(entry.data.get("actorName", entry.file))
+		var actorWeapon = entry.data.get("weapon", {})
+		if !(actorWeapon is Dictionary):
+			continue
+		var weaponId := str(actorWeapon.get("definitionId", ""))
+		var family := str(actorWeapon.get("weapon", ""))
+		var baseValue := weaponData.getWeaponBase(weaponId)
+		_check(!baseValue.is_empty(), "actor '%s' weapon base '%s' resolves in WeaponData" % [actorLabel, weaponId])
+		var familyBases = weaponData.weaponFamilies.get(family, null)
+		var belongs := false
+		if familyBases is Array:
+			for candidate in familyBases:
+				if candidate is Dictionary and str(candidate.get("id", "")) == weaponId:
+					belongs = true
+					break
+		_check(belongs, "actor '%s' weapon base '%s' belongs to family '%s'" % [actorLabel, weaponId, family])
+
+
 ## Pure class-grant checker: unknown/duplicate/legacy prose grants.
+func _weaponBaseErrors(label: String, base, affixStats: Dictionary) -> Array:
+	var errors := []
+	if !(base is Dictionary):
+		return ["%s must be a Dictionary" % label]
+	if str(base.get("id", "")) == "":
+		errors.append("%s is missing its id" % label)
+	if str(base.get("name", "")) == "":
+		errors.append("%s is missing its name" % label)
+	var sprites = base.get("sprites", null)
+	if !(sprites is Array) or (sprites as Array).is_empty():
+		errors.append("%s needs at least one sprite" % label)
+	else:
+		for spritePath in sprites:
+			if typeof(spritePath) != TYPE_STRING or !ResourceLoader.exists(str(spritePath)):
+				errors.append("%s sprite '%s' does not exist" % [label, str(spritePath)])
+	var baseStats = base.get("baseStats", null)
+	if !(baseStats is Dictionary) or !(baseStats as Dictionary).has("damage"):
+		errors.append("%s needs a baseStats.damage range" % label)
+	else:
+		for statKey in baseStats:
+			var key := str(statKey)
+			if key != "damage" and !affixStats.has(key):
+				errors.append("%s base stat '%s' is not a known affix stat" % [label, key])
+			errors.append_array(_weaponStatRangeErrors("%s base stat '%s'" % [label, key], baseStats[statKey]))
+	var magazine = base.get("magazine", null)
+	if !(magazine is Array) or int((magazine as Array).size()) < MIN_WEAPON_MAGAZINE_LENGTH or int((magazine as Array).size()) > MAX_WEAPON_MAGAZINE_LENGTH:
+		errors.append("%s needs a Magazine Array of %d-%d entries" % [label, MIN_WEAPON_MAGAZINE_LENGTH, MAX_WEAPON_MAGAZINE_LENGTH])
+	else:
+		for entry in magazine:
+			if typeof(entry) == TYPE_INT or typeof(entry) == TYPE_FLOAT:
+				if int(entry) < -3 or int(entry) > 3:
+					errors.append("%s Magazine entry '%s' is outside -3..3" % [label, str(entry)])
+			elif typeof(entry) == TYPE_STRING:
+				if !(str(entry) in WEAPON_SPECIAL_CHAMBERS):
+					errors.append("%s Magazine special chamber '%s' is unknown" % [label, str(entry)])
+			else:
+				errors.append("%s Magazine entry '%s' must be an int or a special chamber" % [label, str(entry)])
+	var ranges = base.get("ranges", null)
+	if !(ranges is Dictionary):
+		errors.append("%s needs a ranges Dictionary" % label)
+	else:
+		errors.append_array(_weaponRangeListErrors("%s ranges.actorUser" % label, ranges.get("actorUser", null)))
+		var targets = ranges.get("targets", null)
+		if targets is Dictionary:
+			errors.append_array(_weaponRangeListErrors("%s ranges.targets.columns" % label, targets.get("columns", null)))
+		else:
+			errors.append_array(_weaponRangeListErrors("%s ranges.targets" % label, targets))
+	return errors
+
+
+func _weaponStatRangeErrors(label: String, rangeValue) -> Array:
+	if !(rangeValue is Dictionary):
+		return ["%s range must be a Dictionary" % label]
+	var bounds = rangeValue
+	if bounds.has("min") or bounds.has("max"):
+		if typeof(bounds.get("min", null)) != TYPE_INT or typeof(bounds.get("max", null)) != TYPE_INT:
+			return ["%s range min/max must be integers" % label]
+		if int(bounds["min"]) < 0 or int(bounds["max"]) < int(bounds["min"]):
+			return ["%s range must satisfy 0 <= min <= max" % label]
+		return []
+	if bounds.is_empty():
+		return ["%s range is empty" % label]
+	var errors := []
+	for rarityKey in bounds:
+		errors.append_array(_weaponStatRangeErrors("%s.%s" % [label, str(rarityKey)], bounds[rarityKey]))
+	return errors
+
+
+func _weaponRangeListErrors(label: String, values) -> Array:
+	if !(values is Array) or (values as Array).is_empty():
+		return ["%s must be a non-empty Array" % label]
+	var errors := []
+	for value in values:
+		if typeof(value) != TYPE_INT or int(value) < 1 or int(value) > 4:
+			errors.append("%s entry '%s' must be a column in 1..4" % [label, str(value)])
+	return errors
+
+
 func _classGrantErrors(classData: Dictionary, moveNames: Dictionary) -> Array:
 	var errors := _grantErrors(str(classData.get("name", "")), classData.get("moves", []), moveNames)
 	if classData.has("abilities"):
@@ -1009,6 +1172,22 @@ func _testLintHasTeeth() -> void:
 	_check(weaponErrors.size() == 1, "an unknown weapon grant is rejected: %s" % [weaponErrors])
 	_check(_grantErrors("Broken Weapon", "Sharp Shot", knownMoves).size() == 1, "a non-array grant list is rejected: %s" % [_grantErrors("Broken Weapon", "Sharp Shot", knownMoves)])
 
+	var validWeaponFixture := {"id": "valid_weapon", "name": "Valid Weapon", "sprites": ["res://Assets/Weapons/ColtPatersonRevolver.png"], "baseStats": { "damage": { "min": 2, "max": 3 } }, "magazine": [1, -1, 0], "ranges": { "actorUser": [1, 2, 3], "targets": [1, 2, 3, 4] }}
+	var affixStats = AffixDataScript.new().stats
+	_check(_weaponBaseErrors("Valid Weapon", validWeaponFixture, affixStats).is_empty(), "a complete weapon base passes: %s" % [_weaponBaseErrors("Valid Weapon", validWeaponFixture, affixStats)])
+	var missingDamage := validWeaponFixture.duplicate(true)
+	missingDamage["baseStats"] = {}
+	_check(!_weaponBaseErrors("Missing Damage", missingDamage, affixStats).is_empty(), "a weapon base without a damage range is rejected")
+	var badMagazine := validWeaponFixture.duplicate(true)
+	badMagazine["magazine"] = [9]
+	_check(!_weaponBaseErrors("Bad Magazine", badMagazine, affixStats).is_empty(), "a weapon base with an out-of-range short Magazine is rejected")
+	var badRanges := validWeaponFixture.duplicate(true)
+	badRanges["ranges"] = { "actorUser": [5], "targets": [1] }
+	_check(!_weaponBaseErrors("Bad Ranges", badRanges, affixStats).is_empty(), "a weapon base with an invalid range column is rejected")
+	var badBaseStat := validWeaponFixture.duplicate(true)
+	badBaseStat["baseStats"] = { "damage": { "min": 2, "max": 3 }, "not_a_stat": { "min": 1, "max": 1 } }
+	_check(!_weaponBaseErrors("Bad Base Stat", badBaseStat, affixStats).is_empty(), "a weapon base with an unknown base stat is rejected")
+
 	var movesFixture := {
 		"Sharp Shot": { "name": "Sharp Shot", "category": "attack_ability" },
 		"Duck Down": { "name": "Duck Down", "category": "duck" },
@@ -1043,6 +1222,8 @@ func _testReferenceIntegrity() -> void:
 	var effectTypes := _knownEffectTypes()
 	for entry in moves.entries:
 		_validateEffectList("Move '%s'" % entry.data.get("name", entry.file), entry.data.get("effects", []), MOVE_EFFECT_OPS, effectTypes)
+	for entry in items.entries:
+		_validateEffectList("Item '%s'" % entry.data.get("name", entry.file), entry.data.get("effects", []), MOVE_EFFECT_OPS, effectTypes)
 	for entry in classes.entries:
 		var jammed = entry.data.get("jammed", {})
 		if jammed is Dictionary:

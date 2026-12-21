@@ -5,7 +5,7 @@ extends Node
 # from the mid columns and keeps its own shots piercing.
 var data = {
 	"actorName": "Line Rider",
-	"hp": 8,
+	"hp": 10,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,
 	"stats": {
@@ -36,11 +36,12 @@ var data = {
 	},
 	"characterClass": "Line Rider",
 	"moves": ["Sharp Shot", "Sharpened Spurs", "Poison Cleanse"],
-	"items": ["Paregoric"],
+	"items": ["Paregoric", "SmellingSalts"],
 	"magazine": [1, 1, -1, 0],
 	"weapon": {
 		"type": "lead",
 		"weapon": "rifle",
+		"definitionId": "winchester_trapper",
 		"baseDamage": 3
 	}
 }

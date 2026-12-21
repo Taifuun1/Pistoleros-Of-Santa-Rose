@@ -7,7 +7,7 @@ extends Node
 # win condition (he breaks off the fight at half HP).
 var data = {
 	"actorName": "Wyatt Garrett",
-	"hp": 26,
+	"hp": 48,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,
 	"stats": {
@@ -43,6 +43,7 @@ var data = {
 	"weapon": {
 		"type": "lead",
 		"weapon": "revolver",
+		"definitionId": "colt_single_action_army",
 		"baseDamage": 4
 	}
 }

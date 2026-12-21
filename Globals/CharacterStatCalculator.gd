@@ -93,9 +93,10 @@ func calculate(member: Dictionary, classData: Dictionary, replacementSlot := "",
 			"type": "lead",
 			"weapon": family,
 			"baseDamage": int(weaponItem.get("baseDamage", 0)) + familyDamage,
+			"definitionId": str(weaponItem.get("definitionId", "")),
 		}
 	elif !result.has("weapon"):
-		result["weapon"] = { "type": null, "weapon": null, "baseDamage": 0 }
+		result["weapon"] = { "type": null, "weapon": null, "baseDamage": 0, "definitionId": "" }
 
 	var classBeltSpace = int(classData.get("beltSpace", -1))
 	if classBeltSpace < 0:

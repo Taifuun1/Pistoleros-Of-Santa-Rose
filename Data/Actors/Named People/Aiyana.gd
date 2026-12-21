@@ -36,6 +36,7 @@ var data = {
 	"weapon": {
 		"type": "lead",
 		"weapon": "revolver",
+		"definitionId": "colt_1851_navy",
 		"baseDamage": 4
 	}
 }

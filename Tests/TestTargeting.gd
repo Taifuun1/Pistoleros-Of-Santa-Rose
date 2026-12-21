@@ -231,6 +231,25 @@ func _run() -> void:
 	ctx.turnManager.setActorPosition("Sharp", 2)
 	_check(rodeoManager.getStatModifier(gunslinger, "highTailin", 6) == 6, "Happy Shot stops applying after repositioning")
 
+	print("\n--- Per-weapon ranges (Phase C3) ---")
+	ctx = makeFight()
+	var weaponData = load("res://Data/Items/WeaponData.gd").new()
+	_check(ctx.targeting.weaponRanges.has("cattleman") and ctx.targeting.weaponRanges.has("revolver"), "WeaponData exposes per-weapon ranges plus family fallbacks")
+	ctx.targeting.weaponRanges = {
+		"revolver": { "actorUser": [1], "targets": [1] },
+		"long_revolver": { "actorUser": [1, 2, 3, 4], "targets": [1, 2, 3, 4] },
+	}
+	var perWeapon = addActor(ctx, "PerWeapon", "player team", 3, "revolver")
+	perWeapon.weapon = { "type": "lead", "weapon": "revolver", "definitionId": "long_revolver", "baseDamage": 2 }
+	addActor(ctx, "Target", "enemy team", 3, "revolver")
+	var perWeaponAttack = { "type": "Attack" }
+	_check(ctx.targeting.isValidTarget(perWeaponAttack, "Target", "PerWeapon"), "an authored definitionId uses that weapon's own ranges")
+	ctx = makeFight()
+	ctx.targeting.weaponRanges = { "revolver": { "actorUser": [1], "targets": [1] } }
+	addActor(ctx, "FamilyOnly", "player team", 3, "revolver")
+	addActor(ctx, "Target2", "enemy team", 3, "revolver")
+	_check(!ctx.targeting.isValidTarget(perWeaponAttack, "Target2", "FamilyOnly"), "a weapon without a definitionId falls back to its family ranges")
+
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
 	else:

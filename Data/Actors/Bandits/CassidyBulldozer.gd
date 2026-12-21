@@ -6,7 +6,7 @@ extends Node
 # rifle sheet decides the carried weapon.
 var data = {
 	"actorName": "Cassidy Bulldozer",
-	"hp": 13,
+	"hp": 16,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,
 	"stats": {
@@ -42,6 +42,7 @@ var data = {
 	"weapon": {
 		"type": "lead",
 		"weapon": "rifle",
+		"definitionId": "winchester_wild_west",
 		"baseDamage": 3
 	}
 }

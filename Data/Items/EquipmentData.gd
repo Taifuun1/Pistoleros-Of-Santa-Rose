@@ -176,7 +176,7 @@ var zones = {
 		"displayName": "Kipley Wilds",
 		"items": [
 			{ "id": "woodsman_flannel_coat", "name": "Woodsman Flannel Coat", "slot": "duster", "dropsAnywhere": false },
-			{ "id": "pine_pitch_stetson", "name": "Pine Pitch Stetson", "slot": "headwear", "dropsAnywhere": false },
+			{ "id": "pine_pitch_stetson", "name": "Pine Pitch Stetson", "slot": "headwear", "dropsAnywhere": false, "grantedMoves": ["Keep Your Head"] },
 			{ "id": "needle_stitched_boots", "name": "Needle-Stitched Boots", "slot": "justins", "dropsAnywhere": false },
 		],
 	},
@@ -200,7 +200,7 @@ var zones = {
 			{ "id": "undertaker_black_coat", "name": "Undertaker Black Coat", "slot": "duster", "dropsAnywhere": false },
 			{ "id": "hangman_neckerchief", "name": "Hangman Neckerchief", "slot": "bandana", "dropsAnywhere": false },
 			{ "id": "phantom_rider_spurs", "name": "Phantom Rider Spurs", "slot": "justins", "dropsAnywhere": false },
-			{ "id": "six_feet_under_belt", "name": "Six Feet Under Belt", "slot": "belt", "dropsAnywhere": false },
+			{ "id": "six_feet_under_belt", "name": "Six Feet Under Belt", "slot": "belt", "dropsAnywhere": false, "grantedMoves": ["Smoke Out"] },
 		],
 	},
 	"town": {

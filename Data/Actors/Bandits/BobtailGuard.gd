@@ -6,7 +6,7 @@ extends Node
 # registry (Docs/System Design/Actor Animations.md).
 var data = {
 	"actorName": "Bobtail Guard",
-	"hp": 9,
+	"hp": 11,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,
 	"stats": {
@@ -37,11 +37,12 @@ var data = {
 	},
 	"characterClass": "Bobtail Guard",
 	"moves": ["Venom Shot", "Mark Target", "Cylinder Drop"],
-	"items": ["Paregoric"],
+	"items": ["Paregoric", "Laudanum"],
 	"magazine": [0, 1, 0, 1],
 	"weapon": {
 		"type": "lead",
 		"weapon": "rifle",
+		"definitionId": "hawken",
 		"baseDamage": 3
 	}
 }

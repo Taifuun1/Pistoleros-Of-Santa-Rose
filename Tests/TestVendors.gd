@@ -179,8 +179,11 @@ func _testSales() -> void:
 	var result = context.vendors.sell("test_outfitter", instanceId)
 	_check(!result.success and result.reason == "wrong_item_type", "weapon cannot be sold to the equipment store")
 	_check(_state(context) == beforeSell, "wrong-store sale changes nothing")
-	result = context.vendors.sell("test_gunsmith", "starter_walker_rifle")
+	result = context.vendors.sell("test_gunsmith", "starter_walker_weapon")
 	_check(!result.success and result.reason == "unknown_item", "equipped gear is not in carried inventory")
+	result = context.vendors.deposit("starter_walker_weapon")
+	_check(!result.success and result.reason == "unknown_item", "equipped gear cannot be Bank-deposited")
+	_checkPartyWeapons(context.party, "before the starter sale")
 
 	result = context.vendors.sell("test_gunsmith", instanceId)
 	_check(result.success and result.salePrice == salePrice and result.money == 100 + salePrice, "sale credits the quoted price once")
@@ -196,6 +199,19 @@ func _testSales() -> void:
 	result = context.vendors.sell("test_gunsmith", protectedId)
 	_check(!result.success and result.reason == "not_sellable", "unsellable sale fails")
 	_check(_state(context) == beforeSell, "unsellable failure is atomic")
+
+	print("\n--- A swapped-out starter is sellable without disarming its owner ---")
+	var replacement = _addWeapon(context)
+	result = context.party.equipItem("Walker Langley", replacement.instanceId)
+	_check(result.success and result.returnedInstanceId == "starter_walker_weapon", "the replacement equips before returning the starter")
+	_check(context.party.party["Walker Langley"].equipment.weapon.instanceId == replacement.instanceId, "the replacement is the equipped weapon")
+	_check(context.party.inventory.any(func(item): return str(item.get("instanceId", "")) == "starter_walker_weapon"), "the old starter returns to carried inventory")
+	_checkPartyWeapons(context.party, "after the weapon replacement")
+	result = context.vendors.sell("test_gunsmith", "starter_walker_weapon")
+	_check(result.success and int(result.get("salePrice", 0)) > 0, "the returned starter sells normally")
+	_check(!context.party.hasInstanceId("starter_walker_weapon"), "the sold starter leaves Party ownership")
+	_check(str(context.party.getFightData("Walker Langley").weapon.get("definitionId", "")) == str(replacement.item.definitionId), "the fight keeps the replacement weapon after the starter sale")
+	_checkPartyWeapons(context.party, "after the starter sale")
 
 	print("\n--- Party commerce command failure modes ---")
 	var catalog = ItemCatalogScript.new()
@@ -461,6 +477,15 @@ func _addWeapon(context: Dictionary, sellable := true) -> Dictionary:
 	var rules = InventoryRulesScript.new()
 	var index = rules.inventoryIndex(context.party.inventory, instanceId)
 	return { "instanceId": instanceId, "item": context.party.inventory[index].duplicate(true) }
+
+
+func _checkPartyWeapons(party, stage: String) -> void:
+	for memberKey in party.party:
+		var equipment = party.party[memberKey].get("equipment", {})
+		var weapon = equipment.get("weapon", null) if equipment is Dictionary else null
+		_check(weapon is Dictionary and str(weapon.get("itemType", "")) == "weapon" and str(weapon.get("family", "")) != "", "%s: '%s' has a complete equipped weapon" % [stage, memberKey])
+		var fightWeapon = party.getFightData(memberKey).get("weapon", {})
+		_check(fightWeapon is Dictionary and str(fightWeapon.get("weapon", "")) != "" and str(fightWeapon.get("type", "")) != "", "%s: '%s' has a usable fight weapon" % [stage, memberKey])
 
 
 func _state(context: Dictionary) -> Dictionary:

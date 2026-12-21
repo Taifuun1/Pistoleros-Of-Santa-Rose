@@ -251,7 +251,7 @@ func _testTownContent() -> void:
 	var after = vendors.getVendorSnapshot("lazysprings_gunstore")
 	_check(after.offers.size() > 0 and after.offers != first.offers, "the explicit departure rolls new stock once")
 	_check(vendors.getBankSnapshot().get("bank", []).size() == bankBefore, "departure leaves the Bank untouched")
-	_check(vendors.getVendorSnapshot("lazysprings_general").offers.size() == 2, "departure leaves the fixed store untouched")
+	_check(vendors.getVendorSnapshot("lazysprings_general").offers.size() == 5, "departure leaves the fixed store untouched")
 
 	# Walk into one of the new interiors to prove the authored scenes load and
 	# return to their own doorway.

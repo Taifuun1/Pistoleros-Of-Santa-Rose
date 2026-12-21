@@ -174,7 +174,7 @@ func testPayloadAssembly() -> void:
 	_check(context.saveGame.validatePayload(duplicateMoves).reason == "invalid_state", "a duplicate selected Move is rejected")
 
 	var oversizedMoves := payload.duplicate(true)
-	oversizedMoves.party.members["Walker Langley"].moves = ["Sharp Shot", "Hold Steady", "Duck Down", "Scratch", "Sharp Shot"]
+	oversizedMoves.party.members["Walker Langley"].moves = ["Sharp Shot", "Hold Steady", "Duck Down", "Claw", "Sharp Shot"]
 	_check(context.saveGame.validatePayload(oversizedMoves).reason == "invalid_state", "a selected Move list beyond the cap is rejected")
 
 	_check(payload.party.members["Walker Langley"].moves == ["Sharp Shot", "Hold Steady"], "the payload records the member's selected Move loadout")

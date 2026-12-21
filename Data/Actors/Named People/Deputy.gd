@@ -6,7 +6,7 @@ extends Node
 # the registry, so the fight needs no new art.
 var data = {
 	"actorName": "Deputy",
-	"hp": 9,
+	"hp": 10,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,
 	"stats": {
@@ -37,11 +37,12 @@ var data = {
 	},
 	"characterClass": "Bobtail Guard",
 	"moves": ["Venom Shot", "Mark Target", "Cylinder Drop"],
-	"items": ["Paregoric"],
+	"items": ["Paregoric", "Laudanum"],
 	"magazine": [0, 1, 0, 1],
 	"weapon": {
 		"type": "lead",
 		"weapon": "rifle",
+		"definitionId": "winchester_37",
 		"baseDamage": 3
 	}
 }

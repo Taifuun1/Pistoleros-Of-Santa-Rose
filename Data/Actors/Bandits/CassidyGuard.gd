@@ -6,7 +6,7 @@ extends Node
 # animations resolve through the registry.
 var data = {
 	"actorName": "Cassidy Guard",
-	"hp": 10,
+	"hp": 13,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,
 	"stats": {
@@ -37,11 +37,12 @@ var data = {
 	},
 	"characterClass": "Bobtail Guard",
 	"moves": ["Venom Shot", "Mark Target", "Cylinder Drop"],
-	"items": ["Paregoric"],
+	"items": ["Paregoric", "Laudanum"],
 	"magazine": [0, 1, 0, 1],
 	"weapon": {
 		"type": "lead",
 		"weapon": "rifle",
+		"definitionId": "winchester_69",
 		"baseDamage": 3
 	}
 }

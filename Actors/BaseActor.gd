@@ -51,6 +51,7 @@ var injuryDamage = 0
 var weapon = {
 	"type": null,
 	"weapon": null,
+	"definitionId": "",
 	"baseDamage": 0
 }
 var beltSpace = -1

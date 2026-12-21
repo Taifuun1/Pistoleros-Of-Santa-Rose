@@ -57,8 +57,14 @@ func registerActor(actor) -> void:
 	if characterClass != null and classesData.has(characterClass):
 		classMagazine = classesData[characterClass].get("magazine", null)
 	var weaponMagazine = null
-	if actor.get("weapon") != null and actor.weapon.get("weapon", null) != null:
-		weaponMagazine = weaponMagazines.get(actor.weapon.weapon, null)
+	var weapon = actor.get("weapon")
+	if weapon is Dictionary:
+		var weaponId := str(weapon.get("definitionId", ""))
+		var weaponFamily := str(weapon.get("weapon", ""))
+		if weaponId != "" and weaponMagazines.has(weaponId):
+			weaponMagazine = weaponMagazines[weaponId]
+		elif weaponFamily != "":
+			weaponMagazine = weaponMagazines.get(weaponFamily, null)
 	# Equipment cylinderIncrease affix: extra chambers appended to
 	# the rebuilt Cylinder, clamped to a small bounded bonus.
 	var extraChambers = 0

@@ -194,8 +194,13 @@ func weaponRangeCheck(actingActorName: String, targetActorName: String) -> bool:
 		return false
 	var weapon = actingActor.get("weapon")
 	var rangeData = {}
-	if weapon is Dictionary and weapon.get("weapon", null) != null:
-		rangeData = weaponRanges.get(weapon.weapon, {})
+	if weapon is Dictionary:
+		var weaponId := str(weapon.get("definitionId", ""))
+		var weaponFamily = weapon.get("weapon", null)
+		if weaponId != "" and weaponRanges.has(weaponId) and weaponRanges[weaponId] is Dictionary:
+			rangeData = weaponRanges[weaponId]
+		elif weaponFamily != null:
+			rangeData = weaponRanges.get(weaponFamily, {})
 	return positionBlockAllows(rangeData, actingActorName, targetActorName)
 
 func positionBlockAllows(positions: Dictionary, actingActorName: String, targetActorName: String) -> bool:

@@ -6,7 +6,7 @@ extends Node
 # Actor Animations.md).
 var data = {
 	"actorName": "Pistolero",
-	"hp": 6,
+	"hp": 11,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,
 	"stats": {
@@ -35,12 +35,13 @@ var data = {
 		"weights": { "offense": 1.0, "support": 0.2, "defense": 0.5, "reposition": 0.5 },
 	},
 	"characterClass": "Gunslinger",
-	"moves": ["Sharp Shot", "Duck Down"],
-	"items": ["Paregoric"],
+	"moves": ["Sharp Shot", "Duck Down", "Draw"],
+	"items": ["Paregoric", "NettlePouch"],
 	"magazine": [1, 0, 1],
 	"weapon": {
 		"type": "lead",
 		"weapon": "revolver",
+		"definitionId": "colt_paterson",
 		"baseDamage": 3
 	}
 }
