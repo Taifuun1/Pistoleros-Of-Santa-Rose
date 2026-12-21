@@ -1,6 +1,6 @@
 # Debug Quest State
 
-**Status: Phases 1–2 implemented (2026-12-12).** The debug engine, authored milestones, guarded setters, its test suite and the boot-time CLI exist. The in-game panel (Phase 3) is not implemented yet; the service API below is the contract it will call.
+**Status: Phases 1–3 implemented (2026-12-21).** The debug engine, authored milestones, guarded setters, its test suites, the boot-time CLI and the in-game `F10` panel exist. Phase 4 (per-quest milestone coverage lint and extended scene keys) remains.
 
 ## Purpose
 
@@ -23,7 +23,9 @@ Manual quest testing currently requires replaying the tutorial for every change.
 | `Data/Debug/QuestMilestones/<quest_id>.gd` | Authored milestones per quest (`data` dictionary). Missing data fails `validateAll()`. |
 | `Data/Debug/QuestDebugCommands.gd` | Command registry (`recruit`, `fund`, `money`, `level`) with pure validation and domain-only application. Later domains add one branch. |
 | `Globals/QuestFund.gd#debugSetFund` | Debug-only balance override; production still only writes through trail loot/spending. |
-| `Tests/TestQuestDebugState` | Applies every milestone, asserts the expected state, proves each payload passes `SaveGame.validatePayload()`, and covers CLI parsing/execution. |
+| `Tests/TestQuestDebugState` | Applies every milestone, asserts the expected state, proves each payload passes `SaveGame.validatePayload()`, and covers CLI parsing/execution, explorer/ledger projections and jump-scene resolution. |
+| `UI/Debug/QuestDebugPanel.tscn` + `.gd` | Debug-only `F10` modal owned by SceneManager's `DebugLayer` (layer 9): quest selector, authored milestone list, generic objective-DAG explorer, Apply/Apply & Jump, readable status and the session command ledger. Uses the shared `ModalPauseCoordinator`; inert outside debug builds. |
+| `Tests/TestQuestDebugPanel` | Scene-run proof of the injectable panel contract and SceneManager's F10/Journal/Vendor modal policy, including fork/join objective toggling, jump enablement, failure feedback and the command ledger. |
 | CLI (`QuestDebug._ready`) | Parses `--debug-*` user args, waits for the main SceneManager and its initial transition, applies the request, awaits the entry scene, and keeps autosave off unless `--debug-autosave`. |
 
 ### Milestone schema
@@ -82,6 +84,16 @@ Manual quest testing currently requires replaying the tutorial for every change.
 | `complete` | all objectives, After Robbery Saloon flagged, money 525 |
 
 ## Usage today
+
+### In-game `F10` panel (Phase 3)
+
+In a debug build, press `F10` to open/close the quest-debug modal from any non-transitioning scene where no other modal is open. The panel pauses the game through the shared `ModalPauseCoordinator`, closes on `ui_cancel` or a scene change, and refuses to open over the Journal or vendor menu (those modals likewise refuse to open over it). In release builds `F10` is inert. The panel provides:
+
+- a quest selector populated from `QuestDebug.getQuestExplorer()`;
+- the selected quest's authored milestones, with notes, objective count and formatted commands; **Apply** applies state in place, **Apply & Jump** also loads the milestone's authored scene (disabled when the milestone has no scene);
+- a generic objective explorer for the selected quest: activate an objective (Enter/double-click) to toggle it with its full prerequisite closure; deselecting removes that objective and every dependent objective, keeping the selected list in a valid prerequisite order. **Apply & Jump** jumps to the resolved Overworld anchor of the latest completed objective with a map target (`QuestDebug.getObjectiveJumpScene()`);
+- a command ledger showing recent session applications from `QuestDebug.getCommandLedger()` (sequence, quest/milestone or ad-hoc objective count, success/failure and applied commands);
+- a status line for the last apply result; failure details remain in its tooltip.
 
 ### CLI (Phase 2)
 
@@ -155,6 +167,5 @@ QuestDebug.executeCliArguments(["--debug-quest=bank_robbery", "--debug-objective
 
 ## Remaining phases
 
-- **Phase 3:** `F10` panel with milestone list, generic objective explorer, apply/apply-and-jump, and a command ledger.
 - **Phase 4:** enforce a milestone file per catalog quest in the content lint; document new commands/domain fields; extend scene keys if an authoring need appears (e.g., `location`, `wfc_location` with explicit session context).
 

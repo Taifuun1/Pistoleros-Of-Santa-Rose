@@ -168,7 +168,6 @@ These rows are deferred or out of scope for a specific doc/phase, or are content
 | Bear Hunt scoring simulations | Gaps §6; Testing #4 | No automated scoring/completion simulations yet. |
 | PlayerReveal manual visual QA | Gaps §3 | Locations outside Clearwater Grove need explicit scene setup and manual QA. |
 | Full `RunAll` + asset/content lint + clean-exit acceptance | Next Steps Phase E exit gate | The exit gate requires the full suite and lint green, understood/removed shutdown warnings, and a manual acceptance checklist recorded separately from historical snapshots. |
-| Debug quest-state in-game panel (`F10`, Phase 3) | [Debug Quest State](System%20Design/Iterative/Debug%20Quest%20State.md); Next Steps Phase B item 7 | Phases 1–2 (engine, milestones, CLI) are implemented; the panel is tracked as remaining planned work in the Next Steps plan rather than in the owner-deferred list above. |
 
 ## 5. Open design questions parked in source docs
 
