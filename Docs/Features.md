@@ -24,6 +24,10 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
 - The player can set the four selected party members
 - The player can also select the party members' Moves
 - Both are done by clicking on their respective icons
+- Their positioning in the Shootouts needs to able to be changed too
+- When a party member leaves or joins in the story, make them available or unavailable in the party
+- Ensure there's always 4 party members selected
+    - When less than 4 members are selected, auto-select the first four members
 
 ### Tutorial
 - Extend the playable Pistoleros Regroup prologue with a scripted teaching Shootout covering Moves, targeting, status effects and turn order
