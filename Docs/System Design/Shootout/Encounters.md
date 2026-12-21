@@ -109,7 +109,7 @@ A boss encounter is a Showdown with: unique enemy actor files (higher stats, uni
 2. ✅ Typed `EncounterRequest` launcher + SceneManager launch/return router.
 3. ✅ Win conditions.
 4. Region pools + ambush wiring: the shared Zone pool data and loader are implemented (`EncounterPoolData.loadProductionPools()`, `selectEncounter()`), and Overworld events launch through it — the `wild_west` pool (`CanyonRaiders`/`CanyonRaiderCamp`), the `kipley_wilds` pool (`PinesPatrol`/`PinesWaylay`/`PinesStandoff`) via a ForestEvents outcome since commit 17, and the `cassidy_hills` pool (`CassidyHillsPatrol`/`CassidyHillsWaylay`/`CassidyHillsStandoff`) via a HillEvents outcome since commit 20. Location-ambush wiring and further Zone pools remain pending with those systems.
-5. ✅ Combat-rule migrations (commit 4): max-HP fight starts with Trail-gated attrition, combined-stack bleed, Moves-only enemy AI with authored attack abilities such as `Scratch`, per-actor `hp_below`, class-authored Jammed payloads, no on-hit effects on Miss, and Zone-aware loot.
+5. ✅ Combat-rule migrations (commit 4): max-HP fight starts with Trail-gated attrition, combined-stack bleed, Moves-only enemy AI with authored attack abilities such as `Draw` (Pistolero) and `Claw` (animal-only), per-actor `hp_below`, class-authored Jammed payloads, no on-hit effects on Miss, and Zone-aware loot.
 6. ✅ First boss encounter content (commit 21): `WyattGarrettShowdown` with the unique boss actor, `Iron Nerve` Rodeo, `WyattGarrett` priority script, `hp_below` half-HP break-off, own loot table, a committed metrics fixture and the real launch/return route proof.
 
 ## Open Questions

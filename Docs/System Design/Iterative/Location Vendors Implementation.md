@@ -5,7 +5,7 @@ This document implements [Location vendors](../Location%20Vendors.md). It descri
 ## Current state and constraints
 
 - `Globals/Party.gd` owns `money`, the 24-slot shared `inventory`, equipped gear, and item commands. `InventoryRules.planAdd()` validates and plans additions, and normal `Party.addItems()` still accepts partial overflow for loot. Patch 2 added exact all-or-nothing commerce/transfer/consume commands alongside that loot behavior.
-- `Party.inventoryChanged`/`equipmentChanged`/`moneyChanged` and the atomic commerce commands are implemented (patch 2). Equipped items remain outside `inventory`, which naturally excludes them from sales and Bank deposits.
+- `Party.inventoryChanged`/`equipmentChanged`/`moneyChanged` and the atomic commerce commands are implemented (patch 2). Equipped items remain outside `inventory`, which naturally excludes them from sales and Bank deposits. A swapped-out starter weapon may be sold normally; the replacement is equipped atomically first, and Party/save validation requires every member to retain a valid equipped weapon.
 - `Globals/ItemGeneration.gd` creates complete self-contained rolled weapon/equipment Dictionaries and resolves rarity through `Quests`. Every random helper now accepts an injected `RandomNumberGenerator` (patch 1), while the no-RNG path keeps the previous global behavior.
 - `Data/Items/ItemCatalog.gd` supports `consumable`, `resources` and `map`; combat consumables require a `combatId`, while maps require a validated `reveal_map` effect (patch 1).
 - `Nodes/Item Stats/ItemStats.*`, `UI/Journal/ItemSlotButton.*`, and `UI/Journal/Tabs/InventoryTab.*` provide item presentation and interaction conventions to reuse.

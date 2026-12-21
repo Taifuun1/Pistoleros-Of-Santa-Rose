@@ -107,7 +107,7 @@ Existing valid items must not be reordered or rewritten merely because a later i
 
 ### Canonical equipment ownership
 
-Each Party member owns an `equipment` Dictionary keyed by the seven canonical slot ids. A non-empty value is the complete rolled item instance, including its `instanceId`; empty slots contain `null`. An equipment instance exists in exactly one place: the inventory or one equipment slot.
+Each Party member owns an `equipment` Dictionary keyed by the seven canonical slot ids. A non-empty value is the complete rolled item instance, including its `instanceId`; empty optional slots contain `null`. The weapon slot is mandatory for every Party member: weapons change only through replacement, so a starter weapon becomes sellable carried gear only after its replacement is equipped. Equipped weapons cannot be sold, dropped or Bank-deposited, and Party/save import rejects a missing, null or wrong-type weapon atomically. An equipment instance exists in exactly one place: the inventory or one equipment slot.
 
 The current `Party.party[*].weapon` combat shorthand and `ActorBase.equipment` keys (`hat`, `jacket`, `trousers`, `boots`) are legacy representations to adapt, not additional equipment owners. Enemy actor data may keep its existing combat shape. Party fight setup receives a projection of canonical equipment rather than reading Journal state.
 

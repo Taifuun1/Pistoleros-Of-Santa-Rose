@@ -45,7 +45,7 @@ This is a design doc: it describes the intended design, and the implementation m
 1. ~~Define the supported combat stat-path registry and modifier payload/order.~~ Done: `Globals/CombatStatRegistry.gd`; `Stat_modifier` is flat-only and validated in `TestContentLint`.
 2. ~~Implement data-driven effect stat modifiers and route initiative, offense and UI through the shared root helper.~~ Done; turn/initiative, damage and the Shootout stat panels all call `Shootout.getModifiedStat()`.
 3. ~~Add taunt's authored defensive buffs with the same lifecycle as its redirect.~~ Done; they live on the taunt payload (Rounds/expiry/death).
-4. `stat_modifier` content is authored: the Gunslinger's `Dead Eye` raises the flat `damage.lead.revolver`/`rifle`/`shotgun` paths for two Turns. Taunt-buff content and world-space effect icons remain future work; unsupported equipment affixes and equipment-granted Moves remain separate later work.
+4. `stat_modifier` content is authored: the Gunslinger's `Dead Eye` raises the flat `damage.lead.revolver`/`rifle`/`shotgun` paths for two Turns. Phase C item 2 adds authored effect content: `Keep Your Head` (taunt defensive buffs `damageTakenReduction`/`mxHpHealPerTurn`, granted by the Pine Pitch Stetson), `Smoke Out` (silence, granted by the Six Feet Under Belt), and the `Laudanum` (heal-over-time), `SmellingSalts` (bleed/poison cleanse) and `NettlePouch` (poison/bleed) consumables. World-space effect icons and unsupported equipment affixes remain future/later work.
 
 ## Design
 
