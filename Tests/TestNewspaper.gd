@@ -35,7 +35,7 @@ func _run() -> void:
 	var copy = NewspaperDataScript.new()
 	var copyErrors := copy.validate(zoneCatalog, pools)
 	_check(copyErrors.is_empty(), "authored newspaper copy validates: %s" % [copyErrors])
-	_check(!copy.hasZone("tillhill_marsh"), "Zones without copy stay unauthored")
+	_check(copy.hasZone("tillhill_marsh"), "the final canonical Zone now has authored copy")
 
 	print("\n--- Every production report matches its own Zone and pool ---")
 	var manifest = load(MAP_MANIFEST)
@@ -62,7 +62,10 @@ func _run() -> void:
 	var productionPools = EncounterPoolDataScript.new()
 	productionPools.loadProductionPools()
 	var productionCopy = NewspaperDataScript.new()
-	_check(builder.buildReport("tillhill_marsh", productionPools, _resolver(), productionCopy).reason == "no_pool", "an unpublished Zone never falls back to another Zone")
+	for canonicalZone in zoneCatalog.zoneIds():
+		_check(productionPools.hasZone(canonicalZone), "every canonical Zone '%s' owns an encounter pool" % canonicalZone)
+		_check(productionCopy.hasZone(canonicalZone), "every canonical Zone '%s' owns newspaper copy" % canonicalZone)
+	_check(builder.buildReport("not_a_zone", productionPools, _resolver(), productionCopy).reason == "no_pool", "an unpublished Zone never falls back to another Zone")
 	var productionReport = builder.buildReport("wild_west", productionPools, _resolver(), productionCopy)
 	_check(productionReport.parties.size() == productionPools.getPublicEntries("wild_west").size(), "every published entry appears exactly once")
 	_check(!productionReport.parties.is_empty(), "a real production report is never empty")
@@ -149,6 +152,27 @@ func _run() -> void:
 		urieNames.append(str(party.encounterId))
 	urieNames.sort()
 	_check(urieNames == ["UriePrairiePatrol", "UriePrairieStandoff", "UriePrairieWaylay"], "the three authored Urie Prairie encounters are published, got %s" % [urieNames])
+
+	print("\n--- The sixth authored Zone projects real news ---")
+	var tillhillReport = builder.buildReport("tillhill_marsh", productionPools, _resolver(), productionCopy)
+	_check(tillhillReport.success and tillhillReport.available, "the Tillhill Marsh report is available")
+	_check(tillhillReport.zoneId == "tillhill_marsh", "the Tillhill Marsh report keeps its Zone")
+	_check(str(tillhillReport.headline) == productionCopy.getHeadline("tillhill_marsh"), "the Tillhill Marsh headline comes from the authored copy")
+	_check(tillhillReport.parties.size() == productionPools.getPublicEntries("tillhill_marsh").size(), "every published Tillhill Marsh entry is projected")
+	for party in tillhillReport.parties:
+		_check(!party.composition.is_empty(), "Tillhill Marsh party '%s' lists at least one enemy" % party.encounterId)
+		_check(!party.damageTypes.is_empty(), "Tillhill Marsh party '%s' names its damage types" % party.encounterId)
+		_check(party.mechanics == productionCopy.getEncounterTips("tillhill_marsh", str(party.encounterId)) and !party.mechanics.is_empty(), "Tillhill Marsh party '%s' carries its authored tips" % party.encounterId)
+		var tillhillEntry := _findPoolEntry(productionPools, "tillhill_marsh", str(party.encounterId))
+		_check(!tillhillEntry.is_empty(), "Tillhill Marsh party '%s' is published by the Zone pool" % party.encounterId)
+		if !tillhillEntry.is_empty():
+			var tillhillEncounter = _loadEncounter(str(tillhillEntry.encounter))
+			_check(_compositionMatches(party.composition, tillhillEncounter.get("teams", {})), "Tillhill Marsh party '%s' composition matches the authored enemy team" % party.encounterId)
+	var tillhillNames := []
+	for party in tillhillReport.parties:
+		tillhillNames.append(str(party.encounterId))
+	tillhillNames.sort()
+	_check(tillhillNames == ["TillhillMarshPatrol", "TillhillMarshStandoff", "TillhillMarshWaylay"], "the three authored Tillhill Marsh encounters are published, got %s" % [tillhillNames])
 
 	print("\n--- Aggregation, ordering and exclusions ---")
 	var fixturePools = EncounterPoolDataScript.new()

@@ -200,6 +200,41 @@ func _run() -> void:
 	for entry in urieBatch:
 		_check(str(entry.get("encounterPath", "")) == uriePatrolPath and str(entry.get("zoneId", "")) == "urie_prairie", "each Urie Prairie batch row records its request path and Zone")
 
+	print("\n--- Phase D item 5: the Tillhill Marsh fixtures ---")
+	var tillhillStandoffScript = preload("res://Data/Shootout/Encounters/TillhillMarshStandoff.gd")
+	var tillhillStandoffHolder = tillhillStandoffScript.new()
+	var tillhillStandoff: Dictionary = tillhillStandoffHolder.data
+	tillhillStandoffHolder.free()
+	var tillhillStandoffPath := "res://Data/Shootout/Encounters/TillhillMarshStandoff.gd"
+	var firstTillhillStandoff := await measureEncounter(tillhillStandoff, 20261223, MAX_TURNS, "tillhill_marsh", tillhillStandoffPath)
+	_check(not bool(firstTillhillStandoff.get("guardTripped", true)), "TillhillMarshStandoff terminates inside the turn budget (%s turns, %s rounds)" % [str(firstTillhillStandoff.get("turns")), str(firstTillhillStandoff.get("rounds"))])
+	_check(str(firstTillhillStandoff.get("outcome", "")) in ["victory", "vamoose"], "the Tillhill Marsh standoff reports a real outcome, got '%s'" % str(firstTillhillStandoff.get("outcome")))
+	var tillhillStandoffReplay := await measureEncounter(tillhillStandoff, 20261223, MAX_TURNS, "tillhill_marsh", tillhillStandoffPath)
+	_check(firstTillhillStandoff == tillhillStandoffReplay, "the same seed replays the Tillhill Marsh standoff identically")
+	var baselineTillhillStandoff: Dictionary = baseline.get("tillhillMarshStandoff", {})
+	if baselineTillhillStandoff.is_empty():
+		baselineTillhillStandoff = firstTillhillStandoff.duplicate(true)
+		baseline["tillhillMarshStandoff"] = baselineTillhillStandoff
+		var tillhillFile := FileAccess.open(BASELINE_PATH, FileAccess.WRITE)
+		if tillhillFile != null:
+			tillhillFile.store_string(JSON.stringify(baseline, "  "))
+			tillhillFile.close()
+		print("NOTE: recorded a new Tillhill Marsh metric fixture from seed %s" % str(baselineTillhillStandoff.get("seed", "?")))
+	var measuredTillhillStandoff := await measureEncounter(tillhillStandoff, int(baselineTillhillStandoff.get("seed", 20261223)), MAX_TURNS, "tillhill_marsh", tillhillStandoffPath)
+	_check(measuredTillhillStandoff == baselineTillhillStandoff, "the Tillhill Marsh standoff fixture replays exactly")
+
+	var tillhillPatrolScript = preload("res://Data/Shootout/Encounters/TillhillMarshPatrol.gd")
+	var tillhillPatrolHolder = tillhillPatrolScript.new()
+	var tillhillPatrol: Dictionary = tillhillPatrolHolder.data
+	tillhillPatrolHolder.free()
+	var tillhillPatrolPath := "res://Data/Shootout/Encounters/TillhillMarshPatrol.gd"
+	var tillhillBatch := []
+	for seedValue in [71, 72, 73]:
+		tillhillBatch.append(await measureEncounter(tillhillPatrol, seedValue, MAX_TURNS, "tillhill_marsh", tillhillPatrolPath))
+	_check(tillhillBatch.size() == 3 and not tillhillBatch.any(func(entry): return bool(entry.get("guardTripped", true))), "every batched Tillhill Marsh fight terminates on its own")
+	for entry in tillhillBatch:
+		_check(str(entry.get("encounterPath", "")) == tillhillPatrolPath and str(entry.get("zoneId", "")) == "tillhill_marsh", "each Tillhill Marsh batch row records its request path and Zone")
+
 	print("\n--- Commit 21: the boss fixture ---")
 	var bossScript = preload("res://Data/Shootout/Encounters/WyattGarrettShowdown.gd")
 	var bossHolder = bossScript.new()

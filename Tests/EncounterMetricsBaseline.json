@@ -171,6 +171,42 @@
     "turns": 24,
     "zoneId": "kipley_wilds"
   },
+  "tillhillMarshStandoff": {
+    "encounter": "Tillhill Marsh Standoff",
+    "encounterPath": "res://Data/Shootout/Encounters/TillhillMarshStandoff.gd",
+    "guardTripped": false,
+    "hits": 12,
+    "kind": "showdown",
+    "knockdowns": 3,
+    "outcome": "victory",
+    "remainingHealth": {
+      "Manuel Cárdenas0": {
+        "hp": 13,
+        "maxHp": 13
+      },
+      "Morrison Branson0": {
+        "hp": 11,
+        "maxHp": 11
+      },
+      "Walker Langley0": {
+        "hp": 8,
+        "maxHp": 12
+      }
+    },
+    "rounds": 6,
+    "seed": 20261223,
+    "source": "measurement_driver",
+    "teams": [
+      "Walker Langley",
+      "Morrison Branson",
+      "Manuel Cárdenas",
+      "Tillhill Bulldozer",
+      "Tillhill Rider",
+      "Tillhill Whisperer"
+    ],
+    "turns": 30,
+    "zoneId": "tillhill_marsh"
+  },
   "uriePrairieStandoff": {
     "encounter": "Urie Prairie Standoff",
     "encounterPath": "res://Data/Shootout/Encounters/UriePrairieStandoff.gd",

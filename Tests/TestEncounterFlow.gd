@@ -42,6 +42,11 @@ const URIE_WAYLAY := "res://Data/Shootout/Encounters/UriePrairieWaylay.gd"
 const URIE_STANDOFF := "res://Data/Shootout/Encounters/UriePrairieStandoff.gd"
 const URIE_ZONE := "urie_prairie"
 const URIE_EVENTS := "res://Data/Events/DesertEvents.gd"
+const TILLHILL_PATROL := "res://Data/Shootout/Encounters/TillhillMarshPatrol.gd"
+const TILLHILL_WAYLAY := "res://Data/Shootout/Encounters/TillhillMarshWaylay.gd"
+const TILLHILL_STANDOFF := "res://Data/Shootout/Encounters/TillhillMarshStandoff.gd"
+const TILLHILL_ZONE := "tillhill_marsh"
+const TILLHILL_EVENTS := "res://Data/Events/SwampEvents.gd"
 const BOSS_ENCOUNTER := "res://Data/Shootout/Encounters/WyattGarrettShowdown.gd"
 const PRODUCTION_QUEST_CATALOG := "res://Data/Quests/QuestCatalog.tres"
 const QUEST_ID := "pistoleros_regroup"
@@ -74,6 +79,7 @@ func _run() -> void:
 	await _testCassidyHillsRoute()
 	await _testOakleyPeakRoute()
 	await _testUriePrairieRoute()
+	await _testTillhillMarshRoute()
 	await _testBossRoute()
 	await _testSceneRouter()
 	await _testFailedReturnQuestResultOnce()
@@ -156,7 +162,8 @@ func _testPoolSelection() -> void:
 		seen[selected.encounterPath] = true
 	_check(seen.size() == 2, "both weighted canyon encounters can be selected")
 
-	_check(pools.selectEncounter("tillhill_marsh", rng, catalog).reason == "no_pool", "a canonical Zone without a pool fails closed")
+	var emptyPools = PoolScript.new()
+	_check(emptyPools.selectEncounter("tillhill_marsh", rng, catalog).reason == "no_pool", "a Zone with no authored pool fails closed")
 	_check(pools.selectEncounter("not_a_zone", rng, catalog).reason == "invalid_zone", "a non-canonical Zone fails closed")
 	_check(pools.selectEncounter("wild_west", null, catalog).reason == "invalid_rng", "selection requires an injected RNG")
 
@@ -219,6 +226,21 @@ func _testPoolSelection() -> void:
 		_check(urieSelected.success, "Urie random selection %d succeeds" % index)
 		urieSeen[urieSelected.encounterPath] = true
 	_check(urieSeen.size() == 3, "all three weighted Urie Prairie encounters can be selected, got %s" % [urieSeen])
+
+	print("\n--- Deterministic Tillhill Marsh pool selection ---")
+	_check(pools.hasZone(TILLHILL_ZONE), "the Tillhill Marsh pool is authored")
+	var tillhillFirst: Dictionary = pools.selectEncounter(TILLHILL_ZONE, _seededRng(12345), catalog)
+	var tillhillSecond: Dictionary = pools.selectEncounter(TILLHILL_ZONE, _seededRng(12345), catalog)
+	_check(tillhillFirst.success and tillhillSecond.success, "valid Tillhill Marsh pools select an encounter")
+	_check(tillhillFirst.encounterPath == tillhillSecond.encounterPath, "the same seed selects the same Tillhill Marsh encounter")
+	_check(tillhillFirst.encounterPath in [TILLHILL_PATROL, TILLHILL_WAYLAY, TILLHILL_STANDOFF], "selection returns an authored Tillhill Marsh encounter")
+	var tillhillSeen := {}
+	var tillhillRng := _seededRng(999)
+	for index in 90:
+		var tillhillSelected: Dictionary = pools.selectEncounter(TILLHILL_ZONE, tillhillRng, catalog)
+		_check(tillhillSelected.success, "Tillhill random selection %d succeeds" % index)
+		tillhillSeen[tillhillSelected.encounterPath] = true
+	_check(tillhillSeen.size() == 3, "all three weighted Tillhill Marsh encounters can be selected, got %s" % [tillhillSeen])
 
 func _testEventOutcomeDispatch() -> void:
 	print("\n--- Canonical Zone pools and event outcomes ---")
@@ -393,6 +415,35 @@ func _testEventOutcomeDispatch() -> void:
 	var leaveToll: Dictionary = resolver.resolve("Prairie Toll Gang", tollData, leaveTollChoice, urieContext)
 	_check(leaveToll.success and !leaveToll.launched and urieLaunches.size() == 1, "the Urie Prairie flavor choice closes without launching")
 	urieEvents.free()
+
+	print("\n--- The Tillhill Marsh event outcome launches its pool ---")
+	var tillhillPool = PoolScript.new()
+	tillhillPool.loadProductionPools()
+	var tillhillEvents = load(TILLHILL_EVENTS).new()
+	var roadblockData: Dictionary = tillhillEvents.events["Marsh Roadblock"]
+	var roadblockChoice: Dictionary = roadblockData.choices[0]
+	var leaveRoadblockChoice: Dictionary = roadblockData.choices[1]
+	_check(resolver.canResolve(roadblockChoice, catalog).success, "the Tillhill Marsh encounter choice validates")
+	var tillhillLaunches := []
+	var tillhillContext := {
+		"zoneId": TILLHILL_ZONE,
+		"zoneCatalog": catalog,
+		"origin": { "sceneKey": "overworld" },
+		"trailState": Locations.exportState(),
+		"progression": {},
+		"rng": _seededRng(8641),
+		"encounterPools": tillhillPool,
+		"launchEncounter": func(request): tillhillLaunches.append(request); return true,
+	}
+	var tillhillResult: Dictionary = resolver.resolve("Marsh Roadblock", roadblockData, roadblockChoice, tillhillContext)
+	_check(tillhillResult.success and tillhillResult.launched, "the Tillhill Marsh roadblock choice launches")
+	_check(tillhillLaunches.size() == 1 and tillhillLaunches[0].isValid(), "the launched Tillhill Marsh request is valid")
+	_check(tillhillLaunches[0].encounterPath in [TILLHILL_PATROL, TILLHILL_WAYLAY, TILLHILL_STANDOFF], "the request resolves through the Tillhill Marsh pool")
+	_check(tillhillLaunches[0].zoneId == TILLHILL_ZONE and tillhillLaunches[0].source == "overworld_event", "the Tillhill Marsh request keeps Zone and source")
+	_check(tillhillLaunches[0].sourceId == "Marsh Roadblock", "the Tillhill Marsh request keeps the event identity")
+	var leaveRoadblock: Dictionary = resolver.resolve("Marsh Roadblock", roadblockData, leaveRoadblockChoice, tillhillContext)
+	_check(leaveRoadblock.success and !leaveRoadblock.launched and tillhillLaunches.size() == 1, "the Tillhill Marsh flavor choice closes without launching")
+	tillhillEvents.free()
 
 
 ## A seeded Kipley Wilds encounter runs the real launch/return route, and its
@@ -756,6 +807,96 @@ func _testUriePrairieRoute() -> void:
 	shootout._on_end_screen_continue_pressed()
 	_check(await _awaitSceneKey("overworld"), "the Urie Prairie result returns to the launch origin")
 	_check(!sceneManager.hasPendingShootout(), "the Urie Prairie return context is consumed once")
+
+
+## Tillhill Marsh runs the same proven launch/return route on its canonical Zone
+## boundaries with the marsh package and its emerald resource drop.
+func _testTillhillMarshRoute() -> void:
+	print("\n--- Tillhill Marsh launch, loot and return ---")
+	var catalog = ZoneCatalogScript.new()
+	sceneManager.change_scene("overworld")
+	_check(await _awaitSceneKey("overworld"), "the Overworld loads for the Tillhill Marsh launch")
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	var request = RequestScript.make({
+		"encounterPath": TILLHILL_WAYLAY,
+		"zoneId": TILLHILL_ZONE,
+		"source": "overworld_event",
+		"sourceId": "fight_tillhill_roadblock",
+		"origin": { "sceneKey": "overworld" },
+		"progression": { "band": "early" },
+		"trailState": Locations.exportState(),
+		"seed": 8643,
+	}, catalog, Locations)
+	_check(request.isValid(), "the seeded Tillhill Marsh request validates")
+	_check(sceneManager.launchShootout(request), "the router accepts the Tillhill Marsh request")
+	_check(await _awaitSceneKey("shootout"), "the Tillhill Marsh Shootout scene loads")
+	var shootout = sceneManager.get_current_scene()
+	_check(shootout.encounterName == "Tillhill Marsh Waylay", "the authored Tillhill Marsh encounter initializes instead of the debug fallback")
+	_check(shootout.encounterZoneId == TILLHILL_ZONE and shootout.encounterSeed == 8643, "the Shootout keeps the Tillhill Marsh Zone and seed")
+	_check(shootout.combatRng.seed == 8643, "the Tillhill Marsh request seed drives the combat RNG")
+
+	# Real fight loot through the production generator.
+	var itemCatalog = ItemCatalogScript.new()
+	var weaponData = WeaponDataScript.new()
+	var weaponIds := {}
+	for family in weaponData.weaponFamilies:
+		for baseValue in weaponData.weaponFamilies[family]:
+			if baseValue is Dictionary:
+				weaponIds[str(baseValue.get("id", ""))] = true
+	var loot: Dictionary = shootout.generateLootForFight({}, Shootout.TEAM_PLAYER)
+	_check(int(loot.get("money", -1)) >= 0, "the Tillhill Marsh fight rolls valid money")
+	for item in loot.get("items", []):
+		var lootId := str(item.get("definitionId", ""))
+		var lootType := str(item.get("itemType", ""))
+		if lootType == "equipment":
+			_check(str(item.get("zone", "")) in [TILLHILL_ZONE, "anywhere"], "Tillhill Marsh fight equipment '%s' drops in-Zone or anywhere" % str(item.get("baseName", "")))
+		else:
+			_check(itemCatalog.hasDefinition(lootId) or weaponIds.has(lootId), "Tillhill Marsh fight loot '%s' resolves in the item catalogs" % lootId)
+
+	# Seeded sweep: Zone propagation restricts equipment rolls to the authored
+	# Tillhill Marsh items and the generic bases.
+	var generator = ItemGenerationScript.new()
+	var tillhillLootHolder = load("res://Data/Shootout/LootTables/TillhillMarshBandits.gd").new()
+	var tillhillTable: Dictionary = tillhillLootHolder.data
+	tillhillLootHolder.free()
+	var equipmentData = EquipmentDataScript.new()
+	var tillhillEquipmentIds := {}
+	for entry in equipmentData.zones[TILLHILL_ZONE]["items"]:
+		tillhillEquipmentIds[str(entry["id"])] = true
+	for slot in equipmentData.slots:
+		tillhillEquipmentIds[str(equipmentData.genericBases[slot]["id"])] = true
+	var sweepRng := _seededRng(46813)
+	var sawEquipment := false
+	var sawEmerald := false
+	for roll in 30:
+		var rolled: Dictionary = generator.generateLoot(tillhillTable, {}, sweepRng, TILLHILL_ZONE)
+		for item in rolled.get("items", []):
+			var rolledId := str(item.get("definitionId", ""))
+			var rolledType := str(item.get("itemType", ""))
+			if rolledType == "equipment":
+				sawEquipment = true
+				_check(tillhillEquipmentIds.has(rolledId), "seeded Tillhill Marsh equipment '%s' stays Zone-locked" % str(item.get("baseName", "")))
+			else:
+				_check(itemCatalog.hasDefinition(rolledId) or weaponIds.has(rolledId), "seeded Tillhill Marsh loot '%s' resolves in the item catalogs" % rolledId)
+			if rolledId == "emerald":
+				sawEmerald = true
+	_check(sawEquipment, "the seeded Tillhill Marsh sweep rolls at least one equipment item")
+	_check(sawEmerald, "the Tillhill Marsh loot table rolls its treasure resource")
+
+	shootout.battleOver = true
+	shootout.presentFightResults({
+		"winningSide": Shootout.TEAM_PLAYER,
+		"fled": false,
+		"outcome": "victory",
+		"party": {},
+		"rodeoLoot": {},
+		"loot": { "money": 0, "items": [] },
+	})
+	shootout._on_end_screen_continue_pressed()
+	_check(await _awaitSceneKey("overworld"), "the Tillhill Marsh result returns to the launch origin")
+	_check(!sceneManager.hasPendingShootout(), "the Tillhill Marsh return context is consumed once")
 
 
 ## The boss fight runs through the real launch/return route, keeps its non-rout

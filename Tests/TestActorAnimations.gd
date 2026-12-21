@@ -224,6 +224,33 @@ func _run() -> void:
 	_check(service.idleForWeapon("UrieGuard", "rifle") == "Idle Rifle", "the Urie Guard's idle comes from idleByWeapon")
 	_check(service.idleForWeapon("UriePistolero", "revolver") == "Idle Revolver", "the Urie Pistolero's idle comes from idleByWeapon")
 
+	print("\n--- Tillhill Marsh registry actors ---")
+	var tillhillPistolero = service.forActor("Bandits", "Tillhill Pistolero0")
+	_check(tillhillPistolero != null, "the indexed Tillhill Pistolero spawn id resolves through the registry")
+	if tillhillPistolero != null:
+		var tillhillPistoleroFrames: SpriteFrames = tillhillPistolero.get_node("AnimationSprite").sprite_frames
+		_check(tillhillPistoleroFrames.has_animation("Idle Revolver") and tillhillPistoleroFrames.get_frame_count("Idle Revolver") == 8, "the Tillhill Pistolero builds its revolver idle")
+		_check(tillhillPistoleroFrames.has_animation("Shoot Revolver") and tillhillPistoleroFrames.get_frame_count("Shoot Revolver") == 11, "the Tillhill Pistolero builds its shared revolver draw")
+		_check(is_equal_approx(tillhillPistolero.get_node("AnimationPlayer").get_animation("Shoot Revolver").length, 1.65), "the Tillhill Marsh revolver draw keeps the shared legacy timing")
+		tillhillPistolero.free()
+	var tillhillGuard = service.forActor("Bandits", "Tillhill Guard")
+	_check(tillhillGuard != null, "the Tillhill Guard resolves through the registry")
+	if tillhillGuard != null:
+		var tillhillGuardFrames: SpriteFrames = tillhillGuard.get_node("AnimationSprite").sprite_frames
+		_check(tillhillGuardFrames.has_animation("Idle Rifle") and tillhillGuardFrames.get_frame_count("Idle Rifle") == 8, "the Tillhill Guard builds its rifle idle")
+		var tillhillRifle: Animation = tillhillGuard.get_node("AnimationPlayer").get_animation("Shoot Rifle")
+		_check(tillhillRifle.track_get_key_count(0) == 10 and is_equal_approx(tillhillRifle.length, 1.0), "the Tillhill Guard plays the shared ten-entry rifle sequence")
+		tillhillGuard.free()
+	for tillhillRifleName in ["Tillhill Whisperer", "Tillhill Rider", "Tillhill Bulldozer"]:
+		var tillhillRifleActor = service.forActor("Bandits", tillhillRifleName)
+		_check(tillhillRifleActor != null, "the %s resolves through the registry" % tillhillRifleName)
+		if tillhillRifleActor != null:
+			var tillhillRifleFrames: SpriteFrames = tillhillRifleActor.get_node("AnimationSprite").sprite_frames
+			_check(tillhillRifleFrames.has_animation("Idle Rifle") and tillhillRifleFrames.has_animation("Shoot Rifle"), "the %s builds both authored rifle states" % tillhillRifleName)
+			tillhillRifleActor.free()
+	_check(service.idleForWeapon("TillhillGuard", "rifle") == "Idle Rifle", "the Tillhill Guard's idle comes from idleByWeapon")
+	_check(service.idleForWeapon("TillhillPistolero", "revolver") == "Idle Revolver", "the Tillhill Pistolero's idle comes from idleByWeapon")
+
 	print("\n--- Commit 21 boss and deputy registry actors ---")
 	var wyatt = service.forActor("Named People", "Wyatt Garrett0")
 	_check(wyatt != null, "the indexed Wyatt Garrett spawn id resolves through the registry")

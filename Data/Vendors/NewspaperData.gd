@@ -130,6 +130,31 @@ var zones = {
 			],
 		},
 	},
+	"tillhill_marsh": {
+		"zoneId": "tillhill_marsh",
+		"headline": "Causeway Gangs Rule the Tillhill Reeds",
+		"editorial": "The causeways through Tillhill Marsh have become a toll road for anyone who wants to keep dry. Crews drag cypress trunks across the narrow crossings, wait in the reeds, and charge by the rifle. Between the fog, the mud and the men who know both, every crossing is a gamble.",
+		"generalTips": [
+			"Their guard takes the high reeds along the causeway; a rifle reaches the whole crossing, so cover buys you less than you think.",
+			"Poison and marks linger in the damp air. Cleanse early, not when the fight turns.",
+			"If the causeway is blocked, count the rifles before you count the coin.",
+		],
+		"encounterTips": {
+			"TillhillMarshPatrol": [
+				"Three revolvers and no tricks: they shoot sharp and duck into the reeds when hurt.",
+				"Each carries one paregoric, so a wounded marsh Pistolero can undo your best shot.",
+			],
+			"TillhillMarshWaylay": [
+				"Two pistols keep your front busy while the marsh guard marks and poisons from column three.",
+				"His Cylinder Drop rattles your shots; reload beats fighting a dead cylinder.",
+			],
+			"TillhillMarshStandoff": [
+				"The bulldozer plants himself across the causeway and hardens his Sand — aim around him or pierce him.",
+				"The rider spurs his own shots through armor; drop him before he settles in the reeds.",
+				"The whisperer weakens and poisons from the rear; she barely fights, so she dies last or first, your choice.",
+			],
+		},
+	},
 }
 
 

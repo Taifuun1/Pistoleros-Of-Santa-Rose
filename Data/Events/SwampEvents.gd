@@ -55,5 +55,13 @@ var events = {
 			{ "label": "Light a smoky fire to drive them off", "result": "smoke_mosquitoes", "outcome": { "kind": "none" } },
 			{ "label": "Cover up and push through slowly", "result": "endure_mosquitoes", "outcome": { "kind": "injury", "amount": 2 } }
 		]
+	},
+	"Marsh Roadblock": {
+		"text": "A fallen cypress lies across the causeway ahead, and armed men are waiting in the reeds beside it. One of them taps a rifle against the trunk and tells you the road is closed unless you pay to pass.",
+		"image_type": "encounter",
+		"choices": [
+			{ "label": "Draw on the marsh roadblock", "result": "fight_tillhill_roadblock", "outcome": { "kind": "encounter", "poolZone": "tillhill_marsh" } },
+			{ "label": "Back away from the causeway", "result": "leave_tillhill_roadblock", "outcome": { "kind": "none" } }
+		]
 	}
 }
