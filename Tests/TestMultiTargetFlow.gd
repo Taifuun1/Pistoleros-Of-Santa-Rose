@@ -13,7 +13,16 @@ var failures := 0
 
 func _ready() -> void:
 	await _run()
+	_shutdown_audio()
+	await get_tree().process_frame
+	await get_tree().create_timer(0.1).timeout
 	get_tree().quit(failures)
+
+
+func _shutdown_audio() -> void:
+	var music = get_node_or_null("/root/MusicPlayer")
+	if music != null and music.has_method("shutdown"):
+		music.shutdown()
 
 
 func _run() -> void:

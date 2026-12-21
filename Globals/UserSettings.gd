@@ -20,6 +20,8 @@ const FORMAT_VERSION := 1
 var musicVolume := DEFAULT_MUSIC_VOLUME
 var fullscreen := true
 var settingsPath := SETTINGS_PATH
+var _persistedMusicVolume := DEFAULT_MUSIC_VOLUME
+var _persistedFullscreen := true
 
 
 ## Test/headless seam: an isolated settings file path.
@@ -56,6 +58,8 @@ func loadSettings() -> Dictionary:
 		return { "success": false, "reason": "malformed_settings" }
 	musicVolume = clampf(float(volumeValue), MIN_VOLUME, MAX_VOLUME)
 	fullscreen = bool(fullscreenValue)
+	_persistedMusicVolume = musicVolume
+	_persistedFullscreen = fullscreen
 	return { "success": true, "reason": "", "defaults": false }
 
 
@@ -75,6 +79,41 @@ func setFullscreen(on) -> Dictionary:
 	fullscreen = bool(on)
 	_applyDisplay()
 	return saveSettings()
+
+
+## Live preview for UI controls: clamps and applies to the Master bus without writing disk.
+func previewMusicVolume(value) -> Dictionary:
+	if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
+		return { "success": false, "reason": "invalid_volume" }
+	musicVolume = clampf(float(value), MIN_VOLUME, MAX_VOLUME)
+	_applyAudio()
+	return { "success": true, "reason": "", "pending": hasPendingChanges() }
+
+
+## Live fullscreen preview for UI controls without writing disk.
+func previewFullscreen(on) -> Dictionary:
+	if typeof(on) != TYPE_BOOL:
+		return { "success": false, "reason": "invalid_fullscreen" }
+	fullscreen = bool(on)
+	_applyDisplay()
+	return { "success": true, "reason": "", "pending": hasPendingChanges() }
+
+
+## Commits the current previewed values and persists them atomically.
+func applyPending() -> Dictionary:
+	applySettings()
+	return saveSettings()
+
+
+## Restores the last applied/persisted values and re-applies them without writing.
+func revertPending() -> void:
+	musicVolume = _persistedMusicVolume
+	fullscreen = _persistedFullscreen
+	applySettings()
+
+
+func hasPendingChanges() -> bool:
+	return !is_equal_approx(musicVolume, _persistedMusicVolume) or fullscreen != _persistedFullscreen
 
 
 ## Applies the current values to the audio bus and the window.
@@ -138,4 +177,6 @@ func saveSettings() -> Dictionary:
 	if DirAccess.rename_absolute(tempPath, settingsPath) != OK:
 		DirAccess.remove_absolute(tempPath)
 		return { "success": false, "reason": "write_failed" }
+	_persistedMusicVolume = musicVolume
+	_persistedFullscreen = fullscreen
 	return { "success": true, "reason": "", "path": settingsPath }

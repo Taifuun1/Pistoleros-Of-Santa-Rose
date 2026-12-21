@@ -121,6 +121,8 @@ func _run() -> void:
 		music.shutdown()
 	ui.free()
 	shootout.free()
+	await get_tree().process_frame
+	await get_tree().create_timer(0.1).timeout
 
 	if failures == 0:
 		print("TestShootoutLoot: ALL CHECKS PASSED")

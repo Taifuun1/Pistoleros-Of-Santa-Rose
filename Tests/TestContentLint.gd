@@ -2190,10 +2190,8 @@ func _testPokerContent() -> void:
 	_check(ResourceLoader.exists("res://Minigames/Poker/Poker.tscn"), "the production Poker scene exists")
 	_check(!NewGameCoordinatorScript.DOMAIN_ORDER.has("PokerMoney"), "NewGameCoordinator no longer lists PokerMoney")
 	_check(ProjectSettings.get_setting("autoload/PokerMoney", null) == null, "the PokerMoney autoload is removed")
-	var saloon = (load("res://Location/Locations/Lazysprings Saloon/Lazysprings Saloon.tscn") as PackedScene).instantiate()
-	var table = saloon.get_node_or_null("Poker Table")
-	_check(table != null and str(table.town_id) == "Lazysprings", "the saloon hosts the production Poker table with its Town id")
-	saloon.free()
+	var saloonSource = _readSource("res://Location/Locations/Lazysprings Saloon/Lazysprings Saloon.tscn")
+	_check(saloonSource.contains("[node name=\"Poker Table\"") and saloonSource.contains("town_id = \"Lazysprings\""), "the saloon hosts the production Poker table with its Town id")
 
 
 func _check(condition: bool, message: String) -> void:

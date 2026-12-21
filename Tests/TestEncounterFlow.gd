@@ -524,6 +524,7 @@ func _testKipleyWildsRoute() -> void:
 			else:
 				_check(itemCatalog.hasDefinition(rolledId) or weaponIds.has(rolledId), "seeded pines loot '%s' resolves in the item catalogs" % rolledId)
 	_check(sawEquipment, "the seeded sweep rolls at least one equipment item")
+	generator.free()
 
 	shootout.battleOver = true
 	shootout.presentFightResults({
@@ -614,6 +615,7 @@ func _testCassidyHillsRoute() -> void:
 				sawGold = true
 	_check(sawEquipment, "the seeded sweep rolls at least one equipment item")
 	_check(sawGold, "the hills loot table rolls its mining resource")
+	generator.free()
 
 	shootout.battleOver = true
 	shootout.presentFightResults({
@@ -704,6 +706,7 @@ func _testOakleyPeakRoute() -> void:
 				sawMorganite = true
 	_check(sawEquipment, "the seeded Oakley Peak sweep rolls at least one equipment item")
 	_check(sawMorganite, "the Oakley Peak loot table rolls its mountain resource")
+	generator.free()
 
 	shootout.battleOver = true
 	shootout.presentFightResults({
@@ -794,6 +797,7 @@ func _testUriePrairieRoute() -> void:
 				sawTinyGold = true
 	_check(sawEquipment, "the seeded Urie Prairie sweep rolls at least one equipment item")
 	_check(sawTinyGold, "the Urie Prairie loot table rolls its prairie resource")
+	generator.free()
 
 	shootout.battleOver = true
 	shootout.presentFightResults({
@@ -884,6 +888,7 @@ func _testTillhillMarshRoute() -> void:
 				sawEmerald = true
 	_check(sawEquipment, "the seeded Tillhill Marsh sweep rolls at least one equipment item")
 	_check(sawEmerald, "the Tillhill Marsh loot table rolls its treasure resource")
+	generator.free()
 
 	shootout.battleOver = true
 	shootout.presentFightResults({
@@ -948,6 +953,7 @@ func _testBossRoute() -> void:
 		for item in rolled.get("items", []):
 			var rolledId := str(item.get("definitionId", ""))
 			_check(itemCatalog.hasDefinition(rolledId) or str(item.get("itemType", "")) in ["weapon", "equipment"], "boss loot '%s' resolves through the production catalogs" % rolledId)
+	generator.free()
 
 	shootout.battleOver = true
 	shootout.presentFightResults({
@@ -1285,6 +1291,8 @@ func _cleanup() -> void:
 	if Overworld._coordinates != null:
 		Overworld._coordinates.dispose()
 		Overworld._coordinates = null
+	await get_tree().process_frame
+	await get_tree().create_timer(0.1).timeout
 
 
 func _check(condition: bool, message: String) -> void:

@@ -113,6 +113,7 @@ func _ready() -> void:
 	effectManager = EffectManagerScript.new()
 	effectManager.init(self)
 	lootGenerator = LootGeneratorScript.new()
+	add_child(lootGenerator)
 	animationSequencer = AnimationSequencerScript.new()
 	add_child(animationSequencer)
 	animationSequencer.frameHit.connect(resolveActOnce)
@@ -271,10 +272,13 @@ func spawnActor(actorSide: String, actorType: String, actorName: String, actorPo
 	if isPartyActor:
 		newShootoutActor.init(Party.getFightData(actorName))
 	else:
-		actorData = load("res://Data/Actors/{actorType}/{actorName}.gd".format({
+		var actorHolder = load("res://Data/Actors/{actorType}/{actorName}.gd".format({
 			"actorType": actorType,
 			"actorName": actorName.capitalize().replace(" ", "")
-		})).new().data
+		})).new()
+		actorData = actorHolder.get("data")
+		if actorHolder is Node:
+			actorHolder.free()
 		newShootoutActor.init(actorData)
 	newShootoutActor.initShootoutActor(actorType, actorNameIndexed, actorPosition, actorSide)
 	# World-space HP bar below the actor (Docs/System Design/Shootout/Shootout UI.md).

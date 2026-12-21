@@ -83,6 +83,11 @@ func _run() -> void:
 
 	shootout.queue_free()
 	await get_tree().process_frame
+	var music = get_node_or_null("/root/MusicPlayer")
+	if music != null and music.has_method("shutdown"):
+		music.shutdown()
+	await get_tree().process_frame
+	await get_tree().create_timer(0.1).timeout
 	if failures == 0:
 		print("ALL CHECKS PASSED")
 	else:

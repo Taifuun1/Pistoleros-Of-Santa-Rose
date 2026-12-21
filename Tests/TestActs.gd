@@ -10,6 +10,7 @@ const TurnManagerScript = preload("res://Shootout/ShootoutTurnManager.gd")
 const TargetingManagerScript = preload("res://Shootout/ShootoutTargetingManager.gd")
 
 var failures = 0
+var _owned_nodes: Array = []
 
 
 class FakeActor:
@@ -73,6 +74,7 @@ func _init() -> void:
 func makeFight() -> Dictionary:
 	var fake = FakeShootout.new()
 	root.add_child(fake)
+	_owned_nodes.append(fake)
 	var turnManager = TurnManagerScript.new()
 	turnManager.init(fake)
 	fake.turnManager = turnManager
@@ -93,6 +95,7 @@ func addActor(ctx: Dictionary, actorName: String, side: String, column: int) -> 
 	actor.stats = actor.stats.duplicate(true)
 	actor.moves = []
 	actor.items = []
+	_owned_nodes.append(actor)
 	ctx.fake.actors[actorName] = actor
 	ctx.turnManager.registerActor(side, actorName, column)
 	return actor
@@ -132,6 +135,9 @@ func _run() -> void:
 	_check(beltActor.beltSpace == 2, "actor data carries computed belt space")
 	beltActor.applyLoadoutLimits(beltActor.beltSpace)
 	_check(beltActor.items.size() == 2, "actor belt space caps its own loadout")
+	loadoutActor.free()
+	permissive.free()
+	beltActor.free()
 
 	print("\n--- Item use consumes one instance ---")
 	var ctx = makeFight()
@@ -459,11 +465,19 @@ func _run() -> void:
 	guarded.hp = 0
 	_check(ctx.effectManager.disruptDestination("Guarded", shoveBack) == -1, "a dead target has no disruption destination")
 
+	_free_owned_nodes()
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
 	else:
 		print("\n%d CHECK(S) FAILED" % failures)
 	quit(failures)
+
+
+func _free_owned_nodes() -> void:
+	for node in _owned_nodes:
+		if is_instance_valid(node):
+			node.free()
+	_owned_nodes.clear()
 
 
 func _check(condition: bool, message: String) -> void:

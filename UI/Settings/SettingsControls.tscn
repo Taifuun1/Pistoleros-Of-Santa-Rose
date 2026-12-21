@@ -1,0 +1,53 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://UI/Settings/SettingsControls.gd" id="1_settings"]
+
+[node name="SettingsControls" type="VBoxContainer"]
+theme_override_constants/separation = 10
+script = ExtResource("1_settings")
+
+[node name="MusicVolumeRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="MusicVolumeLabel" type="Label" parent="MusicVolumeRow"]
+layout_mode = 2
+text = "Music volume"
+
+[node name="MusicVolumeSlider" type="HSlider" parent="MusicVolumeRow"]
+custom_minimum_size = Vector2(180, 16)
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.05
+value = 1.0
+
+[node name="MusicVolumeValue" type="Label" parent="MusicVolumeRow"]
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+text = "100%"
+
+[node name="FullscreenToggle" type="CheckButton" parent="."]
+layout_mode = 2
+button_pressed = true
+text = "Fullscreen"
+
+[node name="Status" type="Label" parent="."]
+layout_mode = 2
+autowrap_mode = 2
+horizontal_alignment = 1
+
+[node name="Buttons" type="HBoxContainer" parent="."]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 8
+
+[node name="ApplyButton" type="Button" parent="Buttons"]
+layout_mode = 2
+disabled = true
+text = "Apply"
+
+[node name="RevertButton" type="Button" parent="Buttons"]
+layout_mode = 2
+disabled = true
+text = "Revert"

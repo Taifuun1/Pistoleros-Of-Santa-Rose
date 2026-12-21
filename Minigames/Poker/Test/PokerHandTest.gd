@@ -8,6 +8,7 @@ func _ready() -> void:
 	poker = load("res://Minigames/Poker/Poker.gd").new()
 	runTests()
 	print("POKER HAND TESTS: %d passed, %d failed" % [passed, failed])
+	poker.free()
 	get_tree().quit(failed)
 
 func cards(spec: Array) -> Array:

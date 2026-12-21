@@ -8,6 +8,7 @@ const ActionResolverScript = preload("res://Shootout/ShootoutActionResolver.gd")
 const RodeoManagerScript = preload("res://Shootout/ShootoutRodeoManager.gd")
 
 var failures = 0
+var _owned_nodes: Array = []
 
 
 class FakeActor:
@@ -62,6 +63,7 @@ func addActor(fake, actorName: String, characterMagazine, characterClass = null,
 	actor.characterMagazine = characterMagazine
 	actor.characterClass = characterClass
 	actor.weapon = { "type": "lead", "weapon": weaponId }
+	_owned_nodes.append(actor)
 	fake.actors[actorName] = actor
 	return actor
 
@@ -75,6 +77,8 @@ func loadRodeosData() -> Dictionary:
 		var entryData = entry.get("data")
 		if entryData != null:
 			data[entryData.name] = entryData
+		if entry is Node:
+			entry.free()
 	return data
 
 
@@ -84,6 +88,7 @@ func _run() -> void:
 	print("--- Magazine summing and clamping ---")
 	var fake = FakeShootout.new()
 	root.add_child(fake)
+	_owned_nodes.append(fake)
 	var manager = makeManager(fake)
 	manager.classesData = { "TestClass": { "name": "TestClass", "magazine": [0, 1, -1] } }
 	manager.weaponMagazines = { "revolver": [2, -1, 0] }
@@ -211,6 +216,7 @@ func _run() -> void:
 	print("\n--- Equipment cylinderIncrease (commit 12) ---")
 	var fake10 = FakeShootout.new()
 	root.add_child(fake10)
+	_owned_nodes.append(fake10)
 	var manager10 = makeManager(fake10)
 	var plain = addActor(fake10, "PlainCyl", [1, 0, 2], "")
 	manager10.registerActor(plain)
@@ -231,6 +237,7 @@ func _run() -> void:
 	_check(weaponData.magazines.has("revolver") and weaponData.magazines["revolver"] == [1, -1, 0], "the family Magazine fallback stays available")
 	var fake11 = FakeShootout.new()
 	root.add_child(fake11)
+	_owned_nodes.append(fake11)
 	var manager11 = makeManager(fake11)
 	manager11.weaponMagazines = weaponData.magazines
 	var patersonActor = addActor(fake11, "PatersonCyl", [0, 0, 0])
@@ -247,11 +254,19 @@ func _run() -> void:
 	manager11.registerActor(fallbackActor)
 	_check(manager11.getCylinder("FallbackCyl") == [1, 0, 0], "a weapon without a definitionId falls back to its family Magazine, got %s" % [manager11.getCylinder("FallbackCyl")])
 
+	_free_owned_nodes()
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
 	else:
 		print("\n%d CHECK(S) FAILED" % failures)
 	quit(failures)
+
+
+func _free_owned_nodes() -> void:
+	for node in _owned_nodes:
+		if is_instance_valid(node):
+			node.free()
+	_owned_nodes.clear()
 
 
 func _check(condition: bool, message: String) -> void:

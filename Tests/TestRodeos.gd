@@ -9,6 +9,7 @@ const KNOWN_TRIGGERS = ["fight_start", "fight_end", "round_start", "round_end", 
 const KNOWN_OPS = ["modify_stat", "move_position", "heal", "modify_loot", "apply_effect", "cleanse_effect", "modify_cylinder", "set_hit_quality_floor", "prevent_effect", "refresh_items"]
 
 var failures = 0
+var _owned_nodes: Array = []
 
 
 class FakeActor:
@@ -47,7 +48,9 @@ func _init() -> void:
 
 func makeManager(partyLevel := 1) -> RefCounted:
 	var manager = RodeoManagerScript.new()
-	manager.shootout = FakeShootout.new()
+	var fake = FakeShootout.new()
+	_owned_nodes.append(fake)
+	manager.shootout = fake
 	manager.rodeosData = loadRodeosData()
 	manager.partyLevel = partyLevel
 	return manager
@@ -62,6 +65,8 @@ func loadRodeosData() -> Dictionary:
 		var entryData = entry.get("data")
 		if entryData != null:
 			data[entryData.name] = entryData
+		if entry is Node:
+			entry.free()
 	return data
 
 
@@ -70,6 +75,7 @@ func addActor(manager, actorName: String, rodeo, column: int, side := "player te
 	actor.name = actorName
 	actor.actorName = actorName
 	actor.rodeo = rodeo
+	_owned_nodes.append(actor)
 	manager.shootout.actors[actorName] = actor
 	manager.shootout.turnManager.shootoutActors[side][actorName] = { "actorPosition": column }
 	manager.registerActor(actor, side, column)
@@ -220,11 +226,19 @@ func _run() -> void:
 	manager.trigger("round_end")
 	_check(manager.getRoundNumber() == 3, "round_end trigger should no longer increment the round itself")
 
+	_free_owned_nodes()
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
 	else:
 		print("\n%d CHECK(S) FAILED" % failures)
 	quit(failures)
+
+
+func _free_owned_nodes() -> void:
+	for node in _owned_nodes:
+		if is_instance_valid(node):
+			node.free()
+	_owned_nodes.clear()
 
 
 func _check(condition: bool, message: String) -> void:

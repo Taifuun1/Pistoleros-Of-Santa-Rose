@@ -18,6 +18,7 @@ func _ready() -> void:
 		if reason != "" and reason != "no_save" and saveGame.has_method("migrationNotice"):
 			$CenterContainer/VBoxContainer/Notice.text = str(saveGame.migrationNotice(reason))
 	$SavesPanel.visible = false
+	$SettingsPanel.visible = false
 
 
 func hasValidSave() -> bool:
@@ -48,11 +49,24 @@ func _on_continue_pressed() -> void:
 
 
 func _on_settings_pressed() -> void:
-	pass # Settings not implemented yet.
+	$SavesPanel.visible = false
+	$SettingsPanel.visible = true
+	$CenterContainer.visible = false
+	var controls = $SettingsPanel/MarginContainer/VBoxContainer/SettingsControls
+	controls.refreshFromSettings()
+
+
+func _on_settings_back_pressed() -> void:
+	var controls = $SettingsPanel/MarginContainer/VBoxContainer/SettingsControls
+	controls.discardPending()
+	$SettingsPanel.visible = false
+	$CenterContainer.visible = true
+	$CenterContainer/VBoxContainer/Continue.disabled = !hasValidSave()
 
 
 func _on_saves_pressed() -> void:
 	_deleteArmed.clear()
+	$SettingsPanel.visible = false
 	$SavesPanel.visible = true
 	$CenterContainer.visible = false
 	_refreshSlots()

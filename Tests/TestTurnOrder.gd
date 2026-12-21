@@ -6,6 +6,7 @@ extends SceneTree
 const TurnManagerScript = preload("res://Shootout/ShootoutTurnManager.gd")
 
 var failures = 0
+var _owned_nodes: Array = []
 
 
 class FakeActor:
@@ -59,7 +60,9 @@ func _init() -> void:
 
 func makeManager() -> RefCounted:
 	var manager = TurnManagerScript.new()
-	manager.init(FakeShootout.new())
+	var fake = FakeShootout.new()
+	_owned_nodes.append(fake)
+	manager.init(fake)
 	return manager
 
 
@@ -68,6 +71,7 @@ func addActor(manager, actorName: String, highTailin: int, side := "player team"
 	actor.name = actorName
 	actor.actorName = actorName
 	actor.stats = { "highTailin": highTailin }
+	_owned_nodes.append(actor)
 	manager.shootout.actors[actorName] = actor
 	manager.registerActor(side, actorName, 1)
 	return actor
@@ -208,11 +212,19 @@ func _run() -> void:
 		seededTwo.createTurnOrder()
 	_check(true, "seeded order observed: %s" % firstOrder)
 
+	_free_owned_nodes()
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
 	else:
 		print("\n%d CHECK(S) FAILED" % failures)
 	quit(failures)
+
+
+func _free_owned_nodes() -> void:
+	for node in _owned_nodes:
+		if is_instance_valid(node):
+			node.free()
+	_owned_nodes.clear()
 
 
 func _check(condition: bool, message: String) -> void:

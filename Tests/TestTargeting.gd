@@ -8,6 +8,7 @@ const TargetingManagerScript = preload("res://Shootout/ShootoutTargetingManager.
 const RodeoManagerScript = preload("res://Shootout/ShootoutRodeoManager.gd")
 
 var failures = 0
+var _owned_nodes: Array = []
 
 
 class FakeActor:
@@ -41,6 +42,7 @@ func _init() -> void:
 func makeFight() -> Dictionary:
 	var fake = FakeShootout.new()
 	root.add_child(fake)
+	_owned_nodes.append(fake)
 	var turnManager = TurnManagerScript.new()
 	turnManager.init(fake)
 	fake.turnManager = turnManager
@@ -54,6 +56,7 @@ func addActor(ctx: Dictionary, actorName: String, side: String, column: int, wea
 	actor.name = actorName
 	actor.actorName = actorName
 	actor.weapon = { "type": "lead", "weapon": weaponId, "baseDamage": 2 }
+	_owned_nodes.append(actor)
 	ctx.fake.actors[actorName] = actor
 	ctx.turnManager.registerActor(side, actorName, column)
 	return actor
@@ -222,7 +225,9 @@ func _run() -> void:
 	var fake = ctx.fake
 	var rodeoManager = RodeoManagerScript.new()
 	rodeoManager.shootout = fake
-	var data = load("res://Data/Shootout/Rodeos/HappyShot.gd").new().data
+	var happyShotHolder = load("res://Data/Shootout/Rodeos/HappyShot.gd").new()
+	var data = happyShotHolder.get("data")
+	happyShotHolder.free()
 	rodeoManager.rodeosData = { data.name: data }
 	var gunslinger = addActor(ctx, "Sharp", "player team", 1)
 	gunslinger.rodeo = "happy shot"
@@ -250,11 +255,19 @@ func _run() -> void:
 	addActor(ctx, "Target2", "enemy team", 3, "revolver")
 	_check(!ctx.targeting.isValidTarget(perWeaponAttack, "Target2", "FamilyOnly"), "a weapon without a definitionId falls back to its family ranges")
 
+	_free_owned_nodes()
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
 	else:
 		print("\n%d CHECK(S) FAILED" % failures)
 	quit(failures)
+
+
+func _free_owned_nodes() -> void:
+	for node in _owned_nodes:
+		if is_instance_valid(node):
+			node.free()
+	_owned_nodes.clear()
 
 
 func _check(condition: bool, message: String) -> void:

@@ -308,6 +308,8 @@ func _cleanup() -> void:
 	if Overworld._coordinates != null:
 		Overworld._coordinates.dispose()
 		Overworld._coordinates = null
+	await get_tree().process_frame
+	await get_tree().create_timer(0.1).timeout
 
 
 func _check(condition: bool, message: String) -> void:

@@ -8,6 +8,7 @@ const ActionResolverScript = preload("res://Shootout/ShootoutActionResolver.gd")
 const EffectManagerScript = preload("res://Shootout/ShootoutEffectManager.gd")
 
 var failures = 0
+var _owned_nodes: Array = []
 
 
 class FakeActor:
@@ -75,6 +76,7 @@ var cylinderManager
 func makeFight() -> void:
 	fake = FakeShootout.new()
 	root.add_child(fake)
+	_owned_nodes.append(fake)
 	resolver = ActionResolverScript.new()
 	resolver.init(fake)
 	cylinderManager = CylinderManagerScript.new()
@@ -90,6 +92,7 @@ func addActor(actorName: String, weaponType: String, weaponId: String, baseDamag
 	# Default Dictionary members are shared between class instances; duplicate first.
 	actor.stats = actor.stats.duplicate(true)
 	actor.stats.defense = defense
+	_owned_nodes.append(actor)
 	fake.actors[actorName] = actor
 	return actor
 
@@ -194,11 +197,19 @@ func _run() -> void:
 	realEffects.cleanse("Marked", "mark", 1)
 	_check(attackDamage(piercer, markedTarget, 2) == 2, "without the mark the vs-marked gear adds nothing")
 
+	_free_owned_nodes()
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
 	else:
 		print("\n%d CHECK(S) FAILED" % failures)
 	quit(failures)
+
+
+func _free_owned_nodes() -> void:
+	for node in _owned_nodes:
+		if is_instance_valid(node):
+			node.free()
+	_owned_nodes.clear()
 
 
 func _check(condition: bool, message: String) -> void:

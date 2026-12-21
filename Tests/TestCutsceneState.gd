@@ -1,16 +1,16 @@
-extends SceneTree
+extends Node
 
-## Headless validation for the cutscene snapshot contract: versioned
+## Scene-run validation for the cutscene snapshot contract: versioned
 ## export/import/reset, the played-flag projection and malformed rollback.
-## Run with: godot --headless --script res://Tests/TestCutsceneState.gd
+## Run as TestCutsceneState.tscn.
 
 const CutsceneScript = preload("res://Globals/Cutscene.gd")
 
 var failures := 0
 
 
-func _init() -> void:
-	call_deferred("_run")
+func _ready() -> void:
+	_run()
 
 
 func _run() -> void:
@@ -52,7 +52,7 @@ func _run() -> void:
 		print("\nALL CHECKS PASSED")
 	else:
 		print("\n%d CHECK(S) FAILED" % failures)
-	quit(failures)
+	get_tree().quit(failures)
 
 
 func _check(condition: bool, message: String) -> void:

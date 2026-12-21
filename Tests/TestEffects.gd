@@ -6,6 +6,7 @@ extends SceneTree
 const EffectManagerScript = preload("res://Shootout/ShootoutEffectManager.gd")
 
 var failures = 0
+var _owned_nodes: Array = []
 
 
 class FakeActor:
@@ -73,6 +74,7 @@ func _init() -> void:
 func makeManager() -> Dictionary:
 	var fake = FakeShootout.new()
 	root.add_child(fake)
+	_owned_nodes.append(fake)
 	var manager = EffectManagerScript.new()
 	manager.init(fake)
 	for actorName in ["Tank", "Weak", "Rat"]:
@@ -82,6 +84,7 @@ func makeManager() -> Dictionary:
 		# Default Dictionary members are shared between class instances; duplicate first.
 		actor.stats = actor.stats.duplicate(true)
 		fake.actors[actorName] = actor
+		_owned_nodes.append(actor)
 	return { "fake": fake, "manager": manager }
 
 
@@ -229,6 +232,7 @@ func _run() -> void:
 	weakTwo.actorName = "Weak2"
 	weakTwo.stats = weakTwo.stats.duplicate(true)
 	fake.actors["Weak2"] = weakTwo
+	_owned_nodes.append(weakTwo)
 	manager.applyEffect("Tank", { "op": "apply_effect", "effect": "taunt", "positions": [2, 3], "rounds": 2 }, "Tank")
 	var redirected = manager.redirectTauntSet("enemy team", ["Weak", "Weak2", "Rat"])
 	_check(redirected == ["Tank", "Tank", "Rat"], "a multi-target set redirects once per protected position, got %s" % [redirected])
@@ -272,6 +276,7 @@ func _run() -> void:
 	shovable.name = "Shovable"
 	shovable.actorName = "Shovable"
 	fake.actors["Shovable"] = shovable
+	_owned_nodes.append(shovable)
 	var shoveBack := { "op": "disrupt_position", "direction": "backward", "amount": 1 }
 	_check(manager.disruptDestination("Shovable", shoveBack) == 3, "the shove destination is one column back, got %d" % manager.disruptDestination("Shovable", shoveBack))
 	manager.applyEffect("Shovable", shoveBack, "Rat")
@@ -438,11 +443,19 @@ func _run() -> void:
 		manager.applyEffect("Weak", effect, "Rat")
 	_check(manager.isSilenced("Weak"), "Smoke Out applies silence through the effect manager")
 
+	_free_owned_nodes()
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
 	else:
 		print("\n%d CHECK(S) FAILED" % failures)
 	quit(failures)
+
+
+func _free_owned_nodes() -> void:
+	for node in _owned_nodes:
+		if is_instance_valid(node):
+			node.free()
+	_owned_nodes.clear()
 
 
 func _check(condition: bool, message: String) -> void:

@@ -1,17 +1,15 @@
 extends JournalTab
 
-## Settings tab (Docs/System Design/Iterative/Next Steps Implementation Plan.md, commit
-## 15): music volume and fullscreen with immediate effect, persisted through
-## the UserSettings service — never through a save slot — plus the production
-## route back to the main menu. Confirmation prevents an accidental loss of the
-## unsaved session.
+## Settings tab (Docs/System Design/Iterative/Next Steps Implementation Plan.md):
+## shared Music volume and Fullscreen controls with Apply/Revert, plus the
+## production route back to the main menu. Confirmation prevents an accidental
+## loss of the unsaved session.
 
+const SettingsControlsScene = preload("res://UI/Settings/SettingsControls.tscn")
 const RETURN_PROMPT := "Return to the main menu? Unsaved progress will be lost."
 
 var _quitButton: Button = null
-var _volumeSlider: HSlider = null
-var _volumeValue: Label = null
-var _fullscreenToggle: CheckButton = null
+var _settingsControls: Control = null
 var _confirmation: ConfirmationDialog = null
 var _confirmationVisible := false
 ## Optional routing seam used by the real-shell test; production resolves it
@@ -21,15 +19,21 @@ var menuRouteProvider := Callable()
 
 func refreshTab() -> void:
 	_buildControls()
+	if _settingsControls != null:
+		_settingsControls.refreshFromSettings()
 
 
 func setTabActive(tabActive: bool) -> void:
 	super(tabActive)
 	if tabActive:
 		_buildControls()
+		if _settingsControls != null:
+			_settingsControls.refreshFromSettings()
 	elif _confirmation != null and _confirmation.visible:
 		_confirmation.hide()
 		_confirmationVisible = false
+	if !tabActive and _settingsControls != null:
+		_settingsControls.discardPending()
 
 
 func canCloseTab() -> bool:
@@ -38,11 +42,11 @@ func canCloseTab() -> bool:
 
 func getFocusTarget() -> Control:
 	_buildControls()
-	return _volumeSlider if _volumeSlider != null else _quitButton
-
-
-func _settings() -> Node:
-	return get_node_or_null("/root/UserSettings")
+	if _settingsControls != null:
+		var focusTarget = _settingsControls.getFocusTarget()
+		if focusTarget != null:
+			return focusTarget
+	return _quitButton
 
 
 func _buildControls() -> void:
@@ -60,50 +64,9 @@ func _buildControls() -> void:
 		if child != layout:
 			remove_child(child)
 			layout.add_child(child)
-
-	var settings := _settings()
-	if settings == null or !settings.has_method("setMusicVolume"):
-		var status := Label.new()
-		status.name = "UnavailableMessage"
-		status.text = "Options and save management are not available yet."
-		status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		status.autowrap_mode = TextServer.AUTOWRAP_WORD
-		status.custom_minimum_size = Vector2(240, 0)
-		layout.add_child(status)
-		_buildQuitControls(layout)
-		return
-
-	var volumeRow := HBoxContainer.new()
-	volumeRow.name = "MusicVolumeRow"
-	volumeRow.add_theme_constant_override("separation", 8)
-	layout.add_child(volumeRow)
-	var volumeLabel := Label.new()
-	volumeLabel.name = "MusicVolumeLabel"
-	volumeLabel.text = "Music volume"
-	volumeRow.add_child(volumeLabel)
-	_volumeSlider = HSlider.new()
-	_volumeSlider.name = "MusicVolumeSlider"
-	_volumeSlider.min_value = 0.0
-	_volumeSlider.max_value = 1.0
-	_volumeSlider.step = 0.05
-	_volumeSlider.value = float(settings.musicVolume)
-	_volumeSlider.custom_minimum_size = Vector2(180, 16)
-	_volumeSlider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_volumeSlider.value_changed.connect(_onVolumeChanged)
-	volumeRow.add_child(_volumeSlider)
-	_volumeValue = Label.new()
-	_volumeValue.name = "MusicVolumeValue"
-	_volumeValue.text = "%d%%" % roundi(float(settings.musicVolume) * 100.0)
-	_volumeValue.custom_minimum_size = Vector2(48, 0)
-	volumeRow.add_child(_volumeValue)
-
-	_fullscreenToggle = CheckButton.new()
-	_fullscreenToggle.name = "FullscreenToggle"
-	_fullscreenToggle.text = "Fullscreen"
-	_fullscreenToggle.button_pressed = bool(settings.fullscreen)
-	_fullscreenToggle.toggled.connect(_onFullscreenToggled)
-	layout.add_child(_fullscreenToggle)
-
+	_settingsControls = SettingsControlsScene.instantiate()
+	_settingsControls.name = "SettingsControls"
+	layout.add_child(_settingsControls)
 	_buildQuitControls(layout)
 
 
@@ -127,22 +90,6 @@ func _buildQuitControls(layout: VBoxContainer) -> void:
 	_confirmation.confirmed.connect(_returnToMainMenu)
 	_confirmation.canceled.connect(_hideConfirmation)
 	add_child(_confirmation)
-
-
-func _onVolumeChanged(value: float) -> void:
-	var settings := _settings()
-	if settings == null or !settings.has_method("setMusicVolume"):
-		return
-	var result: Dictionary = settings.setMusicVolume(value)
-	if bool(result.get("success", false)):
-		_volumeValue.text = "%d%%" % roundi(float(settings.musicVolume) * 100.0)
-
-
-func _onFullscreenToggled(on: bool) -> void:
-	var settings := _settings()
-	if settings == null or !settings.has_method("setFullscreen"):
-		return
-	settings.setFullscreen(on)
 
 
 func _showConfirmation() -> void:

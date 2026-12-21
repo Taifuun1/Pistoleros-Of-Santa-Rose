@@ -1,21 +1,37 @@
-extends SceneTree
+extends Node
 
-## Headless validation for the persisted user settings (Docs/System Design/Iterative/Next
+## Scene-run validation for the persisted user settings (Docs/System Design/Iterative/Next
 ## Steps Implementation Plan.md): defaults, clamped writes, malformed
-## payload rejection, atomic persistence, the Master-bus audio application and
-## the real Settings tab wiring. Run with: godot --headless --script
-## res://Tests/TestUserSettings.gd
+## payload rejection, atomic persistence, preview/Apply/Revert, the Master-bus
+## audio application and the real Settings tab and Main Menu wiring.
+## Run as TestUserSettings.tscn.
 
 const UserSettingsScript = preload("res://Globals/UserSettings.gd")
 const SettingsTabScene = preload("res://UI/Journal/Tabs/SettingsTab.tscn")
+const MainMenuScene = preload("res://UI/Main Menu/MainMenu.tscn")
 
 const SETTINGS_PATH := "user://settings_service_test.json"
 
 var failures := 0
 
 
-func _init() -> void:
-	call_deferred("_run")
+func _ready() -> void:
+	_wipeFile()
+	testDefaultsAndPersistence()
+	testClampingAndRejection()
+	testPreviewApplyRevert()
+	testMalformedPayloads()
+	testAudioApplication()
+	await testSettingsTab()
+	await testMainMenuSettings()
+	_wipeFile()
+
+	print("")
+	if failures == 0:
+		print("ALL CHECKS PASSED")
+	else:
+		print("%d CHECK(S) FAILED" % failures)
+	get_tree().quit(failures)
 
 
 func _check(condition: bool, message: String) -> void:
@@ -24,23 +40,6 @@ func _check(condition: bool, message: String) -> void:
 	else:
 		failures += 1
 		printerr("FAIL: ", message)
-
-
-func _run() -> void:
-	_wipeFile()
-	testDefaultsAndPersistence()
-	testClampingAndRejection()
-	testMalformedPayloads()
-	testAudioApplication()
-	testSettingsTab()
-	_wipeFile()
-
-	print("")
-	if failures == 0:
-		print("ALL CHECKS PASSED")
-	else:
-		print("%d CHECK(S) FAILED" % failures)
-	quit(failures)
 
 
 func _makeSettings() -> Node:
@@ -107,6 +106,31 @@ func testClampingAndRejection() -> void:
 	afterReset.free()
 
 
+func testPreviewApplyRevert() -> void:
+	print("\n--- Preview, Apply and Revert ---")
+	_wipeFile()
+	var settings = _makeSettings()
+	var preview: Dictionary = settings.previewMusicVolume(0.35)
+	_check(bool(preview.get("success", false)) and is_equal_approx(float(settings.musicVolume), 0.35), "preview updates the live volume")
+	_check(settings.hasPendingChanges(), "a preview is pending")
+	_check(!FileAccess.file_exists(SETTINGS_PATH), "preview does not write the settings file")
+	_check(absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Master")) - linear_to_db(0.35)) < 0.01, "preview applies to the Master bus")
+	settings.revertPending()
+	_check(is_equal_approx(float(settings.musicVolume), 1.0) and !settings.hasPendingChanges(), "revert restores the persisted value")
+	settings.previewMusicVolume(0.6)
+	settings.previewFullscreen(false)
+	var applied: Dictionary = settings.applyPending()
+	_check(bool(applied.get("success", false)) and !settings.hasPendingChanges(), "apply commits the previewed values")
+	var persisted = UserSettingsScript.new()
+	persisted.configure({ "settingsPath": SETTINGS_PATH })
+	persisted.loadSettings()
+	_check(is_equal_approx(float(persisted.musicVolume), 0.6) and !bool(persisted.fullscreen), "apply persists the previewed values")
+	persisted.free()
+	settings.setMusicVolume(1.0)
+	settings.setFullscreen(true)
+	settings.free()
+
+
 func testMalformedPayloads() -> void:
 	print("\n--- Malformed payloads fall back to defaults ---")
 	var cases := {
@@ -141,42 +165,139 @@ func testAudioApplication() -> void:
 	settings.free()
 
 
-## The real Settings tab wires its slider and toggle to the settings service
-## with immediate effect and persistence.
+## The real Settings tab wires its shared controls through preview, Apply and
+## Revert without writing until Apply.
 func testSettingsTab() -> void:
 	print("\n--- Settings tab wiring ---")
 	_wipeFile()
-	var settings = _makeSettings()
-	settings.name = "UserSettings"
-	root.add_child(settings)
+	var settings = get_node_or_null("/root/UserSettings")
+	_check(settings != null, "the UserSettings autoload is available")
+	if settings == null:
+		return
+	settings.configure({ "settingsPath": SETTINGS_PATH })
+	settings.resetToDefaults()
+	_wipeFile()
 	var tab = SettingsTabScene.instantiate()
-	root.add_child(tab)
-	await process_frame
+	add_child(tab)
+	await get_tree().process_frame
 	tab.refreshTab()
-	await process_frame
+	await get_tree().process_frame
 
 	var slider: HSlider = tab.find_child("MusicVolumeSlider", true, false)
 	var toggle: CheckButton = tab.find_child("FullscreenToggle", true, false)
+	var applyButton: Button = tab.find_child("ApplyButton", true, false)
+	var revertButton: Button = tab.find_child("RevertButton", true, false)
 	var quitButton: Button = tab.find_child("QuitToMenuButton", true, false)
-	_check(slider != null and toggle != null and quitButton != null, "the tab exposes volume, fullscreen and quit controls")
+	_check(slider != null and toggle != null and applyButton != null and revertButton != null and quitButton != null, "the tab exposes volume, fullscreen, apply, revert and quit controls")
 	_check(is_equal_approx(slider.value, 1.0), "the slider starts from the persisted volume")
 	_check(tab.getFocusTarget() == slider, "controller focus enters on the volume slider")
 
 	slider.value = 0.4
-	await process_frame
-	_check(is_equal_approx(float(settings.musicVolume), 0.4), "moving the slider applies the volume immediately")
-	_check(absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Master")) - linear_to_db(0.4)) < 0.01, "the slider drives the Master bus")
+	await get_tree().process_frame
+	_check(is_equal_approx(float(settings.musicVolume), 0.4), "moving the slider previews the volume")
+	_check(absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Master")) - linear_to_db(0.4)) < 0.01, "the slider preview drives the Master bus")
+	_check(!FileAccess.file_exists(SETTINGS_PATH), "the slider preview does not persist before Apply")
+	_check(settings.hasPendingChanges() and !applyButton.disabled and !revertButton.disabled, "pending changes enable Apply and Revert")
+
+	revertButton.pressed.emit()
+	await get_tree().process_frame
+	_check(is_equal_approx(float(settings.musicVolume), 1.0) and is_equal_approx(slider.value, 1.0), "Revert restores the applied volume")
+	_check(!settings.hasPendingChanges() and !FileAccess.file_exists(SETTINGS_PATH), "Revert discards the preview without writing")
+
+	slider.value = 0.4
+	toggle.button_pressed = false
+	await get_tree().process_frame
+	_check(is_equal_approx(float(settings.musicVolume), 0.4) and !bool(settings.fullscreen), "both controls stage their preview values")
+	applyButton.pressed.emit()
+	await get_tree().process_frame
 	var persisted = UserSettingsScript.new()
 	persisted.configure({ "settingsPath": SETTINGS_PATH })
 	persisted.loadSettings()
-	_check(is_equal_approx(float(persisted.musicVolume), 0.4), "the slider change persists to disk")
+	_check(FileAccess.file_exists(SETTINGS_PATH) and is_equal_approx(float(persisted.musicVolume), 0.4) and !bool(persisted.fullscreen), "Apply writes both values to disk")
 	persisted.free()
+	_check(!settings.hasPendingChanges() and applyButton.disabled and revertButton.disabled, "Apply clears the pending state")
 
-	toggle.button_pressed = false
-	await process_frame
-	_check(!bool(settings.fullscreen), "the fullscreen toggle applies immediately")
+	slider.value = 0.7
+	await get_tree().process_frame
+	revertButton.pressed.emit()
+	await get_tree().process_frame
+	_check(is_equal_approx(float(settings.musicVolume), 0.4) and is_equal_approx(slider.value, 0.4), "Revert returns to the last applied values")
 
 	_check(quitButton != null and tab.find_child("QuitConfirmation", true, false) != null, "the quit-to-menu confirmation flow is unchanged")
 
 	tab.free()
-	settings.free()
+	settings.setMusicVolume(1.0)
+	settings.setFullscreen(true)
+
+
+func testMainMenuSettings() -> void:
+	print("\n--- Main Menu Settings entry ---")
+	_wipeFile()
+	var settings = get_node_or_null("/root/UserSettings")
+	if settings == null:
+		return
+	settings.configure({ "settingsPath": SETTINGS_PATH })
+	settings.resetToDefaults()
+	_wipeFile()
+	var menu = MainMenuScene.instantiate()
+	add_child(menu)
+	await get_tree().process_frame
+	var settingsButton: Button = menu.get_node("CenterContainer/VBoxContainer/Settings")
+	var panel: PanelContainer = menu.get_node("SettingsPanel")
+	var center: CenterContainer = menu.get_node("CenterContainer")
+	var controls = menu.get_node("SettingsPanel/MarginContainer/VBoxContainer/SettingsControls")
+	var slider: HSlider = controls.find_child("MusicVolumeSlider", true, false)
+	var toggle: CheckButton = controls.find_child("FullscreenToggle", true, false)
+	var applyButton: Button = controls.find_child("ApplyButton", true, false)
+	var revertButton: Button = controls.find_child("RevertButton", true, false)
+	var backButton: Button = menu.get_node("SettingsPanel/MarginContainer/VBoxContainer/Back")
+
+	settingsButton.pressed.emit()
+	await get_tree().process_frame
+	_check(panel.visible and !center.visible, "Settings opens the Main Menu settings overlay")
+	_check(is_equal_approx(slider.value, 1.0) and toggle.button_pressed, "the overlay starts from the persisted settings")
+
+	slider.value = 0.25
+	toggle.button_pressed = false
+	await get_tree().process_frame
+	_check(is_equal_approx(float(settings.musicVolume), 0.25) and !bool(settings.fullscreen), "the overlay controls preview their values")
+	_check(!FileAccess.file_exists(SETTINGS_PATH) and settings.hasPendingChanges(), "Main Menu previews without persisting")
+
+	revertButton.pressed.emit()
+	await get_tree().process_frame
+	_check(is_equal_approx(float(settings.musicVolume), 1.0) and bool(settings.fullscreen), "Revert restores the applied settings")
+	_check(is_equal_approx(slider.value, 1.0) and toggle.button_pressed and !settings.hasPendingChanges(), "Revert restores the overlay controls")
+	_check(!FileAccess.file_exists(SETTINGS_PATH), "Revert writes nothing")
+
+	slider.value = 0.6
+	await get_tree().process_frame
+	backButton.pressed.emit()
+	await get_tree().process_frame
+	_check(!panel.visible and center.visible, "Back returns to the Main Menu")
+	_check(is_equal_approx(float(settings.musicVolume), 1.0) and !settings.hasPendingChanges(), "Back discards unapplied preview changes")
+	_check(!FileAccess.file_exists(SETTINGS_PATH), "Back does not persist preview changes")
+
+	settingsButton.pressed.emit()
+	await get_tree().process_frame
+	slider.value = 0.3
+	toggle.button_pressed = false
+	await get_tree().process_frame
+	applyButton.pressed.emit()
+	await get_tree().process_frame
+	var persisted = UserSettingsScript.new()
+	persisted.configure({ "settingsPath": SETTINGS_PATH })
+	persisted.loadSettings()
+	_check(panel.visible and FileAccess.file_exists(SETTINGS_PATH), "Apply keeps the overlay open and writes the settings")
+	_check(is_equal_approx(float(persisted.musicVolume), 0.3) and !bool(persisted.fullscreen), "Apply persists both Main Menu settings")
+	_check(!settings.hasPendingChanges() and applyButton.disabled and revertButton.disabled, "Apply clears the Main Menu pending state")
+	persisted.free()
+
+	backButton.pressed.emit()
+	await get_tree().process_frame
+	menu.queue_free()
+	await get_tree().process_frame
+	settings.setMusicVolume(1.0)
+	settings.setFullscreen(true)
+	_wipeFile()
+
+	_wipeFile()

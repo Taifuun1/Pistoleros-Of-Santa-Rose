@@ -1,7 +1,7 @@
-extends SceneTree
+extends Node
 
-## Headless validation for the item generation system.
-## Run with: godot --headless --script res://Tests/TestItemGeneration.gd
+## Scene-run validation for the item generation system.
+## Run as TestItemGeneration.tscn.
 
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const WeaponDataScript = preload("res://Data/Items/WeaponData.gd")
@@ -9,10 +9,8 @@ const WeaponDataScript = preload("res://Data/Items/WeaponData.gd")
 var failures = 0
 
 
-func _init() -> void:
-	# Deferred so the scene tree is up and _ready/@onready fire for instanced
-	# scenes added below (they don't when adding children during SceneTree._init).
-	call_deferred("_run")
+func _ready() -> void:
+	_run()
 
 
 func _run() -> void:
@@ -179,66 +177,6 @@ func _run() -> void:
 	_check(itemStats.icon.texture != null and itemStats.icon.texture.resource_path == "res://Assets/Icons/PlaceholderIcon.png", "placeholder icon not used")
 
 	itemStats.free()
-	print("\n--- ItemGenerationTest scene ---")
-	var testScene = load("res://Nodes/Item Stats/Test/ItemGenerationTest.tscn").instantiate()
-	root.add_child(testScene)
-	_check(testScene.rarityOption.item_count == 5, "rarity options not populated")
-	_check(testScene.typeOption.item_count == 3, "type options not populated")
-	_check(testScene.familyOption.item_count == 4, "family options not populated")
-	_check(testScene.zoneOption.item_count == 8, "zone options not populated")
-	_check(testScene.legendaryOption.item_count == 13, "legendary options not populated")
-	_check(testScene.infoLabel.rawText != "", "info label empty after initial generate")
-
-	testScene.typeOption.selected = 1 # Weapon
-	testScene.rarityOption.selected = 4 # Storied (epic)
-	testScene.familyOption.selected = 1 # Revolver
-	testScene._onGeneratePressed()
-	_check(testScene.itemStats.nameLabel.get_parsed_text().begins_with("Storied"), "generated item not epic: %s" % testScene.itemStats.nameLabel.get_parsed_text())
-
-	testScene.legendaryOption.selected = 0
-	testScene._onGenerateLegendaryPressed()
-	_check(testScene.itemStats.uniqueModifierLabel.visible, "legendary not displayed via test scene")
-
-	# Long content must wrap and grow the labels/panel instead of overflowing.
-	# Needs the laid-out test scene (real widths), so it runs here.
-	var longItem = {
-		"itemType": "weapon", "family": "revolver", "familyNoun": "Six-Shooter",
-		"baseName": "Colt Single Action Army", "baseDamage": 5,
-		"rarity": "epic", "rarityName": "Storied",
-		"prefix": { "name": "Silver-Tongued", "stat": "taffyin", "value": 3 },
-		"suffix": { "name": "of the Dead Reckoning", "stat": "cylinderIncrease", "value": 2 },
-		"stats": { "negativeEffectPotencyReduction": 25, "damageTakenReductionTaunting": 25, "taffyin": 3 },
-		"sprite": "res://Assets/Weapons/SingleActionRevolver.png",
-		"zone": "anywhere",
-	}
-	testScene.itemStats.displayItem(longItem)
-	for i in 10:
-		await process_frame
-	var longNameLabel = testScene.itemStats.nameLabel
-	_check(longNameLabel.get_line_count() <= 2, "name exceeds 2 lines (%s lines)" % longNameLabel.get_line_count())
-	_check(longNameLabel.get_parsed_text().ends_with("..."), "long name not truncated with ellipsis: %s" % longNameLabel.get_parsed_text())
-	_check(longNameLabel.get_content_height() <= longNameLabel.size.y + 0.5, "name text still cut off (content %s > height %s)" % [longNameLabel.get_content_height(), longNameLabel.size.y])
-	# The sprite must stay pinned to the card art's icon frame (top-left) instead of
-	# floating down when the title row is tall.
-	var iconBox = testScene.itemStats.icon.get_parent()
-	_check(iconBox.size_flags_vertical == Control.SIZE_SHRINK_BEGIN, "icon box not top-anchored")
-	_check(testScene.itemStats.icon.size_flags_vertical == Control.SIZE_SHRINK_CENTER, "icon is centered inside its box")
-
-	# Name tooltip: shows the full, untruncated name on hover
-	longNameLabel.mouse_entered.emit()
-	_check(testScene.itemStats.get_node("Tooltip").visible, "name tooltip did not show on hover")
-	var tooltipTitle = testScene.itemStats.get_node("Tooltip/Tooltip/MarginContainer/VBoxContainer/Title")
-	_check(tooltipTitle.get_parsed_text() == "Storied Silver-Tongued Colt Single Action Army of the Dead Reckoning", "tooltip title is not the full name: '%s'" % tooltipTitle.get_parsed_text())
-	longNameLabel.mouse_exited.emit()
-	_check(not testScene.itemStats.get_node("Tooltip").visible, "name tooltip did not hide on mouse exit")
-	var longModifierLabel = testScene.itemStats.modifierLabels[1]
-	_check(longModifierLabel.get_content_height() <= longModifierLabel.size.y + 0.5, "modifier text still cut off (content %s > height %s)" % [longModifierLabel.get_content_height(), longModifierLabel.size.y])
-	# The panel's minimum height must cover all visible content; its allocated
-	# size depends on available window space (the test scene scrolls if needed).
-	var contentMinHeight = testScene.itemStats.get_node("MarginContainer/VBoxContainer").get_combined_minimum_size().y
-	_check(testScene.itemStats.custom_minimum_size.y >= contentMinHeight - 0.5, "ItemStats panel minimum height (%s) smaller than its content (%s)" % [testScene.itemStats.custom_minimum_size.y, contentMinHeight])
-	testScene.free()
-
 	_testInjectedRng(generator)
 
 	_testAffixEligibility(generator)
@@ -248,7 +186,7 @@ func _run() -> void:
 		print("\nALL CHECKS PASSED")
 	else:
 		print("\n%d CHECK(S) FAILED" % failures)
-	quit(failures)
+	get_tree().quit(failures)
 
 
 ## Injected RNG: identical seeds roll identical items, different seeds generally

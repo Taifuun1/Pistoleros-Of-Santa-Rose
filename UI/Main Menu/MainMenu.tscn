@@ -1,7 +1,8 @@
-[gd_scene format=3 uid="uid://kdrq1r1s2sso"]
+[gd_scene load_steps=3 format=3 uid="uid://kdrq1r1s2sso"]
 
 [ext_resource type="Theme" uid="uid://c40khsw7ty1da" path="res://Assets/UI/UI.tres" id="1_logwh"]
 [ext_resource type="Script" uid="uid://dnu13r77a5jd8" path="res://UI/Main Menu/MainMenu.gd" id="1_mainmenu"]
+[ext_resource type="PackedScene" path="res://UI/Settings/SettingsControls.tscn" id="2_settings"]
 
 [node name="MainMenu" type="Control" unique_id=1882097638]
 layout_mode = 3
@@ -101,6 +102,33 @@ text = "Back"
 layout_mode = 2
 size_flags_horizontal = 3
 
+[node name="SettingsPanel" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MarginContainer" type="MarginContainer" parent="SettingsPanel"]
+layout_mode = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="SettingsPanel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Header" type="Label" parent="SettingsPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+text = "Settings"
+
+[node name="SettingsControls" parent="SettingsPanel/MarginContainer/VBoxContainer" instance=ExtResource("2_settings")]
+layout_mode = 2
+
+[node name="Back" type="Button" parent="SettingsPanel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+text = "Back"
+
 [connection signal="pressed" from="CenterContainer/VBoxContainer/NewGame" to="." method="_on_new_game_pressed"]
 [connection signal="pressed" from="CenterContainer/VBoxContainer/Continue" to="." method="_on_continue_pressed"]
 [connection signal="pressed" from="CenterContainer/VBoxContainer/Settings" to="." method="_on_settings_pressed"]
@@ -108,3 +136,4 @@ size_flags_horizontal = 3
 [connection signal="pressed" from="CenterContainer/VBoxContainer/Quit" to="." method="_on_quit_pressed"]
 [connection signal="pressed" from="SavesPanel/MarginContainer/VBoxContainer/Buttons/NewSave" to="." method="_on_new_save_pressed"]
 [connection signal="pressed" from="SavesPanel/MarginContainer/VBoxContainer/Buttons/Back" to="." method="_on_saves_back_pressed"]
+[connection signal="pressed" from="SettingsPanel/MarginContainer/VBoxContainer/Back" to="." method="_on_settings_back_pressed"]
