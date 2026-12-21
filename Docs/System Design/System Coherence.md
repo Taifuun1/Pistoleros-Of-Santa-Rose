@@ -88,7 +88,7 @@ Automate one real scene test for each source type: event, Location ambush and qu
 
 ## 4. Event outcome contract
 
-**Status: `text`/`none` and `encounter` implemented.** `OverworldEventOutcomeResolver` validates explicit choice `outcome` descriptors, executes exactly one per choice, and the popup disables legacy result-only choices rather than treating them as no-ops. Loot, injury/recover, quest and scene outcomes remain unimplemented design.
+**Status: `text`/`none`, `encounter`, `loot`, `injury`/`recover`, `quest` and `scene` implemented.** `OverworldEventOutcomeResolver` validates explicit choice `outcome` descriptors, executes exactly one per choice, refuses Off-Trail loot/injury and non-town scene access, routes loot overflow to explicit popup presentation, and the popup disables legacy result-only choices rather than treating them as no-ops. All authored event choices are migrated to explicit outcomes.
 
 Replace arbitrary result strings passed to an actor `pass` method with validated outcome descriptors. Keep the presentation text in event data, but resolve each choice to a domain command before closing the popup.
 

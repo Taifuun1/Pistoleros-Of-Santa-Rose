@@ -1,6 +1,6 @@
 # Debug Quest State
 
-**Status: Phases 1–3 implemented (2026-12-21).** The debug engine, authored milestones, guarded setters, its test suites, the boot-time CLI and the in-game `F10` panel exist. Phase 4 (per-quest milestone coverage lint and extended scene keys) remains.
+**Status: Phases 1–4 implemented (2026-12-21).** The debug engine, authored milestones, guarded setters, its test suites, the boot-time CLI, the in-game `F10` panel and the per-quest milestone content-lint coverage exist. Phase 4 added the catalog milestone-file/entry lint; no new scene keys or command types were needed for current quests.
 
 ## Purpose
 
@@ -24,6 +24,7 @@ Manual quest testing currently requires replaying the tutorial for every change.
 | `Data/Debug/QuestDebugCommands.gd` | Command registry (`recruit`, `fund`, `money`, `level`) with pure validation and domain-only application. Later domains add one branch. |
 | `Globals/QuestFund.gd#debugSetFund` | Debug-only balance override; production still only writes through trail loot/spending. |
 | `Tests/TestQuestDebugState` | Applies every milestone, asserts the expected state, proves each payload passes `SaveGame.validatePayload()`, and covers CLI parsing/execution, explorer/ledger projections and jump-scene resolution. |
+| `Tests/TestContentLint` | Requires every catalog quest to own `Data/Debug/QuestMilestones/<quest_id>.gd` with matching `quest_id`, non-empty unique milestones, authored objectives/cutscenes, valid commands and supported scene entries. |
 | `UI/Debug/QuestDebugPanel.tscn` + `.gd` | Debug-only `F10` modal owned by SceneManager's `DebugLayer` (layer 9): quest selector, authored milestone list, generic objective-DAG explorer, Apply/Apply & Jump, readable status and the session command ledger. Uses the shared `ModalPauseCoordinator`; inert outside debug builds. |
 | `Tests/TestQuestDebugPanel` | Scene-run proof of the injectable panel contract and SceneManager's F10/Journal/Vendor modal policy, including fork/join objective toggling, jump enablement, failure feedback and the command ledger. |
 | CLI (`QuestDebug._ready`) | Parses `--debug-*` user args, waits for the main SceneManager and its initial transition, applies the request, awaits the entry scene, and keeps autosave off unless `--debug-autosave`. |
@@ -52,7 +53,18 @@ Manual quest testing currently requires replaying the tutorial for every change.
 - `completed_objectives` must be unique, authored and prerequisite-ordered; a full list completes the quest.
 - `cutscenes` are validated against `Data/Cutscenes/<arc>/`; the file-level `cutscene_arc` (or a milestone override) is the single arc the save audit resolves.
 - `commands` are validated before any state changes.
-- `scene` supports `pregenerated_location` and `overworld` in Phase 1; other keys are rejected until later phases add them.
+- `scene` supports `pregenerated_location` and `overworld`; other keys are rejected. Phase 4 found no authoring need for `location` or `wfc_location` session-context keys, so the supported set is unchanged.
+
+### Commands and domain fields
+
+| Command | Fields | Domain effect |
+|---|---|---|
+| `recruit` | `members: Array[String]` | `Party.recruitMember()` for each authored member key. |
+| `fund` | `amount: int >= 0` | `QuestFund.debugSetFund(quest_id, amount)`; debug-only, no Trail history. |
+| `money` | `amount: int >= 0` | Sets `Party.money` and emits `moneyChanged`. |
+| `level` | `amount: int >= 1` | Sets the shared `Party.level`. |
+
+Milestone domain fields are `completed_objectives` (imported through `Quests.importState` without fabricating rewards), `cutscenes` under the file/entry `cutscene_arc` (imported through the cutscene state), optional `scene` (`pregenerated_location` with `location`, `playerPosition`, optional `isTown`; or `overworld` with `chunk`/`tile`), plus the file-level `quest_id`, `cutscene_arc` and `milestones` array. Unknown command types or domain fields fail validation; later quest state belongs in this table and one command branch in `QuestDebugCommands`.
 
 ### Apply pipeline
 
@@ -162,10 +174,10 @@ QuestDebug.executeCliArguments(["--debug-quest=bank_robbery", "--debug-objective
 
 1. Add `Data/Debug/QuestMilestones/<quest_id>.gd` with milestone entries (at least `entry` and `complete`).
 2. Reference existing commands; add a new command type in `QuestDebugCommands` only when the quest introduces new state.
-3. Run `TestQuestDebugState`; the suite applies every authored milestone and fails on any audit mismatch.
+3. Run `TestQuestDebugState` and `TestContentLint`: the suite applies every authored milestone and fails on any audit mismatch, while the lint enforces the milestone file and its authored schema for every catalog quest.
 4. Add a scene entry when the beat is best tested from a specific Location; otherwise the milestone is apply-only.
 
 ## Remaining phases
 
-- **Phase 4:** enforce a milestone file per catalog quest in the content lint; document new commands/domain fields; extend scene keys if an authoring need appears (e.g., `location`, `wfc_location` with explicit session context).
+- None. Phase 4 is complete; future quests extend the schema through the existing command registry and per-quest milestone file.
 

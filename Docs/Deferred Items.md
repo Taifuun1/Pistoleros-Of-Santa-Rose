@@ -81,7 +81,7 @@ These rows are deferred or out of scope for a specific doc/phase, or are content
 |---|---|---|
 | Oakley Peak, Urie Prairie, Tillhill Marsh content | Next Steps Phase D item 5; Gaps §3; Location Vendors | These canonical Zones have no actor files, pools, loot tables or newspaper copy; their newspapers correctly report unavailable. Do not fabricate newspaper Zones. |
 | Vendor catalogs outside the Wild West towns | Gaps §3 | Catalogs stay authored for the Wild West towns only and fail closed elsewhere. |
-| Explicit loot/injury/recovery/quest/scene event outcomes | Next Steps Phase D item 4; Gaps §1; Testing #2 | Only `none` and `encounter` exist. Legacy result-only choices are disabled as unavailable and need migration to explicit outcomes before they are playable again. |
+| Production quest-linked event choices | Gaps §1; Testing #2 | The `quest` event outcome kind is implemented and tested; production event content does not yet author a quest-linked choice. |
 | Authored Location-ambush callers | Gaps §1 | The launch/return round trip is proven from a pregenerated Location; production ambush caller content remains later integration work. |
 | Missing Overworld chunk scenes inside the declared grid | [Content and Balance Catalog](System%20Design/Content%20and%20Balance%20Catalog.md) | Missing chunk scenes are coverage holes, not automatic grid changes. |
 
