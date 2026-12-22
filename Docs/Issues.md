@@ -26,6 +26,7 @@ Markdown file for listing issues that pop up.
 - Bushes clip in front of the actor in Clearwater Grove, which shows the players feet from below the bush
 - Bushes seem to be not centered on their tiles, unclear in what way exactly, they seem all over the place
 - On trail marker needs to use theme and font, and the background needs a liftup
+- Journal tabs got misaligned at some point, they are too far apart, they were correct before
 
 ## Fixed
 

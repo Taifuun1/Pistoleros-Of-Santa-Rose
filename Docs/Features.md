@@ -19,32 +19,30 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
         - The player can camp manually
         - Camping can consume multiple supplies at once for extra benefits, such as cooking meals
 
-### Party
-- There are five party members, four of which participate in Shooutouts at a time
-- The player can set the four selected party members
-- The player can also select the party members' Moves
-- Both are done by clicking on their respective icons
-- Their positioning in the Shootouts needs to able to be changed too
-- When a party member leaves or joins in the story, make them available or unavailable in the party
-- Ensure there's always 4 party members selected
-    - When less than 4 members are selected, auto-select the first four members
+### Events
+- When on a Trail, the party can randomly encounter events
+- Event is a scenario, where the player must choose from multiple options
+- Events consist of a popup,
+- Event can be encountered 
 
 ### Tutorial
-- Extend the playable Pistoleros Regroup prologue with a scripted teaching Shootout covering Moves, targeting, status effects and turn order
+- Extend the playable Pistoleros Regroup prologue with a scripted Shootout teaching how Shootouts work, covering Moves, targeting, status effects and turn order
 - Add first-time Town onboarding for shops, Trail departure, supplies and inventory management
 - Add a camping tutorial once supplies and camping are implemented
+- Ensure that the player can't skip tutorials in Town, before leaving for the first Trail
 
 ### NPC flavour system
 - Populate Towns with background npcs
 - This uses a pool of different generic npc sprites for each Town
 - The NPCs move around, and "talk" to each other with speech bubbles
 - NPCs can move into houses or out of them
-- Should individual NPCs be tracked until player chooses to embark on a Trail?
+- Persist individual NPCs until the player chooses to embark on a Trail or leave Town
 
 ## Implemented or documented in detail
 
 - Dynamic Overworld spawn parties: [Overworld Spawns](System%20Design/Overworld%20Spawns.md)
 - Journal and its tabs: [Journal](System%20Design/Journal/Journal.md), [Overworld Map](System%20Design/Journal/Overworld%20Map.md), [Quests](System%20Design/Journal/Quests.md), [Character](System%20Design/Journal/Character.md), [Inventory and Equipment](System%20Design/Journal/Inventory%20and%20Equipment.md)
+- Party formation, roster availability, Move selection and Character-tab presentation: [Party Implementation Plan](System%20Design/Iterative/Party%20Implementation%20Plan.md)
 - Location vendors: [Location Vendors](System%20Design/Location%20Vendors.md), [Location Vendors Implementation](System%20Design/Iterative/Location%20Vendors%20Implementation.md)
 - On the Trail and attrition gates: [System Coherence](System%20Design/System%20Coherence.md)
 - Generated Location polish: [Generated Location Polish](System%20Design/Iterative/Generated%20Location%20Polish.md)
