@@ -48,11 +48,14 @@ const FLEE_MXHP_LOSS = 0.2
 # Placeholder: HP lost per point of MxHP lost to injuries.
 const DEFAULT_INJURY_RATE = 4
 ## Save/New Game snapshot format for Party exportState()/importState(). Version 2
-## adds each member's selected active Move loadout.
-const STATE_FORMAT_VERSION := 2
-## The only save payload version this importer accepts for migration: version 1
-## carried no selected loadout, which defaults to the member's canonical moves.
+## adds each member's selected active Move loadout. Version 3 adds the ordered
+## four-slot formation and the archived departed-member store.
+const STATE_FORMAT_VERSION := 3
+## Version 1 carried no selected loadout, which defaults to the canonical moves.
 const LEGACY_STATE_FORMAT_VERSION := 1
+## Version 2 added selected Move loadouts but no persisted formation.
+const MOVE_LOADOUT_STATE_FORMAT_VERSION := 2
+const FORMATION_SIZE := 4
 ## Vamoose carried-inventory loss (Docs/System Design/Content and Balance
 ## Catalog.md): 15% of occupied carried stacks, rounded up, minimum one while
 ## non-empty. Named and injectable so balance changes stay in one place.
@@ -90,6 +93,12 @@ var _newGameBaseline := {}
 ## Walker is the canonical starter; every other member joins through the
 ## authored recruit roster below. Combat definitions come from Data/Actors.
 var party = {}
+## Four starting columns (column 1 at index 0), each holding an available member
+## key or null. Party owns this state; snapshots and commands return copies.
+var formation: Array = [null, null, null, null]
+## Recruited members that are currently unavailable. Their complete mutable
+## state is retained here for a later recruitMember() restoration.
+var _departedMembers = {}
 
 
 ## The authored definition of a party member: the actor file plus the
@@ -148,6 +157,76 @@ func _recruitData(memberKey: String) -> Dictionary:
 ## recruits. Unknown keys fail closed.
 func isAuthoredMember(memberKey: String) -> bool:
 	return memberKey == STARTING_MEMBER or RECRUIT_MEMBERS.has(memberKey)
+
+
+func _canonicalMemberOrder() -> Array:
+	var order := [STARTING_MEMBER]
+	order.append_array(RECRUIT_MEMBERS)
+	return order
+
+
+func _normalizeFormation(candidate: Array, availableMembers: Dictionary) -> Array:
+	var result: Array = [null, null, null, null]
+	for index in range(mini(candidate.size(), FORMATION_SIZE)):
+		var key = candidate[index]
+		if !(key is String) or !availableMembers.has(key) or result.has(key):
+			continue
+		result[index] = key
+	for index in FORMATION_SIZE:
+		if result[index] != null:
+			continue
+		for memberKey in _canonicalMemberOrder():
+			if availableMembers.has(memberKey) and !result.has(memberKey):
+				result[index] = memberKey
+				break
+	return result
+
+
+func _formationFailure(reason: String, memberKey: String) -> Dictionary:
+	return { "success": false, "reason": reason, "memberKey": memberKey }
+
+
+func toggleActorAtFormationPosition(memberKey: String, column: int) -> Dictionary:
+	if !inventoryManagementAllowed:
+		return _formationFailure("management_unavailable", memberKey)
+	if !party.has(memberKey):
+		return _formationFailure("unknown_member", memberKey)
+	if column < 1 or column > FORMATION_SIZE:
+		return _formationFailure("invalid_position", memberKey)
+	var candidate: Array = formation.duplicate()
+	var targetIndex := column - 1
+	var previousIndex := candidate.find(memberKey)
+	if previousIndex == targetIndex:
+		candidate[targetIndex] = null
+	else:
+		if previousIndex >= 0:
+			candidate[previousIndex] = null
+		candidate[targetIndex] = memberKey
+	var normalized := _normalizeFormation(candidate, party)
+	if normalized == formation:
+		return { "success": true, "reason": "no_change", "changed": false, "memberKey": memberKey }
+	formation = normalized
+	partyChanged.emit("")
+	return {
+		"success": true,
+		"reason": "",
+		"changed": true,
+		"memberKey": memberKey,
+		"formation": formation.duplicate(),
+	}
+
+
+func getFightFormation() -> Array:
+	var result := []
+	for index in FORMATION_SIZE:
+		var memberKey = formation[index] if index < formation.size() else null
+		if memberKey is String and party.has(memberKey):
+			result.append({ "memberKey": memberKey, "column": index + 1 })
+	return result
+
+
+func _allMemberStateStores() -> Array:
+	return [party, _departedMembers]
 
 
 ## Stable instance-id slug for a member key ("Manuel Cárdenas" ->
@@ -217,12 +296,16 @@ func _starterEquipment(instanceId: String, family: String, baseDamage: int, weap
 ## mutation so resetForNewGame() can restore it exactly.
 func _init() -> void:
 	party = { STARTING_MEMBER: _recruitData(STARTING_MEMBER) }
+	formation = [STARTING_MEMBER, null, null, null]
+	_departedMembers = {}
 	_newGameBaseline = {
 		"money": money,
 		"level": level,
 		"inventory": inventory.duplicate(true),
 		"nextInstanceNumber": _nextInstanceNumber,
 		"party": party.duplicate(true),
+		"formation": formation.duplicate(),
+		"departedMembers": _departedMembers.duplicate(true),
 	}
 
 
@@ -277,17 +360,43 @@ func isMoveLoadoutDataAvailable() -> bool:
 ## closed. Membership is part of the Party snapshot, the Journal roster and the
 ## fight-data projection.
 func recruitMember(memberKey: String) -> Dictionary:
-	var recruit := _recruitData(memberKey)
-	if recruit.is_empty():
+	if !isAuthoredMember(memberKey):
 		return { "success": false, "reason": "unknown_member", "memberKey": memberKey }
 	if party.has(memberKey):
 		return { "success": true, "reason": "already_recruited", "memberKey": memberKey }
+	var recruit := {}
+	if _departedMembers.has(memberKey):
+		recruit = _duplicateDictionary(_departedMembers[memberKey])
+	else:
+		recruit = _recruitData(memberKey)
+	if recruit.is_empty():
+		return { "success": false, "reason": "unknown_member", "memberKey": memberKey }
 	party[memberKey] = recruit
-	partyChanged.emit(memberKey)
+	_departedMembers.erase(memberKey)
+	formation = _normalizeFormation(formation, party)
+	partyChanged.emit("")
 	return { "success": true, "reason": "", "memberKey": memberKey }
 
 
-## True when the member currently belongs to the party (Walker is always present).
+func departMember(memberKey: String) -> Dictionary:
+	if !isAuthoredMember(memberKey):
+		return { "success": false, "reason": "unknown_member", "memberKey": memberKey }
+	if !party.has(memberKey):
+		if _departedMembers.has(memberKey):
+			return { "success": true, "reason": "already_departed", "memberKey": memberKey }
+		return { "success": false, "reason": "unknown_member", "memberKey": memberKey }
+	var departing: Dictionary = _duplicateDictionary(party[memberKey])
+	var candidateFormation: Array = formation.duplicate()
+	for index in candidateFormation.size():
+		if candidateFormation[index] == memberKey:
+			candidateFormation[index] = null
+	party.erase(memberKey)
+	_departedMembers[memberKey] = departing
+	formation = _normalizeFormation(candidateFormation, party)
+	partyChanged.emit("")
+	return { "success": true, "reason": "", "memberKey": memberKey }
+
+
 func isRecruited(memberKey: String) -> bool:
 	return party.has(memberKey)
 
@@ -296,7 +405,12 @@ func isRecruited(memberKey: String) -> bool:
 ## Character.md). Returns fresh deep copies in authoritative party order and
 ## never reads inventory, mutates members, or performs combat work.
 func getCharacterJournalSnapshot() -> Dictionary:
-	var snapshot = { "level": level, "members": [] }
+	var snapshot = {
+		"level": level,
+		"members": [],
+		"formation": formation.duplicate(),
+		"managementAllowed": inventoryManagementAllowed,
+	}
 	if !isCharacterDataAvailable():
 		return snapshot
 	for memberKey in party:
@@ -325,6 +439,7 @@ func getCharacterJournalSnapshot() -> Dictionary:
 			# Move activation reads the same projection the fight uses; the tab
 			# never owns the loadout itself.
 			"moveLoadout": getMoveLoadoutSnapshot(key),
+			"shootoutColumn": formation.find(key) + 1,
 		})
 	return snapshot
 
@@ -817,16 +932,17 @@ func hasInstanceId(instanceId: String) -> bool:
 		return false
 	if _inventoryRules.inventoryIndex(inventory, instanceId) >= 0:
 		return true
-	for member in party.values():
-		if !(member is Dictionary):
-			continue
-		var equipment = member.get("equipment", {})
-		if !(equipment is Dictionary):
-			continue
-		for slot in equipment:
-			var item = equipment[slot]
-			if item is Dictionary and str(item.get("instanceId", "")) == instanceId:
-				return true
+	for store in _allMemberStateStores():
+		for member in store.values():
+			if !(member is Dictionary):
+				continue
+			var equipment = member.get("equipment", {})
+			if !(equipment is Dictionary):
+				continue
+			for slot in equipment:
+				var item = equipment[slot]
+				if item is Dictionary and str(item.get("instanceId", "")) == instanceId:
+					return true
 	return false
 
 
@@ -1099,12 +1215,24 @@ func _annotatedMoves(projection: Dictionary) -> Array:
 	for entryValue in projection.available:
 		var entry: Dictionary = entryValue
 		var entryName := str(entry.get("name", ""))
+		var definition = movesData.get(entryName, {})
+		var moveData: Dictionary = definition if definition is Dictionary else {}
+		var positions = moveData.get("positions", {})
+		var actorUser := []
+		if positions is Dictionary and positions.get("actorUser", null) is Array:
+			for value in positions.actorUser:
+				if typeof(value) == TYPE_INT:
+					actorUser.append(value)
 		entries.append({
 			"name": entryName,
 			"origin": str(entry.get("origin", "")),
 			"slot": str(entry.get("slot", "")),
 			"active": active.has(entryName),
 			"offensive": CombatLoadoutProjectorScript.isOffensiveMove(entryName, movesData),
+			"description": str(moveData.get("description", "")),
+			"category": str(moveData.get("category", "")),
+			"actorUser": actorUser,
+			"icon": str(moveData.get("icon", "")),
 		})
 	return entries
 
@@ -1431,37 +1559,37 @@ func _reconcileBeltReservations(emitSignal := true) -> bool:
 	if !isInventoryDataAvailable():
 		return false
 	var changed := false
-	for memberKey in party:
-		var member = party[memberKey]
-		if !(member is Dictionary) or !(member.get("beltReservations") is Array):
-			continue
-		var kept := []
-		for reservationValue in member.beltReservations:
-			if !(reservationValue is Dictionary):
-				changed = true
+	for store in _allMemberStateStores():
+		for member in store.values():
+			if !(member is Dictionary) or !(member.get("beltReservations") is Array):
 				continue
-			var reservation: Dictionary = reservationValue
-			var instanceId := str(reservation.get("instanceId", ""))
-			var combatId := str(reservation.get("combatId", ""))
-			var index = _inventoryRules.inventoryIndex(inventory, instanceId)
-			if index < 0:
+			var kept := []
+			for reservationValue in member.beltReservations:
+				if !(reservationValue is Dictionary):
+					changed = true
+					continue
+				var reservation: Dictionary = reservationValue
+				var instanceId := str(reservation.get("instanceId", ""))
+				var combatId := str(reservation.get("combatId", ""))
+				var index = _inventoryRules.inventoryIndex(inventory, instanceId)
+				if index < 0:
+					changed = true
+					continue
+				var projected = _inventoryRules.projectItem(inventory[index], _itemCatalog)
+				if projected.is_empty() or str(projected.get("combatId", "")) != combatId:
+					changed = true
+					continue
+				var quantity := mini(int(reservation.get("quantity", 0)), int(inventory[index].get("quantity", 0)))
+				if quantity <= 0:
+					changed = true
+					continue
+				if quantity != int(reservation.get("quantity", 0)):
+					changed = true
+					reservation["quantity"] = quantity
+				kept.append(reservation)
+			if kept.size() != member.beltReservations.size():
 				changed = true
-				continue
-			var projected = _inventoryRules.projectItem(inventory[index], _itemCatalog)
-			if projected.is_empty() or str(projected.get("combatId", "")) != combatId:
-				changed = true
-				continue
-			var quantity := mini(int(reservation.get("quantity", 0)), int(inventory[index].get("quantity", 0)))
-			if quantity <= 0:
-				changed = true
-				continue
-			if quantity != int(reservation.get("quantity", 0)):
-				changed = true
-				reservation["quantity"] = quantity
-			kept.append(reservation)
-		if kept.size() != member.beltReservations.size():
-			changed = true
-		member["beltReservations"] = kept
+			member["beltReservations"] = kept
 	if changed and emitSignal:
 		inventoryChanged.emit()
 	return changed
@@ -1687,26 +1815,160 @@ func exportState() -> Dictionary:
 	var members := {}
 	for memberKey in party:
 		var member = party[memberKey]
-		if !(member is Dictionary):
-			continue
-		members[str(memberKey)] = {
-			"hp": int(member.get("hp", 1)),
-			"injuryDamage": int(member.get("injuryDamage", 0)),
-			"injuryRate": int(member.get("injuryRate", DEFAULT_INJURY_RATE)),
-			"equipment": _duplicateDictionary(member.get("equipment", {})),
-			"beltReservations": _duplicateArray(member.get("beltReservations", [])),
-			# Selected active Move loadout. Grants stay authored in
-			# class/item content; only the selection is mutable state.
-			"moves": _stringArray(member.get("moves", [])),
-		}
+		if member is Dictionary:
+			members[str(memberKey)] = _exportMemberState(member)
+	var departedMembers := {}
+	for memberKey in _departedMembers:
+		var member = _departedMembers[memberKey]
+		if member is Dictionary:
+			departedMembers[str(memberKey)] = _exportMemberState(member)
 	return {
 		"formatVersion": STATE_FORMAT_VERSION,
 		"level": level,
 		"money": money,
 		"nextInstanceNumber": _nextInstanceNumber,
 		"inventory": inventory.duplicate(true),
+		"formation": formation.duplicate(),
 		"members": members,
+		"departedMembers": departedMembers,
 	}
+
+
+func _exportMemberState(member: Dictionary) -> Dictionary:
+	return {
+		"hp": int(member.get("hp", 1)),
+		"injuryDamage": int(member.get("injuryDamage", 0)),
+		"injuryRate": int(member.get("injuryRate", DEFAULT_INJURY_RATE)),
+		"equipment": _duplicateDictionary(member.get("equipment", {})),
+		"beltReservations": _duplicateArray(member.get("beltReservations", [])),
+		"moves": _stringArray(member.get("moves", [])),
+	}
+
+
+func _validateImportedMember(memberKey: String, memberState: Dictionary, legacyLoadout: bool, seenIds: Dictionary) -> Dictionary:
+	var baseMember: Dictionary = _recruitData(memberKey)
+	if baseMember.is_empty():
+		baseMember = _duplicateDictionary(party.get(memberKey, _departedMembers.get(memberKey, {})))
+	if baseMember.is_empty():
+		return _stateFailure("invalid_state")
+	var hpValue = memberState.get("hp", null)
+	var injuryValue = memberState.get("injuryDamage", null)
+	var injuryRateValue = memberState.get("injuryRate", null)
+	if typeof(hpValue) != TYPE_INT or int(hpValue) < 0:
+		return _stateFailure("invalid_state")
+	if typeof(injuryValue) != TYPE_INT or int(injuryValue) < 0:
+		return _stateFailure("invalid_state")
+	if typeof(injuryRateValue) != TYPE_INT or int(injuryRateValue) < 1:
+		return _stateFailure("invalid_state")
+	var equipmentValue = memberState.get("equipment", null)
+	if equipmentValue != null and !(equipmentValue is Dictionary):
+		return _stateFailure("invalid_state")
+	var reservationsValue = memberState.get("beltReservations", null)
+	if !(reservationsValue is Array):
+		return _stateFailure("invalid_state")
+	var equipment := {}
+	if equipmentValue is Dictionary:
+		for slot in equipmentValue:
+			if !InventoryRulesScript.EQUIPMENT_SLOTS.has(str(slot)):
+				return _stateFailure("invalid_state")
+			var itemValue = equipmentValue[slot]
+			if itemValue == null:
+				equipment[slot] = null
+				continue
+			if !(itemValue is Dictionary):
+				return _stateFailure("invalid_state")
+			var item: Dictionary = itemValue
+			var itemId := str(item.get("instanceId", ""))
+			if itemId == "" or seenIds.has(itemId) or !_isValidEquipItem(item):
+				return _stateFailure("invalid_state")
+			seenIds[itemId] = true
+			equipment[slot] = item.duplicate(true)
+	var reservations := []
+	var restoredWeapon = equipment.get("weapon", null)
+	if !(restoredWeapon is Dictionary) or str(restoredWeapon.get("itemType", "")) != "weapon":
+		return _stateFailure("invalid_state")
+	var reservationIds := {}
+	for reservationValue in reservationsValue:
+		if !(reservationValue is Dictionary):
+			return _stateFailure("invalid_state")
+		var reservation: Dictionary = reservationValue
+		var reservationId := str(reservation.get("instanceId", ""))
+		if reservationId == "" or !seenIds.has(reservationId) or reservationIds.has(reservationId):
+			return _stateFailure("invalid_state")
+		if str(reservation.get("combatId", "")) == "":
+			return _stateFailure("invalid_state")
+		if typeof(reservation.get("quantity", null)) != TYPE_INT or int(reservation.quantity) <= 0:
+			return _stateFailure("invalid_state")
+		reservationIds[reservationId] = true
+		reservations.append(reservation.duplicate(true))
+	var moves: Array = []
+	if legacyLoadout:
+		moves = _canonicalMovesFor(memberKey)
+	else:
+		var movesValue = memberState.get("moves", null)
+		if !(movesValue is Array):
+			return _stateFailure("invalid_state")
+		var seenMoves := {}
+		for moveValue in movesValue:
+			if typeof(moveValue) != TYPE_STRING:
+				return _stateFailure("invalid_state")
+			var moveName := str(moveValue)
+			if moveName == "" or seenMoves.has(moveName) or moves.size() >= CombatLoadoutProjectorScript.MOVE_CAP:
+				return _stateFailure("invalid_state")
+			if !movesData.is_empty() and !movesData.has(moveName):
+				return _stateFailure("invalid_move")
+			seenMoves[moveName] = true
+			moves.append(moveName)
+	var candidateMember: Dictionary = baseMember.duplicate(true)
+	candidateMember["equipment"] = equipment
+	candidateMember["moves"] = moves
+	if !_loadoutResolvable(candidateMember):
+		return _stateFailure("invalid_move")
+	return {
+		"success": true,
+		"reason": "",
+		"member": {
+			"hp": int(hpValue),
+			"injuryDamage": int(injuryValue),
+			"injuryRate": int(injuryRateValue),
+			"equipment": equipment,
+			"beltReservations": reservations,
+			"moves": moves,
+		},
+	}
+
+
+func _candidateMember(memberKey: String, memberState: Dictionary) -> Dictionary:
+	var candidate: Dictionary = _recruitData(memberKey)
+	if candidate.is_empty():
+		candidate = _duplicateDictionary(party.get(memberKey, _departedMembers.get(memberKey, {})))
+	if candidate.is_empty():
+		return {}
+	candidate["hp"] = memberState.hp
+	candidate["injuryDamage"] = memberState.injuryDamage
+	candidate["injuryRate"] = memberState.injuryRate
+	candidate["equipment"] = memberState.equipment.duplicate(true)
+	candidate["beltReservations"] = memberState.beltReservations.duplicate(true)
+	candidate["moves"] = memberState.moves.duplicate()
+	return candidate
+
+
+func _validateMemberStore(storeValue, legacyLoadout: bool, seenIds: Dictionary) -> Dictionary:
+	if !(storeValue is Dictionary):
+		return _stateFailure("invalid_state")
+	var candidates := {}
+	for memberKeyValue in storeValue:
+		if typeof(memberKeyValue) != TYPE_STRING:
+			return _stateFailure("invalid_state")
+		var memberKey := str(memberKeyValue)
+		var memberValue = storeValue[memberKeyValue]
+		if memberKey == "" or !(memberValue is Dictionary):
+			return _stateFailure("invalid_state")
+		var validated := _validateImportedMember(memberKey, memberValue, legacyLoadout, seenIds)
+		if !bool(validated.get("success", false)):
+			return validated
+		candidates[memberKey] = validated.member
+	return { "success": true, "reason": "", "members": candidates }
 
 
 ## Validates the whole payload (item ids and references included) before
@@ -1717,10 +1979,8 @@ func importState(state) -> Dictionary:
 	if !(state is Dictionary):
 		return _stateFailure("invalid_state")
 	var stateVersion := int(state.get("formatVersion", -1))
-	if stateVersion != STATE_FORMAT_VERSION and stateVersion != LEGACY_STATE_FORMAT_VERSION:
+	if stateVersion < LEGACY_STATE_FORMAT_VERSION or stateVersion > STATE_FORMAT_VERSION:
 		return _stateFailure("invalid_state")
-	# Version 1 carried no selected loadout: it defaults to the member's
-	# canonical moves instead of inventing a new selection.
 	var legacyLoadout := stateVersion == LEGACY_STATE_FORMAT_VERSION
 	var moneyValue = state.get("money", null)
 	var levelValue = state.get("level", null)
@@ -1737,7 +1997,6 @@ func importState(state) -> Dictionary:
 	var membersValue = state.get("members", null)
 	if !(membersValue is Dictionary):
 		return _stateFailure("invalid_state")
-
 	var seenIds := {}
 	var candidateInventory := []
 	for entryValue in inventoryValue:
@@ -1756,122 +2015,62 @@ func importState(state) -> Dictionary:
 		seenIds[instanceId] = true
 		candidateInventory.append(entry.duplicate(true))
 
-	var candidateMembers := {}
-	for memberKeyValue in membersValue:
-		var memberKey := str(memberKeyValue)
-		# A restored save may carry a recruited member this live session has not
-		# met yet: the authored roster materializes it. Unknown keys
-		# still fail closed.
-		var baseMember: Dictionary = party.get(memberKey, _recruitData(memberKey))
-		if baseMember.is_empty():
+	var currentResult := _validateMemberStore(membersValue, legacyLoadout, seenIds)
+	if !bool(currentResult.get("success", false)):
+		return currentResult
+	var candidateMembers: Dictionary = currentResult.members
+	var departedValue = {}
+	if stateVersion == STATE_FORMAT_VERSION:
+		if !state.has("departedMembers") or !(state.get("departedMembers", null) is Dictionary):
 			return _stateFailure("invalid_state")
-		var memberValue = membersValue[memberKeyValue]
-		if !(memberValue is Dictionary):
+		departedValue = state.get("departedMembers")
+	var departedResult := _validateMemberStore(departedValue, legacyLoadout, seenIds)
+	if !bool(departedResult.get("success", false)):
+		return departedResult
+	var candidateDeparted: Dictionary = departedResult.members
+	for memberKey in candidateDeparted:
+		if candidateMembers.has(memberKey):
 			return _stateFailure("invalid_state")
-		var memberState: Dictionary = memberValue
-		var hpValue = memberState.get("hp", null)
-		var injuryValue = memberState.get("injuryDamage", null)
-		var injuryRateValue = memberState.get("injuryRate", null)
-		if typeof(hpValue) != TYPE_INT or int(hpValue) < 0:
+
+	var candidateFormation := [null, null, null, null]
+	if stateVersion == STATE_FORMAT_VERSION:
+		var formationValue = state.get("formation", null)
+		if !(formationValue is Array) or (formationValue as Array).size() != FORMATION_SIZE:
 			return _stateFailure("invalid_state")
-		if typeof(injuryValue) != TYPE_INT or int(injuryValue) < 0:
-			return _stateFailure("invalid_state")
-		if typeof(injuryRateValue) != TYPE_INT or int(injuryRateValue) < 1:
-			return _stateFailure("invalid_state")
-		var equipmentValue = memberState.get("equipment", null)
-		if equipmentValue != null and !(equipmentValue is Dictionary):
-			return _stateFailure("invalid_state")
-		var reservationsValue = memberState.get("beltReservations", null)
-		if !(reservationsValue is Array):
-			return _stateFailure("invalid_state")
-		var equipment := {}
-		if equipmentValue is Dictionary:
-			for slot in equipmentValue:
-				if !InventoryRulesScript.EQUIPMENT_SLOTS.has(str(slot)):
-					return _stateFailure("invalid_state")
-				var itemValue = equipmentValue[slot]
-				if itemValue == null:
-					equipment[slot] = null
-					continue
-				if !(itemValue is Dictionary):
-					return _stateFailure("invalid_state")
-				var item: Dictionary = itemValue
-				var itemId := str(item.get("instanceId", ""))
-				if itemId == "" or seenIds.has(itemId) or !_isValidEquipItem(item):
-					return _stateFailure("invalid_state")
-				seenIds[itemId] = true
-				equipment[slot] = item.duplicate(true)
-		var reservations := []
-		var restoredWeapon = equipment.get("weapon", null)
-		if !(restoredWeapon is Dictionary) or str(restoredWeapon.get("itemType", "")) != "weapon":
-			return _stateFailure("invalid_state")
-		var reservationIds := {}
-		for reservationValue in reservationsValue:
-			if !(reservationValue is Dictionary):
+		var occupied := {}
+		for slotValue in formationValue:
+			if slotValue == null:
+				continue
+			if !(slotValue is String):
 				return _stateFailure("invalid_state")
-			var reservation: Dictionary = reservationValue
-			var reservationId := str(reservation.get("instanceId", ""))
-			if reservationId == "" or !seenIds.has(reservationId) or reservationIds.has(reservationId):
+			var memberKey := str(slotValue)
+			if !candidateMembers.has(memberKey) or occupied.has(memberKey):
 				return _stateFailure("invalid_state")
-			if str(reservation.get("combatId", "")) == "":
-				return _stateFailure("invalid_state")
-			if typeof(reservation.get("quantity", null)) != TYPE_INT or int(reservation.quantity) <= 0:
-				return _stateFailure("invalid_state")
-			reservationIds[reservationId] = true
-			reservations.append(reservation.duplicate(true))
-		var moves: Array = []
-		if legacyLoadout:
-			moves = _canonicalMovesFor(memberKey)
-		else:
-			var movesValue = memberState.get("moves", null)
-			if !(movesValue is Array):
-				return _stateFailure("invalid_state")
-			var seenMoves := {}
-			for moveValue in movesValue:
-				if typeof(moveValue) != TYPE_STRING:
-					return _stateFailure("invalid_state")
-				var moveName := str(moveValue)
-				if moveName == "" or seenMoves.has(moveName) or moves.size() >= CombatLoadoutProjectorScript.MOVE_CAP:
-					return _stateFailure("invalid_state")
-				if !movesData.is_empty() and !movesData.has(moveName):
-					return _stateFailure("invalid_move")
-				seenMoves[moveName] = true
-				moves.append(moveName)
-		var candidateMember: Dictionary = baseMember.duplicate(true)
-		candidateMember["equipment"] = equipment
-		candidateMember["moves"] = moves
-		if !_loadoutResolvable(candidateMember):
-			return _stateFailure("invalid_move")
-		candidateMembers[memberKey] = {
-			"hp": int(hpValue),
-			"injuryDamage": int(injuryValue),
-			"injuryRate": int(injuryRateValue),
-			"equipment": equipment,
-			"beltReservations": reservations,
-			"moves": moves,
-		}
+			occupied[memberKey] = true
+		candidateFormation = _normalizeFormation(formationValue, candidateMembers)
+	else:
+		candidateFormation = _normalizeFormation([], candidateMembers)
+
+	var materializedCurrent := {}
+	for memberKey in candidateMembers:
+		var candidate := _candidateMember(memberKey, candidateMembers[memberKey])
+		if candidate.is_empty():
+			return _stateFailure("invalid_state")
+		materializedCurrent[memberKey] = candidate
+	var materializedDeparted := {}
+	for memberKey in candidateDeparted:
+		var candidate := _candidateMember(memberKey, candidateDeparted[memberKey])
+		if candidate.is_empty():
+			return _stateFailure("invalid_state")
+		materializedDeparted[memberKey] = candidate
 
 	money = int(moneyValue)
 	level = int(levelValue)
 	_nextInstanceNumber = int(nextInstanceValue)
 	inventory = candidateInventory
-	for memberKey in candidateMembers:
-		# Definitions always come from the authored actor data, never from the
-		# payload or a stale live entry; the payload only carries state. A live
-		# member that is not authored (headless fixtures) keeps its definition.
-		var authoredDefinition := _recruitData(memberKey)
-		if !authoredDefinition.is_empty():
-			party[memberKey] = authoredDefinition
-		elif !party.has(memberKey):
-			return _stateFailure("invalid_state")
-		var member = party[memberKey]
-		var memberState: Dictionary = candidateMembers[memberKey]
-		member["hp"] = memberState.hp
-		member["injuryDamage"] = memberState.injuryDamage
-		member["injuryRate"] = memberState.injuryRate
-		member["equipment"] = memberState.equipment
-		member["beltReservations"] = memberState.beltReservations
-		member["moves"] = memberState.moves.duplicate()
+	party = materializedCurrent
+	_departedMembers = materializedDeparted
+	formation = candidateFormation
 	inventoryChanged.emit()
 	moneyChanged.emit()
 	partyChanged.emit("")
@@ -1891,6 +2090,8 @@ func resetForNewGame() -> void:
 	party.clear()
 	for memberKey in baselineParty:
 		party[memberKey] = _duplicateDictionary(baselineParty[memberKey])
+	formation = _duplicateArray(baseline.get("formation", [STARTING_MEMBER, null, null, null]))
+	_departedMembers = _duplicateDictionary(baseline.get("departedMembers", {}))
 	inventoryManagementAllowed = false
 	inventoryChanged.emit()
 	moneyChanged.emit()

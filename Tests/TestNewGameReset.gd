@@ -41,6 +41,11 @@ func _run() -> void:
 		{ "instanceId": "dirty_paregoric", "definitionId": "paregoric", "itemType": "consumable", "quantity": 2 },
 	]
 	Party.setInventoryManagementAllowed(true)
+	for memberKey in ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]:
+		Party.recruitMember(memberKey)
+	Party.formation = ["Manuel Cárdenas", "Gwyneth Remington", "Aiyana", "Morrison Branson"]
+	Party.party["Gwyneth Remington"]["injuryDamage"] = 9
+	Party.departMember("Gwyneth Remington")
 	Party.party["Walker Langley"]["injuryDamage"] = 12
 	# Dirty belt: the starter reservation is replaced by one on a dirty stack.
 	Party.party["Walker Langley"]["beltReservations"] = [{ "instanceId": "dirty_paregoric", "combatId": "Paregoric", "quantity": 1 }]
@@ -118,6 +123,8 @@ func _run() -> void:
 	_check(Party.money == canonicalMoney, "New Game resets money to the canonical starter amount")
 	_check(Party.inventory.size() == 1 and Party.inventory[0].instanceId == "starter_paregoric", "New Game restores the starter carried stack")
 	_check(int(Party.party["Walker Langley"]["injuryDamage"]) == 0, "New Game clears injuries")
+	_check(Party.formation == ["Walker Langley", null, null, null], "New Game restores the starter-only formation")
+	_check(Party.exportState().departedMembers.is_empty(), "New Game clears the archived member store")
 	var belt: Dictionary = Party.getBeltSnapshot("Walker Langley")
 	_check(belt.used == 1 and belt.entries[0].instanceId == "starter_paregoric", "New Game restores the starter belt reservation")
 

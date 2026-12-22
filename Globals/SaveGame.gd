@@ -34,8 +34,8 @@ const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProject
 ## resume context; version 5 adds the separate quest-fund and Trail-expedition
 ## domains; version 6 adds static generated-Location sessions; version 7 re-keys
 ## vendor stock after the gunstore/newspaper rename; version 8 adds the settled
-## Poker table-state domain.
-const SAVE_FORMAT_VERSION := 8
+## Poker table-state domain; version 9 adds the Party formation and departed store.
+const SAVE_FORMAT_VERSION := 9
 const LEGACY_FORMAT_VERSION := 1
 ## Migration steps by source version. Every step returns the next full payload
 ## (or an empty Dictionary when the payload cannot be migrated).
@@ -47,6 +47,7 @@ const MIGRATION_STEPS := {
 	5: "migrateGeneratedLocations",
 	6: "migrateVendorIds",
 	7: "migratePoker",
+	8: "migratePartyFormation",
 }
 const DEFAULT_SAVE_PATH := "user://savegame.json"
 const TEMP_SUFFIX := ".tmp"
@@ -507,18 +508,45 @@ func _auditParty(partyState: Dictionary) -> Dictionary:
 	var membersValue = partyState.get("members", null)
 	if !(membersValue is Dictionary) or (membersValue as Dictionary).is_empty():
 		return _fail("invalid_state")
+	var departedValue = partyState.get("departedMembers", null)
+	if !(departedValue is Dictionary):
+		return _fail("invalid_state")
+	for memberKeyValue in departedValue:
+		if (membersValue as Dictionary).has(memberKeyValue):
+			return _fail("invalid_state")
+	if int(partyState.get("formatVersion", -1)) != int(PartyScript.STATE_FORMAT_VERSION):
+		return _fail("invalid_state")
+	var formationValue = partyState.get("formation", null)
+	if !(formationValue is Array) or (formationValue as Array).size() != 4:
+		return _fail("invalid_state")
+	var selected := {}
+	for slotValue in formationValue:
+		if slotValue == null:
+			continue
+		if !(slotValue is String):
+			return _fail("invalid_state")
+		var selectedKey := str(slotValue)
+		if selected.has(selectedKey) or !(membersValue as Dictionary).has(selectedKey):
+			return _fail("invalid_state")
+		selected[selectedKey] = true
+	if selected.size() != mini(4, (membersValue as Dictionary).size()):
+		return _fail("invalid_state")
 	var liveParty := _domain("party")
 	if liveParty != null and "party" in liveParty:
 		var payloadKeys := {}
 		for keyValue in membersValue:
 			payloadKeys[str(keyValue)] = true
-		# Every live member must be in the payload, so an import never leaves a
-		# stale member behind; every payload member must be authored (the starter
-		# or an authored recruit), so a payload cannot invent membership. A fresh
-		# process validates a save that carries recruits it has not met yet.
-		for keyValue in liveParty.party:
-			if !payloadKeys.has(str(keyValue)):
-				return _fail("invalid_state")
+		for keyValue in departedValue:
+			payloadKeys[str(keyValue)] = true
+		var liveStores: Array = []
+		if liveParty.has_method("_allMemberStateStores"):
+			liveStores = liveParty.call("_allMemberStateStores")
+		else:
+			liveStores = [liveParty.party]
+		for storeValue in liveStores:
+			for keyValue in storeValue:
+				if !payloadKeys.has(str(keyValue)):
+					return _fail("invalid_state")
 		for keyValue in payloadKeys:
 			if !liveParty.has_method("isAuthoredMember") or !bool(liveParty.call("isAuthoredMember", keyValue)):
 				return _fail("invalid_state")
@@ -527,7 +555,10 @@ func _auditParty(partyState: Dictionary) -> Dictionary:
 	var used := {}
 	for instanceId in usedIds:
 		used[str(instanceId)] = true
-	for memberValue in membersValue.values():
+	var memberValues: Array = []
+	memberValues.append_array((membersValue as Dictionary).values())
+	memberValues.append_array((departedValue as Dictionary).values())
+	for memberValue in memberValues:
 		if !(memberValue is Dictionary):
 			return _fail("invalid_state")
 		var equipmentValue = memberValue.get("equipment", null)
@@ -832,10 +863,13 @@ func _auditNarrative(payload: Dictionary) -> Dictionary:
 	var cutsceneDomain = _domain("cutscene")
 	if cutsceneDomain == null or !cutsceneDomain.has_method("narrativeErrors"):
 		return _fail("domain_unavailable")
+	var memberKeys: Dictionary = payload.party.get("members", {}).duplicate()
+	for memberKey in payload.party.get("departedMembers", {}):
+		memberKeys[memberKey] = true
 	var errors: Array = cutsceneDomain.narrativeErrors(
 		payload.cutscene.get("playedCutscenes", {}),
 		payload.quests.get("states", {}),
-		payload.party.get("members", {}),
+		memberKeys,
 		str(payload.cutscene.get("cutsceneArc", ""))
 	)
 	if errors.is_empty():
@@ -1004,18 +1038,23 @@ func migrateMoveLoadouts(payload: Dictionary) -> Dictionary:
 	var membersValue = partyState.get("members", null)
 	if !(membersValue is Dictionary):
 		return {}
-	var canonical := _canonicalPartySnapshot()
+	var canonicalParty = PartyScript.new()
+	var canonical: Dictionary = canonicalParty.exportState()
 	var canonicalMembers = canonical.get("members", {}) if canonical is Dictionary else {}
 	for memberKeyValue in membersValue:
 		var memberValue = membersValue[memberKeyValue]
 		if !(memberValue is Dictionary):
+			canonicalParty.free()
 			return {}
 		var member: Dictionary = memberValue
 		if member.has("moves"):
 			continue
 		var canonicalMember = canonicalMembers.get(str(memberKeyValue), null)
+		if !(canonicalMember is Dictionary):
+			canonicalMember = canonicalParty.call("_recruitData", str(memberKeyValue))
 		member["moves"] = (canonicalMember as Dictionary).get("moves", []).duplicate() if canonicalMember is Dictionary else []
-	partyState["formatVersion"] = int(PartyScript.STATE_FORMAT_VERSION)
+	canonicalParty.free()
+	partyState["formatVersion"] = 2
 	var migrated: Dictionary = payload.duplicate(true)
 	migrated["party"] = partyState
 	migrated["formatVersion"] = 3
@@ -1097,6 +1136,33 @@ func migratePoker(payload: Dictionary) -> Dictionary:
 	var migrated: Dictionary = payload.duplicate(true)
 	migrated["poker"] = _canonicalPokerSnapshot()
 	migrated["formatVersion"] = 8
+	return migrated
+
+
+func migratePartyFormation(payload: Dictionary) -> Dictionary:
+	var partyValue = payload.get("party", null)
+	if !(partyValue is Dictionary):
+		return {}
+	var partyState: Dictionary = (partyValue as Dictionary).duplicate(true)
+	var membersValue = partyState.get("members", null)
+	if !(membersValue is Dictionary):
+		return {}
+	var formation: Array = []
+	var order: Array = [PartyScript.STARTING_MEMBER]
+	order.append_array(PartyScript.RECRUIT_MEMBERS)
+	for memberKey in order:
+		if formation.size() >= 4:
+			break
+		if (membersValue as Dictionary).has(memberKey):
+			formation.append(memberKey)
+	while formation.size() < 4:
+		formation.append(null)
+	partyState["formatVersion"] = int(PartyScript.STATE_FORMAT_VERSION)
+	partyState["formation"] = formation
+	partyState["departedMembers"] = {}
+	var migrated: Dictionary = payload.duplicate(true)
+	migrated["party"] = partyState
+	migrated["formatVersion"] = 9
 	return migrated
 
 

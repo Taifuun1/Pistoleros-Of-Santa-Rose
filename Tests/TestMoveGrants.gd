@@ -249,12 +249,16 @@ func _makeParty(canonicalMoves: Array = []) -> Node:
 	var member := _member()
 	member["moves"] = canonicalMoves.duplicate()
 	party.party = { MEMBER_KEY: member }
+	party.formation = [MEMBER_KEY, null, null, null]
+	party._departedMembers = {}
 	party._newGameBaseline = {
 		"money": party.money,
 		"level": party.level,
 		"inventory": party.inventory.duplicate(true),
 		"nextInstanceNumber": 1,
 		"party": party.party.duplicate(true),
+		"formation": party.formation.duplicate(),
+		"departedMembers": {},
 	}
 	party.setInventoryManagementAllowed(true)
 	return party

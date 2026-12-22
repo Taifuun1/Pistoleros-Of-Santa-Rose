@@ -11,7 +11,7 @@ extends Node
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const Characterization = preload("res://Location/Location Generation/Test/GenerationCharacterization.gd")
 const QUEST_ID := "pistoleros_regroup"
-const EXPECTED_RECRUITS := ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
+const MEMBER_ORDER := ["Walker Langley", "Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
 const RESTART_VEGETATION_PATH := "user://generated_restart_vegetation.json"
 
 var failures := 0
@@ -100,8 +100,23 @@ func _ready() -> void:
 	var expectedMoves: Array = _expectString("moves", "").split("|", false)
 	_check(Party.party["Walker Langley"]["moves"] == expectedMoves, "the selected Move loadout is restored (%s)" % str(Party.party["Walker Langley"]["moves"]))
 	_check(Party.getFightData("Walker Langley").moves == expectedMoves, "the restored loadout resolves against the real class grants")
-	var expectedMemberKeys: Array = EXPECTED_RECRUITS
-	_check(Party.party.size() == _expectInt("members", -1), "the recruited roster is restored (%d members)" % Party.party.size())
+	var expectedFormation: Array = []
+	for token in _expectString("formation_indices", "").split("|", true):
+		var memberIndex := int(str(token)) - 1
+		if memberIndex >= 0 and memberIndex < MEMBER_ORDER.size():
+			expectedFormation.append(MEMBER_ORDER[memberIndex])
+	_check(Party.formation == expectedFormation, "the custom formation and full column order restore exactly")
+	var expectedDepartedCount := _expectInt("departed_count", 0)
+	var exportedParty: Dictionary = Party.exportState()
+	_check(exportedParty.departedMembers.keys().size() == expectedDepartedCount, "the archived member count restores")
+	for token in _expectString("departed_indices", "").split("|", false):
+		var memberIndex := int(str(token)) - 1
+		if memberIndex >= 0 and memberIndex < MEMBER_ORDER.size():
+			var memberKey: String = str(MEMBER_ORDER[memberIndex])
+			_check(exportedParty.departedMembers.has(memberKey), "departed member '%s' is restored in the archive" % memberKey)
+			_check(!Party.party.has(memberKey), "departed member '%s' is not available" % memberKey)
+	var expectedMemberKeys: Array = [MEMBER_ORDER[0], MEMBER_ORDER[2], MEMBER_ORDER[3], MEMBER_ORDER[4]]
+	_check(Party.party.size() == _expectInt("members", -1), "the available roster is restored (%d members)" % Party.party.size())
 	for memberKey in expectedMemberKeys:
 		_check(Party.isRecruited(str(memberKey)), "recruited member '%s' is restored" % memberKey)
 		_check(!Party.getFightData(str(memberKey)).is_empty(), "restored member '%s' fields a fight loadout" % memberKey)

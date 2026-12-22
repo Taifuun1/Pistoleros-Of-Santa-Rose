@@ -57,8 +57,11 @@ func _run() -> void:
 func testPayloadAssembly() -> void:
 	print("--- Payload assembly and schema audit ---")
 	var context := _makeContext()
+	for memberKey in ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]:
+		context.party.recruitMember(memberKey)
+	context.party.departMember("Manuel Cárdenas")
 	var payload: Dictionary = context.saveGame.exportPayload()
-	_check(context.saveGame.validatePayload(payload).success, "a clean session exports a valid payload")
+	_check(context.saveGame.validatePayload(payload).success, "a clean session with an archived member exports a valid payload")
 	var serializedPayload := JSON.stringify(payload)
 	_check(!serializedPayload.contains("minigamePoints"), "raw minigame points are absent from the save payload")
 	_check(!serializedPayload.contains("collectedPanningMaterials"), "the removed panning counter is absent from the save payload")
@@ -185,6 +188,26 @@ func testPayloadAssembly() -> void:
 	_check(context.saveGame.validatePayload(oversizedMoves).reason == "invalid_state", "a selected Move list beyond the cap is rejected")
 
 	_check(payload.party.members["Walker Langley"].moves == ["Sharp Shot", "Hold Steady"], "the payload records the member's selected Move loadout")
+
+	var shortFormation := payload.duplicate(true)
+	shortFormation.party.formation = ["Walker Langley"]
+	_check(context.saveGame.validatePayload(shortFormation).reason == "invalid_state", "a Party formation without four slots is rejected")
+	var incompleteFormation := payload.duplicate(true)
+	incompleteFormation.party.formation[3] = null
+	_check(context.saveGame.validatePayload(incompleteFormation).reason == "invalid_state", "an incomplete formation with four available members is rejected")
+	var unknownFormationMember := payload.duplicate(true)
+	unknownFormationMember.party.formation[0] = "Unknown Outlaw"
+	_check(context.saveGame.validatePayload(unknownFormationMember).reason == "invalid_state", "a formation naming an unavailable member is rejected")
+	var duplicateFormationMember := payload.duplicate(true)
+	duplicateFormationMember.party.formation[1] = duplicateFormationMember.party.formation[0]
+	_check(context.saveGame.validatePayload(duplicateFormationMember).reason == "invalid_state", "a duplicate formation member is rejected")
+	var overlappingStores := payload.duplicate(true)
+	overlappingStores.party.members["Manuel Cárdenas"] = overlappingStores.party.departedMembers["Manuel Cárdenas"].duplicate(true)
+	_check(context.saveGame.validatePayload(overlappingStores).reason == "invalid_state", "overlapping current and archived members are rejected")
+	var disarmedArchive := payload.duplicate(true)
+	disarmedArchive.party.departedMembers["Manuel Cárdenas"].equipment.weapon = null
+	_check(context.saveGame.validatePayload(disarmedArchive).reason == "invalid_state", "a disarmed archived member is rejected")
+	_check(payload.party.departedMembers.has("Manuel Cárdenas"), "the payload records the complete departed member store")
 
 	_release(context)
 
@@ -378,6 +401,24 @@ func testMigration() -> void:
 	_check(!context.expedition.hasExpedition(), "a pre-fund save restores no expedition")
 
 	print("")
+	print("--- Pre-formation payload migration ---")
+	_dirtySession(context)
+	context.party.recruitMember("Gwyneth Remington")
+	var preFormation: Dictionary = context.saveGame.exportPayload()
+	preFormation.formatVersion = 8
+	preFormation.party.formatVersion = 2
+	preFormation.party.erase("formation")
+	preFormation.party.erase("departedMembers")
+	_writeRaw(JSON.stringify(preFormation))
+	_resetToNewGame(context)
+	var migratedFormation: Dictionary = context.saveGame.loadSave()
+	_check(migratedFormation.success, "a format-8 payload migrates: %s" % str(migratedFormation))
+	_check(int(migratedFormation.get("migratedFrom", -1)) == 8, "the load reports the format-8 source")
+	_check(context.party.formation == ["Walker Langley", "Gwyneth Remington", "Aiyana", "Manuel Cárdenas"], "a format-8 save receives the first four available members in canonical order, got %s" % [context.party.formation])
+	_check(int(context.party.exportState().formatVersion) == PartyScript.STATE_FORMAT_VERSION, "the migrated Party payload carries the formation domain version")
+	_check(context.party.exportState().departedMembers.is_empty(), "a format-8 save has no invented archived member state")
+
+	print("")
 	print("--- Pre-poker payload migration ---")
 	_dirtySession(context)
 	var prePoker: Dictionary = context.saveGame.exportPayload()
@@ -391,7 +432,7 @@ func testMigration() -> void:
 	_check(int(context.poker.exportState().formatVersion) == PokerScript.STATE_FORMAT_VERSION, "the migrated Poker payload carries the current domain version")
 	_check(int(context.poker.players["player2"]["money"]) == PokerScript.DEFAULT_PLAYER_MONEY, "a format-7 save receives default Poker stacks")
 	_check(context.poker.rotation == PokerScript.DEFAULT_ROTATION and !context.poker.ai_reset_pending and context.poker.table_town_id.is_empty(), "a format-7 save receives the default Poker rotation and reset state")
-	_check(int(context.saveGame.readPayload().payload.formatVersion) == context.saveGame.SAVE_FORMAT_VERSION, "the migrated payload carries save format 8")
+	_check(int(context.saveGame.readPayload().payload.formatVersion) == context.saveGame.SAVE_FORMAT_VERSION, "the migrated payload carries the current save format")
 	_release(context)
 
 
@@ -483,7 +524,7 @@ func testSaveSlots() -> void:
 
 	_check(bool(saveGame.createSlot("run B").get("success", false)), "an explicit id with a space is honored")
 	_check(saveGame.getActivePath().ends_with("run B.json"), "the explicit slot becomes the active path")
-	_dirtySession(context)
+	_dirtySession(context, false)
 	_check(bool(saveGame.save().get("success", false)), "the second slot saves independently")
 	slots = saveGame.listSlots()
 	_check(slots.size() == 2, "both slots list, got %d" % slots.size())
@@ -648,8 +689,14 @@ func _makeVendors() -> Dictionary:
 ## A played session: Town purchase, belt reservation, explicit Trail start
 ## (which rerolls stock), Bank deposit, quest progress, reveal, cutscene flag and
 ## a walked Overworld position.
-func _dirtySession(context: Dictionary) -> void:
+func _dirtySession(context: Dictionary, changeRoster := true) -> void:
 	context.party.money = 500
+	if changeRoster:
+		for memberKey in ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]:
+			context.party.recruitMember(memberKey)
+		context.party.formation = ["Manuel Cárdenas", "Gwyneth Remington", "Aiyana", "Morrison Branson"]
+		context.party.party["Gwyneth Remington"]["injuryDamage"] = 4
+		context.party.departMember("Gwyneth Remington")
 	# One activated class grant: the selected loadout must round-trip and stay
 	# resolvable against the real Gunslinger grants.
 	context.party.setInventoryManagementAllowed(true)

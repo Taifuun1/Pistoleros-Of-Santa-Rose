@@ -324,18 +324,24 @@ func _playQuestShot(data: Dictionary) -> void:
 # ── Party shot ────────────────────────────────────────────────────────────────
 
 ## Non-blocking party membership boundary:
-## { "object": "party", "data": { "action": "recruit", "member": "<key>" } }.
+## recruit: { "action": "recruit", "member": "<key>" }; depart uses the same shape.
 ## The shot changes only membership; it never blocks the cutscene.
 func _playPartyShot(data: Dictionary) -> void:
 	var action := str(data.get("action", ""))
 	var member := str(data.get("member", ""))
-	if action != "recruit":
-		narrativeFailed = true
-		push_warning("Cutscene: unknown party action '%s'." % action)
-		return
-	var result: Dictionary = Party.recruitMember(member)
+	var result := {}
+	match action:
+		"recruit":
+			result = Party.recruitMember(member)
+		"depart":
+			result = Party.departMember(member)
+		_:
+			narrativeFailed = true
+			push_warning("Cutscene: unknown party action '%s'." % action)
+			return
 	var reason := str(result.get("reason", ""))
-	if !bool(result.get("success", false)) and reason != "already_recruited":
+	var idempotent := reason == "already_recruited" or reason == "already_departed"
+	if !bool(result.get("success", false)) and !idempotent:
 		narrativeFailed = true
 		push_warning("Cutscene: party shot rejected (%s, %s, %s)." % [action, member, reason])
 

@@ -570,6 +570,15 @@ func testPartyShotDispatch() -> void:
 	check(!Party.isRecruited("Gwyneth Remington"), "other members stay unrecruited")
 	var again: Dictionary = Party.recruitMember("Aiyana")
 	check(bool(again.get("success", false)) and str(again.get("reason", "")) == "already_recruited", "recruitment is idempotent")
+	Party.party["Aiyana"]["injuryDamage"] = 2
+	handler.cutscene = {
+		"shots": [{ "object": "party", "data": { "action": "depart", "member": "Aiyana" } }],
+	}
+	handler.advanceScene()
+	check(handler.wait == false and !handler.narrativeFailed, "a departure shot is accepted without blocking")
+	check(!Party.isRecruited("Aiyana"), "a departure shot makes the member unavailable")
+	check(bool(Party.departMember("Aiyana").get("success", false)) and Party.departMember("Aiyana").reason == "already_departed", "departure is idempotent")
+	check(bool(Party.recruitMember("Aiyana").get("success", false)) and int(Party.party["Aiyana"]["injuryDamage"]) == 2, "the departed member restores through recruitment")
 	var unknown: Dictionary = Party.recruitMember("Nobody")
 	check(!bool(unknown.get("success", true)) and str(unknown.get("reason", "")) == "unknown_member", "an unknown member fails closed")
 	handler.cutscene = {
@@ -577,8 +586,10 @@ func testPartyShotDispatch() -> void:
 	}
 	handler.advanceScene()
 	check(handler.wait == false, "an unknown party action does not block the cutscene")
+	check(handler.narrativeFailed, "an unknown party action fails the narrative transaction")
 	Party.resetForNewGame()
 	check(!Party.isRecruited("Aiyana"), "New Game removes recruited members")
+	check(Party.formation == ["Walker Langley", null, null, null] and Party.exportState().departedMembers.is_empty(), "New Game resets formation and the archive")
 	handler.free()
 
 

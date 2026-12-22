@@ -211,11 +211,13 @@ func narrativeErrors(played: Dictionary, questStates: Dictionary, memberKeys: Di
 			if !(shotData is Dictionary):
 				continue
 			if objectType == "party":
-				if str(shotData.get("action", "")) != "recruit":
+				var partyAction := str(shotData.get("action", ""))
+				if partyAction != "recruit" and partyAction != "depart":
+					errors.append("cutscene '%s' has unknown party action '%s'" % [name, partyAction])
 					continue
 				var member := str(shotData.get("member", ""))
 				if !memberKeys.has(member):
-					errors.append("cutscene '%s' recruits missing member '%s'" % [name, member])
+					errors.append("cutscene '%s' has party action for missing member '%s'" % [name, member])
 				continue
 			var action := str(shotData.get("action", ""))
 			var questId := str(shotData.get("quest_id", ""))

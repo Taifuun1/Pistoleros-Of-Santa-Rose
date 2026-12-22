@@ -18,6 +18,7 @@ const PanningScene = preload("res://Minigames/Gold Rush/Panning.tscn")
 const VERIFY_SCENE := "res://Tests/SaveRestartVerify.tscn"
 const QUEST_ID := "pistoleros_regroup"
 const GENERAL_STORE := "lazysprings_general"
+const MEMBER_ORDER := ["Walker Langley", "Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
 const TEST_VENDOR_SEED := 5123
 const EXPECTED_MONEY := 640
 const EXPECTED_REVEAL := "Snowline Cache"
@@ -116,7 +117,8 @@ func _run() -> void:
 	menu._on_continue_pressed()
 	_check(await _awaitSceneKey("overworld"), "Continue resumes on the Overworld")
 	_check(Party.money == EXPECTED_MONEY, "Continue restores the played money")
-	_check(Party.party.size() == 5 and Party.isRecruited("Aiyana"), "Continue restores the recruited roster")
+	_check(Party.party.size() == 4 and Party.isRecruited("Aiyana") and !Party.isRecruited("Gwyneth Remington"), "Continue restores the available roster and departed member split")
+	_check(Party.formation == ["Manuel Cárdenas", "Morrison Branson", "Walker Langley", "Aiyana"], "Continue restores the custom formation and column order")
 	_check(Quests.getCurrentObjectiveId(QUEST_ID) == expectedObjective, "Continue restores the quest objective")
 	_check(Locations.isOnTrail() and Locations.trailDepartureId == 1, "Continue restores the active Trail")
 	_check(Locations.getLastTownId() == "Lazysprings", "Continue restores the last resupply Town")
@@ -297,9 +299,14 @@ func _playSession() -> void:
 		GeneratedLocations.discover("Clearwater Grove", Vector2i(1, 0))
 		GeneratedLocations.markHarvested("Clearwater Grove", EXPECTED_HARVEST)
 		await _captureRestartVegetation()
-	# Recruited main-party members are part of the saved session.
+	# Recruited main-party members are part of the saved session. Archive one
+	# member and use a noncanonical column order to prove both stores survive.
 	for memberKey in ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]:
 		_check(bool(Party.recruitMember(memberKey).get("success", false)), "%s joins the party for the saved session" % memberKey)
+	Party.formation = ["Gwyneth Remington", "Morrison Branson", "Walker Langley", "Aiyana"]
+	Party.party["Gwyneth Remington"]["injuryDamage"] = 4
+	_check(bool(Party.departMember("Gwyneth Remington").get("success", false)), "Gwyneth departs while retaining archived state for the saved session")
+	_check(Party.formation == ["Manuel Cárdenas", "Morrison Branson", "Walker Langley", "Aiyana"], "the saved formation fills the departure vacancy canonically")
 
 
 ## Generates the restored chunk through the production scene and writes its exact
@@ -389,6 +396,9 @@ func _runVerifyProcess(generatedResume := false, expeditionContext := {}) -> int
 		"moves=%s" % "|".join(Party.party["Walker Langley"]["moves"]),
 		"weapon=%s" % str(Party.party["Walker Langley"]["equipment"]["weapon"].get("definitionId", "")),
 		"members=%d" % Party.party.size(),
+		"formation_indices=%s" % "|".join(Party.formation.map(func(key): return str(MEMBER_ORDER.find(str(key)) + 1) if key != null else "0")),
+		"departed_count=%d" % Party.exportState().departedMembers.size(),
+		"departed_indices=%s" % "|".join(Party.exportState().departedMembers.keys().map(func(key): return str(MEMBER_ORDER.find(str(key)) + 1))),
 		"pos_x=%s" % String.num(expectedPosition.x, 6),
 		"pos_y=%s" % String.num(expectedPosition.y, 6),
 		"sessionSeed=%d" % EXPECTED_SESSION_SEED,
