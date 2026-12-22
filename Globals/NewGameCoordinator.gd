@@ -18,6 +18,7 @@ const DOMAIN_ORDER := [
 	"QuestFund",
 	"Overworld",
 	"Cutscene",
+	"Events",
 	"OverworldEvents",
 	"Vendors",
 	"Discovery",

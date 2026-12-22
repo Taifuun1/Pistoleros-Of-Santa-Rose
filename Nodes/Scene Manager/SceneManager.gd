@@ -61,6 +61,7 @@ var transitioning := false
 @onready var flairLayer: CanvasLayer = $FlairLayer
 @onready var journal: Journal = $JournalLayer/Journal
 @onready var vendorMenu: Control = $VendorLayer/VendorMenu
+@onready var eventPopup: Control = $EventLayer/EventPopup
 @onready var questDebugPanel: Control = $DebugLayer/QuestDebugPanel
 
 ## Per-scene Journal availability policy (Journal.md): the Overworld and
@@ -79,6 +80,7 @@ var _pauseCoordinator: ModalPauseCoordinator
 var _vendorReturnContext := {}
 ## Origin Location/position captured when opening a production Poker table.
 var _pokerReturnContext := {}
+var _eventInventoryOpen := false
 ## Launch request, captured origin and one-shot result state for a Shootout.
 var _shootoutContext := {}
 ## One-shot: New Game leaves the Overworld for the tutorial's first Location, and
@@ -97,6 +99,9 @@ func _ready() -> void:
 	journal.pauseCoordinator = _pauseCoordinator
 	vendorMenu.pauseCoordinator = _pauseCoordinator
 	vendorMenu.musicProvider = get_node_or_null("/root/MusicPlayer")
+	eventPopup.configure(get_node_or_null("/root/Events"), _pauseCoordinator, get_node_or_null("/root/MusicPlayer"))
+	eventPopup.inventory_requested.connect(openEventInventory)
+	journal.closed.connect(_on_journal_closed)
 	questDebugPanel.pauseCoordinator = _pauseCoordinator
 	questDebugPanel.debugService = get_node_or_null("/root/QuestDebug")
 	scene_change_started.connect(_on_scene_change_started)
@@ -164,12 +169,15 @@ const TUTORIAL_START_POSITION := Vector2i(275, 475)
 func startNewGame(seedValue := 0) -> void:
 	if transitioning:
 		return
+	_eventInventoryOpen = false
 	if vendorMenu.isOpen:
 		vendorMenu.close()
 	if journal.isOpen:
 		journal.close()
 	if questDebugPanel.isOpen:
 		questDebugPanel.close()
+	if eventPopup.isOpen:
+		eventPopup.closePresentation()
 	_vendorReturnContext = {}
 	_pokerReturnContext = {}
 	_shootoutContext = {}
@@ -200,12 +208,16 @@ func startNewGame(seedValue := 0) -> void:
 func continueGame() -> bool:
 	if transitioning or !hasValidSave():
 		return false
+	_eventInventoryOpen = false
 	if vendorMenu.isOpen:
 		vendorMenu.close()
 	if journal.isOpen:
 		journal.close()
 	if questDebugPanel.isOpen:
 		questDebugPanel.close()
+	if eventPopup.isOpen:
+		eventPopup.closePresentation()
+	_cancelActiveEvent()
 	_vendorReturnContext = {}
 	_pokerReturnContext = {}
 	_shootoutContext = {}
@@ -332,6 +344,13 @@ func _captureShootoutOrigin() -> Dictionary:
 		var player := _findScenePlayer()
 		if player is Node2D:
 			origin["playerPosition"] = (player as Node2D).global_position
+		if currentSceneKey == "wfc_location":
+			var scene := get_current_scene()
+			if scene != null and scene.has_method("getShootoutOriginContext"):
+				var generatedContext: Dictionary = scene.getShootoutOriginContext()
+				for keyValue in generatedContext:
+					if str(keyValue) != "trailState":
+						origin[keyValue] = generatedContext[keyValue]
 	return origin
 
 
@@ -390,6 +409,10 @@ func _on_shootout_ended(_winningSide: String, results: Dictionary) -> void:
 	var shootoutGlobals = get_node_or_null("/root/Shootout")
 	if shootoutGlobals != null and shootoutGlobals.has_method("clearPendingRequest"):
 		shootoutGlobals.clearPendingRequest()
+	if ["victory", "defeat", "fled", "vamoose"].has(str(results.get("outcome", ""))):
+		var partyService = get_node_or_null("/root/Party")
+		if partyService != null and partyService.has_method("consumeCompletedShootout"):
+			partyService.consumeCompletedShootout()
 	_applyQuestEncounterResult(_shootoutContext.get("request", null), results)
 	var origin: Dictionary = _shootoutContext.get("origin", {})
 	if str(results.get("outcome", "")) == "vamoose" and _routeVamooseReturn():
@@ -554,6 +577,10 @@ func _restoreShootoutOrigin(origin: Dictionary) -> bool:
 		context["location"] = returnLocation
 		if origin.has("playerPosition"):
 			context["playerPosition"] = origin["playerPosition"]
+		if sceneKey == "wfc_location":
+			for key in ["scenePath", "definitionId", "inputSetId", "generatedSessionId", "currentChunk", "descriptor"]:
+				if origin.has(key):
+					context[key] = origin[key].duplicate(true) if (origin[key] is Dictionary or origin[key] is Array) else origin[key]
 	# The Overworld restores from Overworld.spawnChunk/spawnTile, which its
 	# _exit_tree reseeds from the exact live position before leaving.
 	change_scene(sceneKey, context)
@@ -720,6 +747,8 @@ func _swapScene(scenePath: String, context: Dictionary, sceneKey: String) -> voi
 	if sceneKey == "overworld":
 		_recordSaveCheckpoint()
 	scene_changed.emit(sceneKey)
+	if sceneKey == "wfc_location":
+		_recordSaveCheckpoint()
 
 
 func _applyContext(newScene: Node, context: Dictionary) -> void:
@@ -771,12 +800,57 @@ func _syncInventoryPolicy() -> void:
 
 
 func canOpenJournal() -> bool:
-	if transitioning or !journalAllowedScenes.has(currentSceneKey) or vendorMenu.isOpen or questDebugPanel.isOpen:
+	if transitioning or !journalAllowedScenes.has(currentSceneKey) or vendorMenu.isOpen or questDebugPanel.isOpen or isEventOpen():
 		return false
 	var scene = get_current_scene()
 	if scene != null and scene.has_method("blocksJournal") and bool(scene.blocksJournal()):
 		return false
 	return true
+
+
+func isEventOpen() -> bool:
+	return eventPopup != null and eventPopup.isOpen
+
+
+func openEventInventory() -> bool:
+	if _eventInventoryOpen or transitioning:
+		return false
+	var service = get_node_or_null("/root/Events")
+	if service == null or !service.isResultHeld():
+		return false
+	var view: Dictionary = service.getView()
+	if !bool(view.get("can_manage_inventory", false)):
+		return false
+	if !eventPopup.isOpen or journal.isOpen or vendorMenu.isOpen or questDebugPanel.isOpen:
+		return false
+	if !journalAllowedScenes.has(currentSceneKey):
+		return false
+	_eventInventoryOpen = true
+	eventPopup.suspendForInventory()
+	journal.selectTab("inventory")
+	journal.open()
+	if !journal.isOpen:
+		_eventInventoryOpen = false
+		eventPopup.resumeFromInventory()
+		return false
+	return true
+
+
+func closeEventInventory() -> void:
+	if !_eventInventoryOpen:
+		return
+	if journal.isOpen:
+		journal.close()
+	if !journal.isOpen:
+		_on_journal_closed()
+
+
+func _on_journal_closed() -> void:
+	if !_eventInventoryOpen:
+		return
+	_eventInventoryOpen = false
+	if eventPopup.isOpen:
+		eventPopup.resumeFromInventory()
 
 
 ## Read-only modal query for Location overlays; never opens or mutates the Journal.
@@ -789,7 +863,7 @@ func toggleJournal() -> void:
 		return
 	if journal.isOpen:
 		journal.close()
-	elif canOpenJournal():
+	elif !isEventOpen() and canOpenJournal():
 		journal.open()
 
 
@@ -801,7 +875,7 @@ func enterVendorRoom(vendorId: String, returnPosition := Vector2.ZERO) -> bool:
 		return false
 	if !journalAllowedScenes.has(currentSceneKey) or currentSceneKey == "overworld":
 		return false
-	if journal.isOpen or vendorMenu.isOpen or questDebugPanel.isOpen:
+	if journal.isOpen or vendorMenu.isOpen or questDebugPanel.isOpen or isEventOpen():
 		return false
 	var vendor = _vendorDefinition(vendorId)
 	if vendor.is_empty():
@@ -846,7 +920,7 @@ func exitVendorRoom() -> bool:
 func openPoker(context := {}) -> bool:
 	if transitioning or currentSceneKey == "poker" or !_pokerReturnContext.is_empty():
 		return false
-	if journal.isOpen or vendorMenu.isOpen or questDebugPanel.isOpen:
+	if journal.isOpen or vendorMenu.isOpen or questDebugPanel.isOpen or isEventOpen():
 		return false
 	if !journalAllowedScenes.has(currentSceneKey) or currentSceneKey == "overworld" or currentSceneKey == "vendor_room":
 		return false
@@ -886,7 +960,7 @@ func closePoker() -> bool:
 
 
 func openVendor(vendorId: String) -> bool:
-	if transitioning or currentSceneKey != "vendor_room" or journal.isOpen or vendorMenu.isOpen or questDebugPanel.isOpen:
+	if transitioning or currentSceneKey != "vendor_room" or journal.isOpen or vendorMenu.isOpen or questDebugPanel.isOpen or isEventOpen():
 		return false
 	return vendorMenu.open(vendorId)
 
@@ -896,7 +970,7 @@ func closeVendor() -> void:
 
 
 func canOpenVendor() -> bool:
-	return !transitioning and currentSceneKey == "vendor_room" and !journal.isOpen and !vendorMenu.isOpen and !questDebugPanel.isOpen
+	return !transitioning and currentSceneKey == "vendor_room" and !journal.isOpen and !vendorMenu.isOpen and !questDebugPanel.isOpen and !isEventOpen()
 
 
 ## Debug-only F10 panel policy (Docs/System Design/Iterative/Debug Quest State.md):
@@ -908,7 +982,7 @@ func isQuestDebugOpen() -> bool:
 func canOpenQuestDebug() -> bool:
 	if transitioning or questDebugPanel == null or !questDebugPanel.isEnabled():
 		return false
-	return !journal.isOpen and !vendorMenu.isOpen
+	return !journal.isOpen and !vendorMenu.isOpen and !isEventOpen()
 
 
 func toggleQuestDebug() -> bool:
@@ -938,18 +1012,31 @@ func _unhandled_input(event: InputEvent) -> void:
 		if keyEvent.keycode == KEY_F10 or keyEvent.physical_keycode == KEY_F10:
 			if questDebugPanel != null and questDebugPanel.isEnabled():
 				get_viewport().set_input_as_handled()
-				toggleQuestDebug()
+				if !isEventOpen():
+					toggleQuestDebug()
 			return
 	if event.is_action_pressed("TOGGLE_JOURNAL"):
-		if vendorMenu.isOpen or isQuestDebugOpen():
+		if vendorMenu.isOpen or isQuestDebugOpen() or (isEventOpen() and !_eventInventoryOpen):
 			get_viewport().set_input_as_handled()
 			return
 		toggleJournal()
 		get_viewport().set_input_as_handled()
 
 
+func _cancelActiveEvent() -> void:
+	var service = get_node_or_null("/root/Events")
+	if service != null and service.has_method("cancelActive"):
+		service.cancelActive()
+
+
 func _on_scene_change_started(_sceneKey) -> void:
 	# Modals are not allowed to survive a scene change.
+	_eventInventoryOpen = false
+	if eventPopup.isOpen:
+		eventPopup.closePresentation()
+	var eventsService = get_node_or_null("/root/Events")
+	if eventsService != null and !eventsService.isCommitting():
+		_cancelActiveEvent()
 	if questDebugPanel.isOpen:
 		questDebugPanel.close()
 	if vendorMenu.isOpen:

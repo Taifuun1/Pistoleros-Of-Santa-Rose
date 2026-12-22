@@ -12,6 +12,7 @@ const EncounterPoolDataScript = preload("res://Data/Shootout/EncounterPoolData.g
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const EffectManagerScript = preload("res://Shootout/ShootoutEffectManager.gd")
 const CombatStatRegistryScript = preload("res://Globals/CombatStatRegistry.gd")
+const ModifierDataScript = preload("res://Data/Events/ModifierData.gd")
 const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProjector.gd")
 const WeaponDataScript = preload("res://Data/Items/WeaponData.gd")
 const EquipmentDataScript = preload("res://Data/Items/EquipmentData.gd")
@@ -22,6 +23,7 @@ const FrameDataScript = preload("res://Globals/FrameData.gd")
 const PartyScript = preload("res://Globals/Party.gd")
 const PokerTableDataScript = preload("res://Data/Poker/PokerTableData.gd")
 const NewGameCoordinatorScript = preload("res://Globals/NewGameCoordinator.gd")
+const LocationEventPlannerScript = preload("res://Location/Location Generation/LocationEventPlanner.gd")
 
 const CUTSCENE_ROOT := "res://Data/Cutscenes"
 const MUSIC_ROOT := "res://Assets/Music"
@@ -81,8 +83,8 @@ const PRODUCTION_ROOTS := [
 ]
 
 const CHUNK_DIR := "res://Overworld/Overworld Chunks"
-const GENERIC_EVENT_FILE := "res://Data/Events/GenericEvents.gd"
-const SUPPORTED_OUTCOME_KINDS := ["none", "text", "encounter", "loot", "injury", "recover", "quest", "scene"]
+const GENERIC_EVENT_FILE := "res://Data/Events/Overworld/GenericEvents.gd"
+const SUPPORTED_OUTCOME_KINDS := ["none", "text", "encounter", "loot", "resource_loss", "modifier", "trade", "injury", "recover", "quest", "scene"]
 const REWARD_CALL_TOKENS := ["generateLoot(", ".applyLoot("]
 const TRAIL_GATE_TOKENS := ["canGrantLoot", "onTrail", "trailState", "applyAttrition"]
 const MOVE_EFFECT_OPS := ["apply_effect", "cleanse_effect", "modify_cylinder", "disrupt_position"]
@@ -112,6 +114,7 @@ func _run() -> void:
 	_testReferenceIntegrity()
 	_testZoneReferences()
 	_testEventOutcomeLintTeeth()
+	_testLocationEventRules()
 	_testTrailAndAccessGates()
 	_testMoveGrants()
 	_testMoveConsumers()
@@ -620,8 +623,15 @@ func _testMusicTracks() -> void:
 		var events := _loadEvents(path)
 		for eventId in events:
 			var eventValue = events[eventId]
-			if eventValue is Dictionary and (eventValue as Dictionary).has("music"):
-				eventMusicErrors.append_array(_singleTrackErrors("%s event '%s' music" % [path.get_file(), eventId], (eventValue as Dictionary).get("music"), availableTracks))
+			if !(eventValue is Dictionary):
+				continue
+			var stepsValue = (eventValue as Dictionary).get("steps", null)
+			if !(stepsValue is Dictionary):
+				continue
+			for stepIdValue in stepsValue:
+				var stepValue = (stepsValue as Dictionary)[stepIdValue]
+				if stepValue is Dictionary and (stepValue as Dictionary).has("music"):
+					eventMusicErrors.append_array(_singleTrackErrors("%s event '%s' step '%s' music" % [path.get_file(), eventId, str(stepIdValue)], (stepValue as Dictionary).get("music"), availableTracks))
 	_check(eventMusicErrors.is_empty(), "every event music override resolves to an authored OGG track: %s" % [eventMusicErrors])
 	var brokenMusic := _musicDataErrors({
 		"zone_tracks": { "kipley_wilds": ["Missing/ZoneTrack"] },
@@ -1733,6 +1743,12 @@ func _testZoneReferences() -> void:
 	_check(progressionErrors.is_empty(), "the progression table maps authored quests to authored rarities and bands: %s" % [progressionErrors])
 	progressionTable.free()
 
+	var modifierErrors: Array = ModifierDataScript.validateAll()
+	_check(modifierErrors.is_empty(), "journey modifier definitions use valid combat stat paths: %s" % [modifierErrors])
+	var eventCatalog = EventCatalog.new()
+	var eventCatalogErrors: Array[String] = eventCatalog.validateAll(catalog)
+	_check(eventCatalogErrors.is_empty(), "the canonical event catalog validates graphs and outcome references: %s" % [eventCatalogErrors])
+
 	var eventsScript = load("res://Globals/OverworldEvents.gd")
 	var zoneFiles: Dictionary = eventsScript.ZONE_EVENT_FILES
 	_check(!zoneFiles.is_empty(), "the Zone to event-file mapping is authored")
@@ -1925,6 +1941,35 @@ func _loadEvents(path: String) -> Dictionary:
 	return events.duplicate(true) if events is Dictionary else {}
 
 
+## Generated-Location event rules and broken fixtures.
+func _testLocationEventRules() -> void:
+	print("\n--- Generated-Location event rules ---")
+	for definitionId in ["ClearwaterGrove", "DonnafolkCave", "WestFieldMines", "BankRobberyHerb1", "BankRobberyHerb2", "BankRobberyHerb3"]:
+		var path := "res://Data/Location Generation/%s.gd" % definitionId
+		var definition = load(path).new()
+		var variables = definition.get("generationVariables")
+		var rules = variables.get("events", null) if variables is Dictionary else null
+		_check(rules is Dictionary, "%s authors an events configuration" % definitionId)
+		if rules is Dictionary:
+			_check(bool(LocationEventPlannerScript.validateRules(rules).get("success", false)), "%s event rules validate" % definitionId)
+		if definition is Node:
+			definition.free()
+	var catalog = EventCatalog.new()
+	var zoneCatalog = ZoneCatalogScript.new()
+	for zoneId in zoneCatalog.zoneIds():
+		var pool: Dictionary = catalog.getPool("location", zoneId)
+		_check(!pool.is_empty(), "Location event pool '%s' authors content" % zoneId)
+	var brokenRules := [
+		{ "chance": 101, "shootoutChance": 0 },
+		{ "chance": -1, "shootoutChance": 0 },
+		{ "chance": 35 },
+		{ "chance": 35.0, "shootoutChance": 25 },
+		{ "chance": 35, "shootoutChance": 25, "extra": true },
+	]
+	for broken in brokenRules:
+		_check(!bool(LocationEventPlannerScript.validateRules(broken).get("success", true)), "broken Location event rules fixture is rejected: %s" % str(broken))
+
+
 ## Broken event-outcome fixtures must trip the same audit production uses.
 func _testEventOutcomeLintTeeth() -> void:
 	print("\n--- Event outcome validation has teeth ---")
@@ -1936,6 +1981,19 @@ func _testEventOutcomeLintTeeth() -> void:
 	_check(_eventOutcomeErrors(null, zoneCatalog, itemCatalog, questCatalog, mapData).has("missing outcome"), "a missing outcome is rejected")
 	_check(!_eventOutcomeErrors({ "kind": "teleport" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unsupported outcome kind is rejected")
 	_check(!_eventOutcomeErrors({ "kind": "loot", "items": [{ "kind": "item", "definition_id": "missing_item", "quantity": 1 }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unknown loot item is rejected")
+	_check(_eventOutcomeErrors({ "kind": "resource_loss", "resources": [{ "definition_id": "pelt", "quantity": 1 }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a valid resource loss passes the audit")
+	_check(!_eventOutcomeErrors({ "kind": "resource_loss", "resources": [] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an empty resource loss is rejected")
+	_check(!_eventOutcomeErrors({ "kind": "resource_loss", "resources": [{ "definition_id": "missing_resource", "quantity": 1 }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unknown resource loss entry is rejected")
+	_check(!_eventOutcomeErrors({ "kind": "resource_loss", "resources": [{ "definition_id": "paregoric", "quantity": 1 }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a non-resource item loss is rejected")
+	_check(!_eventOutcomeErrors({ "kind": "resource_loss", "resources": [{ "definition_id": "pelt", "quantity": 0 }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a non-positive resource loss quantity is rejected")
+	_check(_eventOutcomeErrors({ "kind": "modifier", "modifier_id": "steady_hands", "scope": "party", "shootouts": 2 }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a valid party modifier outcome passes the audit")
+	_check(_eventOutcomeErrors({ "kind": "trade", "resources": [{ "definition_id": "pelt", "quantity": 1 }], "modifier_id": "steady_hands", "scope": "member", "member": "Walker Langley", "shootouts": 2 }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a valid resource trade passes the audit")
+	_check(!_eventOutcomeErrors({ "kind": "modifier", "modifier_id": "missing_modifier", "scope": "party", "shootouts": 1 }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unknown modifier definition is rejected")
+	_check(_eventOutcomeErrors({ "kind": "modifier", "modifier_id": "steady_hands", "scope": "member", "shootouts": 1 }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a member modifier without a member selects a random target and passes the audit")
+	_check(!_eventOutcomeErrors({ "kind": "modifier", "modifier_id": "steady_hands", "scope": "member", "member": "", "shootouts": 1 }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an explicit empty member is rejected")
+	_check(!_eventOutcomeErrors({ "kind": "modifier", "modifier_id": "steady_hands", "scope": "party", "shootouts": 0 }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a non-positive modifier duration is rejected")
+	_check(!_eventOutcomeErrors({ "kind": "trade", "resources": [{ "definition_id": "paregoric", "quantity": 1 }], "modifier_id": "steady_hands", "scope": "party", "shootouts": 1 }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a trade using a non-resource item is rejected")
+	_check(!_eventOutcomeErrors({ "kind": "trade", "resources": [], "modifier_id": "steady_hands", "scope": "party", "shootouts": 1 }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an empty trade bundle is rejected")
 	_check(!_eventOutcomeErrors({ "kind": "injury", "amount": 0 }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a non-positive injury amount is rejected")
 	_check(!_eventOutcomeErrors({ "kind": "recover", "amount": 2, "member": "" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an empty recover member is rejected")
 	_check(!_eventOutcomeErrors({ "kind": "quest", "action": "complete_objective", "quest_id": "missing_quest", "objective_id": "x" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unknown quest outcome is rejected")
@@ -1955,16 +2013,28 @@ func _validateEventOutcomes(filePath: String, events: Dictionary, catalog) -> vo
 		if !(eventData is Dictionary):
 			_check(false, "event '%s' must be a Dictionary" % eventId)
 			continue
-		var choices = eventData.get("choices", [])
-		_check(choices is Array and !choices.is_empty(), "event '%s' authors choices" % eventId)
-		if !(choices is Array):
+		_check(!(eventData as Dictionary).has("choices"), "event '%s' uses explicit steps instead of legacy flat choices" % eventId)
+		var stepsValue = (eventData as Dictionary).get("steps", null)
+		_check(stepsValue is Dictionary and !(stepsValue as Dictionary).is_empty(), "event '%s' authors explicit steps" % eventId)
+		if !(stepsValue is Dictionary):
 			continue
-		for choice in choices:
-			if !(choice is Dictionary):
-				_check(false, "event '%s' choices must be Dictionaries" % eventId)
+		for stepIdValue in stepsValue:
+			var stepValue = (stepsValue as Dictionary)[stepIdValue]
+			if !(stepValue is Dictionary):
+				_check(false, "event '%s' step '%s' must be a Dictionary" % [eventId, str(stepIdValue)])
 				continue
-			var errors := _eventOutcomeErrors(choice.get("outcome", null), catalog, itemCatalog, questCatalog, mapData)
-			_check(errors.is_empty(), "event '%s' choice '%s' outcome is valid: %s" % [eventId, str(choice.get("label", "")), errors])
+			var choices = (stepValue as Dictionary).get("choices", null)
+			_check(choices is Array, "event '%s' step '%s' authors a choice array" % [eventId, str(stepIdValue)])
+			if !(choices is Array):
+				continue
+			for choice in choices:
+				if !(choice is Dictionary):
+					_check(false, "event '%s' step '%s' choices must be Dictionaries" % [eventId, str(stepIdValue)])
+					continue
+				if (choice as Dictionary).has("next_step"):
+					continue
+				var errors := _eventOutcomeErrors(choice.get("outcome", null), catalog, itemCatalog, questCatalog, mapData)
+				_check(errors.is_empty(), "event '%s' step '%s' choice '%s' outcome is valid: %s" % [eventId, str(stepIdValue), str(choice.get("label", "")), errors])
 
 
 ## Pure outcome schema/reference audit shared by production lint and the broken
@@ -1985,6 +2055,9 @@ func _eventOutcomeErrors(outcomeValue, zoneCatalog, itemCatalog, questCatalog, m
 		"text": ["kind"],
 		"encounter": ["kind", "encounter", "poolZone", "zone", "zoneId", "sourceId", "seed"],
 		"loot": ["kind", "money", "items"],
+		"resource_loss": ["kind", "resources"],
+		"modifier": ["kind", "modifier_id", "scope", "member", "shootouts"],
+		"trade": ["kind", "resources", "modifier_id", "scope", "member", "shootouts"],
 		"injury": ["kind", "amount", "member"],
 		"recover": ["kind", "amount", "member"],
 		"quest": ["kind", "action", "quest_id", "objective_id"],
@@ -2034,6 +2107,66 @@ func _eventOutcomeErrors(outcomeValue, zoneCatalog, itemCatalog, questCatalog, m
 					errors.append("loot resource '%s' is not a resource" % definitionId)
 				elif entryKind == "item" and !["consumable", "map"].has(str(definition.get("itemType", ""))):
 					errors.append("loot item '%s' is not a known item" % definitionId)
+		"resource_loss":
+			var resources = outcome.get("resources", null)
+			if !(resources is Array) or (resources as Array).is_empty():
+				errors.append("resource_loss requires a nonempty resources Array")
+				resources = []
+			for resourceValue in resources:
+				if !(resourceValue is Dictionary):
+					errors.append("resource_loss entry must be a Dictionary")
+					continue
+				var resource: Dictionary = resourceValue
+				for keyValue in resource:
+					if !["definition_id", "quantity"].has(str(keyValue)):
+						errors.append("resource_loss entry has unknown key '%s'" % str(keyValue))
+				var resourceId := str(resource.get("definition_id", ""))
+				var resourceQuantity = resource.get("quantity", null)
+				if typeof(resourceQuantity) != TYPE_INT or int(resourceQuantity) <= 0:
+					errors.append("resource_loss '%s' needs a positive quantity" % resourceId)
+				var resourceDefinition: Dictionary = itemCatalog.getDefinition(resourceId) if itemCatalog != null else {}
+				if resourceDefinition.is_empty() or str(resourceDefinition.get("itemType", "")) != "resources":
+					errors.append("resource_loss '%s' is not a known resource" % resourceId)
+		"modifier", "trade":
+			var modifierId := str(outcome.get("modifier_id", ""))
+			if ModifierDataScript.getDefinition(modifierId).is_empty():
+				errors.append("%s references unknown modifier '%s'" % [kind, modifierId])
+			var scope := str(outcome.get("scope", ""))
+			if !["member", "party"].has(scope):
+				errors.append("%s scope '%s' is unsupported" % [kind, scope])
+			var shootouts = outcome.get("shootouts", null)
+			if typeof(shootouts) != TYPE_INT or int(shootouts) <= 0:
+				errors.append("%s shootouts must be a positive integer" % kind)
+			var member := ""
+			if outcome.has("member"):
+				if typeof(outcome.get("member", null)) != TYPE_STRING:
+					errors.append("%s member must be a String" % kind)
+				else:
+					member = str(outcome.get("member", "")).strip_edges()
+					if member == "":
+						errors.append("%s member must not be empty" % kind)
+			if scope == "party" and member != "":
+				errors.append("%s party scope cannot name a member" % kind)
+			if kind == "trade":
+				var tradeResources = outcome.get("resources", null)
+				if !(tradeResources is Array) or (tradeResources as Array).is_empty():
+					errors.append("trade requires a nonempty resources Array")
+					tradeResources = []
+				for resourceValue in tradeResources:
+					if !(resourceValue is Dictionary):
+						errors.append("trade resource must be a Dictionary")
+						continue
+					var resource: Dictionary = resourceValue
+					for keyValue in resource:
+						if !["definition_id", "quantity"].has(str(keyValue)):
+							errors.append("trade resource has unknown key '%s'" % str(keyValue))
+					var resourceId := str(resource.get("definition_id", ""))
+					var resourceQuantity = resource.get("quantity", null)
+					if typeof(resourceQuantity) != TYPE_INT or int(resourceQuantity) <= 0:
+						errors.append("trade resource '%s' needs a positive quantity" % resourceId)
+					var resourceDefinition: Dictionary = itemCatalog.getDefinition(resourceId) if itemCatalog != null else {}
+					if resourceDefinition.is_empty() or str(resourceDefinition.get("itemType", "")) != "resources":
+						errors.append("trade resource '%s' is not a known resource" % resourceId)
 		"injury", "recover":
 			var amount = outcome.get("amount", null)
 			if typeof(amount) != TYPE_INT or int(amount) <= 0:

@@ -1,4 +1,4 @@
-class_name OverworldEventOutcomeResolver
+class_name EventOutcomeResolver
 extends RefCounted
 
 ## Pure event-choice outcome mapping. A choice must carry an explicit `outcome`
@@ -9,8 +9,10 @@ const EncounterRequestScript = preload("res://Shootout/EncounterRequest.gd")
 const EncounterPoolDataScript = preload("res://Data/Shootout/EncounterPoolData.gd")
 const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
-const SUPPORTED_KINDS := ["none", "text", "encounter", "loot", "injury", "recover", "quest", "scene"]
+const ModifierDataScript = preload("res://Data/Events/ModifierData.gd")
+const SUPPORTED_KINDS := ["none", "text", "encounter", "loot", "resource_loss", "modifier", "trade", "injury", "recover", "quest", "scene"]
 const LOOT_ITEM_KINDS := ["item", "resource"]
+const MODIFIER_SCOPES := ["member", "party"]
 const QUEST_ACTIONS := ["start", "complete_objective"]
 const SCENE_KEYS := ["pregenerated_location", "overworld"]
 
@@ -28,6 +30,10 @@ func canResolve(choice: Dictionary, zoneCatalog = null) -> Dictionary:
 			return _validateEncounterOutcome(outcome, zoneCatalog)
 		"loot":
 			return _validateLootOutcome(outcome)
+		"resource_loss":
+			return _validateResourceLossOutcome(outcome)
+		"modifier", "trade":
+			return _validateModifierOutcome(outcome, kind)
 		"injury", "recover":
 			return _validateInjuryOutcome(outcome, kind)
 		"quest":
@@ -94,6 +100,78 @@ func _validateLootOutcome(outcome: Dictionary) -> Dictionary:
 	return { "success": true, "reason": "", "kind": "loot", "outcome": outcome }
 
 
+func _validateResourceLossOutcome(outcome: Dictionary) -> Dictionary:
+	if !_hasOnlyOutcomeKeys(outcome, ["kind", "resources"]):
+		return _failure("invalid_outcome")
+	var resources = outcome.get("resources", null)
+	if !(resources is Array) or (resources as Array).is_empty():
+		return _failure("invalid_outcome")
+	var catalog = ItemCatalogScript.new()
+	for resourceValue in resources:
+		if !(resourceValue is Dictionary):
+			return _failure("invalid_outcome")
+		var resource: Dictionary = resourceValue
+		if !_hasOnlyOutcomeKeys(resource, ["definition_id", "quantity"]):
+			return _failure("invalid_outcome")
+		var definitionId := str(resource.get("definition_id", "")).strip_edges()
+		var quantity = resource.get("quantity", null)
+		if definitionId == "" or typeof(quantity) != TYPE_INT or int(quantity) <= 0:
+			return _failure("invalid_outcome")
+		var definition = catalog.getDefinition(definitionId)
+		if definition.is_empty() or str(definition.get("itemType", "")) != "resources":
+			return _failure("invalid_outcome")
+	return { "success": true, "reason": "", "kind": "resource_loss", "outcome": outcome }
+
+
+func _validateModifierOutcome(outcome: Dictionary, kind: String) -> Dictionary:
+	var allowed := ["kind", "modifier_id", "scope", "member", "shootouts"]
+	if kind == "trade":
+		allowed.append("resources")
+	if !_hasOnlyOutcomeKeys(outcome, allowed):
+		return _failure("invalid_outcome")
+	var modifierId := str(outcome.get("modifier_id", "")).strip_edges()
+	if ModifierDataScript.getDefinition(modifierId).is_empty():
+		return _failure("invalid_outcome")
+	var scope := str(outcome.get("scope", "")).strip_edges()
+	if !MODIFIER_SCOPES.has(scope):
+		return _failure("invalid_outcome")
+	var shootouts = outcome.get("shootouts", null)
+	if typeof(shootouts) != TYPE_INT or int(shootouts) <= 0:
+		return _failure("invalid_outcome")
+	var member := ""
+	if outcome.has("member"):
+		if typeof(outcome.get("member", null)) != TYPE_STRING:
+			return _failure("invalid_outcome")
+		member = str(outcome.get("member", "")).strip_edges()
+		if member == "":
+			return _failure("invalid_outcome")
+	if scope == "party" and member != "":
+		return _failure("invalid_outcome")
+	if kind == "trade" and !_validResourceEntries(outcome.get("resources", null)):
+		return _failure("invalid_outcome")
+	return { "success": true, "reason": "", "kind": kind, "outcome": outcome }
+
+
+func _validResourceEntries(resourcesValue) -> bool:
+	if !(resourcesValue is Array) or (resourcesValue as Array).is_empty():
+		return false
+	var catalog = ItemCatalogScript.new()
+	for resourceValue in resourcesValue:
+		if !(resourceValue is Dictionary):
+			return false
+		var resource: Dictionary = resourceValue
+		if !_hasOnlyOutcomeKeys(resource, ["definition_id", "quantity"]):
+			return false
+		var definitionId := str(resource.get("definition_id", "")).strip_edges()
+		var quantity = resource.get("quantity", null)
+		if definitionId == "" or typeof(quantity) != TYPE_INT or int(quantity) <= 0:
+			return false
+		var definition = catalog.getDefinition(definitionId)
+		if definition.is_empty() or str(definition.get("itemType", "")) != "resources":
+			return false
+	return true
+
+
 func _validateInjuryOutcome(outcome: Dictionary, kind: String) -> Dictionary:
 	if !_hasOnlyOutcomeKeys(outcome, ["kind", "amount", "member"]):
 		return _failure("invalid_outcome")
@@ -157,6 +235,7 @@ func resolve(eventName: String, _eventData: Dictionary, choice: Dictionary, cont
 	if !validation.success:
 		return validation
 	var outcome: Dictionary = validation.outcome
+	context["choice_id"] = str(choice.get("id", ""))
 	match validation.kind:
 		"none", "text":
 			return {
@@ -170,6 +249,10 @@ func resolve(eventName: String, _eventData: Dictionary, choice: Dictionary, cont
 			return _resolveEncounter(eventName, outcome, context)
 		"loot":
 			return _resolveLoot(outcome, context)
+		"resource_loss":
+			return _resolveResourceLoss(outcome, context)
+		"modifier", "trade":
+			return _resolveModifierOutcome(outcome, str(validation.kind), context)
 		"injury":
 			return _resolveInjury(outcome, context)
 		"recover":
@@ -179,6 +262,188 @@ func resolve(eventName: String, _eventData: Dictionary, choice: Dictionary, cont
 		"scene":
 			return _resolveScene(outcome, context)
 	return _failure("unsupported_outcome")
+
+
+# context: { zoneCatalog, party }
+func prepare(choice: Dictionary, context: Dictionary = {}) -> Dictionary:
+	var validation: Dictionary = canResolve(choice, context.get("zoneCatalog", null))
+	if !bool(validation.get("success", false)):
+		return validation
+	var result: Dictionary = validation.duplicate(true)
+	var outcome: Dictionary = validation.outcome
+	match str(validation.kind):
+		"loot":
+			var catalog = ItemCatalogScript.new()
+			var items := []
+			for entryValue in outcome.get("items", []):
+				var entry: Dictionary = entryValue
+				var item = catalog.makeStackable(str(entry.definition_id), int(entry.quantity))
+				if item.is_empty():
+					return _failure("invalid_outcome", "loot")
+				items.append(item)
+			result["transaction"] = {
+				"money": int(outcome.get("money", 0)),
+				"items": items,
+				"consume_resources": [],
+				"modifiers": [],
+			}
+		"resource_loss":
+			var resources := []
+			var required := {}
+			for entryValue in outcome.get("resources", []):
+				var entry: Dictionary = entryValue
+				var definitionId := str(entry.definition_id)
+				var quantity := int(entry.quantity)
+				resources.append({ "definition_id": definitionId, "quantity": quantity })
+				required[definitionId] = int(required.get(definitionId, 0)) + quantity
+			var party = context.get("party", null)
+			if party == null or !party.has_method("getResourceQuantity"):
+				return _failure("party_unavailable", "resource_loss")
+			for definitionId in required:
+				if int(party.getResourceQuantity(str(definitionId))) < int(required[definitionId]):
+					return _failure("insufficient_resources", "resource_loss")
+			result["transaction"] = {
+				"money": 0,
+				"items": [],
+				"consume_resources": resources,
+				"modifiers": [],
+			}
+		"modifier", "trade":
+			var modifierPrepared: Dictionary = _modifierTransaction(outcome, str(validation.kind), context)
+			if !bool(modifierPrepared.get("success", false)):
+				return modifierPrepared
+			if modifierPrepared.has("transaction"):
+				result["transaction"] = modifierPrepared.transaction
+			if modifierPrepared.has("outcome"):
+				result["outcome"] = modifierPrepared.outcome
+	return result
+
+
+func _modifierTransaction(outcome: Dictionary, kind: String, context: Dictionary) -> Dictionary:
+	var party = context.get("party", null)
+	if party == null or !party.has_method("getEventModifierSnapshot") or !party.has_method("getResourceQuantity"):
+		return _failure("party_unavailable", kind)
+	var resources := []
+	var required := {}
+	if kind == "trade":
+		for entryValue in outcome.get("resources", []):
+			var entry: Dictionary = entryValue
+			var definitionId := str(entry.definition_id)
+			var quantity := int(entry.quantity)
+			resources.append({ "definition_id": definitionId, "quantity": quantity })
+			required[definitionId] = int(required.get(definitionId, 0)) + quantity
+		for definitionId in required:
+			if int(party.getResourceQuantity(str(definitionId))) < int(required[definitionId]):
+				return _failure("insufficient_resources", kind)
+	var modifierId := str(outcome.get("modifier_id", "")).strip_edges()
+	var definition: Dictionary = ModifierDataScript.getDefinition(modifierId)
+	var scope := str(outcome.get("scope", "")).strip_edges()
+	var member := str(outcome.get("member", "")).strip_edges()
+	var replaces := str(definition.get("replaces", ""))
+	var resolvedOutcome: Dictionary = outcome.duplicate(true)
+	if scope == "member":
+		if member != "":
+			if !party.has_method("isRecruited") or !bool(party.isRecruited(member)):
+				return _failure("unknown_member", kind)
+		else:
+			if !party.has_method("getRecruitedMemberKeys"):
+				return _failure("party_unavailable", kind)
+			var candidates: Array = party.getRecruitedMemberKeys()
+			if replaces != "":
+				var eligible: Array[String] = []
+				for activeValue in party.getEventModifierSnapshot():
+					if !(activeValue is Dictionary):
+						continue
+					var active: Dictionary = activeValue
+					if str(active.get("definition_id", "")) != replaces or str(active.get("scope", "")) != "member":
+						continue
+					var activeMember := str(active.get("member", ""))
+					if candidates.has(activeMember) and !eligible.has(activeMember):
+						eligible.append(activeMember)
+				candidates = eligible
+			if candidates.is_empty():
+				return _failure("modifier_not_active" if replaces != "" else "unknown_member", kind)
+			if !bool(context.get("select_member", true)):
+				return { "success": true, "reason": "", "kind": kind, "pending_member": true }
+			var selectionRng = context.get("rng", null)
+			if selectionRng is RandomNumberGenerator:
+				member = str(candidates[(selectionRng as RandomNumberGenerator).randi_range(0, candidates.size() - 1)])
+			else:
+				member = str(candidates[0])
+		resolvedOutcome["member"] = member
+	else:
+		member = ""
+		resolvedOutcome.erase("member")
+	if replaces != "":
+		var matched := false
+		for activeValue in party.getEventModifierSnapshot():
+			if !(activeValue is Dictionary):
+				continue
+			var active: Dictionary = activeValue
+			if str(active.get("definition_id", "")) != replaces:
+				continue
+			if str(active.get("scope", "")) != scope or str(active.get("member", "")) != member:
+				continue
+			matched = true
+			break
+		if !matched:
+			return _failure("modifier_not_active", kind)
+	var transaction := {
+		"money": 0,
+		"items": [],
+		"consume_resources": resources,
+		"modifiers": [{
+			"definition_id": modifierId,
+			"scope": scope,
+			"member": member,
+			"remaining_shootouts": int(outcome.get("shootouts", 0)),
+			"source_id": str(context.get("source_id", "")),
+		}],
+	}
+	return { "success": true, "reason": "", "transaction": transaction, "outcome": resolvedOutcome }
+
+
+func _resolveModifierOutcome(outcome: Dictionary, kind: String, context: Dictionary) -> Dictionary:
+	var prepared: Dictionary = _modifierTransaction(outcome, kind, context)
+	if !bool(prepared.get("success", false)):
+		return prepared
+	var party = context.get("party", null)
+	var applied: Dictionary = party.applyEventTransaction(prepared.transaction)
+	if !bool(applied.get("success", false)):
+		return _failure(str(applied.get("reason", "modifier_failed")), kind)
+	return {
+		"success": true,
+		"reason": "",
+		"kind": kind,
+		"consumed": (applied.get("consumed", []) as Array).duplicate(true),
+		"granted_modifiers": (applied.get("granted_modifiers", []) as Array).duplicate(true),
+		"replaced_modifiers": (applied.get("replaced_modifiers", []) as Array).duplicate(true),
+		"request": {},
+		"launched": false,
+	}
+
+
+func _resolveResourceLoss(outcome: Dictionary, context: Dictionary) -> Dictionary:
+	var locations = context.get("locations", null)
+	if locations != null and locations.has_method("canGrantLoot") and !bool(locations.canGrantLoot()):
+		return _failure("off_trail", "resource_loss")
+	var party = context.get("party", null)
+	if party == null or !party.has_method("applyEventTransaction"):
+		return _failure("party_unavailable", "resource_loss")
+	var resources: Array = outcome.get("resources", []).duplicate(true)
+	var applied: Dictionary = party.applyEventTransaction({
+		"money": 0, "items": [], "consume_resources": resources, "modifiers": [],
+	})
+	if !bool(applied.get("success", false)):
+		return _failure(str(applied.get("reason", "resource_loss_failed")), "resource_loss")
+	return {
+		"success": true,
+		"reason": "",
+		"kind": "resource_loss",
+		"consumed": (applied.get("consumed", []) as Array).duplicate(true),
+		"request": {},
+		"launched": false,
+	}
 
 
 func _resolveLoot(outcome: Dictionary, context: Dictionary) -> Dictionary:
@@ -192,7 +457,7 @@ func _resolveLoot(outcome: Dictionary, context: Dictionary) -> Dictionary:
 	if !onTrail:
 		return _failure("off_trail", "loot")
 	var party = context.get("party", null)
-	if party == null or !party.has_method("applyLoot"):
+	if party == null or !party.has_method("applyEventTransaction"):
 		return _failure("party_unavailable", "loot")
 	var catalog = ItemCatalogScript.new()
 	var items := []
@@ -203,23 +468,19 @@ func _resolveLoot(outcome: Dictionary, context: Dictionary) -> Dictionary:
 			return _failure("invalid_outcome", "loot")
 		items.append(item)
 	var money := int(outcome.get("money", 0))
-	var applied = party.applyLoot({ "money": money, "items": items })
-	if !(applied is Dictionary) or !bool(applied.get("success", true)):
-		return _failure(str((applied as Dictionary).get("reason", "loot_failed")) if applied is Dictionary else "loot_failed", "loot")
-	var accepted: Array = []
-	var overflow: Array = []
-	if applied is Dictionary:
-		if applied.get("accepted", []) is Array:
-			accepted = (applied.get("accepted", []) as Array).duplicate(true)
-		if applied.get("overflow", []) is Array:
-			overflow = (applied.get("overflow", []) as Array).duplicate(true)
+	var applied: Dictionary = party.applyEventTransaction({
+		"money": money, "items": items, "consume_resources": [], "modifiers": [],
+	})
+	if !bool(applied.get("success", false)):
+		return _failure(str(applied.get("reason", "loot_failed")), "loot")
 	return {
 		"success": true,
 		"reason": "",
 		"kind": "loot",
 		"money": money,
-		"accepted": accepted,
-		"overflow": overflow,
+		"moneyAfter": int(applied.get("moneyAfter", money)),
+		"accepted": (applied.get("accepted", []) as Array).duplicate(true),
+		"overflow": [],
 		"request": {},
 		"launched": false,
 	}
@@ -352,11 +613,21 @@ func _resolveEncounter(eventName: String, outcome: Dictionary, context: Dictiona
 	var launch = context.get("launchEncounter", Callable())
 	if !launch.is_valid():
 		return _failure("launch_unavailable")
+	var sourceId := str(outcome.get("sourceId", ""))
+	if sourceId == "":
+		sourceId = eventName
+		var sourcePrefix := str(context.get("source_id", ""))
+		if sourcePrefix != "":
+			sourceId = sourcePrefix
+		var choiceId := str(context.get("choice_id", ""))
+		if sourcePrefix != "" and choiceId != "":
+			sourceId = "%s:%s" % [sourceId, choiceId]
+	var encounterSource := "location_event" if str(context.get("surface", "")) == "location" else "overworld_event"
 	var request = EncounterRequestScript.make({
 		"encounterPath": encounterPath,
 		"zoneId": zoneId,
-		"source": "overworld_event",
-		"sourceId": str(outcome.get("sourceId", eventName)),
+		"source": encounterSource,
+		"sourceId": sourceId,
 		"origin": context.get("origin", {}),
 		"progression": context.get("progression", {}),
 		"trailState": context.get("trailState", {}),

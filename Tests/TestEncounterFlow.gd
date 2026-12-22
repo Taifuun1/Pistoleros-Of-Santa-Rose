@@ -9,9 +9,9 @@ extends Node
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const RequestScript = preload("res://Shootout/EncounterRequest.gd")
 const PoolScript = preload("res://Data/Shootout/EncounterPoolData.gd")
-const ResolverScript = preload("res://Overworld/OverworldEventOutcomeResolver.gd")
-const CanyonEventsScript = preload("res://Data/Events/WildWestEvents.gd")
-const ForestEventsScript = preload("res://Data/Events/ForestEvents.gd")
+const ResolverScript = preload("res://Events/EventOutcomeResolver.gd")
+const CanyonEventsScript = preload("res://Data/Events/Overworld/WildWestEvents.gd")
+const ForestEventsScript = preload("res://Data/Events/Overworld/ForestEvents.gd")
 const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
 const CoordinatesScript = preload("res://Overworld/OverworldCoordinates.gd")
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
@@ -31,22 +31,22 @@ const HILLS_PATROL := "res://Data/Shootout/Encounters/CassidyHillsPatrol.gd"
 const HILLS_WAYLAY := "res://Data/Shootout/Encounters/CassidyHillsWaylay.gd"
 const HILLS_STANDOFF := "res://Data/Shootout/Encounters/CassidyHillsStandoff.gd"
 const HILLS_ZONE := "cassidy_hills"
-const HILL_EVENTS := "res://Data/Events/HillEvents.gd"
+const HILL_EVENTS := "res://Data/Events/Overworld/HillEvents.gd"
 const OAKLEY_PATROL := "res://Data/Shootout/Encounters/OakleyPeakPatrol.gd"
 const OAKLEY_WAYLAY := "res://Data/Shootout/Encounters/OakleyPeakWaylay.gd"
 const OAKLEY_STANDOFF := "res://Data/Shootout/Encounters/OakleyPeakStandoff.gd"
 const OAKLEY_ZONE := "oakley_peak"
-const OAKLEY_EVENTS := "res://Data/Events/MountainEvents.gd"
+const OAKLEY_EVENTS := "res://Data/Events/Overworld/MountainEvents.gd"
 const URIE_PATROL := "res://Data/Shootout/Encounters/UriePrairiePatrol.gd"
 const URIE_WAYLAY := "res://Data/Shootout/Encounters/UriePrairieWaylay.gd"
 const URIE_STANDOFF := "res://Data/Shootout/Encounters/UriePrairieStandoff.gd"
 const URIE_ZONE := "urie_prairie"
-const URIE_EVENTS := "res://Data/Events/DesertEvents.gd"
+const URIE_EVENTS := "res://Data/Events/Overworld/DesertEvents.gd"
 const TILLHILL_PATROL := "res://Data/Shootout/Encounters/TillhillMarshPatrol.gd"
 const TILLHILL_WAYLAY := "res://Data/Shootout/Encounters/TillhillMarshWaylay.gd"
 const TILLHILL_STANDOFF := "res://Data/Shootout/Encounters/TillhillMarshStandoff.gd"
 const TILLHILL_ZONE := "tillhill_marsh"
-const TILLHILL_EVENTS := "res://Data/Events/SwampEvents.gd"
+const TILLHILL_EVENTS := "res://Data/Events/Overworld/SwampEvents.gd"
 const BOSS_ENCOUNTER := "res://Data/Shootout/Encounters/WyattGarrettShowdown.gd"
 const PRODUCTION_QUEST_CATALOG := "res://Data/Quests/QuestCatalog.tres"
 const QUEST_ID := "pistoleros_regroup"
@@ -83,6 +83,7 @@ func _run() -> void:
 	await _testTillhillMarshRoute()
 	await _testBossRoute()
 	await _testSceneRouter()
+	await _testEventPopupEncounterReturn()
 	await _testFailedReturnQuestResultOnce()
 	await _testLocationAmbushRoute()
 	await _testQuestEncounterProgression()
@@ -104,6 +105,9 @@ func _testRequestValidation() -> void:
 	var request = RequestScript.make(validOptions, catalog, Locations)
 	_check(request.isValid(), "a complete request validates")
 	_check(request.reason() == "", "a valid request has no failure reason")
+	var locationEventOptions = validOptions.duplicate(true)
+	locationEventOptions.source = "location_event"
+	_check(RequestScript.make(locationEventOptions, catalog, Locations).isValid(), "a generated-Location event source validates")
 	var dictionary: Dictionary = request.toDictionary()
 	_check(dictionary.encounterPath == CANYON_RATS and dictionary.zoneId == "wild_west", "the snapshot keeps the encounter and Zone")
 	_check(dictionary.source == "overworld_event" and dictionary.seed == 7, "the snapshot keeps source and seed")
@@ -248,16 +252,17 @@ func _testEventOutcomeDispatch() -> void:
 	var catalog = ZoneCatalogScript.new()
 	_check(OverworldEvents.get_zone_for_chunk(Vector2i(8, 12)) == "wild_west", "the spawn chunk resolves through the shared Zone catalog")
 	var canyonPool: Dictionary = OverworldEvents.get_event_pool_for_zone("wild_west")
-	_check(canyonPool.has("Canyon Cache Raiders"), "the canyon event pool includes its authored event")
-	_check(canyonPool.has("Rattlesnake"), "generic events are merged into every Zone pool")
+	_check(canyonPool.has("canyon_cache_raiders"), "the canyon event pool includes its authored event")
+	_check(canyonPool.has("rattlesnake"), "generic events are merged into every Zone pool")
 	var swampPool: Dictionary = OverworldEvents.get_event_pool_for_zone("tillhill_marsh")
-	_check(swampPool.has("Quicksand"), "the swamp pool includes its authored event")
-	_check(!swampPool.has("Canyon Cache Raiders"), "a Zone never receives another Zone's event")
+	_check(swampPool.has("quicksand"), "the swamp pool includes its authored event")
+	_check(!swampPool.has("canyon_cache_raiders"), "a Zone never receives another Zone's event")
 
 	var canyonData = CanyonEventsScript.new()
-	var eventData: Dictionary = canyonData.events["Canyon Cache Raiders"]
-	var fightChoice: Dictionary = eventData.choices[0]
-	var leaveChoice: Dictionary = eventData.choices[1]
+	var eventData: Dictionary = canyonData.events["canyon_cache_raiders"]
+	var fightChoice: Dictionary = _choice_named(eventData, "fight_cache_raiders")
+	var leaveChoice: Dictionary = _choice_named(eventData, "leave_cache_raiders")
+	_check(!fightChoice.is_empty() and !leaveChoice.is_empty(), "canonical event choices resolve by stable id")
 	var resolver = ResolverScript.new()
 	_check(resolver.canResolve(fightChoice, catalog).success, "the encounter choice validates")
 	_check(resolver.canResolve(leaveChoice, catalog).success, "the flavor-only choice validates")
@@ -277,29 +282,28 @@ func _testEventOutcomeDispatch() -> void:
 		"encounterPools": pools,
 		"launchEncounter": func(request): launches.append(request); return true,
 	}
-	var fightResult: Dictionary = resolver.resolve("Canyon Cache Raiders", eventData, fightChoice, context)
+	var fightResult: Dictionary = resolver.resolve("canyon_cache_raiders", eventData, fightChoice, context)
 	_check(fightResult.success and fightResult.launched, "the encounter choice launches")
 	_check(launches.size() == 1, "exactly one request is launched")
 	var launched = launches[0]
 	_check(launched.isValid(), "the launched request is valid")
 	_check(launched.encounterPath in [CANYON_RATS, CANYON_RAT_NEST], "the request resolves through the canyon pool")
 	_check(launched.zoneId == "wild_west" and launched.source == "overworld_event", "the request keeps Zone and source")
-	_check(launched.sourceId == "Canyon Cache Raiders", "the request keeps the event identity")
+	_check(launched.sourceId == "canyon_cache_raiders", "the request keeps the event identity")
 	_check(launched.trailState.onTrail == false, "the request captures the Off-Trail state")
 
-	var noneResult: Dictionary = resolver.resolve("Canyon Cache Raiders", eventData, leaveChoice, context)
+	var noneResult: Dictionary = resolver.resolve("canyon_cache_raiders", eventData, leaveChoice, context)
 	_check(noneResult.success and !noneResult.launched, "the flavor choice closes without launching")
 	_check(launches.size() == 1, "the flavor choice adds no request")
 
 	var failingContext = context.duplicate(true)
 	failingContext.launchEncounter = func(_request): return false
-	_check(resolver.resolve("Canyon Cache Raiders", eventData, fightChoice, failingContext).reason == "launch_failed", "a refused launch reports failure")
+	_check(resolver.resolve("canyon_cache_raiders", eventData, fightChoice, failingContext).reason == "launch_failed", "a refused launch reports failure")
 
-	# Exercise the autoload path used by the popup with an injected launcher.
 	var autoloadLaunches := []
 	OverworldEvents.encounterLauncher = func(request): autoloadLaunches.append(request); return true
 	OverworldEvents.resetEventState()
-	var autoloadResult: Dictionary = OverworldEvents.resolve_event_choice("Canyon Cache Raiders", eventData, fightChoice)
+	var autoloadResult: Dictionary = OverworldEvents.resolve_event_choice("canyon_cache_raiders", eventData, fightChoice)
 	_check(autoloadResult.success and autoloadLaunches.size() == 1, "the production popup path launches through the dispatcher")
 	OverworldEvents.encounterLauncher = Callable()
 	canyonData.free()
@@ -308,8 +312,8 @@ func _testEventOutcomeDispatch() -> void:
 	var pinesPool = PoolScript.new()
 	pinesPool.loadProductionPools()
 	var forestData = ForestEventsScript.new()
-	var trapperData: Dictionary = forestData.events["Hidden Trapper"]
-	var trapperChoice: Dictionary = trapperData.choices[2]
+	var trapperData: Dictionary = forestData.events["hidden_trapper"]
+	var trapperChoice: Dictionary = _choice_named(trapperData, "ignore_trapper")
 	_check(resolver.canResolve(trapperChoice, catalog).success, "the pines encounter choice validates")
 	var pinesLaunches := []
 	var pinesContext := {
@@ -322,21 +326,21 @@ func _testEventOutcomeDispatch() -> void:
 		"encounterPools": pinesPool,
 		"launchEncounter": func(request): pinesLaunches.append(request); return true,
 	}
-	var pinesResult: Dictionary = resolver.resolve("Hidden Trapper", trapperData, trapperChoice, pinesContext)
+	var pinesResult: Dictionary = resolver.resolve("hidden_trapper", trapperData, trapperChoice, pinesContext)
 	_check(pinesResult.success and pinesResult.launched, "the trapper encounter choice launches")
 	_check(pinesLaunches.size() == 1 and pinesLaunches[0].isValid(), "the launched pines request is valid")
 	_check(pinesLaunches[0].encounterPath in [PINES_PATROL, PINES_WAYLAY, PINES_STANDOFF], "the request resolves through the Kipley Wilds pool")
 	_check(pinesLaunches[0].zoneId == PINES_ZONE and pinesLaunches[0].source == "overworld_event", "the request keeps Zone and source")
-	_check(pinesLaunches[0].sourceId == "Hidden Trapper", "the request keeps the event identity")
+	_check(pinesLaunches[0].sourceId == "hidden_trapper", "the request keeps the event identity")
 	forestData.free()
 
 	print("\n--- The Cassidy Hills event outcome launches its pool ---")
 	var hillsPool = PoolScript.new()
 	hillsPool.loadProductionPools()
 	var hillEvents = load(HILL_EVENTS).new()
-	var claimData: Dictionary = hillEvents.events["Claim Jumpers"]
-	var claimChoice: Dictionary = claimData.choices[0]
-	var leaveClaimChoice: Dictionary = claimData.choices[1]
+	var claimData: Dictionary = hillEvents.events["claim_jumpers"]
+	var claimChoice: Dictionary = _choice_named(claimData, "fight_claim_jumpers")
+	var leaveClaimChoice: Dictionary = _choice_named(claimData, "leave_claim_jumpers")
 	_check(resolver.canResolve(claimChoice, catalog).success, "the hills encounter choice validates")
 	var hillsLaunches := []
 	var hillsContext := {
@@ -349,13 +353,13 @@ func _testEventOutcomeDispatch() -> void:
 		"encounterPools": hillsPool,
 		"launchEncounter": func(request): hillsLaunches.append(request); return true,
 	}
-	var hillsResult: Dictionary = resolver.resolve("Claim Jumpers", claimData, claimChoice, hillsContext)
+	var hillsResult: Dictionary = resolver.resolve("claim_jumpers", claimData, claimChoice, hillsContext)
 	_check(hillsResult.success and hillsResult.launched, "the hills claim-jumper choice launches")
 	_check(hillsLaunches.size() == 1 and hillsLaunches[0].isValid(), "the launched hills request is valid")
 	_check(hillsLaunches[0].encounterPath in [HILLS_PATROL, HILLS_WAYLAY, HILLS_STANDOFF], "the request resolves through the Cassidy Hills pool")
 	_check(hillsLaunches[0].zoneId == HILLS_ZONE and hillsLaunches[0].source == "overworld_event", "the hills request keeps Zone and source")
-	_check(hillsLaunches[0].sourceId == "Claim Jumpers", "the hills request keeps the event identity")
-	var leaveClaim: Dictionary = resolver.resolve("Claim Jumpers", claimData, leaveClaimChoice, hillsContext)
+	_check(hillsLaunches[0].sourceId == "claim_jumpers", "the hills request keeps the event identity")
+	var leaveClaim: Dictionary = resolver.resolve("claim_jumpers", claimData, leaveClaimChoice, hillsContext)
 	_check(leaveClaim.success and !leaveClaim.launched and hillsLaunches.size() == 1, "the hills flavor choice closes without launching")
 	hillEvents.free()
 
@@ -363,9 +367,9 @@ func _testEventOutcomeDispatch() -> void:
 	var oakleyPool = PoolScript.new()
 	oakleyPool.loadProductionPools()
 	var oakleyEvents = load(OAKLEY_EVENTS).new()
-	var lookoutData: Dictionary = oakleyEvents.events["Snowline Lookout"]
-	var lookoutChoice: Dictionary = lookoutData.choices[0]
-	var leaveLookoutChoice: Dictionary = lookoutData.choices[1]
+	var lookoutData: Dictionary = oakleyEvents.events["snowline_lookout"]
+	var lookoutChoice: Dictionary = _choice_named(lookoutData, "fight_oakley_ridge")
+	var leaveLookoutChoice: Dictionary = _choice_named(lookoutData, "leave_oakley_ridge")
 	_check(resolver.canResolve(lookoutChoice, catalog).success, "the Oakley Peak encounter choice validates")
 	var oakleyLaunches := []
 	var oakleyContext := {
@@ -378,13 +382,13 @@ func _testEventOutcomeDispatch() -> void:
 		"encounterPools": oakleyPool,
 		"launchEncounter": func(request): oakleyLaunches.append(request); return true,
 	}
-	var oakleyResult: Dictionary = resolver.resolve("Snowline Lookout", lookoutData, lookoutChoice, oakleyContext)
+	var oakleyResult: Dictionary = resolver.resolve("snowline_lookout", lookoutData, lookoutChoice, oakleyContext)
 	_check(oakleyResult.success and oakleyResult.launched, "the Oakley Peak lookout choice launches")
 	_check(oakleyLaunches.size() == 1 and oakleyLaunches[0].isValid(), "the launched Oakley Peak request is valid")
 	_check(oakleyLaunches[0].encounterPath in [OAKLEY_PATROL, OAKLEY_WAYLAY, OAKLEY_STANDOFF], "the request resolves through the Oakley Peak pool")
 	_check(oakleyLaunches[0].zoneId == OAKLEY_ZONE and oakleyLaunches[0].source == "overworld_event", "the Oakley Peak request keeps Zone and source")
-	_check(oakleyLaunches[0].sourceId == "Snowline Lookout", "the Oakley Peak request keeps the event identity")
-	var leaveLookout: Dictionary = resolver.resolve("Snowline Lookout", lookoutData, leaveLookoutChoice, oakleyContext)
+	_check(oakleyLaunches[0].sourceId == "snowline_lookout", "the Oakley Peak request keeps the event identity")
+	var leaveLookout: Dictionary = resolver.resolve("snowline_lookout", lookoutData, leaveLookoutChoice, oakleyContext)
 	_check(leaveLookout.success and !leaveLookout.launched and oakleyLaunches.size() == 1, "the Oakley Peak flavor choice closes without launching")
 	oakleyEvents.free()
 
@@ -392,9 +396,9 @@ func _testEventOutcomeDispatch() -> void:
 	var uriePool = PoolScript.new()
 	uriePool.loadProductionPools()
 	var urieEvents = load(URIE_EVENTS).new()
-	var tollData: Dictionary = urieEvents.events["Prairie Toll Gang"]
-	var tollChoice: Dictionary = tollData.choices[0]
-	var leaveTollChoice: Dictionary = tollData.choices[1]
+	var tollData: Dictionary = urieEvents.events["prairie_toll_gang"]
+	var tollChoice: Dictionary = _choice_named(tollData, "fight_urie_toll_gang")
+	var leaveTollChoice: Dictionary = _choice_named(tollData, "leave_urie_toll_gang")
 	_check(resolver.canResolve(tollChoice, catalog).success, "the Urie Prairie encounter choice validates")
 	var urieLaunches := []
 	var urieContext := {
@@ -407,13 +411,13 @@ func _testEventOutcomeDispatch() -> void:
 		"encounterPools": uriePool,
 		"launchEncounter": func(request): urieLaunches.append(request); return true,
 	}
-	var urieResult: Dictionary = resolver.resolve("Prairie Toll Gang", tollData, tollChoice, urieContext)
+	var urieResult: Dictionary = resolver.resolve("prairie_toll_gang", tollData, tollChoice, urieContext)
 	_check(urieResult.success and urieResult.launched, "the Urie Prairie toll-gang choice launches")
 	_check(urieLaunches.size() == 1 and urieLaunches[0].isValid(), "the launched Urie Prairie request is valid")
 	_check(urieLaunches[0].encounterPath in [URIE_PATROL, URIE_WAYLAY, URIE_STANDOFF], "the request resolves through the Urie Prairie pool")
 	_check(urieLaunches[0].zoneId == URIE_ZONE and urieLaunches[0].source == "overworld_event", "the Urie Prairie request keeps Zone and source")
-	_check(urieLaunches[0].sourceId == "Prairie Toll Gang", "the Urie Prairie request keeps the event identity")
-	var leaveToll: Dictionary = resolver.resolve("Prairie Toll Gang", tollData, leaveTollChoice, urieContext)
+	_check(urieLaunches[0].sourceId == "prairie_toll_gang", "the Urie Prairie request keeps the event identity")
+	var leaveToll: Dictionary = resolver.resolve("prairie_toll_gang", tollData, leaveTollChoice, urieContext)
 	_check(leaveToll.success and !leaveToll.launched and urieLaunches.size() == 1, "the Urie Prairie flavor choice closes without launching")
 	urieEvents.free()
 
@@ -421,9 +425,9 @@ func _testEventOutcomeDispatch() -> void:
 	var tillhillPool = PoolScript.new()
 	tillhillPool.loadProductionPools()
 	var tillhillEvents = load(TILLHILL_EVENTS).new()
-	var roadblockData: Dictionary = tillhillEvents.events["Marsh Roadblock"]
-	var roadblockChoice: Dictionary = roadblockData.choices[0]
-	var leaveRoadblockChoice: Dictionary = roadblockData.choices[1]
+	var roadblockData: Dictionary = tillhillEvents.events["marsh_roadblock"]
+	var roadblockChoice: Dictionary = _choice_named(roadblockData, "fight_tillhill_roadblock")
+	var leaveRoadblockChoice: Dictionary = _choice_named(roadblockData, "leave_tillhill_roadblock")
 	_check(resolver.canResolve(roadblockChoice, catalog).success, "the Tillhill Marsh encounter choice validates")
 	var tillhillLaunches := []
 	var tillhillContext := {
@@ -436,13 +440,13 @@ func _testEventOutcomeDispatch() -> void:
 		"encounterPools": tillhillPool,
 		"launchEncounter": func(request): tillhillLaunches.append(request); return true,
 	}
-	var tillhillResult: Dictionary = resolver.resolve("Marsh Roadblock", roadblockData, roadblockChoice, tillhillContext)
+	var tillhillResult: Dictionary = resolver.resolve("marsh_roadblock", roadblockData, roadblockChoice, tillhillContext)
 	_check(tillhillResult.success and tillhillResult.launched, "the Tillhill Marsh roadblock choice launches")
 	_check(tillhillLaunches.size() == 1 and tillhillLaunches[0].isValid(), "the launched Tillhill Marsh request is valid")
 	_check(tillhillLaunches[0].encounterPath in [TILLHILL_PATROL, TILLHILL_WAYLAY, TILLHILL_STANDOFF], "the request resolves through the Tillhill Marsh pool")
 	_check(tillhillLaunches[0].zoneId == TILLHILL_ZONE and tillhillLaunches[0].source == "overworld_event", "the Tillhill Marsh request keeps Zone and source")
-	_check(tillhillLaunches[0].sourceId == "Marsh Roadblock", "the Tillhill Marsh request keeps the event identity")
-	var leaveRoadblock: Dictionary = resolver.resolve("Marsh Roadblock", roadblockData, leaveRoadblockChoice, tillhillContext)
+	_check(tillhillLaunches[0].sourceId == "marsh_roadblock", "the Tillhill Marsh request keeps the event identity")
+	var leaveRoadblock: Dictionary = resolver.resolve("marsh_roadblock", roadblockData, leaveRoadblockChoice, tillhillContext)
 	_check(leaveRoadblock.success and !leaveRoadblock.launched and tillhillLaunches.size() == 1, "the Tillhill Marsh flavor choice closes without launching")
 	tillhillEvents.free()
 
@@ -1086,6 +1090,123 @@ func _testSceneRouter() -> void:
 	_check(await _awaitSceneKey("overworld"), "the later valid launch returns normally")
 
 
+func _testEventPopupEncounterReturn() -> void:
+	print("\n--- Event popup encounter hand-off and exact Overworld return ---")
+	if Events.isActive():
+		Events.cancelActive()
+	Events.resetForNewGame()
+	get_tree().paused = false
+	Locations.resetForNewGame()
+	Locations.enterTown("Lazysprings")
+	Locations.startTrail()
+	Locations.currentQuest = ""
+	OverworldEvents.resetEventState()
+	OverworldEvents.rng = _seededRng(424242)
+	sceneManager.change_scene("overworld")
+	_check(await _awaitSceneKey("overworld"), "the Overworld loads for the popup encounter")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var overworld = sceneManager.get_current_scene()
+	var originPlayer = overworld.get_node_or_null("Actors/PlayerOverworldActor")
+	_check(originPlayer != null, "the Overworld player exists before the popup event")
+	var originPosition: Vector2 = originPlayer.global_position if originPlayer != null else Vector2.ZERO
+	var definition: Dictionary = Events.catalog.getEvent("overworld", "wild_west", "canyon_cache_raiders")
+	_check(!definition.is_empty(), "the production canyon event resolves from the catalog")
+	if Events.isActive():
+		Events.cancelActive()
+	OverworldEvents.resetEventState()
+	OverworldEvents.rng = _seededRng(424242)
+	var started: Dictionary = Events.start({
+		"surface": "overworld",
+		"event_id": "canyon_cache_raiders",
+		"zone_id": "wild_west",
+		"source_id": "overworld:canyon_cache_raiders",
+		"origin": { "sceneKey": "overworld" },
+		"definition": definition,
+		"runtime_context": {
+			"zoneId": "wild_west",
+			"origin": { "sceneKey": "overworld" },
+			"rng": _seededRng(9157),
+		},
+	})
+	_check(bool(started.get("success", false)), "the production Overworld event opens through Events: %s" % str(started))
+	if !bool(started.get("success", false)):
+		return
+	var popup = sceneManager.eventPopup
+	await _next_event_frames(3)
+	var fightButton := _popup_choice_button(popup, "fight_cache_raiders")
+	_check(fightButton != null and popup.isOpen and popup.visible, "the popup renders the production encounter choice")
+	_click_event_control(fightButton)
+	await _next_event_frames(2)
+	_check(Events.isResultHeld() and popup.continueButton.visible, "the real mouse choice holds the encounter result")
+	_check(!sceneManager.hasPendingShootout(), "the Shootout waits for explicit Continue")
+	_click_event_control(popup.continueButton)
+	await _next_event_frames(2)
+	_check(sceneManager.hasPendingShootout(), "mouse Continue hands the encounter to SceneManager")
+	_check(await _awaitSceneKey("shootout"), "the popup encounter opens the Shootout")
+	var shootout = sceneManager.get_current_scene()
+	_check(shootout != null and shootout.encounterSource == "overworld_event", "the Shootout keeps the overworld_event source")
+	_check(str(shootout.encounterSourceId) == "overworld:canyon_cache_raiders:fight_cache_raiders", "the Shootout keeps the production event source id")
+	shootout.battleOver = true
+	shootout.presentFightResults({
+		"winningSide": Shootout.TEAM_PLAYER,
+		"fled": false,
+		"outcome": "victory",
+		"party": {},
+		"rodeoLoot": {},
+		"loot": { "money": 0, "items": [] },
+	})
+	shootout._on_end_screen_continue_pressed()
+	_check(await _awaitSceneKey("overworld"), "the popup encounter returns to the Overworld")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var returned = sceneManager.get_current_scene().get_node_or_null("Actors/PlayerOverworldActor")
+	var coordinates = CoordinatesScript.makeHeadless()
+	var originChunkTile: Dictionary = coordinates.cellToChunkTile(coordinates.worldToCell(originPosition))
+	var expectedPosition: Vector2 = coordinates.chunkTileToWorld(originChunkTile["chunk"], originChunkTile["tile"])
+	coordinates.dispose()
+	_check(returned != null and returned.global_position.distance_to(expectedPosition) < 0.01, "the popup encounter returns the player to the exact originating tile")
+	_check(!Events.isActive(), "the popup encounter event session is closed after the return")
+	_check(!popup.visible and !popup.isOpen, "the popup encounter presentation is closed after the return")
+	_check(!get_tree().paused, "the popup encounter flow releases tree pause after the return")
+	_check(!sceneManager.hasPendingShootout(), "the popup encounter consumes its return context once")
+
+
+func _popup_choice_button(popup, choiceId: String) -> Button:
+	for child in popup.choiceList.get_children():
+		if child is Button and str(child.get_meta("choice_id", "")) == choiceId:
+			return child
+	return null
+
+
+func _click_event_control(control: Control) -> void:
+	if control == null or !is_instance_valid(control):
+		return
+	var position := control.get_global_rect().get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = position
+	motion.global_position = position
+	Input.parse_input_event(motion)
+	var press := InputEventMouseButton.new()
+	press.position = position
+	press.global_position = position
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.button_mask = MOUSE_BUTTON_MASK_LEFT
+	press.pressed = true
+	Input.parse_input_event(press)
+	var release := InputEventMouseButton.new()
+	release.position = position
+	release.global_position = position
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	Input.parse_input_event(release)
+
+
+func _next_event_frames(count: int) -> void:
+	for _index in count:
+		await get_tree().process_frame
+
+
 func _testFailedReturnQuestResultOnce() -> void:
 	print("\n--- Failed origin return applies a quest result once ---")
 	var catalog = load(PRODUCTION_QUEST_CATALOG)
@@ -1283,6 +1404,16 @@ func _seededRng(value: int) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = value
 	return rng
+
+
+func _choice_named(eventData: Dictionary, choiceId: String) -> Dictionary:
+	for stepValue in eventData.get("steps", {}).values():
+		if !(stepValue is Dictionary):
+			continue
+		for choice in (stepValue as Dictionary).get("choices", []):
+			if choice is Dictionary and str((choice as Dictionary).get("id", "")) == choiceId:
+				return choice
+	return {}
 
 
 func _awaitSceneKey(sceneKey: String, maxFrames := 900) -> bool:

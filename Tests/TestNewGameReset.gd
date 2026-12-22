@@ -52,6 +52,11 @@ func _run() -> void:
 	var questStarted: bool = Quests.startQuest("pistoleros_regroup")
 	Locations.enterTown("Lazysprings")
 	Locations.startTrail()
+	var dirtyModifier: Dictionary = Party.applyEventTransaction({
+		"money": 0, "items": [], "consume_resources": [],
+		"modifiers": [{ "definition_id": "steady_hands", "scope": "party", "member": "", "remaining_shootouts": 2, "source_id": "test:new_game_dirty" }],
+	})
+	_check(bool(dirtyModifier.get("success", false)), "a journey modifier is dirty before New Game: %s" % str(dirtyModifier))
 	TrailExpedition.startExpedition("bank_robbery", 91, ["Herb Trail 1-01", "Herb Trail 1-02"])
 	TrailExpedition.recordLoot("bank_robbery", 4, "herb_gathering")
 	QuestFund.addFromTrailLoot("bank_robbery", 12, "herb_gathering")
@@ -84,9 +89,9 @@ func _run() -> void:
 	Poker.ai_reset_pending = true
 	Poker.table_town_id = "Lazysprings"
 	OverworldEvents.distance_since_last_event = 5.0
-	OverworldEvents.event_active = true
 
 	_check(Party.money == 999, "money is dirty before New Game")
+	_check(Party.getEventModifierSnapshot().size() == 1 and int(Party.exportState().nextEventModifierNumber) == 2, "journey modifiers are dirty before New Game")
 	_check(Party.inventory.size() == 4 and Party.getBeltSnapshot("Walker Langley").entries[0].instanceId == "dirty_paregoric", "inventory and belts are dirty before New Game")
 	_check(_partyResourceQuantity("rock") == 2 and _partyResourceQuantity("gold_nugget") == 1, "carried resources are dirty before New Game")
 	_check(questStarted and Quests.hasActiveQuest(), "a quest is active before New Game")
@@ -100,12 +105,20 @@ func _run() -> void:
 	await get_tree().process_frame
 	sceneManager.journal.open()
 	_check(sceneManager.journal.isOpen, "the Journal is open before New Game")
+	var dirtyEvent = Events.catalog.getEvent("overworld", "wild_west", "rattlesnake")
+	var eventStart: Dictionary = Events.start({
+		"surface": "overworld", "event_id": "rattlesnake", "zone_id": "wild_west",
+		"source_id": "test:new_game_reset", "origin": { "sceneKey": "overworld" },
+		"definition": dirtyEvent, "runtime_context": {},
+	})
+	_check(bool(eventStart.get("success", false)) and Events.isActive(), "an active event session exists before New Game: %s" % str(eventStart))
 
 	print("\n--- startNewGame resets every domain ---")
 	sceneManager.startNewGame(777)
 	# The event lifecycle is an ambient system that resumes with the Overworld,
 	# so it is verified at the reset boundary before the scene runs frames.
-	_check(OverworldEvents.distance_since_last_event == 0.0 and !OverworldEvents.event_active, "New Game clears the event lifecycle")
+	_check(OverworldEvents.distance_since_last_event == 0.0 and Events.getState() == EventSession.IDLE and !OverworldEvents.event_active, "New Game clears the event lifecycle")
+	_check(Party.getEventModifierSnapshot().is_empty() and int(Party.exportState().nextEventModifierNumber) == 1, "New Game clears journey modifiers and restores their counter")
 	# Finch Pond's trigger fires as soon as the tutorial player spawns, so the
 	# cleared flag is verified at the reset boundary too.
 	_check(!Cutscene.playedCutscenes["Finch Pond"] and Cutscene.cutsceneName == "Finch Pond", "New Game clears cutscene flags and restores the selector")

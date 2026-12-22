@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://Nodes/Scene Manager/SceneManager.gd" id="1_scenemanager"]
 [ext_resource type="PackedScene" uid="uid://cke45gidyls33" path="res://UI/Loading/Loading.tscn" id="2_loading"]
@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://UI/Vendors/VendorMenu.tscn" id="4_vendormenu"]
 [ext_resource type="PackedScene" path="res://UI/Trail Status/TrailStatusIndicator.tscn" id="5_trailstatus"]
 [ext_resource type="PackedScene" path="res://UI/Debug/QuestDebugPanel.tscn" id="6_questdebug"]
+[ext_resource type="PackedScene" path="res://UI/Event/EventPopup.tscn" id="7_eventpopup"]
 
 [node name="SceneManager" type="Node"]
 process_mode = 3
@@ -28,6 +29,11 @@ layer = 5
 layer = 6
 
 [node name="VendorMenu" parent="VendorLayer" instance=ExtResource("4_vendormenu")]
+
+[node name="EventLayer" type="CanvasLayer" parent="."]
+layer = 7
+
+[node name="EventPopup" parent="EventLayer" instance=ExtResource("7_eventpopup")]
 
 [node name="DebugLayer" type="CanvasLayer" parent="."]
 layer = 9

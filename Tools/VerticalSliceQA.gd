@@ -2,19 +2,26 @@ extends Node
 
 ## Local QA helper for the Trail/encounter vertical slice.
 ##
-## Register temporarily as the `VerticalSliceQA` autoload and run the normal
-## game. Do not register this singleton for a release build.
+## Registered as the `VerticalSliceQA` autoload. Its shortcuts require a debug
+## build and stay inert in release builds.
 ##
-## F8: print authoritative state
+## O: print authoritative state
 ## Ctrl+Shift+E: force the authored Canyon event
+## Ctrl+Shift+L: force the authored loot event
 ## Ctrl+Shift+G: debug-launch CanyonRaiders through the real SceneManager
 ## Ctrl+Shift+T: start a Trail from a Town
+## Ctrl+Shift+D: enter Donnafolk Cave, a generated Location with guaranteed events
 ## Ctrl+Shift+I: fill carried inventory to capacity
 ## Ctrl+Shift+Backspace: drop all carried stacks and clear belt reservations
 ## Ctrl+Shift+M: return to the main menu without restarting the process
 
-const CANYON_EVENT := "Canyon Cache Raiders"
+const CANYON_EVENT := "canyon_cache_raiders"
+const LOOT_EVENT := "abandoned_wagon"
 const CANYON_RATS := "res://Data/Shootout/Encounters/CanyonRaiders.gd"
+const EVENT_LOCATION_ID := "Donnafolk Caves"
+const EVENT_LOCATION_DEFINITION := "DonnafolkCave"
+const EVENT_LOCATION_INPUT_SET := "Donnafolk Cave"
+const EVENT_LOCATION_SCENE := "res://Location/Location Generation/Donnafolk Cave/DonnafolkCave.tscn"
 
 
 func _ready() -> void:
@@ -36,10 +43,14 @@ func _shortcut_input(event: InputEvent) -> void:
 	match key:
 		KEY_E:
 			force_canyon_event()
+		KEY_L:
+			force_loot_event()
 		KEY_G:
 			launch_debug_canyon()
 		KEY_T:
 			start_trail_from_town()
+		KEY_D:
+			enter_generated_event_location()
 		KEY_I:
 			fill_inventory()
 		KEY_BACKSPACE:
@@ -82,14 +93,56 @@ func print_state() -> void:
 
 
 func force_canyon_event() -> void:
+	_force_overworld_event(CANYON_EVENT)
+
+
+func force_loot_event() -> void:
+	_force_overworld_event(LOOT_EVENT)
+
+
+func _force_overworld_event(eventId: String) -> void:
 	var events = _singleton("OverworldEvents")
-	var pool: Dictionary = events.call("get_event_pool_for_zone", "canyon")
-	if !pool.has(CANYON_EVENT):
-		push_warning("VerticalSliceQA: the Canyon event is not present in the Zone pool.")
+	var pool: Dictionary = events.call("get_event_pool_for_zone", "wild_west")
+	if !pool.has(eventId):
+		push_warning("VerticalSliceQA: event '%s' is not present in the Zone pool." % eventId)
 		return
 	events.distance_since_last_event = 0.0
-	events.event_active = true
-	events.event_triggered.emit(CANYON_EVENT, pool[CANYON_EVENT])
+	var service = get_tree().root.get_node_or_null("Events")
+	if service != null:
+		var started: Dictionary = service.start({
+			"surface": "overworld", "event_id": eventId, "zone_id": "wild_west",
+			"source_id": "overworld:%s" % eventId, "origin": { "sceneKey": "overworld" },
+			"definition": pool[eventId],
+			"runtime_context": { "zoneId": "wild_west", "origin": { "sceneKey": "overworld" } },
+		})
+		if !bool(started.get("success", false)):
+			push_warning("VerticalSliceQA: event '%s' was not started (%s)." % [eventId, str(started.get("reason", "unknown"))])
+			return
+	events.event_triggered.emit(str(pool[eventId].get("title", eventId)), pool[eventId])
+
+
+func enter_generated_event_location() -> void:
+	var manager := get_tree().root.get_node_or_null("SceneManager")
+	if manager == null or !manager.has_method("change_scene"):
+		push_warning("VerticalSliceQA: SceneManager is unavailable.")
+		return
+	var locations = _singleton("Locations")
+	if locations == null:
+		push_warning("VerticalSliceQA: Locations is unavailable.")
+		return
+	if !bool(locations.call("isOnTrail")):
+		locations.call("enterTown", "Lazysprings")
+		locations.call("startTrail")
+	locations.call("enterNonTownLocation", EVENT_LOCATION_ID)
+	var generated = _singleton("GeneratedLocations")
+	if generated != null and generated.has_method("releaseStaticSession"):
+		generated.call("releaseStaticSession", EVENT_LOCATION_ID)
+	manager.call("change_scene", "wfc_location", {
+		"location": EVENT_LOCATION_ID,
+		"scenePath": EVENT_LOCATION_SCENE,
+		"definitionId": EVENT_LOCATION_DEFINITION,
+		"inputSetId": EVENT_LOCATION_INPUT_SET,
+	})
 
 
 func launch_debug_canyon() -> void:
@@ -99,7 +152,7 @@ func launch_debug_canyon() -> void:
 		return
 	var launched: bool = manager.call("launchShootout", {
 		"encounterPath": CANYON_RATS,
-		"zoneId": "canyon",
+		"zoneId": "wild_west",
 		"source": "debug",
 		"sourceId": "vertical-slice-qa",
 		"progression": { "band": "early" },

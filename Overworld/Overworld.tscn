@@ -3,7 +3,6 @@
 [ext_resource type="Script" uid="uid://3rhi1m8eky53" path="res://Overworld/Overworld.gd" id="1_2gavc"]
 [ext_resource type="PackedScene" uid="uid://c8y8ry3iy1a0o" path="res://Overworld/OverworldTileChunkTemplate.tscn" id="3_cx6mi"]
 [ext_resource type="PackedScene" uid="uid://dvlk3muixwpyx" path="res://Actors/Overworld/PlayerOverworldActor.tscn" id="3_q70do"]
-[ext_resource type="PackedScene" uid="uid://c22f6rbqr1nmq" path="res://UI/OverworldEvent/OverworldEventPopup.tscn" id="4_evpop"]
 [ext_resource type="TileSet" uid="uid://dd8sir4kvrp6t" path="res://Tilesets/OverworldTileset.tres" id="5_mtiles"]
 
 [sub_resource type="TileSet" id="TileSet_4f8r2"]
@@ -41,9 +40,5 @@ y_sort_enabled = true
 
 [node name="VisualSpawnTimer" type="Timer" parent="Timers" unique_id=2053863096]
 wait_time = 10.0
-
-[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1685941262]
-
-[node name="OverworldEventPopup" parent="CanvasLayer" unique_id=439920544 instance=ExtResource("4_evpop")]
 
 [connection signal="timeout" from="Timers/VisualSpawnTimer" to="." method="_on_visual_spawn_timer_timeout"]

@@ -1,0 +1,103 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://UI/Event/EventPopup.gd" id="1_popup"]
+[ext_resource type="Theme" path="res://Assets/UI/UI.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://UI/RichTextLabel Extended/RichTextLabelExtended.tscn" id="3_rich"]
+[ext_resource type="PackedScene" path="res://UI/Event/EventChoiceButton.tscn" id="4_choice"]
+
+[node name="EventPopup" type="CenterContainer"]
+process_mode = 3
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -280.0
+offset_top = -170.0
+offset_right = 280.0
+offset_bottom = 170.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_popup")
+choice_button_scene = ExtResource("4_choice")
+
+[node name="PanelContainer" type="PanelContainer" parent="."]
+custom_minimum_size = Vector2(560, 330)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="PanelContainer"]
+layout_mode = 2
+
+[node name="HeaderMargin" type="MarginContainer" parent="PanelContainer/VBox"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 4
+
+[node name="Header" parent="PanelContainer/VBox/HeaderMargin" instance=ExtResource("3_rich")]
+layout_mode = 2
+
+[node name="ContentMargin" type="MarginContainer" parent="PanelContainer/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 4
+
+[node name="ContentScroll" type="ScrollContainer" parent="PanelContainer/VBox/ContentMargin"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="EventContent" type="VBoxContainer" parent="PanelContainer/VBox/ContentMargin/ContentScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="EventImage" parent="PanelContainer/VBox/ContentMargin/ContentScroll/EventContent" instance=ExtResource("3_rich")]
+layout_mode = 2
+
+[node name="Description" type="Label" parent="PanelContainer/VBox/ContentMargin/ContentScroll/EventContent"]
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+
+[node name="Separator" type="HSeparator" parent="PanelContainer/VBox/ContentMargin/ContentScroll/EventContent"]
+layout_mode = 2
+
+[node name="ChoiceList" type="VBoxContainer" parent="PanelContainer/VBox/ContentMargin/ContentScroll/EventContent"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ResultSummary" type="Label" parent="PanelContainer/VBox"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+
+[node name="RefusalText" type="Label" parent="PanelContainer/VBox"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+
+[node name="ActionRow" type="HBoxContainer" parent="PanelContainer/VBox"]
+visible = false
+layout_mode = 2
+alignment = 1
+
+[node name="ContinueButton" type="Button" parent="PanelContainer/VBox/ActionRow"]
+layout_mode = 2
+text = "Continue"
+
+[node name="ManageInventoryButton" type="Button" parent="PanelContainer/VBox/ActionRow"]
+visible = false
+layout_mode = 2
+text = "Manage Inventory"
+
+[node name="LeaveRewardButton" type="Button" parent="PanelContainer/VBox/ActionRow"]
+visible = false
+layout_mode = 2
+text = "Leave Reward"

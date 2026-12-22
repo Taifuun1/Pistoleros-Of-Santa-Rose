@@ -1,169 +1,160 @@
 extends Node
 
 const SceneReferences = preload("res://Globals/SceneReferences.gd")
+const EncounterPoolDataScript = preload("res://Data/Shootout/EncounterPoolData.gd")
+const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
 
-## Overworld event cadence, canonical Zone pools and choice dispatch. Events
-## resolve through the shared Zone catalog; event content never owns Zone
-## geometry.
+## Overworld event cadence and canonical Overworld pool selection.
+## Active event state, steps and terminal dispatch belong to the Events autoload.
 
 signal event_triggered(event_name: String, event_data: Dictionary)
 signal event_resolved(event_name: String, choice: Dictionary, resolution: Dictionary)
 
-const ResolverScript = preload("res://Overworld/OverworldEventOutcomeResolver.gd")
-const EncounterPoolDataScript = preload("res://Data/Shootout/EncounterPoolData.gd")
-const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
-const GENERIC_EVENT_FILE := "res://Data/Events/GenericEvents.gd"
-const MINIMUM_EVENT_DISTANCE: float = 1.0
-const EVENT_CHANCE_PER_TICK: float = 0.15
-
-## Explicit Zone -> event-file mapping. A Zone without an entry uses generic
-## events only; it never falls back to another Zone's pool.
-const ZONE_EVENT_FILES: Dictionary = {
-	"kipley_wilds": "res://Data/Events/ForestEvents.gd",
-	"cassidy_hills": "res://Data/Events/HillEvents.gd",
-	"oakley_peak": "res://Data/Events/MountainEvents.gd",
-	"urie_prairie": "res://Data/Events/DesertEvents.gd",
-	"tillhill_marsh": "res://Data/Events/SwampEvents.gd",
-	"wild_west": "res://Data/Events/WildWestEvents.gd",
-}
+const GENERIC_EVENT_FILE := EventCatalog.OVERWORLD_GENERIC_FILE
+const ZONE_EVENT_FILES: Dictionary = EventCatalog.OVERWORLD_ZONE_FILES
+const MINIMUM_DISTANCE_BEFORE_ROLLS: float = 1200.0
+const DISTANCE_BETWEEN_ROLLS: float = 600.0
+const EVENT_CHANCE_PER_ROLL: float = 0.15
 
 var distance_since_last_event: float = 0.0
-var event_active: bool = false
-
-## Production RNG and injectable seams for deterministic tests.
+var _next_roll_distance: float = MINIMUM_DISTANCE_BEFORE_ROLLS
+var event_active: bool:
+	get:
+		var service = _events()
+		return service != null and service.isActive()
 var rng := RandomNumberGenerator.new()
 var zoneCatalog = ZoneCatalogScript.new()
 var encounterPools = null
-## Optional test override for launching an encounter.
+## Compatibility seams for the direct outcome wrapper and deterministic tests.
 var encounterLauncher: Callable = Callable()
-## Optional test override for typed `scene` outcome transitions.
 var sceneChanger: Callable = Callable()
-## Optional test override for resolving the running Overworld scene.
 var overworldProvider: Node = null
-
-var eventOutcomeResolver = ResolverScript.new()
-var _generic_events: Dictionary = {}
-var _zone_events: Dictionary = {}
 
 
 func _ready() -> void:
 	rng.randomize()
-	_load_generic_events()
 
 
 func add_distance(delta_distance: float) -> void:
-	if event_active:
+	if !is_finite(delta_distance) or delta_distance <= 0.0:
+		return
+	if !Locations.isOnTrail() or event_active:
 		return
 	distance_since_last_event += delta_distance
-	if distance_since_last_event >= MINIMUM_EVENT_DISTANCE:
-		if rng.randf() * 100.0 < EVENT_CHANCE_PER_TICK:
-			_trigger_random_event()
+	while distance_since_last_event >= _next_roll_distance:
+		_next_roll_distance += DISTANCE_BETWEEN_ROLLS
+		if rng.randf() < EVENT_CHANCE_PER_ROLL:
+			if _trigger_random_event():
+				_reset_cadence()
+				return
 
 
 func on_event_closed() -> void:
-	event_active = false
+	var service = _events()
+	if service != null:
+		service.resetForNewGame()
 
 
 func get_zone_for_chunk(chunk: Vector2i) -> String:
 	return zoneCatalog.zoneForChunk(chunk)
 
 
-## Generic + authored Zone events. Missing Zone files intentionally contribute
-## nothing rather than another Zone's content.
 func get_event_pool_for_zone(zoneId: String) -> Dictionary:
-	var pool := _generic_events.duplicate(true)
-	for key in _get_zone_events(zoneId):
-		pool[key] = _zone_events[zoneId][key]
-	return pool
+	var service = _events()
+	if service == null:
+		return {}
+	return service.catalog.getPool("overworld", zoneId)
 
 
 func can_resolve_choice(choice: Dictionary) -> Dictionary:
-	return eventOutcomeResolver.canResolve(choice, zoneCatalog)
+	var service = _events()
+	if service == null:
+		return { "success": false, "reason": "events_unavailable" }
+	return service.validate_choice(choice)
 
 
-## Resolves one popup choice through the pure outcome resolver. Production uses
-## SceneManager for encounter launches; tests can inject `encounterLauncher`.
-func resolve_event_choice(event_name: String, event_data: Dictionary, choice: Dictionary) -> Dictionary:
-	var zoneId := get_zone_for_chunk(_current_chunk())
-	var context := {
-		"zoneId": zoneId,
-		"zoneCatalog": zoneCatalog,
-		"origin": { "sceneKey": "overworld" },
-		"trailState": _locationsState(),
-		"progression": {},
+func resolve_event_choice(event_name: String, _event_data: Dictionary, choice: Dictionary) -> Dictionary:
+	var service = _events()
+	if service == null:
+		return { "success": false, "reason": "events_unavailable" }
+	var overrides := {
+		"zoneId": get_zone_for_chunk(_current_chunk()),
 		"rng": rng,
 		"encounterPools": _encounterPools(),
-		"launchEncounter": Callable(self, "launch_encounter"),
-		"party": _serviceNode("Party"),
-		"locations": _serviceNode("Locations"),
-		"quests": _serviceNode("Quests"),
-		"changeScene": sceneChanger if sceneChanger.is_valid() else Callable(self, "_change_event_scene"),
 	}
-	var resolution: Dictionary = eventOutcomeResolver.resolve(event_name, event_data, choice, context)
+	if encounterLauncher.is_valid():
+		overrides["launchEncounter"] = encounterLauncher
+	if sceneChanger.is_valid():
+		overrides["changeScene"] = sceneChanger
+	var resolution: Dictionary = service.resolve_event_direct(event_name, choice, overrides)
 	event_resolved.emit(event_name, choice, resolution)
 	return resolution
 
 
-## Typed event scene transition (Docs/System Design/System Coherence.md): Town
-## locations are allowed Off Trail; non-town Locations are checked by the
-## resolver before this runs. Returns { success, reason }.
-func _change_event_scene(scene: Dictionary) -> Dictionary:
-	var manager = _sceneManagerNode()
-	if manager == null or !manager.has_method("change_scene"):
-		return { "success": false, "reason": "scene_unavailable" }
-	var sceneKey := str(scene.get("sceneKey", ""))
-	if sceneKey == "pregenerated_location":
-		var locationId := str(scene.get("location", "")).strip_edges()
-		if bool(scene.get("isTown", false)):
-			Locations.enterTown(locationId)
-		else:
-			Locations.enterNonTownLocation(locationId)
-		manager.change_scene("pregenerated_location", {
-			"location": locationId,
-			"playerPosition": scene.get("playerPosition", Vector2i.ZERO),
-		})
-		return { "success": true, "reason": "" }
-	if sceneKey == "overworld":
-		if scene.has("chunk") and scene.has("tile"):
-			Overworld.setSpawn(scene.chunk, scene.tile)
-		manager.change_scene("overworld")
-		return { "success": true, "reason": "" }
-	return { "success": false, "reason": "unsupported_scene" }
-
-
-func launch_encounter(request) -> bool:
-	if encounterLauncher.is_valid():
-		return bool(encounterLauncher.call(request))
-	var manager := _sceneManagerNode()
-	if manager == null or !manager.has_method("launchShootout"):
-		push_warning("OverworldEvents: no Scene Manager to launch an encounter.")
-		return false
-	return bool(manager.launchShootout(request))
-
-
 func resetEventState() -> void:
+	_reset_cadence()
+	var service = _events()
+	if service != null:
+		service.resetForNewGame()
+
+
+func _reset_cadence() -> void:
 	distance_since_last_event = 0.0
-	event_active = false
+	_next_roll_distance = MINIMUM_DISTANCE_BEFORE_ROLLS
 
 
-## New Game: same as resetEventState, named for the coordinator contract.
 func resetForNewGame() -> void:
 	resetEventState()
 
 
-func _trigger_random_event() -> void:
+func _trigger_random_event() -> bool:
+	var service = _events()
+	if service == null:
+		return false
 	var current_chunk := _current_chunk()
 	var zoneId := get_zone_for_chunk(current_chunk)
-	var pool := get_event_pool_for_zone(zoneId)
+	var pool: Dictionary = service.catalog.getPool("overworld", zoneId)
 	if pool.is_empty():
-		return
-	var keys := pool.keys()
-	keys.sort()
-	var chosen_key := str(keys[rng.randi_range(0, keys.size() - 1)])
-	var chosen_event: Dictionary = pool[chosen_key]
-	distance_since_last_event = 0.0
-	event_active = true
-	event_triggered.emit(chosen_key, chosen_event)
+		return false
+	var ids := pool.keys()
+	ids.sort()
+	var totalWeight := 0
+	for eventId in ids:
+		totalWeight += int((pool[eventId] as Dictionary).get("weight", 1))
+	if totalWeight <= 0:
+		return false
+	var roll := rng.randi_range(1, totalWeight)
+	var chosenId := ""
+	for eventId in ids:
+		roll -= int((pool[eventId] as Dictionary).get("weight", 1))
+		if roll <= 0:
+			chosenId = str(eventId)
+			break
+	if chosenId == "" or !pool.has(chosenId):
+		return false
+	var definition: Dictionary = pool[chosenId]
+	var result: Dictionary = service.start({
+		"surface": "overworld",
+		"event_id": chosenId,
+		"zone_id": zoneId,
+		"source_id": "overworld:%s" % chosenId,
+		"origin": { "sceneKey": "overworld" },
+		"definition": definition,
+		"runtime_context": {
+			"zoneId": zoneId,
+			"origin": { "sceneKey": "overworld" },
+			"rng": rng,
+			"encounterPools": _encounterPools(),
+		},
+	})
+	if !bool(result.get("success", false)):
+		return false
+	event_triggered.emit(str(definition.get("title", chosenId)), definition)
+	return true
+
+
+func _events():
+	return get_tree().root.get_node_or_null("Events") if is_inside_tree() else null
 
 
 func _current_chunk() -> Vector2i:
@@ -177,7 +168,7 @@ func _current_chunk() -> Vector2i:
 func _overworldNode() -> Node:
 	if overworldProvider != null and is_instance_valid(overworldProvider):
 		return overworldProvider
-	var manager := _sceneManagerNode()
+	var manager = _sceneManagerNode()
 	if manager != null and manager.has_method("get_current_scene") and str(manager.get("currentSceneKey")) == "overworld":
 		return manager.get_current_scene()
 	var current := SceneReferences.gameplayScene(get_tree())
@@ -190,45 +181,8 @@ func _sceneManagerNode() -> Node:
 	return get_tree().root.get_node_or_null("SceneManager")
 
 
-func _serviceNode(nodeName: String) -> Node:
-	if !is_inside_tree():
-		return null
-	return get_tree().root.get_node_or_null(nodeName)
-
-
-func _locationsState() -> Dictionary:
-	var locations = get_tree().root.get_node_or_null("Locations")
-	if locations != null and locations.has_method("exportState"):
-		return locations.exportState()
-	return {}
-
-
 func _encounterPools():
 	if encounterPools == null:
 		encounterPools = EncounterPoolDataScript.new()
 		encounterPools.loadProductionPools()
 	return encounterPools
-
-
-func _load_generic_events() -> void:
-	var script = load(GENERIC_EVENT_FILE)
-	if script:
-		var node = script.new()
-		_generic_events = node.events
-		node.free()
-
-
-func _get_zone_events(zoneId: String) -> Dictionary:
-	if _zone_events.has(zoneId):
-		return _zone_events[zoneId]
-	if !ZONE_EVENT_FILES.has(zoneId):
-		_zone_events[zoneId] = {}
-		return _zone_events[zoneId]
-	var script = load(ZONE_EVENT_FILES[zoneId])
-	if script:
-		var node = script.new()
-		_zone_events[zoneId] = node.events
-		node.free()
-	else:
-		_zone_events[zoneId] = {}
-	return _zone_events[zoneId]

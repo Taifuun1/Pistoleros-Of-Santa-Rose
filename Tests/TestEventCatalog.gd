@@ -1,0 +1,299 @@
+extends SceneTree
+
+## Pure validation for the neutral event catalog, canonical production content
+## and bounded definition graphs.
+
+const ValidatorScript = preload("res://Data/Events/EventDefinitionValidator.gd")
+const CatalogScript = preload("res://Data/Events/EventCatalog.gd")
+const ModifierDataScript = preload("res://Data/Events/ModifierData.gd")
+const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
+
+var failures := 0
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	_testProductionCatalog()
+	_testProductionCoverage()
+	_testNoLegacySchema()
+	_testGraphValidation()
+	_testGraphEdgeCases()
+	_testPoolIsolationAndCopies()
+	if failures == 0:
+		print("\nALL CHECKS PASSED")
+	else:
+		print("\n%d CHECK(S) FAILED" % failures)
+	quit(failures)
+
+
+func _testProductionCatalog() -> void:
+	print("--- Production catalog ---")
+	var catalog = CatalogScript.new()
+	var errors: Array[String] = catalog.validateAll(ZoneCatalogScript.new())
+	_check(errors.is_empty(), "production event catalog validates: %s" % [errors])
+	var wild_pool: Dictionary = catalog.getPool("overworld", "wild_west")
+	_check(wild_pool.has("rattlesnake"), "generic ids are canonical snake_case")
+	_check(wild_pool.has("abandoned_wagon"), "generic events are pooled by id")
+	_check(wild_pool.has("canyon_cache_raiders"), "Zone-specific canonical ids are preserved")
+	var definition: Dictionary = wild_pool.get("rattlesnake", {})
+	_check(str(definition.get("title", "")) == "Rattlesnake", "the display title is retained")
+	_check(definition.has("steps") and definition.steps.has("start") and definition.id == "rattlesnake", "canonical content authors explicit steps directly")
+	_check(catalog.getEvent("overworld", "wild_west", "rattlesnake").title == "Rattlesnake", "getEvent resolves by canonical id")
+	_check(catalog.getEventByTitle("overworld", "wild_west", "Rattlesnake").id == "rattlesnake", "title lookup resolves the same definition")
+	_check(catalog.getTitlePool("overworld", "wild_west").has("Rattlesnake"), "the compatibility title pool exposes the same entry")
+	var location_pool: Dictionary = catalog.getPool("location", "wild_west")
+	_check(!location_pool.is_empty() and location_pool.has("canyon_waylayers") and location_pool.has("quiet_spring"), "Location catalog authors its own generic and Zone pool")
+	_check(!location_pool.has("rattlesnake"), "Location catalog never borrows an Overworld event")
+
+
+func _testProductionCoverage() -> void:
+	print("\n--- Production graph and outcome coverage ---")
+	var catalog = CatalogScript.new()
+	var zone_catalog = ZoneCatalogScript.new()
+	var outcomes := []
+	var has_three_step := false
+	var encounter_surfaces := {}
+	var encounter_zones := {}
+	for surface in ["overworld", "location"]:
+		for zoneId in zone_catalog.zoneIds():
+			var pool: Dictionary = catalog.getPool(surface, zoneId)
+			_check(!pool.is_empty(), "%s pool '%s' authors events" % [surface, zoneId])
+			var zone_has_encounter := false
+			for eventIdValue in pool:
+				var eventId := str(eventIdValue)
+				var definition: Dictionary = pool[eventIdValue]
+				_check(definition.get("id", "") == eventId and definition.has("steps") and !definition.has("choices"), "production event '%s' is canonical %s content" % [eventId, surface])
+				if _max_depth(definition) >= 3:
+					has_three_step = true
+				for stepIdValue in definition.get("steps", {}):
+					var step: Dictionary = definition.steps[stepIdValue]
+					for choice in step.get("choices", []):
+						if !(choice is Dictionary) or !(choice as Dictionary).has("outcome"):
+							continue
+						var outcome: Dictionary = choice.outcome
+						var kind := str(outcome.get("kind", ""))
+						outcomes.append({ "surface": surface, "zone": zoneId, "event_id": eventId, "kind": kind, "outcome": outcome })
+						if kind == "encounter" and str(outcome.get("poolZone", "")) == zoneId:
+							zone_has_encounter = true
+							encounter_surfaces[surface] = true
+			if zone_has_encounter:
+				encounter_zones["%s:%s" % [surface, zoneId]] = true
+	_check(has_three_step, "production content includes a three-step event")
+	for surface in ["overworld", "location"]:
+		_check(encounter_surfaces.has(surface), "%s content includes a Shootout representative" % surface)
+		for zoneId in zone_catalog.zoneIds():
+			_check(encounter_zones.has("%s:%s" % [surface, zoneId]), "%s Zone '%s' has a Shootout representative through its canonical pool" % [surface, zoneId])
+
+	var resource_gain := false
+	var resource_loss := false
+	var positive_member := false
+	var negative_member := false
+	var positive_party := false
+	var negative_party := false
+	var positive_trade := false
+	var mitigation := false
+	var flavor := false
+	for entry in outcomes:
+		var outcome: Dictionary = entry.outcome
+		var kind := str(entry.kind)
+		if kind == "loot":
+			for itemValue in outcome.get("items", []):
+				if itemValue is Dictionary and str((itemValue as Dictionary).get("kind", "")) == "resource" and int((itemValue as Dictionary).get("quantity", 0)) > 0:
+					resource_gain = true
+		elif kind == "resource_loss":
+			resource_loss = true
+		elif kind == "modifier" or kind == "trade":
+			var definition: Dictionary = ModifierDataScript.getDefinition(str(outcome.get("modifier_id", "")))
+			var positive := true
+			var has_amount := false
+			for modifier in definition.get("modifiers", []):
+				if modifier is Dictionary and typeof((modifier as Dictionary).get("amount", null)) == TYPE_INT:
+					has_amount = true
+					if int((modifier as Dictionary).amount) < 0:
+						positive = false
+			var scope := str(outcome.get("scope", ""))
+			if kind == "modifier" and has_amount:
+				if scope == "member" and positive:
+					positive_member = true
+				if scope == "member" and !positive:
+					negative_member = true
+				if scope == "party" and positive:
+					positive_party = true
+				if scope == "party" and !positive:
+					negative_party = true
+			if kind == "trade" and positive and !(outcome.get("resources", []) as Array).is_empty():
+				positive_trade = true
+			if kind == "trade" and str(definition.get("replaces", "")) != "":
+				mitigation = true
+		elif kind == "none" or kind == "text":
+			flavor = true
+	_check(resource_gain, "production loot grants a resource stack")
+	_check(resource_loss, "production content includes a resource-loss outcome")
+	_check(positive_member and negative_member and positive_party and negative_party, "production content covers positive and negative member/Party modifiers")
+	_check(positive_trade, "production content includes a positive resource trade")
+	_check(mitigation, "production content includes a mitigation trade")
+	_check(flavor, "production content includes flavor-only outcomes")
+	var fixed_member_target := false
+	for entry in outcomes:
+		var outcome: Dictionary = entry.outcome
+		if str(entry.kind) in ["modifier", "trade"] and str(outcome.get("scope", "")) == "member" and outcome.has("member"):
+			fixed_member_target = true
+	_check(!fixed_member_target, "production member-scope outcomes select a random active Party member")
+
+
+func _testNoLegacySchema() -> void:
+	print("\n--- Legacy authoring path removed ---")
+	_check(!ResourceLoader.exists("res://Data/Events/EventLegacyAdapter.gd"), "the temporary legacy event adapter is removed")
+	var catalog_source := FileAccess.get_file_as_string("res://Data/Events/EventCatalog.gd")
+	_check(!catalog_source.contains("EventLegacyAdapter"), "EventCatalog has no legacy conversion path")
+	var validator = ValidatorScript.new()
+	var flat := {
+		"text": "Flat legacy body.",
+		"image_type": "item",
+		"choices": [
+			{ "label": "One", "result": "one", "outcome": { "kind": "none" } },
+			{ "label": "Two", "result": "two", "outcome": { "kind": "none" } },
+		],
+	}
+	var errors: Array[String] = validator.validateEvent("flat_legacy", flat, ZoneCatalogScript.new())
+	_check(!errors.is_empty(), "flat result-only content is rejected by the canonical validator: %s" % [errors])
+	var catalog = CatalogScript.new()
+	var sources: Dictionary = catalog.SURFACE_FILES
+	var files := []
+	for surfaceValue in sources:
+		var config: Dictionary = sources[surfaceValue]
+		files.append(str(config.get("generic", "")))
+		var zones: Dictionary = config.get("zones", {})
+		for zoneIdValue in zones:
+			files.append(str(zones[zoneIdValue]))
+	for path in files:
+		if !ResourceLoader.exists(path):
+			continue
+		var holder = load(path).new()
+		var events = holder.events
+		if holder is Node:
+			holder.free()
+		for eventIdValue in events:
+			var eventData: Dictionary = events[eventIdValue]
+			_check(!eventData.has("choices") and eventData.get("id", "") == str(eventIdValue), "authored file event '%s' in %s uses canonical steps" % [str(eventIdValue), path.get_file()])
+
+
+func _testGraphValidation() -> void:
+	print("\n--- Event graph validation ---")
+	var validator = ValidatorScript.new()
+	var zoneCatalog = ZoneCatalogScript.new()
+	_check(validator.validateEvent("one", _terminalEvent(["a", "b"], "one"), zoneCatalog).is_empty(), "a one-step event validates")
+	_check(validator.validateEvent("two", _chainedEvent(2, "two"), zoneCatalog).is_empty(), "a two-step event validates")
+	_check(validator.validateEvent("three", _chainedEvent(3, "three"), zoneCatalog).is_empty(), "a three-step event validates")
+	var four = _chainedEvent(4, "four")
+	_check(containsText(validator.validateEvent("four", four, zoneCatalog), "exceeds the choice limit"), "a fourth choice is rejected")
+	var tooFew = _terminalEvent(["only"], "few")
+	_check(containsText(validator.validateEvent("few", tooFew, zoneCatalog), "too few choices"), "one initial choice is insufficient")
+	var cycle := _chainedEvent(2, "cycle")
+	cycle.steps.step_2.choices[0] = { "id": "loop", "label": "Loop", "next_step": "step_1" }
+	_check(containsText(validator.validateEvent("cycle", cycle, zoneCatalog), "forms a cycle"), "a cycle cannot bypass the depth limit")
+	var orphan := _terminalEvent(["a", "b"], "orphan")
+	orphan.steps["unused"] = { "text": "Never reached", "choices": [{ "id": "x", "label": "X", "result_text": "X", "outcome": { "kind": "none" } }] }
+	_check(containsText(validator.validateEvent("orphan", orphan, zoneCatalog), "unreachable"), "unreachable steps are rejected")
+	var both := _terminalEvent(["a", "b"], "both")
+	both.steps.start.choices[0]["next_step"] = "start"
+	_check(containsText(validator.validateEvent("both", both, zoneCatalog), "exactly one"), "a choice cannot carry both navigation and outcome")
+	var missingText := _terminalEvent(["a", "b"], "text")
+	missingText.steps.start.choices[0].erase("result_text")
+	_check(containsText(validator.validateEvent("text", missingText, zoneCatalog), "result_text is empty"), "terminal result text is required")
+	var badOutcome := _terminalEvent(["a", "b"], "outcome")
+	badOutcome.steps.start.choices[0].outcome = { "kind": "teleport" }
+	_check(containsText(validator.validateEvent("outcome", badOutcome, zoneCatalog), "outcome is unavailable"), "unsupported outcomes fail validation")
+	var badWeight := _terminalEvent(["a", "b"], "weight")
+	badWeight.weight = 0
+	_check(containsText(validator.validateEvent("weight", badWeight, zoneCatalog), "positive integer"), "non-positive weight is rejected")
+
+
+func _testGraphEdgeCases() -> void:
+	print("\n--- Event graph identifier edge cases ---")
+	var validator = ValidatorScript.new()
+	var badId := _terminalEvent(["a", "b"])
+	badId.id = "different"
+	_check(containsText(validator.validateEvent("terminal", badId, ZoneCatalogScript.new()), "does not match id"), "definition id must match its catalog key")
+	var badChoice := _terminalEvent(["a", "b"])
+	badChoice.steps.start.choices[0].id = "not valid"
+	_check(containsText(validator.validateEvent("terminal", badChoice, ZoneCatalogScript.new()), "valid id"), "choice ids must be identifiers")
+	var duplicate := _terminalEvent(["a", "b"])
+	duplicate.steps.start.choices[1].id = "a"
+	_check(containsText(validator.validateEvent("terminal", duplicate, ZoneCatalogScript.new()), "duplicate choice id"), "choice ids must be unique")
+
+
+func _testPoolIsolationAndCopies() -> void:
+	print("\n--- Pool isolation and copy safety ---")
+	var catalog = CatalogScript.new()
+	var wild: Dictionary = catalog.getPool("overworld", "wild_west")
+	var kipley: Dictionary = catalog.getPool("overworld", "kipley_wilds")
+	_check(wild.has("canyon_cache_raiders") and !kipley.has("canyon_cache_raiders"), "wild_west content does not leak into Kipley")
+	_check(kipley.has("bear_encounter") and !wild.has("bear_encounter"), "Kipley content does not leak into wild_west")
+	wild["rattlesnake"].title = "Mutated"
+	_check(catalog.getEvent("overworld", "wild_west", "rattlesnake").title == "Rattlesnake", "pool callers receive deep copies")
+
+
+func _max_depth(definition: Dictionary) -> int:
+	var steps: Dictionary = definition.get("steps", {})
+	var start := str(definition.get("start_step", ""))
+	if !steps.has(start):
+		return 0
+	return _depth_from(steps, start, 0)
+
+
+func _depth_from(steps: Dictionary, stepId: String, depth: int) -> int:
+	var stepValue = steps.get(stepId, null)
+	if !(stepValue is Dictionary):
+		return depth
+	var maximum := depth + 1
+	for choice in (stepValue as Dictionary).get("choices", []):
+		if choice is Dictionary and (choice as Dictionary).has("next_step"):
+			maximum = maxi(maximum, _depth_from(steps, str(choice.next_step), depth + 1))
+	return maximum
+
+
+func _terminalEvent(choiceIds: Array, eventId := "terminal") -> Dictionary:
+	var choices := []
+	for index in choiceIds.size():
+		choices.append({ "id": str(choiceIds[index]), "label": "Choice", "result_text": "Result", "outcome": { "kind": "none" } })
+	return {
+		"id": eventId, "title": "Terminal", "weight": 1, "start_step": "start",
+		"steps": { "start": { "text": "Body", "image_type": "item", "music": "", "choices": choices } },
+	}
+
+
+func _chainedEvent(count: int, eventId := "chain") -> Dictionary:
+	var event := { "id": eventId, "title": "Chain", "weight": 1, "start_step": "step_1", "steps": {} }
+	for index in range(1, count):
+		event.steps["step_%d" % index] = {
+			"text": "Body", "image_type": "item", "choices": [
+				{ "id": "continue", "label": "Continue", "next_step": "step_%d" % (index + 1) },
+				{ "id": "stop", "label": "Stop", "result_text": "Stopped", "outcome": { "kind": "none" } },
+			],
+		}
+	event.steps["step_%d" % count] = {
+		"text": "Body", "image_type": "item", "choices": [
+			{ "id": "finish", "label": "Finish", "result_text": "Finished", "outcome": { "kind": "none" } },
+			{ "id": "wait", "label": "Wait", "result_text": "Waited", "outcome": { "kind": "none" } },
+		],
+	}
+	return event
+
+
+func containsText(errors: Array[String], fragment: String) -> bool:
+	for error in errors:
+		if error.contains(fragment):
+			return true
+	return false
+
+
+func _check(condition: bool, message: String) -> void:
+	if condition:
+		print("PASS: ", message)
+	else:
+		failures += 1
+		printerr("FAIL: ", message)

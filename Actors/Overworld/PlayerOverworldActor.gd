@@ -2,8 +2,10 @@ extends OverworldActorBase
 
 const AnimationServiceScript = preload("res://Globals/ActorAnimationService.gd")
 const ShadowScript = preload("res://Nodes/Actor Shadow/ActorShadow.gd")
+const MAXIMUM_TRACKED_STEP: float = 256.0
 
 var _previous_position: Vector2 = Vector2.ZERO
+var _has_tracked_position := false
 # The wagon's directional animation set resolves through the shared registry;
 # each directional view supplies its own shadow coverage below.
 var animations: Node = null
@@ -19,6 +21,7 @@ const BODY_SHADOW_ANIMATIONS_VERTICAL = ["Move Up", "Move Down"]
 func _ready():
 	speed = 350
 	_previous_position = position
+	_has_tracked_position = false
 	animations = AnimationServiceScript.new().forActor("Player", "Player Overworld")
 	if animations != null:
 		animations.name = "Animations"
@@ -100,8 +103,14 @@ func _updateShadowCoverage(animationName: String) -> void:
 func _physics_process(_delta):
 	get_input()
 	move_and_slide()
-	# Track distance travelled and report to the event system.
+	if !_has_tracked_position:
+		_previous_position = position
+		_has_tracked_position = true
+		return
 	var delta_distance: float = position.distance_to(_previous_position)
+	if delta_distance > MAXIMUM_TRACKED_STEP:
+		_previous_position = position
+		return
 	if delta_distance > 0.0:
 		OverworldEvents.add_distance(delta_distance)
 	_previous_position = position
