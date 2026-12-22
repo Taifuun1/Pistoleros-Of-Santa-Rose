@@ -21,12 +21,17 @@ Markdown file for listing issues that pop up.
         - The player is moved multiple tiles away from the entrance, seemingly randomly
         - The entrances need an indicator
             - Use LocationChunkEntrance animation for each tile that is considered an entrance
+    - Clearwater Grove only generates a couple of adjacent chunks
 - Hide on trail in Shootouts
 - Shootout UI changes height when targeting an actor, because the class text takes a different amount of space
 - Bushes clip in front of the actor in Clearwater Grove, which shows the players feet from below the bush
 - Bushes seem to be not centered on their tiles, unclear in what way exactly, they seem all over the place
 - On trail marker needs to use theme and font, and the background needs a liftup
 - Journal tabs got misaligned at some point, they are too far apart, they were correct before
+- Texas Freedom ranch Shootout boots the player outside of   the Location to the Overworld
+    - After, the next cutscene plays when entering the Location again, or straight away, hard to know, since the player was directly on top of the Location, causing it to enter instantly
+- Special characters, like em-dash or á, don't have characters in the font, so they cannot be used in the game
+    - Either suggest a fix to the font, or remove all broken characters from the game
 
 ## Fixed
 

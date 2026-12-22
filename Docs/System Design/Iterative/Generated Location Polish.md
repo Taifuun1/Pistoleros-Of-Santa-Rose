@@ -58,6 +58,7 @@ GeneratedLocationSession
   ├─ logical layout and connections
   ├─ current/discovered chunks
   ├─ harvested interactable ids
+  ├─ persisted chunk event plans/resolution
   └─ runtime chunk-state cache
           |
           v
@@ -106,8 +107,11 @@ var layoutChunks: Array[Vector2i]
 var currentChunk: Vector2i
 var discoveredChunks: Dictionary        # Vector2i -> true, persisted.
 var harvestedInteractableIds: Dictionary # String -> true, persisted.
+var chunkEventStates: Dictionary        # Vector2i -> { event_id, allows_shootout, resolved }, persisted.
 var chunks: Dictionary                  # Vector2i -> chunk state, runtime cache.
 ```
+
+Format 2 adds the persisted per-chunk event records; format-1 snapshots import with an empty event map. Plans are append-only and resolution is a one-time pending-to-resolved transition. Missing `events` rules on a generation definition disable Location events there. Clearwater Grove, Donnafolk Cave, West Field Mines and the three Bank Robbery herb definitions author validated rules; the herb definitions use `chance: 50`, `shootoutChance: 25` and inherit the generic Location herbalist events alongside their Zone pool. The entry chunk is always event-free: the planner returns an empty no-event result there and the map neither records nor offers an event. The arrival sequence settles the displayed chunk, sensors, `_resumeReady` and `ACTIVE` before offering an event: only first discovery of a later chunk plans a new record; a pending record resumes from step one without rerolling; resolved and deliberately empty records never reopen. Active Location events block border crossings, overview, harvest, Journal and interaction until the shared Event popup resolves them; accepted Shootout launches mark the chunk resolved and restore the exact session, chunk and player position through the generated origin context.
 
 A runtime chunk record becomes:
 

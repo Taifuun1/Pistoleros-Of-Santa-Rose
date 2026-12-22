@@ -19,12 +19,6 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
         - The player can camp manually
         - Camping can consume multiple supplies at once for extra benefits, such as cooking meals
 
-### Events
-- When on a Trail, the party can randomly encounter events
-- Event is a scenario, where the player must choose from multiple options
-- Events consist of a popup,
-- Event can be encountered 
-
 ### Tutorial
 - Extend the playable Pistoleros Regroup prologue with a scripted Shootout teaching how Shootouts work, covering Moves, targeting, status effects and turn order
 - Add first-time Town onboarding for shops, Trail departure, supplies and inventory management
@@ -48,6 +42,7 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
 - Generated Location polish: [Generated Location Polish](System%20Design/Iterative/Generated%20Location%20Polish.md)
 - Clean Cut minigame polish: [Clean Cut Polish Implementation Plan](System%20Design/Iterative/Clean%20Cut%20Polish%20Implementation%20Plan.md)
 - Shared economy and Poker: [Shared Economy and Poker Implementation Plan](System%20Design/Iterative/Shared%20Economy%20and%20Poker%20Implementation%20Plan.md)
+- Events, generated-Location events, journey modifiers and combat return: [Events Implementation Plan](System%20Design/Iterative/Events%20Implementation%20Plan.md)
 
 ## Next ordered work
 
