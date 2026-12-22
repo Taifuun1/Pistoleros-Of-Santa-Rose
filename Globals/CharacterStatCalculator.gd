@@ -144,6 +144,8 @@ func projectCharacter(member: Dictionary, classData: Dictionary, context := {}) 
 	var effective = calculate(member, classData, "", null, context)
 	var baseStats = _normalizedStats(member.get("stats", {}))
 	var baseWeapon = _baseWeapon(member)
+	var modifiers = _projectModifiers(member, classData, effective)
+	var weaponContributions = _weaponContributions(member)
 	var rows = []
 	for specValue in STAT_ROWS:
 		var spec = specValue as Dictionary
@@ -174,13 +176,81 @@ func projectCharacter(member: Dictionary, classData: Dictionary, context := {}) 
 			"base": baseValue,
 			"effective": effectiveValue,
 			"format": str(spec.get("format", "integer")),
+			"contributions": _statContributions(path, modifiers, weaponContributions),
 		})
 	return {
 		"hp": _intValue(effective.get("hp", 0)),
 		"maxHp": _intValue(effective.get("maxHp", 0)),
 		"statRows": rows,
-		"modifiers": _projectModifiers(member, classData, effective),
+		"modifiers": modifiers,
 	}
+
+
+func _statContributions(path: String, modifiers: Array, weaponContributions: Array) -> Array:
+	var contributions := []
+	for modifierValue in modifiers:
+		var modifier = modifierValue as Dictionary
+		for effectValue in modifier.get("effects", []):
+			var effect = effectValue as Dictionary
+			if str(effect.get("path", "")) != path:
+				continue
+			contributions.append({
+				"kind": str(modifier.get("kind", "")),
+				"sourceId": str(modifier.get("sourceId", "")),
+				"name": str(modifier.get("name", "")),
+				"amount": effect.get("amount", null),
+				"format": str(effect.get("format", "integer")),
+				"detail": str(modifier.get("detail", "")),
+			})
+	for contributionValue in weaponContributions:
+		var contribution = contributionValue as Dictionary
+		if str(contribution.get("path", "")) != path:
+			continue
+		contributions.append({
+			"kind": str(contribution.get("kind", "weapon")),
+			"sourceId": str(contribution.get("sourceId", "")),
+			"name": str(contribution.get("name", "")),
+			"amount": contribution.get("amount", null),
+			"format": str(contribution.get("format", "integer")),
+			"detail": str(contribution.get("detail", "")),
+		})
+	return contributions
+
+
+func _weaponContributions(member: Dictionary) -> Array:
+	var equipment = member.get("equipment", null)
+	if !(equipment is Dictionary):
+		return []
+	var weapon = equipment.get("weapon", null)
+	if !(weapon is Dictionary):
+		return []
+	var slot = "weapon"
+	var item = weapon as Dictionary
+	var sourceId = str(item.get("instanceId", item.get("definitionId", "")))
+	var itemName = str(item.get("name", item.get("baseName", slot.capitalize())))
+	if itemName.is_empty():
+		itemName = slot.capitalize()
+	var family = str(item.get("family", ""))
+	return [
+		{
+			"path": "weapon.weapon",
+			"kind": "weapon",
+			"sourceId": sourceId,
+			"name": itemName,
+			"amount": family,
+			"format": "text",
+			"detail": "",
+		},
+		{
+			"path": "weapon.baseDamage",
+			"kind": "weapon",
+			"sourceId": sourceId,
+			"name": itemName,
+			"amount": _intValue(item.get("baseDamage", 0)),
+			"format": "integer",
+			"detail": "",
+		},
+	]
 
 
 func _projectStatValue(value, spec: Dictionary):
@@ -361,8 +431,10 @@ func _itemEffects(slot: String, item: Dictionary) -> Array:
 		_appendEffect(effects, "stats.damageTakenReduction", "Damage taken", _intValue(stats.get("damageTakenReduction", 0)))
 		_appendEffect(effects, "stats.damageTakenReductionTaunting", "Reduction taunting", _intValue(stats.get("damageTakenReductionTaunting", 0)))
 		_appendEffect(effects, "stats.mxHpHealTauntingPerTurn", "Heal taunting", _intValue(stats.get("mxHpHealTauntingPerTurn", 0)))
-		_appendEffect(effects, "stats.resistances.bleed", "Bleed resist", _intValue(stats.get("negativeEffectPotencyReduction", 0)))
-		_appendEffect(effects, "stats.resistances.poison", "Poison resist", _intValue(stats.get("negativeEffectPotencyReduction", 0)))
+		var negativeEffectReduction := float(_intValue(stats.get("negativeEffectPotencyReduction", 0))) / 100.0
+		if negativeEffectReduction > 0.0:
+			effects.append(_effect("stats.resistances.bleed", "Bleed resist", negativeEffectReduction, "percent"))
+			effects.append(_effect("stats.resistances.poison", "Poison resist", negativeEffectReduction, "percent"))
 		_appendEffect(effects, "stats.lootGold", "Loot gold", _intValue(stats.get("lootGold", 0)))
 		_appendEffect(effects, "stats.lootItems", "Loot items", _intValue(stats.get("lootItems", 0)))
 		if _intValue(stats.get("silenceImmunity", 0)) > 0:
@@ -386,8 +458,8 @@ func _statPath(stat: String) -> String:
 	return "maxHp" if stat == "maxHp" else "stats.%s" % stat
 
 
-func _effect(path: String, label: String, amount) -> Dictionary:
-	return { "path": path, "label": label, "amount": amount, "format": "integer" }
+func _effect(path: String, label: String, amount, format := "integer") -> Dictionary:
+	return { "path": path, "label": label, "amount": amount, "format": format }
 
 
 func _makeModifier(kind: String, sourceId: String, name: String, slot: String, effects: Array, shootoutsLeft: int, detail: String) -> Dictionary:

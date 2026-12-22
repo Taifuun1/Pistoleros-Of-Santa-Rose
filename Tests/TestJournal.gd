@@ -98,6 +98,7 @@ func _ready() -> void:
 	await testInventoryNoSideEffects()
 	await testCharacterControllerFocusHandoff()
 	await testCharacterProductionRefresh()
+	await testCharacterFormationIntegration()
 	await testJournalMusicHold()
 	await testSceneTreeSetup()
 	await testSettingsReturnToMenu()
@@ -573,14 +574,26 @@ func testCharacterControllerFocusHandoff() -> void:
 	check(get_viewport().gui_get_focus_owner() == journal.tabBar, "the character handoff starts on the tab bar")
 	check(characterTab.getFocusTarget() == characterTab._memberButtons["Walker Langley"], "the character tab exposes its selected member")
 	check(characterTab.hpText.size.x >= 60.0 and characterTab.hpText.size.y <= 20.0, "the real Journal gives HP a readable single line, got %s" % characterTab.hpText.size)
-	check(characterTab.get_node("ContentView/IdentityPanel").size.y <= 50.0, "the real Journal keeps the identity header compact, got %s" % characterTab.get_node("ContentView/IdentityPanel").size)
+	check(characterTab.get_node("ContentMargin/ContentView/BodyColumns/LeftColumn/IdentityPanel").size.y <= 50.0, "the real Journal keeps the identity header compact, got %s" % characterTab.get_node("ContentMargin/ContentView/BodyColumns/LeftColumn/IdentityPanel").size)
 	check(characterTab.statsScroll.size.y >= 90.0, "the real Journal gives the stat scroller usable space, got %s" % characterTab.statsScroll.size)
-	check(characterTab._statValueLabels["maxHp"]["effective"].size.x >= 48.0, "the real Journal keeps the Effective column wide enough")
-	check(characterTab.find_child("EffectiveHeader", true, false).size.y <= 20.0, "the real Journal keeps the Effective header on one line")
+	check(characterTab._statCells.size() == 18, "the real Journal renders all 18 effective-value stat cells")
+	check(characterTab._statCells["maxHp"].get_meta("stat_icon").texture != null, "the real Journal fills stat cells with icon art")
+	check(str(characterTab._statCells["maxHp"].tooltip_text).contains("Base:") and str(characterTab._statCells["maxHp"].tooltip_text).contains("Effective:"), "the real Journal exposes stat tooltips")
+	check(characterTab.find_child("EffectiveHeader", true, false) == null and characterTab.find_child("ConditionsHeader", true, false) == null and characterTab.find_child("ConditionRows", true, false) == null, "the real Journal omits Base/Effective headers and Conditions nodes")
 	await pressAction("ui_down")
 	check(get_viewport().gui_get_focus_owner() == characterTab._memberButtons["Walker Langley"], "D-pad down enters the member selector")
 	await pressAction("ui_right")
-	check(get_viewport().gui_get_focus_owner() == characterTab.statsScroll, "D-pad right enters the stat scroller")
+	check(get_viewport().gui_get_focus_owner() == characterTab._formationSlotButtons[0], "D-pad right enters the formation buttons")
+	await pressAction("ui_left")
+	check(get_viewport().gui_get_focus_owner() == characterTab._memberButtons["Walker Langley"], "D-pad left returns to the inspected member")
+	await pressAction("ui_right")
+	await pressAction("ui_right")
+	check(get_viewport().gui_get_focus_owner() == characterTab._formationSlotButtons[1], "formation right moves across the four slots")
+	await pressAction("ui_up")
+	check(get_viewport().gui_get_focus_owner() == characterTab._memberButtons["Walker Langley"], "formation up returns to the inspected member")
+	await pressAction("ui_down")
+	await pressAction("ui_down")
+	check(get_viewport().gui_get_focus_owner() == characterTab.statsScroll, "D-pad down from the member reaches the stat scroller")
 	await pressAction("ui_left")
 	check(get_viewport().gui_get_focus_owner() == characterTab._memberButtons["Walker Langley"], "D-pad left returns to the member")
 	await pressAction("ui_cancel")
@@ -641,7 +654,7 @@ func testCharacterProductionRefresh() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(int(walker.injuryDamage) > injuryBefore, "the production command changed the Party injury state")
-	check(characterTab._statValueLabels["maxHp"]["effective"].get_parsed_text() == str(expectedMaxHp), "the active character tab renders the post-command projection")
+	check(_statEffective(characterTab, "maxHp") == str(expectedMaxHp), "the active character tab renders the post-command projection")
 	check(characterTab.hpText.get_parsed_text() == "HP %d / %d" % [int(expectedFight.hp), expectedMaxHp], "identity HP uses the refreshed effective MxHP")
 
 	characterTab.statsScroll.scroll_vertical = 30
@@ -656,8 +669,8 @@ func testCharacterProductionRefresh() -> void:
 	journal.selectTab("character")
 	await get_tree().process_frame
 	await get_tree().process_frame
-	check(characterTab._statValueLabels["maxHp"]["effective"].get_parsed_text() == str(expectedAfterHidden), "activation re-reads statistics instead of showing stale cached values")
-	check(characterTab.statsScroll.scroll_vertical == 30, "stat scroll position survives tab switching, got %d" % characterTab.statsScroll.scroll_vertical)
+	check(_statEffective(characterTab, "maxHp") == str(expectedAfterHidden), "activation re-reads statistics instead of showing stale cached values")
+	check(characterTab.statsScroll.scroll_vertical == 0, "the compact stat grid stays fully visible after tab switching, got %d" % characterTab.statsScroll.scroll_vertical)
 
 	var stableParty: Dictionary = party.party.duplicate(true)
 	var stableInventory: Array = party.inventory.duplicate(true)
@@ -691,6 +704,61 @@ func testCharacterProductionRefresh() -> void:
 	characterTab.setTabActive(true)
 	journal.close()
 	_restorePartyState(party, partyBefore, inventoryBefore, moneyBefore, nextIdBefore)
+
+
+func testCharacterFormationIntegration() -> void:
+	print("--- Character: real Party formation integration ---")
+	var party = get_node("/root/Party")
+	party.resetForNewGame()
+	party.recruitMember("Gwyneth Remington")
+	party.setInventoryManagementAllowed(true)
+	party.partyChanged.emit("")
+	journal.setTabDefinitions(Journal.DEFAULT_TABS.duplicate(true))
+	journal.selectTab("character")
+	journal.open()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var characterTab = journal._tabInstances.get("character")
+	check(characterTab != null, "the real character tab is available for formation integration")
+	if characterTab == null:
+		journal.close()
+		party.resetForNewGame()
+		return
+	check(party.formation == ["Walker Langley", "Gwyneth Remington", null, null], "the fixture starts with the default two-member formation, got %s" % str(party.formation))
+	check(characterTab._formationSlotButtons[0].get_meta("formation_member") == "Walker Langley" and characterTab._formationSlotButtons[1].get_meta("formation_member") == "Gwyneth Remington", "the tab renders the real formation occupants")
+	check(characterTab._formationSlotButtons[2].text == "3" and characterTab._formationSlotButtons[2].icon == null, "the real empty formation slot renders its column number")
+
+	characterTab._memberButtons["Gwyneth Remington"].pressed.emit()
+	check(characterTab._selectedMemberKey == "Gwyneth Remington" and party.formation == ["Walker Langley", "Gwyneth Remington", null, null], "inspecting a real party portrait does not alter formation")
+	characterTab._formationSlotButtons[0].pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(party.formation == ["Gwyneth Remington", "Walker Langley", null, null], "the real formation button invokes the atomic one-command move, got %s" % str(party.formation))
+	check(characterTab._selectedMemberKey == "Gwyneth Remington", "real formation participation preserves inspection")
+	check(characterTab._formationSlotButtons[0].get_meta("formation_member") == "Gwyneth Remington" and characterTab._formationSlotButtons[1].get_meta("formation_member") == "Walker Langley", "the real provider refresh rerenders the moved formation")
+	check(characterTab._formationSlotButtons[2].get_meta("formation_member") == "" and characterTab._formationSlotButtons[2].text == "3", "vacated slots render their position number after refresh")
+
+	party.setInventoryManagementAllowed(false)
+	party.partyChanged.emit("")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(characterTab._formationSlotButtons[0].disabled and str(characterTab._formationSlotButtons[0].tooltip_text).contains("unavailable"), "the real management policy disables formation controls")
+	characterTab._formationSlotButtons[3].pressed.emit()
+	await get_tree().process_frame
+	check(party.formation == ["Gwyneth Remington", "Walker Langley", null, null], "the real management-unavailable tab cannot mutate formation")
+	journal.close()
+	party.resetForNewGame()
+	party.partyChanged.emit("")
+	await get_tree().process_frame
+
+
+func _statEffective(tab: Node, path: String) -> String:
+	var cell = tab._statCells.get(path, null)
+	if cell == null:
+		return ""
+	var label = cell.get_meta("value_label", null)
+	return label.get_parsed_text() if label != null else ""
 
 
 func _restorePartyState(party, partyBefore: Dictionary, inventoryBefore: Array, moneyBefore: int, nextIdBefore: int) -> void:

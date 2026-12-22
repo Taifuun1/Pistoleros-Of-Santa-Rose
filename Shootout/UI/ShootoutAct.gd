@@ -2,6 +2,8 @@ extends TextureRect
 
 signal actClicked
 
+const MoveArtScript = preload("res://UI/Journal/MoveArt.gd")
+
 ## Icon states: greyed-out unusable acts, the armed act (a warm gold tint,
 ## deliberately a different colour from the transient hover lighten so the
 ## player can see which act is waiting for its target) and the base icon.
@@ -24,13 +26,16 @@ var selected = false
 var hovered = false
 
 
-func init(newActName: String, newActType: String, enabled := true) -> void:
+func init(newActName: String, newActType: String, enabled := true, moveData: Dictionary = {}) -> void:
 	actName = newActName
 	actType = newActType
 	self.enabled = enabled
-	var iconPath = "res://Assets/{actType}/{actName}.png".format({ "actType": actType, "actName": actName.replace(" ", "") })
-	if ResourceLoader.exists(iconPath):
-		texture = load(iconPath)
+	if actType == "Moves":
+		texture = MoveArtScript.textureForMove(actName, moveData)
+	else:
+		var iconPath = "res://Assets/{actType}/{actName}.png".format({ "actType": actType, "actName": actName.replace(" ", "") })
+		if ResourceLoader.exists(iconPath):
+			texture = load(iconPath)
 	# Unusable acts are greyed out with the reason (Docs/System Design/Shootout/Shootout UI.md);
 	# the tooltip is attached by ShootoutUI through the shared Tooltip node.
 	_applyModulate()

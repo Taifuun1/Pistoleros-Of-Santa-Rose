@@ -7,6 +7,8 @@ extends SceneTree
 const CharacterStatCalculatorScript = preload("res://Globals/CharacterStatCalculator.gd")
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const PartyScript = preload("res://Globals/Party.gd")
+const CharacterStatArtScript = preload("res://UI/Journal/CharacterStatArt.gd")
+const CharacterTabScene = preload("res://UI/Journal/Tabs/CharacterTab.tscn")
 
 var failures = 0
 
@@ -18,6 +20,7 @@ func _init() -> void:
 func _run() -> void:
 	var calculator = CharacterStatCalculatorScript.new()
 	testStatCatalog(calculator)
+	testStatContributionParity(calculator)
 	testUnavailableValuesAndLegacyWeapon(calculator)
 	testNoPersistentKnockout(calculator)
 	testPartySnapshot()
@@ -84,6 +87,99 @@ func testStatCatalog(calculator) -> void:
 	var second = calculator.projectCharacter(member, _classes().Gunslinger)
 	_check(_value(second, "maxHp", "base") == 12 and int(second.modifiers[0].effects[0].amount) == -1, "each projection is a fresh deep copy")
 	_check(member.stats.highTailin == beforeHigh and member.equipment.weapon.stats.rifleDamage == beforeWeapon, "projection never mutates the source member")
+
+func testStatContributionParity(calculator) -> void:
+	print("\n--- Calculator: per-stat contribution provenance and art ---")
+	var member = _member()
+	member.equipment.duster.stats["negativeEffectPotencyReduction"] = 25
+	var memberBefore = member.duplicate(true)
+	var sheet = calculator.projectCharacter(member, _classes().Gunslinger)
+	var expected = calculator.calculate(member, _classes().Gunslinger)
+	_check(member == memberBefore, "contribution projection never mutates the source member")
+	_check(_value(sheet, "maxHp", "base") == 12 and _value(sheet, "maxHp", "effective") == 15, "MxHP Base/Effective stay unchanged after adding contributions")
+	_check(_value(sheet, "stats.highTailin", "base") == 6 and _value(sheet, "stats.highTailin", "effective") == 7, "core Base/Effective stay unchanged")
+	_check(_value(sheet, "weapon.baseDamage", "base") == 0 and _value(sheet, "weapon.baseDamage", "effective") == 9, "weapon damage Base/Effective stay unchanged")
+	_check(_value(sheet, "weapon.weapon", "base") == "" and _value(sheet, "weapon.weapon", "effective") == "rifle", "weapon family stays unchanged")
+	_check(_value(sheet, "stats.resistances.bleed", "base") == 0.0 and _value(sheet, "stats.resistances.bleed", "effective") == 0.25, "resistance Effective adds fractional potency")
+	for row in sheet.statRows:
+		_check(row.has("contributions") and row.contributions is Array, "every stat row carries a contributions array: %s" % str(row.get("path", "")))
+		if str(row.get("format", "")) != "text" and row.base != null and row.effective != null:
+			var total = float(row.base)
+			var additive := true
+			for contribution in row.contributions:
+				if str(contribution.format) == "text":
+					additive = false
+					break
+				total += float(contribution.amount)
+			if additive:
+				var expectedDelta: float = float(row.effective) - float(row.base)
+				var contributionDelta: float = total - float(row.base)
+				_check(is_equal_approx(contributionDelta, expectedDelta), "contributions explain Base to Effective for %s (%s vs %s)" % [row.path, contributionDelta, expectedDelta])
+
+	var maxHp = _row(sheet, "maxHp")
+	_check(_contributionKinds(maxHp) == ["injury", "equipment"], "MxHP lists injury before equipment, got %s" % str(_contributionKinds(maxHp)))
+	_check(str(maxHp.contributions[0].name) == "Journey injury" and int(maxHp.contributions[0].amount) == -1 and str(maxHp.contributions[0].detail).contains("Town entry"), "MxHP injury contribution carries its signed amount and recovery detail")
+	_check(str(maxHp.contributions[1].name) == "Test Duster" and int(maxHp.contributions[1].amount) == 4, "MxHP equipment contribution names the duster")
+	var high = _row(sheet, "stats.highTailin")
+	_check(high.contributions.size() == 1 and str(high.contributions[0].name) == "Test Weapon" and int(high.contributions[0].amount) == 1, "High Tailin' maps its equipment modifier to the row")
+	var style = _row(sheet, "stats.defense.style")
+	_check(style.contributions.size() == 1 and int(style.contributions[0].amount) == 3, "Style maps its equipment modifier to the row")
+	var sand = _row(sheet, "stats.defense.sand")
+	_check(sand.contributions.size() == 1 and int(sand.contributions[0].amount) == 2, "Sand maps its equipment modifier to the row")
+	var bleed = _row(sheet, "stats.resistances.bleed")
+	_check(bleed.contributions.size() == 1 and str(bleed.contributions[0].format) == "percent" and is_equal_approx(float(bleed.contributions[0].amount), 0.25), "Bleed resistance contribution stays fractional with percent format")
+	var poison = _row(sheet, "stats.resistances.poison")
+	_check(poison.contributions.size() == 1 and str(poison.contributions[0].format) == "percent" and is_equal_approx(float(poison.contributions[0].amount), 0.25), "Poison resistance contribution stays fractional with percent format")
+	var dusterModifier = sheet.modifiers[3]
+	_check(dusterModifier.effects[4].path == "stats.resistances.bleed" and str(dusterModifier.effects[4].format) == "percent" and is_equal_approx(float(dusterModifier.effects[4].amount), 0.25), "persistent modifier display receives normalized resistance units")
+	var weaponDamage = _row(sheet, "weapon.baseDamage")
+	_check(_contributionKinds(weaponDamage) == ["equipment", "weapon"], "weapon damage lists the matching affix then weapon base, got %s" % str(_contributionKinds(weaponDamage)))
+	_check(int(weaponDamage.contributions[0].amount) == 5 and int(weaponDamage.contributions[1].amount) == 4 and str(weaponDamage.contributions[1].name) == "Test Weapon", "weapon damage includes both family affix and equipped base damage")
+	var weaponFamily = _row(sheet, "weapon.weapon")
+	_check(weaponFamily.contributions.size() == 1 and _contributionKinds(weaponFamily) == ["weapon"] and str(weaponFamily.contributions[0].format) == "text" and str(weaponFamily.contributions[0].amount) == "rifle", "weapon family has an explicit text replacement source")
+	var belt = _row(sheet, "beltSpace")
+	_check(belt.contributions.size() == 1 and int(belt.contributions[0].amount) == 1 and str(belt.contributions[0].name) == "Test Belt", "belt space maps its equipment contribution")
+	var second = calculator.projectCharacter(member, _classes().Gunslinger)
+	_check(_row(second, "weapon.baseDamage").contributions == weaponDamage.contributions and _row(second, "maxHp").contributions == maxHp.contributions, "contribution order and contents are deterministic across projections")
+	_check(_value(sheet, "maxHp", "effective") == int(expected.maxHp), "contribution additions leave calculate() parity intact")
+
+	var legacy = {
+		"hp": 12, "baseMaxHp": 12, "injuryDamage": 0, "injuryRate": 4,
+		"stats": { "sixShootin": 3, "highTailin": 6, "taffyin": 2 },
+		"weapon": { "type": "lead", "weapon": "revolver", "baseDamage": 3 },
+	}
+	var legacySheet = calculator.projectCharacter(legacy, _classes().Gunslinger)
+	_check(_row(legacySheet, "weapon.weapon").contributions.is_empty() and _row(legacySheet, "weapon.baseDamage").contributions.is_empty(), "legacy weapons keep Base values without duplicate weapon contributions")
+
+	var tab = CharacterTabScene.instantiate()
+	for specValue in CharacterStatCalculatorScript.STAT_ROWS:
+		var spec = specValue as Dictionary
+		var path = str(spec.path)
+		_check(CharacterStatArtScript.STAT_ICON_PATHS.has(path), "every STAT_ROWS path has explicit stat art: %s" % path)
+		_check(ResourceLoader.exists(CharacterStatArtScript.pathForStatPath(path)), "stat art file exists for %s" % path)
+		_check(CharacterStatArtScript.textureForStatPath(path) != null, "stat art resolves for %s" % path)
+		_check(CharacterStatArtScript.textureForStatPath(path) != CharacterStatArtScript.FALLBACK, "known stat paths do not silently use fallback art: %s" % path)
+		var tooltip = tab._statTooltip(_row(sheet, path))
+		_check(tooltip.begins_with(str(spec.label)), "stat tooltip starts with the stat name for %s" % path)
+		_check(tooltip.contains("Base:") and tooltip.contains("Effective:"), "stat tooltip includes Base and Effective for %s" % path)
+		_check(CharacterStatArtScript.textureForStatPath(path).get_size() == Vector2(12, 12), "stat art uses a native 12x12 texture: %s" % path)
+	var highTooltip = tab._statTooltip(high)
+	_check(highTooltip == "High Tailin'\nBase: 6\nEffective: 7\nTest Weapon: +1", "stat tooltip matches the documented layout, got:\n%s" % highTooltip)
+	var bleedTooltip = tab._statTooltip(bleed)
+	_check(bleedTooltip.contains("Base: 0%") and bleedTooltip.contains("Effective: 25%") and bleedTooltip.contains("Test Duster: +25%"), "resistance tooltip formats fractional Base, Effective and contribution as percentages: %s" % bleedTooltip)
+	var weaponTooltip = tab._statTooltip(weaponDamage)
+	_check(weaponTooltip.contains("Test Weapon: +5") and weaponTooltip.contains("Test Weapon: +4"), "weapon damage tooltip shows affix and base sources: %s" % weaponTooltip)
+	var familyTooltip = tab._statTooltip(weaponFamily)
+	_check(familyTooltip.contains("Base: None") and familyTooltip.contains("Effective: rifle") and familyTooltip.contains("Test Weapon: rifle"), "weapon family tooltip shows the text replacement source: %s" % familyTooltip)
+	var lassoTooltip = tab._statTooltip(_row(sheet, "stats.damage.lasso"))
+	_check(lassoTooltip.contains("No persistent modifiers"), "an unmodified stat tooltip says No persistent modifiers")
+	var sparse = calculator.projectCharacter({ "hp": 5, "stats": {}, "equipment": {} }, {})
+	var unavailable = _row(sparse, "beltSpace")
+	var unavailableTooltip = tab._statTooltip(unavailable)
+	_check(unavailableTooltip.contains("Base: —") and unavailableTooltip.contains("Effective: —"), "unavailable stat tooltip keeps em dashes instead of fabricating zeroes: %s" % unavailableTooltip)
+	_check(CharacterStatArtScript.textureForStatPath("unknown.path") == CharacterStatArtScript.FALLBACK, "unknown stat paths use the explicit fallback art")
+	tab.free()
+
 
 func testUnavailableValuesAndLegacyWeapon(calculator) -> void:
 	print("\n--- Calculator: unknown sentinels, empty data and legacy weapons ---")
@@ -427,6 +523,13 @@ func _allEffectPaths(data: Dictionary) -> Array:
 	for modifier in data.get("modifiers", []):
 		paths.append_array(_effectPaths(modifier))
 	return paths
+
+
+func _contributionKinds(row: Dictionary) -> Array:
+	var kinds = []
+	for contribution in row.get("contributions", []):
+		kinds.append(str(contribution.get("kind", "")))
+	return kinds
 
 
 func _check(condition: bool, message: String) -> void:

@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://UI/Journal/Tabs/CharacterTab.gd" id="1_character"]
 [ext_resource type="PackedScene" path="res://UI/Journal/TabSprite.tscn" id="2_tabsprite"]
 [ext_resource type="PackedScene" path="res://UI/RichTextLabel Extended 8px/RichTextLabelExtended8px.tscn" id="3_text"]
+[ext_resource type="PackedScene" path="res://UI/Tooltip/Tooltip.tscn" id="4_tooltip"]
 
 [node name="CharacterTab" type="Control"]
 layout_mode = 3
@@ -13,189 +14,243 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_character")
 
-[node name="ContentView" type="VBoxContainer" parent="."]
-visible = false
+[node name="ContentMargin" type="MarginContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme_override_constants/margin_left = 2
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 2
+theme_override_constants/margin_bottom = 2
+
+[node name="ContentView" type="VBoxContainer" parent="ContentMargin"]
+visible = false
+layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="MemberScroll" type="ScrollContainer" parent="ContentView"]
-custom_minimum_size = Vector2(0, 30)
+[node name="TopRow" type="HBoxContainer" parent="ContentMargin/ContentView"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="MemberScroll" type="ScrollContainer" parent="ContentMargin/ContentView/TopRow"]
+custom_minimum_size = Vector2(50, 0)
 layout_mode = 2
 focus_mode = 2
 horizontal_scroll_mode = 1
 vertical_scroll_mode = 0
 
-[node name="MemberButtons" type="HBoxContainer" parent="ContentView/MemberScroll"]
+[node name="MemberButtons" type="HBoxContainer" parent="ContentMargin/ContentView/TopRow/MemberScroll"]
 layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="IdentityPanel" type="PanelContainer" parent="ContentView"]
+[node name="FormationMemberGap" type="Control" parent="ContentMargin/ContentView/TopRow"]
+custom_minimum_size = Vector2(24, 0)
 layout_mode = 2
+mouse_filter = 2
 
-[node name="IdentityMargin" type="MarginContainer" parent="ContentView/IdentityPanel"]
+[node name="FormationButtons" type="HBoxContainer" parent="ContentMargin/ContentView/TopRow"]
+custom_minimum_size = Vector2(102, 24)
 layout_mode = 2
-theme_override_constants/margin_left = 4
-theme_override_constants/margin_top = 3
-theme_override_constants/margin_right = 4
-theme_override_constants/margin_bottom = 3
+theme_override_constants/separation = 2
 
-[node name="IdentityLayout" type="HBoxContainer" parent="ContentView/IdentityPanel/IdentityMargin"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="MemberIcon" type="TextureRect" parent="ContentView/IdentityPanel/IdentityMargin/IdentityLayout"]
+[node name="Position1" type="Button" parent="ContentMargin/ContentView/TopRow/FormationButtons"]
 custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
-stretch_mode = 5
+focus_mode = 2
+text = "1"
 
-[node name="IdentityTextBox" type="VBoxContainer" parent="ContentView/IdentityPanel/IdentityMargin/IdentityLayout"]
+[node name="Position2" type="Button" parent="ContentMargin/ContentView/TopRow/FormationButtons"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+focus_mode = 2
+text = "2"
+
+[node name="Position3" type="Button" parent="ContentMargin/ContentView/TopRow/FormationButtons"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+focus_mode = 2
+text = "3"
+
+[node name="Position4" type="Button" parent="ContentMargin/ContentView/TopRow/FormationButtons"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+focus_mode = 2
+text = "4"
+
+[node name="TopEndSpacer" type="Control" parent="ContentMargin/ContentView/TopRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 1
+mouse_filter = 2
 
-[node name="NameText" parent="ContentView/IdentityPanel/IdentityMargin/IdentityLayout/IdentityTextBox" instance=ExtResource("3_text")]
-layout_mode = 2
-theme_override_constants/line_separation = 2
-
-[node name="ClassLevelText" parent="ContentView/IdentityPanel/IdentityMargin/IdentityLayout/IdentityTextBox" instance=ExtResource("3_text")]
-layout_mode = 2
-theme_override_constants/line_separation = 2
-
-[node name="HpText" parent="ContentView/IdentityPanel/IdentityMargin/IdentityLayout" instance=ExtResource("3_text")]
-custom_minimum_size = Vector2(70, 0)
+[node name="PartyLevelText" parent="ContentMargin/ContentView/TopRow" instance=ExtResource("3_text")]
 layout_mode = 2
 size_flags_horizontal = 8
+size_flags_vertical = 4
 autowrap_mode = 0
 
-[node name="DownedText" parent="ContentView/IdentityPanel/IdentityMargin/IdentityLayout" instance=ExtResource("3_text")]
-visible = false
-custom_minimum_size = Vector2(48, 0)
-layout_mode = 2
-size_flags_horizontal = 8
-autowrap_mode = 0
-
-[node name="BodyColumns" type="HBoxContainer" parent="ContentView"]
+[node name="BodyColumns" type="HBoxContainer" parent="ContentMargin/ContentView"]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 6
 
-[node name="StatsPanel" type="PanelContainer" parent="ContentView/BodyColumns"]
+[node name="LeftColumn" type="VBoxContainer" parent="ContentMargin/ContentView/BodyColumns"]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_stretch_ratio = 0.58
+size_flags_vertical = 3
+size_flags_stretch_ratio = 0.48
+theme_override_constants/separation = 2
 
-[node name="StatsMargin" type="MarginContainer" parent="ContentView/BodyColumns/StatsPanel"]
+[node name="IdentityPanel" type="PanelContainer" parent="ContentMargin/ContentView/BodyColumns/LeftColumn"]
+layout_mode = 2
+
+[node name="IdentityMargin" type="MarginContainer" parent="ContentMargin/ContentView/BodyColumns/LeftColumn/IdentityPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 4
 theme_override_constants/margin_top = 3
 theme_override_constants/margin_right = 4
 theme_override_constants/margin_bottom = 3
 
-[node name="StatsLayout" type="VBoxContainer" parent="ContentView/BodyColumns/StatsPanel/StatsMargin"]
+[node name="IdentityLayout" type="HBoxContainer" parent="ContentMargin/ContentView/BodyColumns/LeftColumn/IdentityPanel/IdentityMargin"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="MemberIcon" type="TextureRect" parent="ContentMargin/ContentView/BodyColumns/LeftColumn/IdentityPanel/IdentityMargin/IdentityLayout"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+stretch_mode = 5
+
+[node name="IdentityTextBox" type="VBoxContainer" parent="ContentMargin/ContentView/BodyColumns/LeftColumn/IdentityPanel/IdentityMargin/IdentityLayout"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 1
+
+[node name="NameText" parent="ContentMargin/ContentView/BodyColumns/LeftColumn/IdentityPanel/IdentityMargin/IdentityLayout/IdentityTextBox" instance=ExtResource("3_text")]
+layout_mode = 2
+theme_override_constants/line_separation = 2
+
+[node name="ClassText" parent="ContentMargin/ContentView/BodyColumns/LeftColumn/IdentityPanel/IdentityMargin/IdentityLayout/IdentityTextBox" instance=ExtResource("3_text")]
+layout_mode = 2
+theme_override_constants/line_separation = 2
+
+[node name="HpText" parent="ContentMargin/ContentView/BodyColumns/LeftColumn/IdentityPanel/IdentityMargin/IdentityLayout" instance=ExtResource("3_text")]
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+size_flags_horizontal = 8
+autowrap_mode = 0
+
+[node name="StatsPanel" type="PanelContainer" parent="ContentMargin/ContentView/BodyColumns/LeftColumn"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="StatsMargin" type="MarginContainer" parent="ContentMargin/ContentView/BodyColumns/LeftColumn/StatsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 3
+theme_override_constants/margin_right = 4
+theme_override_constants/margin_bottom = 3
+
+[node name="StatsLayout" type="VBoxContainer" parent="ContentMargin/ContentView/BodyColumns/LeftColumn/StatsPanel/StatsMargin"]
 layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="StatsHeader" parent="ContentView/BodyColumns/StatsPanel/StatsMargin/StatsLayout" instance=ExtResource("3_text")]
+[node name="StatsHeader" parent="ContentMargin/ContentView/BodyColumns/LeftColumn/StatsPanel/StatsMargin/StatsLayout" instance=ExtResource("3_text")]
 layout_mode = 2
 text = "Stats"
 
-[node name="ColumnHeader" type="HBoxContainer" parent="ContentView/BodyColumns/StatsPanel/StatsMargin/StatsLayout"]
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="NameHeader" parent="ContentView/BodyColumns/StatsPanel/StatsMargin/StatsLayout/ColumnHeader" instance=ExtResource("3_text")]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="BaseHeader" parent="ContentView/BodyColumns/StatsPanel/StatsMargin/StatsLayout/ColumnHeader" instance=ExtResource("3_text")]
-custom_minimum_size = Vector2(48, 0)
-layout_mode = 2
-size_flags_horizontal = 8
-text = "Base"
-horizontal_alignment = 2
-
-[node name="EffectiveHeader" parent="ContentView/BodyColumns/StatsPanel/StatsMargin/StatsLayout/ColumnHeader" instance=ExtResource("3_text")]
-custom_minimum_size = Vector2(48, 0)
-layout_mode = 2
-size_flags_horizontal = 8
-text = "Effective"
-horizontal_alignment = 2
-
-[node name="StatsScroll" type="ScrollContainer" parent="ContentView/BodyColumns/StatsPanel/StatsMargin/StatsLayout"]
+[node name="StatsScroll" type="ScrollContainer" parent="ContentMargin/ContentView/BodyColumns/LeftColumn/StatsPanel/StatsMargin/StatsLayout"]
 layout_mode = 2
 size_flags_vertical = 3
 focus_mode = 2
 horizontal_scroll_mode = 0
 
-[node name="StatRows" type="VBoxContainer" parent="ContentView/BodyColumns/StatsPanel/StatsMargin/StatsLayout/StatsScroll"]
+[node name="StatRows" type="GridContainer" parent="ContentMargin/ContentView/BodyColumns/LeftColumn/StatsPanel/StatsMargin/StatsLayout/StatsScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 1
+theme_override_constants/h_separation = 2
+theme_override_constants/v_separation = 2
+columns = 5
 
-[node name="DetailPanel" type="PanelContainer" parent="ContentView/BodyColumns"]
+[node name="RightColumn" type="VBoxContainer" parent="ContentMargin/ContentView/BodyColumns"]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_stretch_ratio = 0.42
+size_flags_vertical = 3
+size_flags_stretch_ratio = 0.52
+theme_override_constants/separation = 2
 
-[node name="DetailMargin" type="MarginContainer" parent="ContentView/BodyColumns/DetailPanel"]
+[node name="MovesPanel" type="PanelContainer" parent="ContentMargin/ContentView/BodyColumns/RightColumn"]
+layout_mode = 2
+
+[node name="MovesMargin" type="MarginContainer" parent="ContentMargin/ContentView/BodyColumns/RightColumn/MovesPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 4
 theme_override_constants/margin_top = 3
 theme_override_constants/margin_right = 4
 theme_override_constants/margin_bottom = 3
 
-[node name="DetailLayout" type="VBoxContainer" parent="ContentView/BodyColumns/DetailPanel/DetailMargin"]
+[node name="MovesLayout" type="VBoxContainer" parent="ContentMargin/ContentView/BodyColumns/RightColumn/MovesPanel/MovesMargin"]
 layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="DetailScroll" type="ScrollContainer" parent="ContentView/BodyColumns/DetailPanel/DetailMargin/DetailLayout"]
+[node name="MovesHeader" parent="ContentMargin/ContentView/BodyColumns/RightColumn/MovesPanel/MovesMargin/MovesLayout" instance=ExtResource("3_text")]
+layout_mode = 2
+text = "Moves"
+
+[node name="MovesGrid" type="GridContainer" parent="ContentMargin/ContentView/BodyColumns/RightColumn/MovesPanel/MovesMargin/MovesLayout"]
+layout_mode = 2
+theme_override_constants/h_separation = 2
+theme_override_constants/v_separation = 2
+columns = 5
+
+[node name="MoveFeedbackText" parent="ContentMargin/ContentView/BodyColumns/RightColumn/MovesPanel/MovesMargin/MovesLayout" instance=ExtResource("3_text")]
+layout_mode = 2
+autowrap_mode = 3
+
+
+[node name="DetailPanel" type="PanelContainer" parent="ContentMargin/ContentView/BodyColumns/RightColumn"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="DetailMargin" type="MarginContainer" parent="ContentMargin/ContentView/BodyColumns/RightColumn/DetailPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 3
+theme_override_constants/margin_right = 4
+theme_override_constants/margin_bottom = 3
+
+[node name="DetailLayout" type="VBoxContainer" parent="ContentMargin/ContentView/BodyColumns/RightColumn/DetailPanel/DetailMargin"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="DetailScroll" type="ScrollContainer" parent="ContentMargin/ContentView/BodyColumns/RightColumn/DetailPanel/DetailMargin/DetailLayout"]
 layout_mode = 2
 size_flags_vertical = 3
 focus_mode = 2
 horizontal_scroll_mode = 0
 
-[node name="DetailContent" type="VBoxContainer" parent="ContentView/BodyColumns/DetailPanel/DetailMargin/DetailLayout/DetailScroll"]
+[node name="DetailContent" type="VBoxContainer" parent="ContentMargin/ContentView/BodyColumns/RightColumn/DetailPanel/DetailMargin/DetailLayout/DetailScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 2
 
-[node name="RodeoNameText" parent="ContentView/BodyColumns/DetailPanel/DetailMargin/DetailLayout/DetailScroll/DetailContent" instance=ExtResource("3_text")]
+[node name="RodeoNameText" parent="ContentMargin/ContentView/BodyColumns/RightColumn/DetailPanel/DetailMargin/DetailLayout/DetailScroll/DetailContent" instance=ExtResource("3_text")]
 layout_mode = 2
 
-[node name="RodeoDescriptionText" parent="ContentView/BodyColumns/DetailPanel/DetailMargin/DetailLayout/DetailScroll/DetailContent" instance=ExtResource("3_text")]
+[node name="RodeoDescriptionText" parent="ContentMargin/ContentView/BodyColumns/RightColumn/DetailPanel/DetailMargin/DetailLayout/DetailScroll/DetailContent" instance=ExtResource("3_text")]
 layout_mode = 2
 autowrap_mode = 3
 
-[node name="ConditionsHeader" parent="ContentView/BodyColumns/DetailPanel/DetailMargin/DetailLayout/DetailScroll/DetailContent" instance=ExtResource("3_text")]
-layout_mode = 2
-text = "Conditions"
-
-[node name="ConditionRows" type="VBoxContainer" parent="ContentView/BodyColumns/DetailPanel/DetailMargin/DetailLayout/DetailScroll/DetailContent"]
-layout_mode = 2
-
-[node name="ModifiersHeader" parent="ContentView/BodyColumns/DetailPanel/DetailMargin/DetailLayout/DetailScroll/DetailContent" instance=ExtResource("3_text")]
+[node name="ModifiersHeader" parent="ContentMargin/ContentView/BodyColumns/RightColumn/DetailPanel/DetailMargin/DetailLayout/DetailScroll/DetailContent" instance=ExtResource("3_text")]
 layout_mode = 2
 text = "Modifiers"
 
-[node name="ModifierRows" type="VBoxContainer" parent="ContentView/BodyColumns/DetailPanel/DetailMargin/DetailLayout/DetailScroll/DetailContent"]
+[node name="ModifierRows" type="VBoxContainer" parent="ContentMargin/ContentView/BodyColumns/RightColumn/DetailPanel/DetailMargin/DetailLayout/DetailScroll/DetailContent"]
 layout_mode = 2
 
-[node name="MovesHeader" parent="ContentView/BodyColumns/DetailPanel/DetailMargin/DetailLayout/DetailScroll/DetailContent" instance=ExtResource("3_text")]
-layout_mode = 2
-text = "Moves"
-
-[node name="MoveRows" type="VBoxContainer" parent="ContentView/BodyColumns/DetailPanel/DetailMargin/DetailLayout/DetailScroll/DetailContent"]
-layout_mode = 2
-theme_override_constants/separation = 1
-
-[node name="MoveFeedbackText" parent="ContentView/BodyColumns/DetailPanel/DetailMargin/DetailLayout/DetailScroll/DetailContent" instance=ExtResource("3_text")]
-layout_mode = 2
-autowrap_mode = 3
+[node name="MoveTooltip" parent="." instance=ExtResource("4_tooltip")]
 
 [node name="StateView" type="CenterContainer" parent="."]
 layout_mode = 1
@@ -218,3 +273,4 @@ layout_mode = 2
 text = "Character data unavailable"
 horizontal_alignment = 1
 autowrap_mode = 3
+

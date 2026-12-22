@@ -261,7 +261,11 @@ func setPlayerCharacterActs(acts: Array, actType: String, usability := {}) -> vo
 	for actName in acts:
 		var newAct = actNode.instantiate()
 		var info = usability.get(actName, { "usable": true, "reason": "" })
-		newAct.init(actName, actType, info.get("usable", true))
+		var moveData = {}
+		if actType == "Moves":
+			var definition = Shootout.movesData.get(actName, {})
+			moveData = definition if definition is Dictionary else {}
+		newAct.init(actName, actType, info.get("usable", true), moveData)
 		row.add_child(newAct)
 		attachTooltip(newAct, actName, actTooltip(actName, actType, info))
 		newAct.actClicked.connect(func():

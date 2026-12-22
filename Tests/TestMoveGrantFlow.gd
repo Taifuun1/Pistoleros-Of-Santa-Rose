@@ -40,6 +40,14 @@ func _run() -> void:
 
 	_check(Party.getMoveLoadoutSnapshot(MOVER).active == ["Sharp Shot", "Hold Steady"], "the starter loadout resolves from the class grants")
 	_check(_moveRow(tab, "Duck Down") != null, "the Journal renders the granted class Move")
+	var duckButton = _moveRow(tab, "Duck Down")
+	_check(duckButton.text.is_empty() and duckButton.icon != null, "the real Journal renders the Move as an icon button")
+	var duckTooltip = str(duckButton.get_meta("move_tooltip", ""))
+	_check(duckButton.tooltip_text.is_empty() and duckTooltip.contains("Duck behind the line") and duckTooltip.contains("Category: Duck") and duckTooltip.contains("State: Inactive"), "the real provider supplies the Move tooltip metadata: %s" % duckTooltip)
+	duckButton.mouse_entered.emit()
+	_check(tab.get_node("MoveTooltip").visible and str(tab.get_node("MoveTooltip/Tooltip/MarginContainer/VBoxContainer/Text").get_parsed_text()).contains("Duck behind the line"), "the real Journal shows the Move tooltip immediately on hover")
+	duckButton.mouse_exited.emit()
+	_check(!tab.get_node("MoveTooltip").visible, "the real Journal hides the Move tooltip on pointer exit")
 	_check(_moveRow(tab, "Hold Steady").disabled == false, "a non-offensive active Move can be deactivated")
 	_check(_moveRow(tab, "Sharp Shot").disabled, "the last offensive Move is disabled in the Journal")
 
@@ -126,7 +134,7 @@ func _partyActor(shootout: Node):
 
 ## The rendered Journal row for one Move, or null.
 func _moveRow(tab: Node, moveName: String) -> Button:
-	for child in tab.moveRows.get_children():
+	for child in tab.movesGrid.get_children():
 		if child is Button and str(child.get_meta("move_name", "")) == moveName:
 			return child
 	return null
