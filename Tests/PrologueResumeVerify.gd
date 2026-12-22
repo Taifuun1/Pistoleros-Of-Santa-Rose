@@ -36,7 +36,7 @@ func _ready() -> void:
 		_check(Party.isRecruited(memberKey), "Continue restores recruited member '%s'" % memberKey)
 	for cutsceneName in _expectString("played", "").split("|", false):
 		_check(bool(Cutscene.playedCutscenes.get(cutsceneName, false)), "Continue restores the played flag '%s'" % cutsceneName)
-	_cleanup()
+	await _cleanup()
 	if failures == 0:
 		print("\nPROLOGUE RESUME VERIFY: ALL CHECKS PASSED")
 	else:
@@ -91,6 +91,11 @@ func _cleanup() -> void:
 	var music = get_node_or_null("/root/MusicPlayer")
 	if music != null and music.has_method("shutdown"):
 		music.shutdown()
+	if Overworld._coordinates != null:
+		Overworld._coordinates.dispose()
+		Overworld._coordinates = null
+	await get_tree().process_frame
+	await get_tree().create_timer(0.1).timeout
 
 
 func _check(condition: bool, message: String) -> void:

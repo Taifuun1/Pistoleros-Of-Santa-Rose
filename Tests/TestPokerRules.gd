@@ -21,7 +21,7 @@ class ProgressionStub:
 
 func _ready() -> void:
 	await _run()
-	_cleanup()
+	await _cleanup()
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
 	else:
@@ -223,7 +223,9 @@ func _testAiSweepReset() -> void:
 func _cleanup() -> void:
 	Poker.progressionProvider = null
 	if progressionStub != null and is_instance_valid(progressionStub):
-		progressionStub.queue_free()
+		progressionStub.free()
 	Poker.resetForNewGame()
 	Party.resetForNewGame()
 	Locations.resetForNewGame()
+	await get_tree().process_frame
+	await get_tree().create_timer(0.1).timeout

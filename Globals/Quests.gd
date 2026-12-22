@@ -96,6 +96,21 @@ func loadProgressionTable() -> Array:
 	return _progressionErrors
 
 
+func _exit_tree() -> void:
+	_releaseProgressionTable()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_releaseProgressionTable()
+
+
+func _releaseProgressionTable() -> void:
+	if _progressionTable != null and is_instance_valid(_progressionTable):
+		_progressionTable.free()
+	_progressionTable = null
+
+
 ## The authoritative progression projection derived from main-quest completion:
 ## the shared party level, the rolled-item rarity and the loot band. Readers
 ## never derive these independently.

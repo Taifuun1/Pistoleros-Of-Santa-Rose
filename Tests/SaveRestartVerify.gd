@@ -132,12 +132,27 @@ func _ready() -> void:
 	elif resumeMode == "expedition":
 		await _verifyExpeditionContinue()
 
+	await _cleanup()
 	_writeLog()
 	if failures == 0:
 		print("RESTART VERIFY: ALL CHECKS PASSED")
 	else:
 		print("RESTART VERIFY: %d CHECK(S) FAILED" % failures)
 	get_tree().quit(failures)
+
+
+func _cleanup() -> void:
+	var music = get_node_or_null("/root/MusicPlayer")
+	if music != null and music.has_method("shutdown"):
+		music.shutdown()
+	if Overworld._coordinates != null:
+		Overworld._coordinates.dispose()
+		Overworld._coordinates = null
+	var generated = get_tree().root.get_node_or_null("GeneratedLocations")
+	if generated != null and generated.has_method("releaseAllStaticSessions"):
+		generated.releaseAllStaticSessions()
+	await get_tree().process_frame
+	await get_tree().create_timer(0.1).timeout
 
 
 ## Continue must regenerate the same vegetation after a real process restart. The

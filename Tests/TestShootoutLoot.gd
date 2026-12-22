@@ -116,13 +116,15 @@ func _run() -> void:
 	_check(!offTrail.loot.has("money") or int(offTrail.loot.get("money", 0)) == 0, "Off-Trail loot result is empty")
 	_check(party.money == moneyBefore and party.inventory == inventoryBefore, "Off-Trail rewards are not applied")
 
+	await get_tree().process_frame
+	await get_tree().process_frame
 	var music = get_node_or_null("/root/MusicPlayer")
 	if music != null and music.has_method("shutdown"):
 		music.shutdown()
 	ui.free()
 	shootout.free()
 	await get_tree().process_frame
-	await get_tree().create_timer(0.1).timeout
+	await get_tree().create_timer(0.15).timeout
 
 	if failures == 0:
 		print("TestShootoutLoot: ALL CHECKS PASSED")

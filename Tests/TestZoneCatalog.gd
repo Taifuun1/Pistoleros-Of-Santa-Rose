@@ -69,7 +69,10 @@ func _testConsumerIds(catalog) -> void:
 	_check(equipment.zones.keys().size() == catalog.zoneIds().size() + 1, "equipment data has no unexpected Zone beyond 'town'")
 	_check(equipment.zones.has("town") and !catalog.hasZone("town"), "the town equipment band is intentionally outside Overworld Zone ids")
 
-	var musicData = MusicDataScript.new().data
+	var musicHolder = MusicDataScript.new()
+	var musicData = musicHolder.data
+	if musicHolder is Node:
+		musicHolder.free()
 	for zoneId in catalog.zoneIds():
 		_check(musicData.zone_tracks.has(zoneId), "MusicData has tracks for Zone '%s'" % zoneId)
 		_check(musicData.zone_shootout_tracks.has(zoneId), "MusicData has shootout tracks for Zone '%s'" % zoneId)

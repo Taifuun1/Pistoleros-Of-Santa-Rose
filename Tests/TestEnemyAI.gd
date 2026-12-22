@@ -11,6 +11,7 @@ const ActionResolverScript = preload("res://Shootout/ShootoutActionResolver.gd")
 const CylinderManagerScript = preload("res://Shootout/ShootoutCylinderManager.gd")
 
 var failures = 0
+var fights = []
 
 
 class FakeActor:
@@ -77,6 +78,7 @@ func _init() -> void:
 func makeFight() -> Dictionary:
 	var fake = FakeShootout.new()
 	root.add_child(fake)
+	fights.append(fake)
 	var turnManager = TurnManagerScript.new()
 	turnManager.init(fake)
 	fake.turnManager = turnManager
@@ -107,6 +109,7 @@ func addActor(ctx: Dictionary, actorName: String, side: String, column: int, wea
 	actor.moves = []
 	actor.items = []
 	ctx.fake.actors[actorName] = actor
+	ctx.fake.add_child(actor)
 	ctx.turnManager.registerActor(side, actorName, column)
 	return actor
 
@@ -387,6 +390,10 @@ func _run() -> void:
 	_check(firstRun == secondRun, "the same seed replays identical decisions")
 	_check(firstRun.any(func(name): return name == "Duck Down") and firstRun.any(func(name): return name == "Blast"), "the width-2 pool mixes both acts, got %s" % [firstRun])
 
+	for fight in fights:
+		if is_instance_valid(fight):
+			fight.free()
+	fights.clear()
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
 	else:

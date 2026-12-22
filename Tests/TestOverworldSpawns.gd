@@ -320,6 +320,8 @@ func _cleanup() -> void:
 	if _placementCoordinates != null:
 		_placementCoordinates.dispose()
 		_placementCoordinates = null
+	await get_tree().process_frame
+	await get_tree().create_timer(0.1).timeout
 
 
 func _check(condition: bool, message: String) -> void:

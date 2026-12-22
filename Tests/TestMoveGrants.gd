@@ -281,7 +281,7 @@ func _member() -> Dictionary:
 		"moves": [],
 		"beltReservations": [],
 		"magazine": [1, 0, 2],
-		"equipment": { "weapon": null, "headwear": null, "bandana": null, "duster": null, "belt": null, "trousers": null, "justins": null },
+		"equipment": { "weapon": _weapon("fixture_starter", []), "headwear": null, "bandana": null, "duster": null, "belt": null, "trousers": null, "justins": null },
 	}
 
 

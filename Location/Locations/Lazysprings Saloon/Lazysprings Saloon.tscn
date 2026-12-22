@@ -48,26 +48,8 @@ motion_mode = 1
 wall_min_slide_angle = 0.0
 script = ExtResource("4_hceo2")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="PlayerActor" unique_id=1013564901]
-shape = SubResource("CircleShape2D_88dve")
-
-[node name="Camera2D" type="Camera2D" parent="PlayerActor" unique_id=2083909465]
-zoom = Vector2(2, 2)
-
-[node name="Area2D" type="Area2D" parent="PlayerActor" unique_id=1107942790]
-collision_layer = 4
-collision_mask = 2
-
-[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="PlayerActor/Area2D" unique_id=918894076]
-polygon = PackedVector2Array(-75, 10, 75, 10, 85, 105, -85, 105)
-
 [node name="InteractionDirector" type="Node" parent="." unique_id=377284151 instance=ExtResource("5_rmsfi")]
 script = ExtResource("6_yoaml")
-
-[node name="Prompt" type="Label" parent="InteractionDirector" unique_id=1749669144]
-visible = false
-z_index = 10
-theme = ExtResource("7_mxuv3")
 
 [node name="Poker Table" type="Area2D" parent="."]
 position = Vector2(480, 220)
@@ -85,9 +67,6 @@ interactionPrompt = "Leave Saloon"
 targetLocation = "Lazysprings"
 targetPosition = Vector2i(320, 320)
 targetIsTown = true
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Street Door" unique_id=1811410358]
-shape = SubResource("CircleShape2D_door")
 
 [node name="Cutscene TalkAtSaloon" type="Area2D" parent="." unique_id=1656434250 instance=ExtResource("10_rgxrt")]
 position = Vector2(320, 330)

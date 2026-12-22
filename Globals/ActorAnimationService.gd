@@ -63,6 +63,15 @@ func forActor(actorType: String, actorName: String, options := {}) -> Node:
 	return node
 
 
+## Default idle for an actor resolved through the registry, or the fallback when
+## the actor is unregistered or resolves through a legacy scene.
+func idleForActor(actorName: String, fallback := DEFAULT_IDLE) -> String:
+	var actorId := _actorId(actorName)
+	if registry.hasActor(actorId):
+		return str(registry.defaultIdleFor(actorId))
+	return fallback
+
+
 ## Weapon-specific idle: the authored `idleByWeapon` entry, else the actor's
 ## default idle. Unregistered actors fall back to `fallback`.
 func idleForWeapon(actorId: String, weaponId: String, fallback := DEFAULT_IDLE) -> String:

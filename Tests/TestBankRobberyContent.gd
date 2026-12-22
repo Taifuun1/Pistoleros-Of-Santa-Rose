@@ -46,7 +46,7 @@ func _ready() -> void:
 	_testGameplayLocations()
 	_testEncounters()
 	_testTriggerGates()
-	_testTrailReturnScreen()
+	await _testTrailReturnScreen()
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
 	else:
@@ -203,7 +203,14 @@ func _testSettingScenes() -> void:
 				if str(shot.get("object", "")) == "particles" and str(shotData.get("source", "")) == "setting" and str(shotData.get("node", "")) == "SafeExplosion":
 					explosionShot = true
 			_check(explosionShot, "the bank cutscene fires the SafeExplosion particle shot")
-		scene.free()
+		_free_tree(scene)
+
+
+func _free_tree(node: Node) -> void:
+	for child in node.get_children():
+		node.remove_child(child)
+		_free_tree(child)
+	node.free()
 
 
 func _testGameplayLocations() -> void:
@@ -215,12 +222,12 @@ func _testGameplayLocations() -> void:
 	var saloonStreet = saloon.get_node_or_null("Street Door")
 	_check(saloonStreet != null and str(saloonStreet.interactionPrompt) == "Leave Saloon", "the saloon street door prompts to leave")
 	_check(saloonStreet != null and saloonStreet.get_node_or_null("FloatingIcon") != null and saloonStreet.get_node("FloatingIcon").icon != null, "the saloon street door shows its marker")
-	saloon.free()
+	_free_tree(saloon)
 
 	var doorScene = (load("res://Nodes/Interaction/SceneDoor.tscn") as PackedScene).instantiate()
 	var doorIcon = doorScene.get_node_or_null("FloatingIcon")
 	_check(doorIcon != null and doorIcon.icon != null, "scene doors show the floating marker")
-	doorScene.free()
+	_free_tree(doorScene)
 
 	_check(!ResourceLoader.exists(LOCATIONS_ROOT + "Texas Freedom Ranch/Texas Freedom Ranch.tscn"), "the ranch authors no enterable Location")
 
@@ -233,12 +240,12 @@ func _testGameplayLocations() -> void:
 	_check(snakeflats.get_node_or_null("Bank Door") != null, "the bank door exists")
 	var bankDoor = snakeflats.get_node_or_null("Bank Door")
 	_check(bankDoor != null and _entry_beat(bankDoor.get("entryBeats"), "In the Bank") != null, "the bank door plays the robbery beat before loading")
-	snakeflats.free()
+	_free_tree(snakeflats)
 
 	var bank = (load(LOCATIONS_ROOT + "Snakeflats Bank/Snakeflats Bank.tscn") as PackedScene).instantiate()
 	_check(_has_cutscene(bank, "In the Bank"), "the bank hosts the robbery cutscene")
 	_check(bank.get_node_or_null("Bank Safe") != null, "the bank has its safe prop")
-	bank.free()
+	_free_tree(bank)
 
 	var town = (load(LOCATIONS_ROOT + "Lazysprings/Lazysprings.tscn") as PackedScene).instantiate()
 	var saloonDoor = town.get_node_or_null("Entities/SaloonDoor")
@@ -259,7 +266,7 @@ func _testGameplayLocations() -> void:
 	var join = town.get_node_or_null("Entities/BankRobberyJoin")
 	_check(join != null and str(join.cutsceneName) == "Brewery After Money", "Lazysprings has the join trigger")
 	_check(join != null and str(join.cutsceneArc) == ARC, "the join trigger selects the Bank Robbery arc")
-	town.free()
+	_free_tree(town)
 
 	var chunkData = (load("res://Overworld/Overworld Chunks/#8#17.gd") as GDScript).new()
 	var lazyspringsEntry: Dictionary = (chunkData.locations as Dictionary).get("Lazysprings", {})
@@ -339,6 +346,10 @@ func _testEncounters() -> void:
 	var sheriffData: Dictionary = sheriff.data
 	_check(str(sheriffData.get("winCondition", {}).get("type", "")) == "rout", "the Sheriff fight is a rout")
 	_check(bool(sheriffData.get("loot", true)) == false, "the Sheriff fight pays no combat loot")
+	if freedom is Node:
+		freedom.free()
+	if sheriff is Node:
+		sheriff.free()
 
 
 func _testTriggerGates() -> void:
@@ -384,3 +395,6 @@ func _testTrailReturnScreen() -> void:
 	_check(!TrailExpedition.hasExpedition(), "a confirmed return ends the expedition")
 	Locations.enterTown("Lazysprings")
 	Quests.resetForNewGame()
+	if is_instance_valid(screen):
+		screen.queue_free()
+	await get_tree().process_frame

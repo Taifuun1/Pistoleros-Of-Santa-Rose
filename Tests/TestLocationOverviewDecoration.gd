@@ -49,6 +49,8 @@ func _testDeterministicField() -> void:
 			nearOrigin = true
 			break
 	_check(nearOrigin, "an accent tree keeps the entry-scale view decorated")
+	first.free()
+	replay.free()
 
 
 func _testSessionRegeneration() -> void:
@@ -65,6 +67,7 @@ func _testSessionRegeneration() -> void:
 	background.bind(null, INSTANCE)
 	background.bind(null, INSTANCE)
 	_check(background.regenerateCount == 3, "repeated binds never regenerate the same session")
+	background.free()
 
 
 func _testNoTopologyInputs() -> void:
@@ -80,6 +83,8 @@ func _testNoTopologyInputs() -> void:
 		var position: Vector2 = entry.position
 		positions[position] = true
 	_check(positions.size() == first.treeEntries.size(), "tree positions stay individually seeded")
+	first.free()
+	second.free()
 
 
 func _testCrossProcessBaseline() -> void:
@@ -102,6 +107,7 @@ func _testCrossProcessBaseline() -> void:
 	if str(stored.get("canonical", "")) != canonical:
 		print("EXPECTED: ", str(stored.get("canonical", "")))
 		print("ACTUAL:   ", canonical)
+	background.free()
 
 
 func _check(condition: bool, message: String) -> bool:

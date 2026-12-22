@@ -124,3 +124,17 @@ func _cleanup() -> void:
 	Discovery.resetForNewGame()
 	Party.resetForNewGame()
 	SaveGame.deleteSave()
+	if is_instance_valid(sceneManager):
+		var manager = sceneManager
+		manager.queue_free()
+		if manager.is_inside_tree():
+			await manager.tree_exited
+	await get_tree().process_frame
+	var music = get_node_or_null("/root/MusicPlayer")
+	if music != null and music.has_method("shutdown"):
+		music.shutdown()
+	if Overworld._coordinates != null:
+		Overworld._coordinates.dispose()
+		Overworld._coordinates = null
+	await get_tree().process_frame
+	await get_tree().create_timer(0.1).timeout

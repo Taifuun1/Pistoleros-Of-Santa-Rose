@@ -763,10 +763,24 @@ func _cleanup() -> void:
 	_resetSession()
 	SaveGame.deleteSave()
 	if departure != null and is_instance_valid(departure):
-		departure.queue_free()
+		var departureNode = departure
+		departureNode.queue_free()
+		if departureNode.is_inside_tree():
+			await departureNode.tree_exited
 	if sceneManager != null and is_instance_valid(sceneManager):
-		sceneManager.queue_free()
+		var manager = sceneManager
+		manager.queue_free()
+		if manager.is_inside_tree():
+			await manager.tree_exited
 	await get_tree().process_frame
+	var music = get_node_or_null("/root/MusicPlayer")
+	if music != null and music.has_method("shutdown"):
+		music.shutdown()
+	if Overworld._coordinates != null:
+		Overworld._coordinates.dispose()
+		Overworld._coordinates = null
+	await get_tree().process_frame
+	await get_tree().create_timer(0.1).timeout
 
 
 func _check(condition: bool, message: String) -> bool:

@@ -18,6 +18,11 @@ var failures := 0
 
 func _ready() -> void:
 	await _run()
+	var music = get_node_or_null("/root/MusicPlayer")
+	if music != null and music.has_method("shutdown"):
+		music.shutdown()
+	await get_tree().process_frame
+	await get_tree().create_timer(0.1).timeout
 	get_tree().quit(failures)
 
 
@@ -361,7 +366,7 @@ func measureEncounter(encounterData: Dictionary, seedValue: int, maxTurns: int, 
 	metrics["knockdowns"] = int(turnResult.knockdowns)
 	metrics["remainingHealth"] = turnResult.remainingHealth
 	shootout.queue_free()
-	await get_tree().process_frame
+	await shootout.tree_exited
 	return metrics
 
 
@@ -469,6 +474,7 @@ func sampleChoices(encounterData: Dictionary, draws: int) -> Dictionary:
 	var enemyNames: Array = shootout.turnManager.shootoutActors.get("enemy team", {}).keys()
 	if enemyNames.is_empty():
 		shootout.queue_free()
+		await shootout.tree_exited
 		return choices
 	var actorName := str(enemyNames[0])
 	for i in draws:
@@ -479,7 +485,7 @@ func sampleChoices(encounterData: Dictionary, draws: int) -> Dictionary:
 		choices[actName] = int(choices.get(actName, 0)) + 1
 		choices["total"] = int(choices["total"]) + 1
 	shootout.queue_free()
-	await get_tree().process_frame
+	await shootout.tree_exited
 	return choices
 
 

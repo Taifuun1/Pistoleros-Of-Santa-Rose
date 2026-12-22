@@ -137,6 +137,7 @@ func _run() -> void:
 	_freeContext(outOfChunk)
 	_freeContext(exported)
 	_freeContext(imported)
+	_freeContext(legacyImport)
 
 	if failures == 0:
 		print("\nALL CHECKS PASSED")

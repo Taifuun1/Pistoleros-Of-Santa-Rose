@@ -41,26 +41,8 @@ motion_mode = 1
 wall_min_slide_angle = 0.0
 script = ExtResource("4_ukggw")
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="PlayerActor" unique_id=1013564901]
-shape = SubResource("CircleShape2D_88dve")
-
-[node name="Camera2D" type="Camera2D" parent="PlayerActor" unique_id=2083909465]
-zoom = Vector2(2, 2)
-
-[node name="Area2D" type="Area2D" parent="PlayerActor" unique_id=1107942790]
-collision_layer = 4
-collision_mask = 2
-
-[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="PlayerActor/Area2D" unique_id=918894076]
-polygon = PackedVector2Array(-75, 10, 75, 10, 85, 105, -85, 105)
-
 [node name="InteractionDirector" type="Node" parent="." unique_id=622900322 instance=ExtResource("5_dxnwy")]
 script = ExtResource("6_bq5dp")
-
-[node name="Prompt" type="Label" parent="InteractionDirector" unique_id=1772303284]
-visible = false
-z_index = 10
-theme = ExtResource("7_gq1gr")
 
 [node name="Street Door" type="Area2D" parent="." unique_id=1513898445 instance=ExtResource("8_4ory2")]
 position = Vector2(320, 370)
@@ -68,9 +50,6 @@ script = ExtResource("9_d34jd")
 interactionPrompt = "Leave Bank"
 targetLocation = "Snakeflats"
 targetPosition = Vector2i(520, 250)
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Street Door" unique_id=1573673844]
-shape = SubResource("CircleShape2D_door")
 
 [node name="Cutscene InTheBank" type="Area2D" parent="." unique_id=126613858 instance=ExtResource("10_urauf")]
 position = Vector2(320, 330)

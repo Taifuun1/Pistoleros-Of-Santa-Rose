@@ -127,8 +127,9 @@ func _run() -> void:
 	_check(party.effectiveMaxHp(member) == 10, "flee cost lowers effective MxHp")
 
 	print("\n--- Flee enablement ---")
+	var fleeFake = FakeShootout.new()
 	var turnManager = TurnManagerScript.new()
-	turnManager.init(FakeShootout.new())
+	turnManager.init(fleeFake)
 	turnManager.setEncounterKind("dustup")
 	_check(turnManager.canFlee(), "Dust-ups allow fleeing immediately")
 	turnManager.setEncounterKind("showdown")
@@ -136,6 +137,7 @@ func _run() -> void:
 	_check(!turnManager.canFlee(), "Showdowns block fleeing before turn 10")
 	turnManager.turnNumber = 10
 	_check(turnManager.canFlee(), "Showdowns allow fleeing from turn 10")
+	fleeFake.free()
 
 	print("\n--- Vamoose halves loot and picks the destination ---")
 	party.money = 100
@@ -155,9 +157,11 @@ func _run() -> void:
 	target.name = "Target"
 	target.actorName = "Target"
 	fake.actors["Target"] = target
+	fake.add_child(target)
 	resolver.applyDamage(target, 3)
 	resolver.applyDamage(target, 2)
 	_check(target.injuryDamage == 5, "all damage accumulates on the actor node, got %d" % target.injuryDamage)
+	fake.free()
 
 	print("\n--- Town entry is the single recovery boundary ---")
 	var locations = _locations()
@@ -172,6 +176,7 @@ func _run() -> void:
 		locations.resetForNewGame()
 
 	_resetTrail()
+	party.free()
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
 	else:

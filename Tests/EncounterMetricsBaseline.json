@@ -8,12 +8,12 @@
     "knockdowns": 4,
     "outcome": "victory",
     "remainingHealth": {
-      "Walker Langley1": {
+      "Walker Langley0": {
         "hp": 12,
         "maxHp": 12
       },
       "Walker Langley2": {
-        "hp": 12,
+        "hp": 7,
         "maxHp": 12
       }
     },
@@ -49,7 +49,7 @@
         "maxHp": 11
       },
       "Walker Langley0": {
-        "hp": 6,
+        "hp": 11,
         "maxHp": 12
       }
     },
@@ -71,7 +71,7 @@
     "encounter": "Oakley Peak Standoff",
     "encounterPath": "res://Data/Shootout/Encounters/OakleyPeakStandoff.gd",
     "guardTripped": false,
-    "hits": 12,
+    "hits": 11,
     "kind": "showdown",
     "knockdowns": 3,
     "outcome": "victory",
@@ -100,14 +100,14 @@
       "Oakley Rider",
       "Oakley Whisperer"
     ],
-    "turns": 31,
+    "turns": 30,
     "zoneId": "oakley_peak"
   },
   "pinesStandoff": {
     "encounter": "Whiskey Bend Standoff",
     "encounterPath": "res://Data/Shootout/Encounters/PinesStandoff.gd",
     "guardTripped": false,
-    "hits": 11,
+    "hits": 12,
     "kind": "showdown",
     "knockdowns": 3,
     "outcome": "victory",
@@ -136,28 +136,28 @@
       "Line Rider",
       "Dust Whisperer"
     ],
-    "turns": 29,
+    "turns": 31,
     "zoneId": "kipley_wilds"
   },
   "pinesWaylay": {
     "encounter": "Whispering Pines Waylay",
     "encounterPath": "res://Data/Shootout/Encounters/PinesWaylay.gd",
     "guardTripped": false,
-    "hits": 13,
+    "hits": 11,
     "kind": "dustup",
     "knockdowns": 4,
     "outcome": "victory",
     "remainingHealth": {
+      "Aiyana0": {
+        "hp": 10,
+        "maxHp": 10
+      },
       "Gwyneth Remington0": {
         "hp": 11,
         "maxHp": 11
-      },
-      "Walker Langley0": {
-        "hp": 6,
-        "maxHp": 12
       }
     },
-    "rounds": 6,
+    "rounds": 5,
     "seed": 20261119,
     "source": "measurement_driver",
     "teams": [
@@ -168,7 +168,7 @@
       "Pistolero",
       "Bobtail Guard"
     ],
-    "turns": 24,
+    "turns": 21,
     "zoneId": "kipley_wilds"
   },
   "tillhillMarshStandoff": {
@@ -193,7 +193,7 @@
         "maxHp": 12
       }
     },
-    "rounds": 6,
+    "rounds": 7,
     "seed": 20261223,
     "source": "measurement_driver",
     "teams": [
@@ -204,7 +204,7 @@
       "Tillhill Rider",
       "Tillhill Whisperer"
     ],
-    "turns": 30,
+    "turns": 33,
     "zoneId": "tillhill_marsh"
   },
   "uriePrairieStandoff": {
@@ -240,7 +240,7 @@
       "Urie Rider",
       "Urie Whisperer"
     ],
-    "turns": 29,
+    "turns": 30,
     "zoneId": "urie_prairie"
   },
   "wyattGarrettShowdown": {
@@ -249,7 +249,7 @@
     "guardTripped": false,
     "hits": 13,
     "kind": "showdown",
-    "knockdowns": 2,
+    "knockdowns": 1,
     "outcome": "victory",
     "remainingHealth": {
       "Deputy0": {
@@ -260,12 +260,16 @@
         "hp": 13,
         "maxHp": 13
       },
+      "Morrison Branson0": {
+        "hp": 8,
+        "maxHp": 11
+      },
       "Wyatt Garrett0": {
-        "hp": 17,
+        "hp": 20,
         "maxHp": 48
       }
     },
-    "rounds": 6,
+    "rounds": 7,
     "seed": 20261123,
     "source": "measurement_driver",
     "teams": [
@@ -275,7 +279,7 @@
       "Wyatt Garrett",
       "Deputy"
     ],
-    "turns": 28,
+    "turns": 31,
     "zoneId": "wild_west"
   }
 }

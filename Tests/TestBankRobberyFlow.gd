@@ -228,24 +228,27 @@ func _harvestLocation(map) -> bool:
 
 
 func _harvestChunk(map) -> bool:
+	var player = map.getPlayer()
+	var originalMask: int = player.collision_mask if player != null else 0
+	if player != null:
+		player.collision_mask = 0
 	map._setSensorsEnabled(false)
 	await get_tree().physics_frame
+	var harvested := true
 	for node in _herbNodes(map):
 		if !is_instance_valid(node):
 			continue
 		var targetCell: Vector2i = map._map().local_to_map(node.position)
 		if !await _walkToCell(map, targetCell):
 			printerr("  herb traversal failed for ", _sourceIdForNode(node), " at ", targetCell)
-			map._setSensorsEnabled(true)
-			await get_tree().physics_frame
-			return false
+			harvested = false
+			break
 		await get_tree().physics_frame
 		await get_tree().physics_frame
 		if !is_instance_valid(node) or !node.canActivate():
 			printerr("  herb proximity failed for ", _sourceIdForNode(node), " player=", map.getPlayer().position, " herb=", node.position if is_instance_valid(node) else Vector2.ZERO)
-			map._setSensorsEnabled(true)
-			await get_tree().physics_frame
-			return false
+			harvested = false
+			break
 		node.activate()
 		await get_tree().process_frame
 		var overlay = _harvestOverlay(map)
@@ -256,19 +259,19 @@ func _harvestChunk(map) -> bool:
 		await get_tree().process_frame
 		if !is_instance_valid(overlay) or map._harvestOverlay != overlay:
 			printerr("  held herb result missing for ", _sourceIdForNode(node))
-			map._setSensorsEnabled(true)
-			await get_tree().physics_frame
-			return false
+			harvested = false
+			break
 		overlay._unhandled_input(_actionEvent("INTERACT"))
 		await get_tree().process_frame
 		if map._harvestOverlay != null or map.getPlayer().paused:
 			printerr("  herb result did not acknowledge for ", _sourceIdForNode(node))
-			map._setSensorsEnabled(true)
-			await get_tree().physics_frame
-			return false
+			harvested = false
+			break
+	if player != null and is_instance_valid(player):
+		player.collision_mask = originalMask
 	map._setSensorsEnabled(true)
 	await get_tree().physics_frame
-	return true
+	return harvested
 
 
 func _sourceIdForNode(node) -> String:
@@ -656,8 +659,19 @@ func _cleanup() -> void:
 	GeneratedLocations.releaseAllStaticSessions()
 	SaveGame.deleteSave()
 	if sceneManager != null and is_instance_valid(sceneManager):
-		sceneManager.queue_free()
+		var manager = sceneManager
+		manager.queue_free()
+		if manager.is_inside_tree():
+			await manager.tree_exited
 	await get_tree().process_frame
+	var music = get_node_or_null("/root/MusicPlayer")
+	if music != null and music.has_method("shutdown"):
+		music.shutdown()
+	if Overworld._coordinates != null:
+		Overworld._coordinates.dispose()
+		Overworld._coordinates = null
+	await get_tree().process_frame
+	await get_tree().create_timer(0.1).timeout
 
 
 func _check(condition: bool, message: String) -> bool:

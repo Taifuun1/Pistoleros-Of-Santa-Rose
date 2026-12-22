@@ -59,6 +59,8 @@ func _run() -> void:
 	print("\n--- Cached frames are shared between instances ---")
 	var walker2 = service.forActor("Named People", "Walker Langley")
 	_check(walker2 != null and walker2.get_node("AnimationSprite").sprite_frames == walker.get_node("AnimationSprite").sprite_frames, "two instances share one SpriteFrames resource")
+	if walker2 != null:
+		walker2.free()
 
 	print("\n--- Weapon idle selection ---")
 	_check(service.idleForWeapon("WalkerLangley", "revolver") == "Idle Revolver", "the revolver idle comes from idleByWeapon")
@@ -104,7 +106,10 @@ func _run() -> void:
 		cardenas.free()
 
 	print("\n--- Unknown actors and the runtime contract ---")
-	_check(service.forActor("Bandits", "Pistolero0") != null, "indexed spawn ids resolve to the un-indexed registry entry")
+	var inlinePistolero = service.forActor("Bandits", "Pistolero0")
+	_check(inlinePistolero != null, "indexed spawn ids resolve to the un-indexed registry entry")
+	if inlinePistolero != null:
+		inlinePistolero.free()
 	_check(service.forActor("Named People", "Nobody") == null, "an unregistered actor without a legacy scene resolves to null")
 	_check(walker.has_method("playAnimation") and walker.has_method("initAnimations"), "the built node runs the shared Animations.gd runtime")
 	root.add_child(walker)
@@ -120,7 +125,7 @@ func _run() -> void:
 	await create_timer(2.0).timeout
 	_check(finishedAct[0], "a one-shot act reaches animation_finished")
 	_check(walker.get_node("AnimationSprite").animation == &"Idle", "a finished one-shot act returns to idle")
-	walker.queue_free()
+	walker.free()
 
 	print("\n--- Legacy fallback keeps unregistered actors working ---")
 	var legacy = service.forActor("Named People", "Some Gunslinger")

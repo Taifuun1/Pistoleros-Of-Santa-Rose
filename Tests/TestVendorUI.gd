@@ -75,14 +75,27 @@ func _ready() -> void:
 	shopMenu.musicProvider = FakeMusic.new()
 	await _run()
 
-	shopMenu.free()
+	if shopMenu != null and is_instance_valid(shopMenu):
+		var shop = shopMenu
+		var shopMusic = shop.musicProvider
+		shop.queue_free()
+		if shop.is_inside_tree():
+			await shop.tree_exited
+		if shopMusic != null and is_instance_valid(shopMusic):
+			shopMusic.free()
 	_freeContext()
-	sceneManager.queue_free()
-	await get_tree().process_frame
+	if is_instance_valid(sceneManager):
+		var manager = sceneManager
+		manager.queue_free()
+		if manager.is_inside_tree():
+			await manager.tree_exited
+	if music != null and is_instance_valid(music):
+		music.free()
 	await get_tree().process_frame
 	var realMusic = get_node_or_null("/root/MusicPlayer")
 	if realMusic != null and realMusic.has_method("shutdown"):
 		realMusic.shutdown()
+	await get_tree().process_frame
 	await get_tree().create_timer(0.1).timeout
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
