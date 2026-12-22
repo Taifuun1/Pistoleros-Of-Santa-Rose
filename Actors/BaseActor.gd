@@ -44,6 +44,7 @@ var characterMagazine = null
 var moves = []
 var items = []
 var beltReservations = []
+var eventStatModifiers: Array = []
 
 # Damage taken this fight; written back as journey injury at fight end.
 var injuryDamage = 0
@@ -78,6 +79,7 @@ func init(actorData: Dictionary):
 	moves = actorData.get("moves", []).duplicate()
 	items = actorData.get("items", []).duplicate()
 	beltReservations = actorData.get("beltReservations", []).duplicate(true)
+	eventStatModifiers = (actorData.get("eventStatModifiers", []) as Array).duplicate(true)
 	beltSpace = int(actorData.get("beltSpace", -1))
 	
 	weapon = actorData.weapon.duplicate()

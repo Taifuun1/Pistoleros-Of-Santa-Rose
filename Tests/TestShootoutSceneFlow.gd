@@ -43,6 +43,7 @@ func _testEffectDeathOverflowReturn() -> void:
 	print("\n--- Effect death, loot overflow and return cleanup ---")
 	var originPosition: Vector2 = await _prepareOverworldTrail(100)
 	_fillInventoryFull()
+	_grantJourneyModifier(2)
 	var inventoryBefore: Array = Party.inventory.duplicate(true)
 	var shootout = await _launchFight(2468)
 	if shootout == null:
@@ -56,6 +57,7 @@ func _testEffectDeathOverflowReturn() -> void:
 	var partyName := str(partyNames[0])
 	var victim = shootout.getActor(victimName)
 	var partyActor = shootout.getActor(partyName)
+	_check(partyActor != null and (partyActor.eventStatModifiers as Array).size() == 1 and int(partyActor.eventStatModifiers[0].amount) == 1, "the real Shootout actor receives the projected journey modifier")
 	shootout.effectManager.applyEffect(victimName, { "op": "apply_effect", "effect": "poison", "amount": int(victim.hp) + 5, "rounds": -1 }, partyName)
 	shootout.effectManager.applyEffect(partyName, { "op": "apply_effect", "effect": "mark", "extraDamage": 2, "rounds": 2 }, victimName)
 	_check(!shootout.effectManager.getEffects(victimName, "poison").is_empty(), "the victim carries the lethal poison")
@@ -86,8 +88,11 @@ func _testEffectDeathOverflowReturn() -> void:
 	_check(overflow.size() == 1 and int(overflow[0].get("quantity", 0)) == 2, "the full inventory reports all overflow units on the result screen")
 	_check(Party.inventory == inventoryBefore, "overflow acceptance leaves the full inventory untouched")
 	_check(!shootout.endScreenAcknowledged, "overflow waits for result acknowledgment")
+	_check(Party.getEventModifierSnapshot().size() == 1 and int(Party.getEventModifierSnapshot()[0].remaining_shootouts) == 2, "holding the result does not consume a journey modifier count")
 	shootout._on_end_screen_continue_pressed()
+	_check(Party.getEventModifierSnapshot().size() == 1 and int(Party.getEventModifierSnapshot()[0].remaining_shootouts) == 1, "acknowledging the completed Shootout consumes one count")
 	shootout._on_end_screen_continue_pressed()
+	_check(Party.getEventModifierSnapshot().size() == 1 and int(Party.getEventModifierSnapshot()[0].remaining_shootouts) == 1, "a duplicate result acknowledgement cannot consume another count")
 	_check(await _awaitSceneKey("overworld"), "the acknowledged overflow result returns to the Overworld")
 	await _assertOverworldReturn(originPosition, "overflow victory")
 
@@ -95,6 +100,7 @@ func _testEffectDeathOverflowReturn() -> void:
 func _testFleeReturn() -> void:
 	print("\n--- Flee result, injury cost and return cleanup ---")
 	var originPosition: Vector2 = await _prepareOverworldTrail(100)
+	_grantJourneyModifier(1)
 	var inventoryBefore: Array = Party.inventory.duplicate(true)
 	var moneyBefore: int = Party.money
 	var injuryBefore: int = int(Party.party["Walker Langley"]["injuryDamage"])
@@ -114,8 +120,11 @@ func _testFleeReturn() -> void:
 	var injuryAfter: int = int(Party.party["Walker Langley"]["injuryDamage"])
 	_check(injuryAfter > injuryBefore, "Flee applies the MxHp injury cost once")
 	_check(Party.money == moneyBefore and Party.inventory == inventoryBefore, "Flee grants no money or items")
+	_check(Party.getEventModifierSnapshot().size() == 1, "Flee keeps its journey modifier until the result is acknowledged")
 	shootout._on_end_screen_continue_pressed()
+	_check(Party.getEventModifierSnapshot().is_empty(), "acknowledging a completed Flee consumes one journey modifier count")
 	shootout._on_end_screen_continue_pressed()
+	_check(Party.getEventModifierSnapshot().is_empty(), "a duplicate Flee acknowledgement consumes nothing")
 	_check(await _awaitSceneKey("overworld"), "the acknowledged Flee returns to the Overworld")
 	_check(int(Party.party["Walker Langley"]["injuryDamage"]) == injuryAfter, "the Flee cost is not applied a second time")
 	await _assertOverworldReturn(originPosition, "fled")
@@ -124,6 +133,7 @@ func _testFleeReturn() -> void:
 func _testNaturalVamooseReturn() -> void:
 	print("\n--- Natural party-wipe Vamoose and return cleanup ---")
 	await _prepareOverworldTrail(101)
+	_grantJourneyModifier(1)
 	var occupiedBefore: int = Party.inventory.size()
 	var shootout = await _launchFight(4680)
 	if shootout == null:
@@ -145,8 +155,11 @@ func _testNaturalVamooseReturn() -> void:
 	var loot: Dictionary = endResults.get("loot", {})
 	_check(int(loot.get("money", -1)) == 0 and (loot.get("items", []) as Array).is_empty(), "Vamoose pays no fight loot")
 	_check(Party.money == 101, "Vamoose settlement waits for result acknowledgment")
+	_check(Party.getEventModifierSnapshot().size() == 1, "Vamoose keeps its journey modifier until the result is acknowledged")
 	shootout._on_end_screen_continue_pressed()
+	_check(Party.getEventModifierSnapshot().is_empty(), "acknowledging a completed Vamoose consumes one journey modifier count")
 	shootout._on_end_screen_continue_pressed()
+	_check(Party.getEventModifierSnapshot().is_empty(), "a duplicate Vamoose acknowledgement consumes nothing")
 	_check(await _awaitSceneKey("pregenerated_location"), "Vamoose returns to the last Town interior")
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -195,6 +208,17 @@ func _launchFight(seedValue: int):
 		return null
 	await get_tree().process_frame
 	return sceneManager.get_current_scene()
+
+
+func _grantJourneyModifier(remainingShootouts: int) -> void:
+	var result: Dictionary = Party.applyEventTransaction({
+		"money": 0, "items": [], "consume_resources": [],
+		"modifiers": [{
+			"definition_id": "steady_hands", "scope": "party", "member": "",
+			"remaining_shootouts": remainingShootouts, "source_id": "test:scene_flow",
+		}],
+	})
+	_check(bool(result.get("success", false)), "the scene-flow journey modifier grants: %s" % str(result))
 
 
 func _fillInventoryFull() -> void:

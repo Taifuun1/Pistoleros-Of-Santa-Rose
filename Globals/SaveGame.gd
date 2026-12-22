@@ -34,8 +34,9 @@ const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProject
 ## resume context; version 5 adds the separate quest-fund and Trail-expedition
 ## domains; version 6 adds static generated-Location sessions; version 7 re-keys
 ## vendor stock after the gunstore/newspaper rename; version 8 adds the settled
-## Poker table-state domain; version 9 adds the Party formation and departed store.
-const SAVE_FORMAT_VERSION := 9
+## Poker table-state domain; version 9 adds the Party formation and departed store;
+## version 10 adds Party journey modifiers and their instance counter.
+const SAVE_FORMAT_VERSION := 10
 const LEGACY_FORMAT_VERSION := 1
 ## Migration steps by source version. Every step returns the next full payload
 ## (or an empty Dictionary when the payload cannot be migrated).
@@ -48,6 +49,7 @@ const MIGRATION_STEPS := {
 	6: "migrateVendorIds",
 	7: "migratePoker",
 	8: "migratePartyFormation",
+	9: "migrateEventModifiers",
 }
 const DEFAULT_SAVE_PATH := "user://savegame.json"
 const TEMP_SUFFIX := ".tmp"
@@ -530,6 +532,17 @@ func _auditParty(partyState: Dictionary) -> Dictionary:
 			return _fail("invalid_state")
 		selected[selectedKey] = true
 	if selected.size() != mini(4, (membersValue as Dictionary).size()):
+		return _fail("invalid_state")
+	var memberKeys := {}
+	for memberKeyValue in membersValue:
+		memberKeys[str(memberKeyValue)] = true
+	for memberKeyValue in departedValue:
+		memberKeys[str(memberKeyValue)] = true
+	if !partyState.has("eventModifiers") or !partyState.has("nextEventModifierNumber"):
+		return _fail("invalid_state")
+	var modifierAudit: Dictionary = PartyScript.auditEventModifierState(
+		partyState.get("eventModifiers"), partyState.get("nextEventModifierNumber"), memberKeys)
+	if !bool(modifierAudit.get("success", false)):
 		return _fail("invalid_state")
 	var liveParty := _domain("party")
 	if liveParty != null and "party" in liveParty:
@@ -1157,12 +1170,26 @@ func migratePartyFormation(payload: Dictionary) -> Dictionary:
 			formation.append(memberKey)
 	while formation.size() < 4:
 		formation.append(null)
-	partyState["formatVersion"] = int(PartyScript.STATE_FORMAT_VERSION)
+	partyState["formatVersion"] = 3
 	partyState["formation"] = formation
 	partyState["departedMembers"] = {}
 	var migrated: Dictionary = payload.duplicate(true)
 	migrated["party"] = partyState
 	migrated["formatVersion"] = 9
+	return migrated
+
+
+func migrateEventModifiers(payload: Dictionary) -> Dictionary:
+	var partyValue = payload.get("party", null)
+	if !(partyValue is Dictionary):
+		return {}
+	var partyState: Dictionary = (partyValue as Dictionary).duplicate(true)
+	partyState["formatVersion"] = int(PartyScript.STATE_FORMAT_VERSION)
+	partyState["eventModifiers"] = []
+	partyState["nextEventModifierNumber"] = 1
+	var migrated: Dictionary = payload.duplicate(true)
+	migrated["party"] = partyState
+	migrated["formatVersion"] = 10
 	return migrated
 
 

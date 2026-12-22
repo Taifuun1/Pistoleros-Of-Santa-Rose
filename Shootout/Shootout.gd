@@ -18,6 +18,7 @@ const EffectManagerScript = preload("res://Shootout/ShootoutEffectManager.gd")
 const LootGeneratorScript = preload("res://Globals/ItemGeneration.gd")
 const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProjector.gd")
 const PartyEncounterProjectorScript = preload("res://Globals/PartyEncounterProjector.gd")
+const EventModifierProjectorScript = preload("res://Shootout/EventModifierProjector.gd")
 const HPIndicatorScene = preload("res://Nodes/HP Indicator/HPIndicator.tscn")
 
 # Let the act presentation settle before the next fighter moves.
@@ -776,6 +777,9 @@ func getPositionForColumn(actorSide: String, column) -> Vector2:
 func getModifiedStat(actor, statPath: String, baseValue):
 	var value = baseValue
 	value = rodeoManager.getStatModifier(actor, statPath, value)
+	var eventModifiers = actor.get("eventStatModifiers") if actor != null else null
+	if eventModifiers is Array:
+		value += EventModifierProjectorScript.totalFor(eventModifiers, statPath)
 	if get("effectManager") != null and get("effectManager").has_method("getStatModifier"):
 		value = get("effectManager").getStatModifier(actor.name, statPath, value)
 	return value

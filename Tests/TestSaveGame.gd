@@ -224,6 +224,11 @@ func testRoundTrip() -> void:
 	var savedCapture := _capture(context)
 	_check((savedCapture.party.members["Walker Langley"].moves as Array).size() == 3, "the saved session carries the activated class grant")
 	var savedPayload: Dictionary = context.saveGame.exportPayload()
+	var staticSnapshot: Dictionary = savedPayload.generated_locations.sessions.get("Clearwater Grove", {})
+	_check(int(staticSnapshot.get("formatVersion", -1)) == 2 and staticSnapshot.get("chunkEventStates", {}).has("0,0"), "the save payload carries the format-2 static chunk event plan")
+	var malformedGeneratedEvent := savedPayload.duplicate(true)
+	malformedGeneratedEvent.generated_locations.sessions["Clearwater Grove"].chunkEventStates["0,0"].allows_shootout = "yes"
+	_check(context.saveGame.validatePayload(malformedGeneratedEvent).reason == "invalid_state", "a malformed static chunk event record is rejected by the save audit")
 	var skipped: Dictionary = context.saveGame.save()
 	_check(bool(skipped.get("skipped", false)), "an unchanged session is not rewritten")
 
@@ -239,7 +244,10 @@ func testRoundTrip() -> void:
 	_check(context.expedition.getExpeditionSeed() == 2468, "the active expedition seed survives the restart-shaped round trip")
 	_check(int(context.expedition.getPendingLootTotal("bank_robbery")) == 7, "pending quest loot survives the restart-shaped round trip")
 	_check(context.expedition.isLocationCleared("Herb Trail 1-01"), "the cleared generated Location survives the restart-shaped round trip")
+	var restoredEventSession = context.generated.getStaticSession("Clearwater Grove")
+	_check(restoredEventSession != null and bool(restoredEventSession.getChunkEventState(Vector2i(0, 0)).get("resolved", false)) and str(restoredEventSession.getChunkEventState(Vector2i(0, 0)).get("event_id", "")) == "quiet_spring", "the static chunk event plan survives save and restore")
 	_check(context.party.getResourceQuantity("pelt") == 5 and context.party.getResourceQuantity("rock") == 2, "resource stacks survive the restart-shaped round trip")
+	_check(context.party.getEventModifierSnapshot().size() == 1 and int(context.party.exportState().nextEventModifierNumber) == 2, "journey modifiers and their counter survive the restart-shaped round trip")
 	_check(int(context.poker.players["player2"]["money"]) == 37, "the settled Poker stack survives the restart-shaped round trip")
 	_check(context.poker.rotation == { "first_player": 2, "small_blind": 3, "big_blind": 0 }, "the Poker rotation survives the restart-shaped round trip")
 	_check(context.poker.ai_reset_pending and context.poker.table_town_id == "Lazysprings", "the Poker sweep reset state survives the restart-shaped round trip")
@@ -270,6 +278,27 @@ func testMalformedRollback() -> void:
 	_writeRaw(JSON.stringify(sentinel))
 	_check(context.saveGame.loadSave().reason == "invalid_state", "a payload with an unknown reveal id is refused")
 	_check(_capture(context) == baseline, "a refused payload never mutates the session")
+	var modifierCases := []
+	var staleCounter := payload.duplicate(true)
+	staleCounter.party.eventModifiers = [{ "instance_id": "event_modifier_3", "definition_id": "steady_hands", "scope": "party", "member": "", "remaining_shootouts": 1, "source_id": "test" }]
+	staleCounter.party.nextEventModifierNumber = 3
+	modifierCases.append([staleCounter, "a modifier counter not above parsed ids"])
+	var unknownDefinition := payload.duplicate(true)
+	unknownDefinition.party.eventModifiers = [{ "instance_id": "event_modifier_1", "definition_id": "missing_modifier", "scope": "party", "member": "", "remaining_shootouts": 1, "source_id": "test" }]
+	unknownDefinition.party.nextEventModifierNumber = 2
+	modifierCases.append([unknownDefinition, "an unknown modifier definition"])
+	var missingMember := payload.duplicate(true)
+	missingMember.party.eventModifiers = [{ "instance_id": "event_modifier_1", "definition_id": "steady_hands", "scope": "member", "member": "Nobody", "remaining_shootouts": 1, "source_id": "test" }]
+	missingMember.party.nextEventModifierNumber = 2
+	modifierCases.append([missingMember, "an unknown modifier member target"])
+	var zeroDuration := payload.duplicate(true)
+	zeroDuration.party.eventModifiers = [{ "instance_id": "event_modifier_1", "definition_id": "steady_hands", "scope": "party", "member": "", "remaining_shootouts": 0, "source_id": "test" }]
+	zeroDuration.party.nextEventModifierNumber = 2
+	modifierCases.append([zeroDuration, "a non-positive modifier duration"])
+	for modifierCase in modifierCases:
+		var modifierResult: Dictionary = context.saveGame.commitPayload(modifierCase[0])
+		_check(modifierResult.reason == "invalid_state", "%s is rejected by the save audit" % str(modifierCase[1]))
+		_check(_capture(context) == baseline, "rejecting %s leaves the session untouched" % str(modifierCase[1]))
 
 	# Content drift: the file is schema-valid but an item definition no longer
 	# resolves, so the first domain commit rejects it.
@@ -417,6 +446,22 @@ func testMigration() -> void:
 	_check(context.party.formation == ["Walker Langley", "Gwyneth Remington", "Aiyana", "Manuel Cárdenas"], "a format-8 save receives the first four available members in canonical order, got %s" % [context.party.formation])
 	_check(int(context.party.exportState().formatVersion) == PartyScript.STATE_FORMAT_VERSION, "the migrated Party payload carries the formation domain version")
 	_check(context.party.exportState().departedMembers.is_empty(), "a format-8 save has no invented archived member state")
+
+	print("")
+	print("--- Pre-event-modifier payload migration ---")
+	_dirtySession(context)
+	var preModifiers: Dictionary = context.saveGame.exportPayload()
+	preModifiers.formatVersion = 9
+	preModifiers.party.formatVersion = 3
+	preModifiers.party.erase("eventModifiers")
+	preModifiers.party.erase("nextEventModifierNumber")
+	_writeRaw(JSON.stringify(preModifiers))
+	_resetToNewGame(context)
+	var migratedModifiers: Dictionary = context.saveGame.loadSave()
+	_check(migratedModifiers.success, "a format-9 payload migrates: %s" % str(migratedModifiers))
+	_check(int(migratedModifiers.get("migratedFrom", -1)) == 9, "the load reports the format-9 source")
+	_check(int(context.party.exportState().formatVersion) == PartyScript.STATE_FORMAT_VERSION, "the migrated Party payload carries the event-modifier domain version")
+	_check(context.party.getEventModifierSnapshot().is_empty() and int(context.party.exportState().nextEventModifierNumber) == 1, "a format-9 save receives canonical empty modifiers and counter 1")
 
 	print("")
 	print("--- Pre-poker payload migration ---")
@@ -706,6 +751,16 @@ func _dirtySession(context: Dictionary, changeRoster := true) -> void:
 	var locations = context.locations
 	locations.enterTown("Lazysprings")
 	locations.startTrail()
+	var dirtyModifiers: Array[Dictionary] = [{
+		"instance_id": "event_modifier_1",
+		"definition_id": "steady_hands",
+		"scope": "member",
+		"member": "Walker Langley",
+		"remaining_shootouts": 2,
+		"source_id": "test:save_roundtrip",
+	}]
+	context.party._eventModifiers = dirtyModifiers
+	context.party._nextEventModifierNumber = 2
 	# The active expedition, its generated ids and the pending Trail Return loot
 	# are session state and must survive the round trip untouched.
 	var started: Dictionary = context.expedition.startExpedition(
@@ -763,6 +818,11 @@ func _dirtySession(context: Dictionary, changeRoster := true) -> void:
 		generatedSession.setLayout([Vector2i(0, 0), Vector2i(1, 0)])
 		context.generated.discover("Clearwater Grove", Vector2i(0, 0))
 		context.generated.markHarvested("Clearwater Grove", "static:clearwater_grove|0,0|12,7")
+		generatedSession.setChunkEventState(Vector2i(0, 0), {
+			"event_id": "quiet_spring",
+			"allows_shootout": true,
+			"resolved": true,
+		})
 		context.locations.currentLocation = "Clearwater Grove"
 		context.locations.currentQuest = QUEST_ID
 		context.locations.captureResumeCheckpoint("wfc_location", PLAYER_POSITION)

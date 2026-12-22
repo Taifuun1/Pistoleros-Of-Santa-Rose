@@ -10,6 +10,7 @@ extends Node
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const Characterization = preload("res://Location/Location Generation/Test/GenerationCharacterization.gd")
+const EventModifierProjectorScript = preload("res://Shootout/EventModifierProjector.gd")
 const QUEST_ID := "pistoleros_regroup"
 const MEMBER_ORDER := ["Walker Langley", "Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
 const RESTART_VEGETATION_PATH := "user://generated_restart_vegetation.json"
@@ -108,6 +109,19 @@ func _ready() -> void:
 	_check(Party.formation == expectedFormation, "the custom formation and full column order restore exactly")
 	var expectedDepartedCount := _expectInt("departed_count", 0)
 	var exportedParty: Dictionary = Party.exportState()
+	var restoredModifiers: Array[Dictionary] = Party.getEventModifierSnapshot()
+	_check(restoredModifiers.size() == _expectInt("modifier_count", -1), "journey modifier instances restore exactly (%d)" % restoredModifiers.size())
+	_check(int(exportedParty.nextEventModifierNumber) == _expectInt("modifier_next", -1), "the journey modifier counter restores so future ids stay unique")
+	var partyModifierRestored := false
+	var archivedMemberModifierRestored := false
+	for modifier in restoredModifiers:
+		if str(modifier.definition_id) == "shaken" and str(modifier.scope) == "party" and str(modifier.member) == "" and int(modifier.remaining_shootouts) == 1:
+			partyModifierRestored = true
+		if str(modifier.definition_id) == "steady_hands" and str(modifier.scope) == "member" and str(modifier.member) == "Gwyneth Remington" and int(modifier.remaining_shootouts) == 2:
+			archivedMemberModifierRestored = true
+	_check(partyModifierRestored, "the party-scope journey modifier and its duration restore")
+	_check(archivedMemberModifierRestored, "the archived-member journey modifier stays saved and dormant")
+	_check(EventModifierProjectorScript.totalFor(Party.getFightData("Walker Langley").eventStatModifiers, "highTailin") == -2, "the restored party modifier projects into combat stats")
 	_check(exportedParty.departedMembers.keys().size() == expectedDepartedCount, "the archived member count restores")
 	for token in _expectString("departed_indices", "").split("|", false):
 		var memberIndex := int(str(token)) - 1

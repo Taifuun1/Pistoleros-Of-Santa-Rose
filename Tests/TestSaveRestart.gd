@@ -305,6 +305,14 @@ func _playSession() -> void:
 		_check(bool(Party.recruitMember(memberKey).get("success", false)), "%s joins the party for the saved session" % memberKey)
 	Party.formation = ["Gwyneth Remington", "Morrison Branson", "Walker Langley", "Aiyana"]
 	Party.party["Gwyneth Remington"]["injuryDamage"] = 4
+	var modifierResult: Dictionary = Party.applyEventTransaction({
+		"money": 0, "items": [], "consume_resources": [],
+		"modifiers": [
+			{ "definition_id": "shaken", "scope": "party", "member": "", "remaining_shootouts": 1, "source_id": "test:restart_party" },
+			{ "definition_id": "steady_hands", "scope": "member", "member": "Gwyneth Remington", "remaining_shootouts": 2, "source_id": "test:restart_member" },
+		],
+	})
+	_check(bool(modifierResult.get("success", false)), "party and archived-member modifiers are prepared for the saved session: %s" % str(modifierResult))
 	_check(bool(Party.departMember("Gwyneth Remington").get("success", false)), "Gwyneth departs while retaining archived state for the saved session")
 	_check(Party.formation == ["Manuel Cárdenas", "Morrison Branson", "Walker Langley", "Aiyana"], "the saved formation fills the departure vacancy canonically")
 
@@ -406,6 +414,8 @@ func _runVerifyProcess(generatedResume := false, expeditionContext := {}) -> int
 		"resources=%s" % _resourceArgument(),
 		"poker_player2=%d" % EXPECTED_POKER_PLAYER2,
 		"poker_rotation=%s" % EXPECTED_POKER_ROTATION,
+		"modifier_count=%d" % Party.getEventModifierSnapshot().size(),
+		"modifier_next=%d" % int(Party.exportState().nextEventModifierNumber),
 	]
 	if generatedResume:
 		arguments.append("resume=wfc_location")

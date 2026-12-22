@@ -20,6 +20,9 @@ const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const WeaponDataScript = preload("res://Data/Items/WeaponData.gd")
 const ActorDefinitionsScript = preload("res://Globals/ActorDefinitions.gd")
 const ResourceConversionScript = preload("res://Globals/ResourceConversion.gd")
+const ModifierDataScript = preload("res://Data/Events/ModifierData.gd")
+const EventModifierProjectorScript = preload("res://Shootout/EventModifierProjector.gd")
+const EVENT_MODIFIER_PREFIX := "event_modifier_"
 const INVENTORY_CAPACITY = 24
 ## Belt entries reference a carried consumable stack. Enemy actor belts are
 ## separate content and stay name-based.
@@ -49,8 +52,9 @@ const FLEE_MXHP_LOSS = 0.2
 const DEFAULT_INJURY_RATE = 4
 ## Save/New Game snapshot format for Party exportState()/importState(). Version 2
 ## adds each member's selected active Move loadout. Version 3 adds the ordered
-## four-slot formation and the archived departed-member store.
-const STATE_FORMAT_VERSION := 3
+## four-slot formation and the archived departed-member store. Version 4 adds
+## persistent journey modifiers and their instance counter.
+const STATE_FORMAT_VERSION := 4
 ## Version 1 carried no selected loadout, which defaults to the canonical moves.
 const LEGACY_STATE_FORMAT_VERSION := 1
 ## Version 2 added selected Move loadouts but no persisted formation.
@@ -85,6 +89,8 @@ var _itemCatalog
 var _inventoryDataAvailable := false
 var _characterDataAvailable := false
 var _nextInstanceNumber := 1
+var _eventModifiers: Array[Dictionary] = []
+var _nextEventModifierNumber := 1
 ## Process-local settled minigame attempt ids; never part of a save payload.
 var _settledMinigameAttempts := {}
 ## Canonical New Game baseline captured before any gameplay mutation.
@@ -303,6 +309,8 @@ func _init() -> void:
 		"level": level,
 		"inventory": inventory.duplicate(true),
 		"nextInstanceNumber": _nextInstanceNumber,
+		"eventModifiers": [],
+		"nextEventModifierNumber": 1,
 		"party": party.duplicate(true),
 		"formation": formation.duplicate(),
 		"departedMembers": _departedMembers.duplicate(true),
@@ -399,6 +407,20 @@ func departMember(memberKey: String) -> Dictionary:
 
 func isRecruited(memberKey: String) -> bool:
 	return party.has(memberKey)
+
+
+## Read-only active member keys in canonical roster order for random member
+## selection and other callers that need the whole current roster.
+func getRecruitedMemberKeys() -> Array[String]:
+	var result: Array[String] = []
+	for memberKey in _canonicalMemberOrder():
+		if party.has(memberKey):
+			result.append(str(memberKey))
+	for memberKey in party:
+		var key := str(memberKey)
+		if !result.has(key):
+			result.append(key)
+	return result
 
 
 ## Read-only character-sheet projection (Docs/System Design/Journal/
@@ -779,6 +801,289 @@ func grantRewards(items: Array, moneyAmount: int) -> Dictionary:
 	result["money"] = moneyAmount
 	result["moneyAfter"] = int(money)
 	return result
+
+
+# transaction: { money: int, items: Array, consume_resources: Array, modifiers: Array }
+func applyEventTransaction(transaction: Dictionary) -> Dictionary:
+	var allowed := ["money", "items", "consume_resources", "modifiers"]
+	for keyValue in transaction:
+		if !allowed.has(str(keyValue)):
+			return _eventFailure("invalid_transaction")
+	if !isInventoryDataAvailable():
+		return _eventFailure("data_unavailable")
+	if !inventoryManagementAllowed:
+		return _eventFailure("management_unavailable")
+	var moneyAmount = transaction.get("money", 0)
+	if typeof(moneyAmount) != TYPE_INT or int(moneyAmount) < 0:
+		return _eventFailure("invalid_transaction")
+	var itemsValue = transaction.get("items", [])
+	var consumesValue = transaction.get("consume_resources", [])
+	var modifiersValue = transaction.get("modifiers", [])
+	if !(itemsValue is Array) or !(consumesValue is Array) or !(modifiersValue is Array):
+		return _eventFailure("invalid_transaction")
+	var modifierPlan: Dictionary = _planEventModifiers(modifiersValue as Array)
+	if !bool(modifierPlan.get("success", false)):
+		return _eventFailure(str(modifierPlan.get("reason", "invalid_modifier")))
+	var items: Array = itemsValue
+	var consumes: Array = consumesValue
+	var modifiers: Array = modifiersValue
+	if int(moneyAmount) == 0 and items.is_empty() and consumes.is_empty() and modifiers.is_empty():
+		return _eventFailure("invalid_transaction")
+	var locations = _serviceNode("Locations")
+	if locations == null or !locations.has_method("canGrantLoot") or !bool(locations.canGrantLoot()):
+		return _eventFailure("off_trail")
+	var inputErrors: Array = []
+	if !consumes.is_empty():
+		inputErrors = ResourceConversionScript.validateInputs(consumes, _itemCatalog)
+	if !inputErrors.is_empty():
+		return _eventFailure(ResourceConversionScript.reasonForInputErrors(inputErrors))
+	var required := {}
+	for consumeValue in consumes:
+		var consume: Dictionary = consumeValue
+		var definitionId := str(consume.definition_id)
+		required[definitionId] = int(required.get(definitionId, 0)) + int(consume.quantity)
+	var working: Array = inventory.duplicate(true)
+	var available := {}
+	for entryValue in working:
+		if !(entryValue is Dictionary):
+			continue
+		var entry: Dictionary = entryValue
+		if !_isResourceEntry(entry):
+			continue
+		var entryId := str(entry.get("definitionId", ""))
+		available[entryId] = int(available.get(entryId, 0)) + int(entry.get("quantity", 0))
+	var requiredIds: Array = required.keys()
+	requiredIds.sort()
+	for idValue in requiredIds:
+		var neededId := str(idValue)
+		if int(available.get(neededId, 0)) < int(required[neededId]):
+			return _eventFailure("insufficient_resources")
+	var remaining: Dictionary = required.duplicate()
+	for index in range(working.size() - 1, -1, -1):
+		var entry: Dictionary = working[index]
+		var definitionId := str(entry.get("definitionId", ""))
+		if !remaining.has(definitionId) or int(remaining[definitionId]) <= 0:
+			continue
+		if !_isResourceEntry(entry, definitionId):
+			continue
+		var take := mini(int(remaining[definitionId]), int(entry.get("quantity", 0)))
+		if take <= 0:
+			continue
+		var left := int(entry.get("quantity", 0)) - take
+		if left <= 0:
+			working.remove_at(index)
+		else:
+			entry["quantity"] = left
+		remaining[definitionId] = int(remaining[definitionId]) - take
+	var accepted: Array = []
+	var acceptedIds: Array = []
+	var candidateNext := int(_nextInstanceNumber)
+	if !items.is_empty():
+		var plan = _inventoryRules.planAdd(working, items, INVENTORY_CAPACITY, _itemCatalog, candidateNext)
+		if !bool(plan.get("success", false)):
+			return _eventFailure(str(plan.get("reason", "invalid_item")))
+		if !(plan.get("overflow", []) as Array).is_empty():
+			return _eventFailure("insufficient_capacity")
+		working = plan.inventory
+		candidateNext = int(plan.nextInstanceNumber)
+		accepted = (plan.accepted as Array).duplicate(true)
+		acceptedIds = (plan.acceptedInstanceIds as Array).duplicate()
+	var consumed: Array = []
+	for idValue in requiredIds:
+		consumed.append({ "definition_id": str(idValue), "quantity": int(required[idValue]) })
+	var inventoryBefore: Array = inventory.duplicate(true)
+	var moneyBefore := int(money)
+	var modifiersChanged := !modifiers.is_empty()
+	inventory = working
+	_nextInstanceNumber = candidateNext
+	money = moneyBefore + int(moneyAmount)
+	_eventModifiers = modifierPlan.modifiers
+	_nextEventModifierNumber = int(modifierPlan.next_number)
+	if !consumed.is_empty():
+		_reconcileBeltReservations(false)
+	if inventory != inventoryBefore or !consumed.is_empty():
+		inventoryChanged.emit()
+	if int(money) != moneyBefore:
+		moneyChanged.emit()
+	if modifiersChanged:
+		partyChanged.emit("")
+	return {
+		"success": true,
+		"reason": "",
+		"accepted": accepted,
+		"acceptedInstanceIds": acceptedIds,
+		"consumed": consumed,
+		"money": int(moneyAmount),
+		"moneyAfter": int(money),
+		"granted_modifiers": (modifierPlan.granted as Array).duplicate(true),
+		"replaced_modifiers": (modifierPlan.replaced as Array).duplicate(true),
+	}
+
+
+func _eventFailure(reason: String) -> Dictionary:
+	return {
+		"success": false,
+		"reason": reason,
+		"accepted": [],
+		"acceptedInstanceIds": [],
+		"consumed": [],
+		"money": 0,
+		"moneyAfter": int(money),
+		"granted_modifiers": [],
+		"replaced_modifiers": [],
+	}
+
+
+func getEventModifierSnapshot() -> Array[Dictionary]:
+	var snapshot: Array[Dictionary] = []
+	for modifier in _eventModifiers:
+		snapshot.append(modifier.duplicate(true))
+	return snapshot
+
+
+func consumeCompletedShootout() -> Dictionary:
+	if _eventModifiers.is_empty():
+		return { "success": true, "consumed": 0, "expired": [] }
+	var remaining: Array[Dictionary] = []
+	var expired: Array[String] = []
+	for modifier in _eventModifiers:
+		var candidate: Dictionary = modifier.duplicate(true)
+		candidate["remaining_shootouts"] = int(candidate.get("remaining_shootouts", 0)) - 1
+		if int(candidate.remaining_shootouts) <= 0:
+			expired.append(str(candidate.get("instance_id", "")))
+		else:
+			remaining.append(candidate)
+	var consumed := _eventModifiers.size()
+	_eventModifiers = remaining
+	partyChanged.emit("")
+	return { "success": true, "consumed": consumed, "expired": expired }
+
+
+static func auditEventModifierState(modifiersValue, nextValue, memberKeys: Dictionary) -> Dictionary:
+	if !(modifiersValue is Array):
+		return { "success": false, "reason": "invalid_state" }
+	if typeof(nextValue) != TYPE_INT or int(nextValue) < 1:
+		return { "success": false, "reason": "invalid_state" }
+	var seen := {}
+	var maxNumber := 0
+	var allowed := ["instance_id", "definition_id", "scope", "member", "remaining_shootouts", "source_id"]
+	for modifierValue in modifiersValue:
+		if !(modifierValue is Dictionary):
+			return { "success": false, "reason": "invalid_state" }
+		var modifier: Dictionary = modifierValue
+		for keyValue in modifier:
+			if !allowed.has(str(keyValue)):
+				return { "success": false, "reason": "invalid_state" }
+		var instanceId := str(modifier.get("instance_id", ""))
+		var instanceNumber := _eventModifierNumber(instanceId)
+		if instanceNumber <= 0 or seen.has(instanceId):
+			return { "success": false, "reason": "invalid_state" }
+		seen[instanceId] = true
+		maxNumber = maxi(maxNumber, instanceNumber)
+		var definitionId := str(modifier.get("definition_id", ""))
+		if ModifierDataScript.getDefinition(definitionId).is_empty():
+			return { "success": false, "reason": "invalid_state" }
+		var scope := str(modifier.get("scope", ""))
+		var member := str(modifier.get("member", ""))
+		if scope == EventModifierProjectorScript.SCOPE_MEMBER:
+			if member == "" or !memberKeys.has(member):
+				return { "success": false, "reason": "invalid_state" }
+		elif scope == EventModifierProjectorScript.SCOPE_PARTY:
+			if member != "":
+				return { "success": false, "reason": "invalid_state" }
+		else:
+			return { "success": false, "reason": "invalid_state" }
+		var remainingValue = modifier.get("remaining_shootouts", null)
+		if typeof(remainingValue) != TYPE_INT or int(remainingValue) <= 0:
+			return { "success": false, "reason": "invalid_state" }
+		if typeof(modifier.get("source_id", null)) != TYPE_STRING:
+			return { "success": false, "reason": "invalid_state" }
+	if int(nextValue) <= maxNumber:
+		return { "success": false, "reason": "invalid_state" }
+	return { "success": true, "reason": "" }
+
+
+static func _eventModifierNumber(instanceId: String) -> int:
+	if !instanceId.begins_with(EVENT_MODIFIER_PREFIX):
+		return -1
+	var suffix := instanceId.substr(EVENT_MODIFIER_PREFIX.length())
+	if suffix == "" or !suffix.is_valid_int():
+		return -1
+	var number := int(suffix)
+	if number < 1 or str(number) != suffix:
+		return -1
+	return number
+
+
+func _planEventModifiers(modifiers: Array) -> Dictionary:
+	var candidate: Array[Dictionary] = []
+	for existing in _eventModifiers:
+		candidate.append(_duplicateDictionary(existing))
+	var candidateNext := int(_nextEventModifierNumber)
+	var granted := []
+	var replaced := []
+	var allowed := ["definition_id", "scope", "member", "remaining_shootouts", "source_id"]
+	for modifierValue in modifiers:
+		if !(modifierValue is Dictionary):
+			return { "success": false, "reason": "invalid_modifier" }
+		var descriptor: Dictionary = modifierValue
+		for keyValue in descriptor:
+			if !allowed.has(str(keyValue)):
+				return { "success": false, "reason": "invalid_modifier" }
+		var definitionId := str(descriptor.get("definition_id", ""))
+		var definition: Dictionary = ModifierDataScript.getDefinition(definitionId)
+		if definition.is_empty():
+			return { "success": false, "reason": "invalid_modifier" }
+		var scope := str(descriptor.get("scope", ""))
+		if scope != EventModifierProjectorScript.SCOPE_MEMBER and scope != EventModifierProjectorScript.SCOPE_PARTY:
+			return { "success": false, "reason": "invalid_modifier" }
+		var member := str(descriptor.get("member", ""))
+		if scope == EventModifierProjectorScript.SCOPE_PARTY:
+			if member != "":
+				return { "success": false, "reason": "invalid_modifier" }
+		elif member == "" or !party.has(member):
+			return { "success": false, "reason": "unknown_member" }
+		var remainingValue = descriptor.get("remaining_shootouts", null)
+		if typeof(remainingValue) != TYPE_INT or int(remainingValue) <= 0:
+			return { "success": false, "reason": "invalid_modifier" }
+		if typeof(descriptor.get("source_id", "")) != TYPE_STRING:
+			return { "success": false, "reason": "invalid_modifier" }
+		var replaces := str(definition.get("replaces", ""))
+		if replaces != "":
+			var matchingIndexes := []
+			for index in candidate.size():
+				var active: Dictionary = candidate[index]
+				if str(active.get("definition_id", "")) != replaces:
+					continue
+				if str(active.get("scope", "")) != scope or str(active.get("member", "")) != member:
+					continue
+				matchingIndexes.append(index)
+			if matchingIndexes.is_empty():
+				return { "success": false, "reason": "modifier_not_active" }
+			for index in matchingIndexes:
+				replaced.append(str((candidate[index] as Dictionary).get("instance_id", "")))
+			for index in range(matchingIndexes.size() - 1, -1, -1):
+				candidate.remove_at(int(matchingIndexes[index]))
+		var instanceId := "%s%d" % [EVENT_MODIFIER_PREFIX, candidateNext]
+		candidateNext += 1
+		var instance := {
+			"instance_id": instanceId,
+			"definition_id": definitionId,
+			"scope": scope,
+			"member": member,
+			"remaining_shootouts": int(remainingValue),
+			"source_id": str(descriptor.get("source_id", "")),
+		}
+		candidate.append(instance)
+		granted.append(instance.duplicate(true))
+	return {
+		"success": true,
+		"reason": "",
+		"modifiers": candidate,
+		"next_number": candidateNext,
+		"granted": granted,
+		"replaced": replaced,
+	}
 
 
 ## Atomic vendor purchase: the whole batch must fit before money or inventory
@@ -1295,6 +1600,7 @@ func _fightDataFor(member: Dictionary) -> Dictionary:
 	var projection := _combatBeltProjection(member, data)
 	data["items"] = projection.items
 	data["beltReservations"] = projection.reservations
+	data["eventStatModifiers"] = EventModifierProjectorScript.project(str(member.get("actorName", "")), getEventModifierSnapshot())
 	return data
 
 
@@ -1830,6 +2136,8 @@ func exportState() -> Dictionary:
 		"inventory": inventory.duplicate(true),
 		"formation": formation.duplicate(),
 		"members": members,
+		"eventModifiers": _eventModifiers.duplicate(true),
+		"nextEventModifierNumber": _nextEventModifierNumber,
 		"departedMembers": departedMembers,
 	}
 
@@ -2020,7 +2328,7 @@ func importState(state) -> Dictionary:
 		return currentResult
 	var candidateMembers: Dictionary = currentResult.members
 	var departedValue = {}
-	if stateVersion == STATE_FORMAT_VERSION:
+	if stateVersion >= 3:
 		if !state.has("departedMembers") or !(state.get("departedMembers", null) is Dictionary):
 			return _stateFailure("invalid_state")
 		departedValue = state.get("departedMembers")
@@ -2033,7 +2341,7 @@ func importState(state) -> Dictionary:
 			return _stateFailure("invalid_state")
 
 	var candidateFormation := [null, null, null, null]
-	if stateVersion == STATE_FORMAT_VERSION:
+	if stateVersion >= 3:
 		var formationValue = state.get("formation", null)
 		if !(formationValue is Array) or (formationValue as Array).size() != FORMATION_SIZE:
 			return _stateFailure("invalid_state")
@@ -2064,6 +2372,23 @@ func importState(state) -> Dictionary:
 			return _stateFailure("invalid_state")
 		materializedDeparted[memberKey] = candidate
 
+	var candidateEventModifiers: Array[Dictionary] = []
+	var candidateNextEventModifier := 1
+	if stateVersion >= 4:
+		if !state.has("eventModifiers") or !state.has("nextEventModifierNumber"):
+			return _stateFailure("invalid_state")
+		var memberKeys := {}
+		for memberKey in materializedCurrent:
+			memberKeys[str(memberKey)] = true
+		for memberKey in materializedDeparted:
+			memberKeys[str(memberKey)] = true
+		var modifierAudit: Dictionary = auditEventModifierState(state.eventModifiers, state.nextEventModifierNumber, memberKeys)
+		if !bool(modifierAudit.get("success", false)):
+			return _stateFailure("invalid_state")
+		for modifierValue in state.eventModifiers:
+			candidateEventModifiers.append((modifierValue as Dictionary).duplicate(true))
+		candidateNextEventModifier = int(state.nextEventModifierNumber)
+
 	money = int(moneyValue)
 	level = int(levelValue)
 	_nextInstanceNumber = int(nextInstanceValue)
@@ -2071,6 +2396,8 @@ func importState(state) -> Dictionary:
 	party = materializedCurrent
 	_departedMembers = materializedDeparted
 	formation = candidateFormation
+	_eventModifiers = candidateEventModifiers
+	_nextEventModifierNumber = candidateNextEventModifier
 	inventoryChanged.emit()
 	moneyChanged.emit()
 	partyChanged.emit("")
@@ -2083,6 +2410,8 @@ func resetForNewGame() -> void:
 	money = int(baseline.get("money", 0))
 	level = int(baseline.get("level", 1))
 	_nextInstanceNumber = int(baseline.get("nextInstanceNumber", 1))
+	_eventModifiers = []
+	_nextEventModifierNumber = 1
 	inventory = _duplicateArray(baseline.get("inventory", []))
 	_settledMinigameAttempts.clear()
 	# Recruited members are removed: the canonical party holds Walker only.
