@@ -11,7 +11,8 @@ extends RefCounted
 ## GENERATION_VERSION invalidates stale records whenever generation rules change.
 ## Runtime chunk records are never serialized.
 
-const FORMAT_VERSION := 1
+const FORMAT_VERSION := 2
+const LEGACY_FORMAT_VERSION := 1
 ## Bumped whenever the deterministic generation contract changes; it invalidates
 ## cached chunk records without touching the saved session shape.
 const GENERATION_VERSION := 2
@@ -21,8 +22,9 @@ const SEED_CONTRACT_VERSION := 1
 const SNAPSHOT_KEYS := [
 	"formatVersion", "locationId", "definitionId", "inputSetId", "instanceId",
 	"sessionSeed", "chunkSize", "entryChunk", "currentChunk", "layoutChunks",
-	"discoveredChunks", "harvestedInteractableIds",
+	"discoveredChunks", "harvestedInteractableIds", "chunkEventStates",
 ]
+const CHUNK_EVENT_STATE_KEYS := ["event_id", "allows_shootout", "resolved"]
 ## Kept local so this pure-data class compiles without autoloads (script tests).
 const CARDINAL_DIRECTIONS := {
 	"left": Vector2i(-1, 0),
@@ -52,6 +54,8 @@ var currentChunk := Vector2i.ZERO
 var discoveredChunks := {}
 ## Stable interactable source id -> true, persisted.
 var harvestedInteractableIds := {}
+## Vector2i -> { event_id, allows_shootout, resolved }, persisted.
+var chunkEventStates: Dictionary = {}
 ## Vector2i -> chunk state record, runtime cache only.
 var chunks := {}
 
@@ -183,6 +187,61 @@ func isHarvested(sourceId: String) -> bool:
 	return harvestedInteractableIds.has(sourceId.strip_edges())
 
 
+func getChunkEventState(chunk: Vector2i) -> Dictionary:
+	if !chunkEventStates.has(chunk):
+		return {}
+	return (chunkEventStates[chunk] as Dictionary).duplicate()
+
+
+func hasChunkEventState(chunk: Vector2i) -> bool:
+	return chunkEventStates.has(chunk)
+
+
+## Appends the one-time event plan for a chunk. Refuses to overwrite a record
+## and validates the record before mutating.
+func setChunkEventState(chunk: Vector2i, state: Dictionary) -> Dictionary:
+	if !layoutChunks.has(chunk):
+		return { "success": false, "reason": "invalid_chunk" }
+	if chunkEventStates.has(chunk):
+		return { "success": false, "reason": "already_planned" }
+	for keyValue in state:
+		if !CHUNK_EVENT_STATE_KEYS.has(str(keyValue)):
+			return { "success": false, "reason": "invalid_state" }
+	for requiredKey in CHUNK_EVENT_STATE_KEYS:
+		if !state.has(requiredKey):
+			return { "success": false, "reason": "invalid_state" }
+	if typeof(state.get("event_id", null)) != TYPE_STRING:
+		return { "success": false, "reason": "invalid_state" }
+	if typeof(state.get("allows_shootout", null)) != TYPE_BOOL or typeof(state.get("resolved", null)) != TYPE_BOOL:
+		return { "success": false, "reason": "invalid_state" }
+	var id := str(state.get("event_id", "")).strip_edges()
+	var allowsShootout := bool(state.get("allows_shootout", false))
+	var resolved := bool(state.get("resolved", false))
+	if id.is_empty() and (!resolved or allowsShootout):
+		return { "success": false, "reason": "invalid_state" }
+	chunkEventStates[chunk] = {
+		"event_id": id,
+		"allows_shootout": allowsShootout,
+		"resolved": resolved,
+	}
+	return { "success": true, "reason": "" }
+
+
+## One-time pending -> resolved transition. A repeated call or mismatched event
+## returns false so callbacks can never resolve a different plan.
+func markChunkEventResolved(chunk: Vector2i, eventId: String) -> bool:
+	if !chunkEventStates.has(chunk):
+		return false
+	var state: Dictionary = chunkEventStates[chunk]
+	if bool(state.get("resolved", false)):
+		return false
+	if str(state.get("event_id", "")) != eventId.strip_edges() or eventId.strip_edges().is_empty():
+		return false
+	state["resolved"] = true
+	chunkEventStates[chunk] = state
+	return true
+
+
 func exportState() -> Dictionary:
 	var layout := []
 	for chunk in layoutChunks:
@@ -195,6 +254,21 @@ func exportState() -> Dictionary:
 	for sourceId in harvestedInteractableIds:
 		harvested.append(str(sourceId))
 	harvested.sort()
+	var eventStates := {}
+	var eventChunkKeys := []
+	for chunk in chunkEventStates:
+		eventChunkKeys.append(cellKey(chunk))
+	eventChunkKeys.sort()
+	for keyValue in eventChunkKeys:
+		var eventChunk = parseCell(str(keyValue))
+		if eventChunk == null:
+			continue
+		var state: Dictionary = chunkEventStates[eventChunk]
+		eventStates[str(keyValue)] = {
+			"event_id": str(state.get("event_id", "")),
+			"allows_shootout": bool(state.get("allows_shootout", false)),
+			"resolved": bool(state.get("resolved", false)),
+		}
 	return {
 		"formatVersion": FORMAT_VERSION,
 		"locationId": locationId,
@@ -208,6 +282,7 @@ func exportState() -> Dictionary:
 		"layoutChunks": layout,
 		"discoveredChunks": discovered,
 		"harvestedInteractableIds": harvested,
+		"chunkEventStates": eventStates,
 	}
 
 
@@ -234,6 +309,9 @@ func importState(state) -> Dictionary:
 	harvestedInteractableIds = {}
 	for sourceId in snapshot.harvestedInteractableIds:
 		harvestedInteractableIds[sourceId] = true
+	chunkEventStates = {}
+	for chunk in snapshot.chunkEventStates:
+		chunkEventStates[chunk] = (snapshot.chunkEventStates[chunk] as Dictionary).duplicate()
 	chunks = {}
 	return { "success": true, "reason": "" }
 
@@ -252,8 +330,10 @@ static func parseSnapshot(state) -> Dictionary:
 	for keyValue in snapshot:
 		if !SNAPSHOT_KEYS.has(str(keyValue)):
 			return { "success": false, "reason": "invalid_state" }
-	if int(snapshot.get("formatVersion", -1)) != FORMAT_VERSION:
+	var version = _intValue(snapshot.get("formatVersion", null))
+	if version == null or (int(version) != FORMAT_VERSION and int(version) != LEGACY_FORMAT_VERSION):
 		return { "success": false, "reason": "invalid_state" }
+	var isLegacy := int(version) == LEGACY_FORMAT_VERSION
 	var parsedLocation := str(snapshot.get("locationId", "")).strip_edges()
 	var parsedDefinition := str(snapshot.get("definitionId", "")).strip_edges()
 	var parsedInputSet := str(snapshot.get("inputSetId", "")).strip_edges()
@@ -301,6 +381,44 @@ static func parseSnapshot(state) -> Dictionary:
 		if sourceId.is_empty() or harvested.has(sourceId):
 			return { "success": false, "reason": "invalid_state" }
 		harvested.append(sourceId)
+	var eventStates := {}
+	if isLegacy:
+		if snapshot.has("chunkEventStates"):
+			return { "success": false, "reason": "invalid_state" }
+	else:
+		var eventStatesValue = snapshot.get("chunkEventStates", null)
+		if !(eventStatesValue is Dictionary):
+			return { "success": false, "reason": "invalid_state" }
+		for chunkKeyValue in eventStatesValue:
+			if typeof(chunkKeyValue) != TYPE_STRING:
+				return { "success": false, "reason": "invalid_state" }
+			var eventChunk = parseCell(chunkKeyValue)
+			if eventChunk == null or !layout.has(eventChunk) or eventStates.has(eventChunk):
+				return { "success": false, "reason": "invalid_state" }
+			var recordValue = (eventStatesValue as Dictionary)[chunkKeyValue]
+			if !(recordValue is Dictionary):
+				return { "success": false, "reason": "invalid_state" }
+			var record: Dictionary = recordValue
+			for recordKeyValue in record:
+				if !CHUNK_EVENT_STATE_KEYS.has(str(recordKeyValue)):
+					return { "success": false, "reason": "invalid_state" }
+			for requiredKey in CHUNK_EVENT_STATE_KEYS:
+				if !record.has(requiredKey):
+					return { "success": false, "reason": "invalid_state" }
+			if typeof(record.get("event_id", null)) != TYPE_STRING:
+				return { "success": false, "reason": "invalid_state" }
+			if typeof(record.get("allows_shootout", null)) != TYPE_BOOL or typeof(record.get("resolved", null)) != TYPE_BOOL:
+				return { "success": false, "reason": "invalid_state" }
+			var eventId := str(record.get("event_id", "")).strip_edges()
+			var allowsShootout := bool(record.get("allows_shootout", false))
+			var resolved := bool(record.get("resolved", false))
+			if eventId.is_empty() and (!resolved or allowsShootout):
+				return { "success": false, "reason": "invalid_state" }
+			eventStates[eventChunk] = {
+				"event_id": eventId,
+				"allows_shootout": allowsShootout,
+				"resolved": resolved,
+			}
 	return {
 		"success": true,
 		"reason": "",
@@ -316,6 +434,7 @@ static func parseSnapshot(state) -> Dictionary:
 			"layoutChunks": layout,
 			"discoveredChunks": discovered,
 			"harvestedInteractableIds": harvested,
+			"chunkEventStates": eventStates,
 		},
 	}
 

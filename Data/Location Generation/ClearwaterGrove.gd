@@ -9,6 +9,10 @@ var generationVariables = {
 	"entryBorder": "top",
 	"definitionId": "ClearwaterGrove",
 	"inputSetId": "Clearwater Grove",
+	"events": {
+		"chance": 0,
+		"shootoutChance": 0,
+	},
 	"vegetationDefaults": {
 		"treeKind": "tree",
 		"bushKind": "bush",

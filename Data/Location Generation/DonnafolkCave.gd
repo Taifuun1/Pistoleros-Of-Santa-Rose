@@ -9,6 +9,10 @@ var generationVariables = {
 	"entryBorder": "top",
 	"definitionId": "DonnafolkCave",
 	"inputSetId": "Donnafolk Cave",
+	"events": {
+		"chance": 100,
+		"shootoutChance": 100,
+	},
 	"vegetationDefaults": {
 		"treeKind": "mushroom",
 		"bushKind": "rock",

@@ -187,6 +187,8 @@ func _run() -> void:
 	var map = sceneManager.get_current_scene()
 	if !_check(sceneManager.currentSceneKey == "wfc_location" and map != null and map.has_method("getPlayer") and await _awaitReady(map), "the herb Location becomes resume-ready"):
 		return
+	_check(!map.isLocationEventOpen() and map.session.getChunkEventState(map.session.entryChunk).is_empty(), "the herb entry chunk opens and records no event")
+	await _resolve_herb_event(map)
 	var spawnCell: Vector2i = map._map().local_to_map(map.getPlayer().position)
 	print("spawn=", map.getPlayer().position, " cell=", spawnCell, " inside=", map._isInsidePlayableArea(map.getPlayer().position), " walkable=", map._isWalkableTile(spawnCell), " entryChunk=", map.entryChunk, " current=", map.currentChunk, " border=", map.entryBorder)
 	_check(map._isInsidePlayableArea(map.getPlayer().position), "the player spawns inside the playable grid")
@@ -256,14 +258,21 @@ func _run() -> void:
 		# Depletion survives leaving and revisiting the chunk.
 		_check(map.requestChunkCrossing("right"), "a crossing away from the chunk is accepted")
 		await _awaitChunk(map, Vector2i(1, 0))
+		await _resolve_herb_event(map)
 		_check(map.requestChunkCrossing("left"), "the party returns to the entry chunk")
 		await _awaitChunk(map, Vector2i.ZERO)
+		await _resolve_herb_event(map)
 		_check(_worldHerbSource(map, sourceId) == null, "the depleted source does not respawn on revisit")
+		_check(map.requestChunkCrossing("right"), "the party crosses back to the event-bearing chunk before saving")
+		await _awaitChunk(map, Vector2i(1, 0))
+		await _resolve_herb_event(map)
 
 	print("\n--- Save and Continue inside the expedition Location ---")
 	var recordedChunk: Vector2i = map.currentChunk
 	var recordedPosition: Vector2 = map.getPlayer().position
+	var recordedEventState: Dictionary = map.session.getChunkEventState(recordedChunk)
 	var previousMapId: int = map.get_instance_id()
+	_check(not recordedEventState.is_empty() and bool(recordedEventState.get("resolved", false)), "the expedition discovered chunk holds its resolved event plan")
 	_check(Locations.captureResumeCheckpoint("wfc_location", recordedPosition), "a safe boundary captures the expedition resume")
 	var saved: Dictionary = SaveGame.save()
 	if !bool(saved.get("success", false)):
@@ -282,7 +291,11 @@ func _run() -> void:
 	_check(continued.currentChunk == recordedChunk, "Continue restores the recorded herb chunk")
 	_check(continued.session != null and str(continued.session.instanceId) == str(descriptor.session_id), "Continue restores the expedition session")
 	_check(continued.session.isHarvested(harvestedSourceId), "depletion survives Continue")
+	_check(continued.session.getChunkEventState(recordedChunk) == recordedEventState, "Continue preserves the expedition chunk event plan")
 	map = continued
+	_check(map.requestChunkCrossing("left"), "the continued party returns to the entry chunk for the Overworld exit")
+	await _awaitChunk(map, Vector2i.ZERO)
+	await _resolve_herb_event(map)
 
 	print("\n--- Exact Overworld return ---")
 	var anchorChunk: Vector2i = descriptor.anchor_chunk
@@ -701,6 +714,39 @@ func _drivePerfectCut(overlay) -> Dictionary:
 			overlay._startCut()
 	await get_tree().process_frame
 	return results[0] if results.size() == 1 else {}
+
+
+func _resolve_herb_event(map) -> void:
+	for _frame in 2:
+		await get_tree().process_frame
+	if map == null or !map.has_method("isLocationEventOpen") or !map.isLocationEventOpen():
+		return
+	var view: Dictionary = Events.getView()
+	var eventId := str(view.get("event_id", ""))
+	var zone := str(map._locationEventZone())
+	var definition: Dictionary = Events.catalog.getEvent("location", zone, eventId)
+	var choiceId := _flavor_choice_id(definition, str(view.get("step_id", "")))
+	if choiceId != "":
+		Events.choose(choiceId)
+		Events.acknowledge()
+	elif Events.isActive():
+		Events.cancelActive()
+	await _nextFrames(3)
+
+
+func _flavor_choice_id(definition: Dictionary, stepId: String) -> String:
+	var steps: Dictionary = definition.get("steps", {})
+	var step: Dictionary = steps.get(stepId, {})
+	for choiceValue in step.get("choices", []):
+		if !(choiceValue is Dictionary):
+			continue
+		var choice: Dictionary = choiceValue
+		if choice.has("next_step"):
+			continue
+		var outcome: Dictionary = choice.get("outcome", {})
+		if str(outcome.get("kind", "")) in ["none", "text"]:
+			return str(choice.get("id", ""))
+	return ""
 
 
 func _awaitChunk(map, chunk: Vector2i) -> bool:

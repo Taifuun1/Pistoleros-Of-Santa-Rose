@@ -9,6 +9,10 @@ var generationVariables = {
 	"entryBorder": "top",
 	"definitionId": "WestFieldMines",
 	"inputSetId": "West Field Mines",
+	"events": {
+		"chance": 35,
+		"shootoutChance": 25,
+	},
 	"vegetationDefaults": {
 		"treeKind": "mushroom",
 		"bushKind": "rock",

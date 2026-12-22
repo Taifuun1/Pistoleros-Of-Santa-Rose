@@ -18,6 +18,8 @@ const INTERACTABLE_SCENE := preload("res://Location/Entities/Interactable/Intera
 const HERB_INTERACTABLE_SCENE := preload("res://Location/Entities/Interactable/HerbInteractable.tscn")
 const HERB_PICKING_SCENE := preload("res://Minigames/Herb Picking/HerbPicking.tscn")
 const HERB_DATA := preload("res://Data/Herbs/HerbData.gd")
+const LocationEventPlannerScript = preload("res://Location/Location Generation/LocationEventPlanner.gd")
+const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
 const Geometry = preload("res://Location/Location Generation/Chunk Generation/ChunkGeometry.gd")
 const BORDERS := ["left", "right", "top", "bottom"]
 const ARRIVAL_INWARD_TILES := 2
@@ -57,6 +59,10 @@ var _initializationStarted := false
 var _initialDisplayStarted := false
 var _pendingContext := {}
 var _resumeReady := false
+## True only when the latest committed arrival inserted its chunk into discovery.
+var _lastCommitWasFirstDiscovery := false
+## Active Location event identity, or empty when this map owns no event session.
+var _locationEventRuntime: Dictionary = {}
 ## The open Clean Cut overlay, or null. Only one harvest may be in flight.
 var _harvestOverlay: Node = null
 ## The reusable overview bound to this Location, when its scene instantiates one.
@@ -72,7 +78,31 @@ var lastArrivalTile := Vector2i.ZERO
 
 func _ready():
 	set_process(false)
+	var events = get_node_or_null("/root/Events")
+	if events != null and events.has_signal("closed"):
+		var closedCallback := Callable(self, "_on_location_event_closed")
+		if !events.is_connected("closed", closedCallback):
+			events.closed.connect(closedCallback)
+	var manager = get_node_or_null("/root/SceneManager")
+	if manager != null and manager.has_signal("scene_changed"):
+		var changedCallback := Callable(self, "_on_scene_changed_for_location_event")
+		if !manager.is_connected("scene_changed", changedCallback):
+			manager.scene_changed.connect(changedCallback)
 	call_deferred("_startInitialization")
+
+
+func _exit_tree() -> void:
+	var events = get_node_or_null("/root/Events")
+	if events != null and events.has_signal("closed"):
+		var closedCallback := Callable(self, "_on_location_event_closed")
+		if events.is_connected("closed", closedCallback):
+			events.disconnect("closed", closedCallback)
+	var manager = get_node_or_null("/root/SceneManager")
+	if manager != null and manager.has_signal("scene_changed"):
+		var changedCallback := Callable(self, "_on_scene_changed_for_location_event")
+		if manager.is_connected("scene_changed", changedCallback):
+			manager.disconnect("scene_changed", changedCallback)
+	_locationEventRuntime = {}
 
 
 ## Stores the Scene Manager context; generation always starts deferred.
@@ -185,6 +215,278 @@ func getCurrentSession():
 	return session
 
 
+## Live WFC hand-off context for Shootout origin capture. Plain data only; the
+## map/session remain owned by their existing services while the Shootout runs.
+func getShootoutOriginContext() -> Dictionary:
+	if session == null:
+		return {}
+	var player := getPlayer()
+	if player == null or !is_instance_valid(player):
+		return {}
+	var origin := {
+		"sceneKey": "wfc_location",
+		"location": str(session.locationId),
+		"definitionId": definitionId if definitionId != "" else str(session.definitionId),
+		"inputSetId": inputSetId if inputSetId != "" else str(session.inputSetId),
+		"generatedSessionId": str(session.instanceId),
+		"scenePath": str(scene_file_path),
+		"currentChunk": currentChunk,
+		"playerPosition": player.global_position,
+	}
+	if isExpeditionOwned():
+		var expedition = get_node_or_null("/root/TrailExpedition")
+		if expedition != null and expedition.has_method("getLocationDescriptor"):
+			var descriptor: Dictionary = expedition.getLocationDescriptor(str(session.locationId))
+			if !descriptor.is_empty():
+				origin["descriptor"] = descriptor.duplicate(true)
+				if str(origin.scenePath).is_empty():
+					origin["scenePath"] = str(descriptor.get("scene_path", ""))
+	return origin
+
+
+func _initialSpawnPosition() -> Vector2:
+	var saved = _vectorFrom(_pendingContext.get("playerPosition", null))
+	if saved != null and _isInsidePlayableArea(saved):
+		var cell := _map().local_to_map(saved)
+		if _isValidArrivalTile(cell, true):
+			return saved
+	return _map().map_to_local(_initialSpawnTile())
+
+
+## True while this map owns an active Location event session.
+func isLocationEventOpen() -> bool:
+	if _locationEventRuntime.is_empty() or session == null:
+		return false
+	if str(session.instanceId) != str(_locationEventRuntime.get("session_id", "")) or currentChunk != _locationEventRuntime.get("chunk", Vector2i.ZERO):
+		return false
+	var events = get_node_or_null("/root/Events")
+	if events == null or !events.has_method("isActive") or !bool(events.isActive()):
+		return false
+	var view: Dictionary = events.getView()
+	return str(view.get("surface", "")) == "location" and str(view.get("event_id", "")) == str(_locationEventRuntime.get("event_id", ""))
+
+
+func canOfferLocationEvent() -> bool:
+	if !_resumeReady or _state != TransitionState.ACTIVE:
+		return false
+	if session == null or !session.hasChunk(currentChunk) or session.currentChunk != currentChunk:
+		return false
+	if isExpeditionOwned():
+		var expedition = get_node_or_null("/root/TrailExpedition")
+		if expedition == null or !expedition.has_method("getSession") or expedition.getSession(str(session.locationId)) != session:
+			return false
+	else:
+		var generated = get_node_or_null("/root/GeneratedLocations")
+		if generated == null or !generated.has_method("getStaticSession") or generated.getStaticSession(str(session.locationId)) != session:
+			return false
+	if _harvestOverlay != null and is_instance_valid(_harvestOverlay):
+		return false
+	if _overviewOpen or isLocationEventOpen():
+		return false
+	var locations = get_node_or_null("/root/Locations")
+	if locations == null or !locations.has_method("isOnTrail") or !bool(locations.isOnTrail()):
+		return false
+	var events = get_node_or_null("/root/Events")
+	if events == null or !events.has_method("isActive") or bool(events.isActive()):
+		return false
+	var manager = get_node_or_null("/root/SceneManager")
+	if manager != null:
+		if bool(manager.get("transitioning")):
+			return false
+		if manager.has_method("get_current_scene"):
+			var current = manager.get_current_scene()
+			if current != null and current != self:
+				return false
+		if manager.has_method("isJournalOpen") and bool(manager.isJournalOpen()):
+			return false
+		if manager.has_method("isEventOpen") and bool(manager.isEventOpen()):
+			return false
+		if manager.has_method("isQuestDebugOpen") and bool(manager.isQuestDebugOpen()):
+			return false
+		var vendor = manager.get("vendorMenu")
+		if vendor != null and bool(vendor.get("isOpen")):
+			return false
+	var context := _locationEventPoolContext(events)
+	return !str(context.get("zone", "")).is_empty() and !(context.get("pool", {}) as Dictionary).is_empty()
+
+
+func _locationEventZone() -> String:
+	var overworld = get_node_or_null("/root/Overworld")
+	if overworld == null:
+		return ""
+	var anchor = overworld.get("spawnChunk")
+	if typeof(anchor) != TYPE_VECTOR2I:
+		return ""
+	var zoneCatalog = ZoneCatalogScript.new()
+	var zone := str(zoneCatalog.zoneForChunk(anchor))
+	if zone.is_empty() or !zoneCatalog.hasZone(zone):
+		return ""
+	return zone
+
+
+func _locationEventPoolContext(events) -> Dictionary:
+	var zone := _locationEventZone()
+	if zone.is_empty() or events == null:
+		return { "zone": "", "pool": {} }
+	var catalog = events.get("catalog")
+	if catalog == null or !catalog.has_method("getPool"):
+		return { "zone": zone, "pool": {} }
+	var pool: Dictionary = catalog.getPool("location", zone)
+	return { "zone": zone, "pool": pool }
+
+
+## Entry point after a settled arrival. firstDiscovery is true only when that
+## arrival inserted the chunk into discovery; a pending record always resumes.
+func _offerLocationEvent(firstDiscovery: bool) -> void:
+	if !_resumeReady or session == null:
+		return
+	if currentChunk == session.entryChunk:
+		return
+	if !isLocationEventOpen() and !canOfferLocationEvent():
+		return
+	var events = get_node_or_null("/root/Events")
+	var poolContext := _locationEventPoolContext(events)
+	var zone := str(poolContext.get("zone", ""))
+	var pool: Dictionary = poolContext.get("pool", {})
+	if zone.is_empty() or pool.is_empty():
+		return
+	var state: Dictionary = session.getChunkEventState(currentChunk)
+	var eventId := ""
+	var allowsShootout := false
+	if !state.is_empty():
+		if bool(state.get("resolved", false)):
+			return
+		eventId = str(state.get("event_id", ""))
+		allowsShootout = bool(state.get("allows_shootout", false))
+		if eventId.is_empty():
+			return
+	else:
+		if !firstDiscovery:
+			return
+		var rules = generationVariables.get("events", {})
+		if !(rules is Dictionary):
+			rules = {}
+		var plan: Dictionary = LocationEventPlannerScript.plan(
+			session,
+			currentChunk,
+			rules,
+			pool,
+			zone)
+		if plan.has("reason"):
+			push_error("LocationMap: location event planning failed (%s)." % str(plan.get("reason", "")))
+			return
+		eventId = str(plan.get("event_id", ""))
+		allowsShootout = bool(plan.get("allows_shootout", false))
+		var append: Dictionary = session.setChunkEventState(currentChunk, {
+			"event_id": eventId,
+			"allows_shootout": allowsShootout,
+			"resolved": eventId.is_empty(),
+		})
+		if !bool(append.get("success", false)):
+			push_warning("LocationMap: chunk event plan was not recorded (%s)." % str(append.get("reason", "")))
+			return
+		if eventId.is_empty():
+			return
+	var definitionValue = pool.get(eventId, null)
+	if !(definitionValue is Dictionary):
+		push_warning("LocationMap: recorded Location event '%s' is unavailable." % eventId)
+		return
+	var definition: Dictionary = (definitionValue as Dictionary).duplicate(true)
+	var sourceId := "%s:%s:%s" % [
+		str(session.locationId),
+		GeneratedLocationSession.cellKey(currentChunk),
+		eventId,
+	]
+	var origin := getShootoutOriginContext()
+	var request := {
+		"surface": "location",
+		"event_id": eventId,
+		"zone_id": zone,
+		"source_id": sourceId,
+		"origin": origin,
+		"definition": definition,
+		"runtime_context": {
+			"zoneId": zone,
+			"origin": origin,
+			"progression": {},
+		},
+	}
+	var runtime := {
+		"session_id": str(session.instanceId),
+		"location_id": str(session.locationId),
+		"chunk": currentChunk,
+		"event_id": eventId,
+		"allows_shootout": allowsShootout,
+		"source_id": sourceId,
+	}
+	_setSensorsEnabled(false)
+	var director = _interactionDirector()
+	if director != null and director.has_method("setSuspended"):
+		director.setSuspended(true)
+	var started: Dictionary = events.start(request)
+	if !bool(started.get("success", false)):
+		_restoreLocationEventControl()
+		return
+	_locationEventRuntime = runtime
+
+
+func _restoreLocationEventControl() -> void:
+	if _state != TransitionState.ACTIVE:
+		return
+	_setSensorsEnabled(true)
+	var director = _interactionDirector()
+	if director != null and director.has_method("setSuspended"):
+		director.setSuspended(false)
+
+
+func _restore_location_event_control_after_transition() -> void:
+	var manager = get_node_or_null("/root/SceneManager")
+	while is_inside_tree() and manager != null and bool(manager.get("transitioning")):
+		await get_tree().process_frame
+	if !is_inside_tree():
+		return
+	if manager != null and manager.has_method("get_current_scene") and manager.get_current_scene() != self:
+		return
+	_restoreLocationEventControl()
+
+
+func _on_scene_changed_for_location_event(_sceneKey: String) -> void:
+	if !_resumeReady or session == null:
+		return
+	var manager = get_node_or_null("/root/SceneManager")
+	if manager != null and manager.has_method("get_current_scene") and manager.get_current_scene() != self:
+		return
+	_offerLocationEvent(_lastCommitWasFirstDiscovery)
+
+
+func _on_location_event_closed(result: Dictionary) -> void:
+	if _locationEventRuntime.is_empty():
+		return
+	var runtime := _locationEventRuntime
+	_locationEventRuntime = {}
+	var resolution := str(result.get("resolution", ""))
+	if resolution == "encounter_launched":
+		_restore_location_event_control_after_transition()
+	else:
+		_restoreLocationEventControl()
+	if !bool(result.get("success", false)):
+		return
+	if !["committed", "reward_abandoned", "encounter_launched"].has(resolution):
+		return
+	if str(result.get("source_id", "")) != str(runtime.get("source_id", "")):
+		return
+	if session == null or str(session.instanceId) != str(runtime.get("session_id", "")):
+		return
+	if currentChunk != runtime.get("chunk", Vector2i.ZERO):
+		return
+	var state: Dictionary = session.getChunkEventState(currentChunk)
+	if state.is_empty() or bool(state.get("resolved", false)):
+		return
+	if str(state.get("event_id", "")) != str(runtime.get("event_id", "")):
+		return
+	session.markChunkEventResolved(currentChunk, str(runtime.get("event_id", "")))
+
+
 ## Initial display: entry placement, camera, discovery, then the transition lock
 ## settles before border sensors become active.
 func _showInitialChunk() -> void:
@@ -196,7 +498,7 @@ func _showInitialChunk() -> void:
 	await get_tree().physics_frame
 	var player := getPlayer()
 	if player != null:
-		player.position = _map().map_to_local(_initialSpawnTile())
+		player.position = _initialSpawnPosition()
 	_commitCurrentChunk()
 	_markExpeditionVisited()
 	await get_tree().physics_frame
@@ -204,7 +506,8 @@ func _showInitialChunk() -> void:
 	await get_tree().physics_frame
 	_resumeReady = true
 	_state = TransitionState.ACTIVE
-	resumeReady.emit()
+	_offerLocationEvent(_lastCommitWasFirstDiscovery)
+	emit_signal("resumeReady")
 	requestChunkNeighborhood(currentChunk)
 
 
@@ -225,11 +528,12 @@ func showArrivalChunk(direction: String) -> Vector2i:
 
 ## Marks the displayed chunk as the session's current chunk and discovery.
 func _commitCurrentChunk() -> void:
+	_lastCommitWasFirstDiscovery = false
 	movedDirection = _requestedDirection if _requestedDirection != "" else movedDirection
 	if session == null:
 		return
 	session.currentChunk = currentChunk
-	session.discover(currentChunk)
+	_lastCommitWasFirstDiscovery = bool(session.discover(currentChunk))
 	chunkArrived.emit(currentChunk)
 	# Static sessions additionally update the owner's bookkeeping; expedition
 	# sessions are owned exclusively by TrailExpedition.
@@ -459,7 +763,7 @@ func _harvestOwner():
 ## Opens Clean Cut for one recorded herb source. The plant is untouched until the
 ## owner accepts the result; a cancelled or refused harvest leaves it available.
 func requestHerbHarvest(interactable) -> bool:
-	if _overviewOpen or interactable == null or !is_instance_valid(interactable) or _harvestOverlay != null:
+	if _overviewOpen or isLocationEventOpen() or interactable == null or !is_instance_valid(interactable) or _harvestOverlay != null:
 		return false
 	var owner = _harvestOwner()
 	if owner == null:
@@ -541,7 +845,7 @@ func _onHerbHarvestResultDismissed() -> void:
 
 ## True while Clean Cut holds the player for the result/refusal acknowledgement.
 func blocksJournal() -> bool:
-	return (_harvestOverlay != null and is_instance_valid(_harvestOverlay)) or _overviewOpen
+	return (_harvestOverlay != null and is_instance_valid(_harvestOverlay)) or _overviewOpen or isLocationEventOpen()
 
 
 ## Binds the reusable discovered-chunk overview. The overlay is a child of the
@@ -576,12 +880,14 @@ func isOverviewOpen() -> bool:
 ## Overview entry is available only from a settled, interactive Location with no
 ## other modal owning input.
 func canOpenOverview() -> bool:
-	if _overviewOpen or !_resumeReady or _state != TransitionState.ACTIVE:
+	if _overviewOpen or !_resumeReady or _state != TransitionState.ACTIVE or isLocationEventOpen():
 		return false
 	if _harvestOverlay != null and is_instance_valid(_harvestOverlay):
 		return false
 	var manager = get_node_or_null("/root/SceneManager")
 	if manager != null and manager.has_method("isJournalOpen") and bool(manager.isJournalOpen()):
+		return false
+	if manager != null and manager.has_method("isEventOpen") and bool(manager.isEventOpen()):
 		return false
 	return true
 
@@ -729,7 +1035,7 @@ func checkIfChangeChunk(body, direction: String, _directionRelative = Vector2i.Z
 
 
 func requestChunkCrossing(direction: String) -> bool:
-	if _overviewOpen or !_resumeReady or _state != TransitionState.ACTIVE:
+	if _overviewOpen or isLocationEventOpen() or !_resumeReady or _state != TransitionState.ACTIVE:
 		return false
 	if session == null or !session.hasChunk(currentChunk + HelperVariables.cardinalDirections[direction]):
 		return false
@@ -777,6 +1083,7 @@ func _commitArrival() -> void:
 	_requestedChunk = Vector2i.ZERO
 	_state = TransitionState.ACTIVE
 	requestChunkNeighborhood(currentChunk)
+	_offerLocationEvent(_lastCommitWasFirstDiscovery)
 
 
 func _setSensorsEnabled(enabled: bool) -> void:

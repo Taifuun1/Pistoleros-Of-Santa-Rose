@@ -14,6 +14,10 @@ var generationVariables = {
 	"entryBorder": "top",
 	"definitionId": "BankRobberyHerb3",
 	"inputSetId": "Clearwater Grove",
+	"events": {
+		"chance": 50,
+		"shootoutChance": 25,
+	},
 	"herbId": "yarrow",
 	"ensureInteractableCapacity": true,
 	"layout": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)],
