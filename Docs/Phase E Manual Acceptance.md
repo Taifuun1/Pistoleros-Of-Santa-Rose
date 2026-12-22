@@ -23,4 +23,4 @@
 
 - Physical-controller navigation and remapping remain deferred.
 - Separate deferred visual reviews (Character, Inventory, Overworld Map, music, Location Vendors, Poker, and generated-Location overview controller work) are outside this pass.
-- This manual pass does not replace the Phase E exit gate: full `RunAll` and clean-exit confirmation remain outstanding, including the pre-existing `TestEncounterMetrics` baseline mismatch observed at `HEAD`.
+- The automated Phase E exit gate completed after this manual record on 2026-12-22: full `RunAll` passed with exit code 0, asset/content lint is green, the final full run exits with no shutdown/resource-leak warnings, and the `TestEncounterMetrics` baselines were re-recorded and replay exactly.

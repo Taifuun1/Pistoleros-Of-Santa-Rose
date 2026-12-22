@@ -187,6 +187,7 @@ The unfiltered `RunAll` remains the CI/merge gate rather than a required redunda
 - Controller feel and focus traversal require physical-device acceptance; `TestInputMap` verifies binding definitions, not hardware behavior.
 - The 640×360 layout is checked in several scene tests, but final readability and overlap review remains manual.
 - Phase E item 7's non-controller 640×360 manual pass is recorded in [Phase E Manual Acceptance](../Phase%20E%20Manual%20Acceptance.md); physical-controller acceptance remains deferred.
+- Phase E's full `RunAll` exit gate passed with exit code 0 on 2026-12-22, including the re-recorded `EncounterMetrics` baselines, green asset/content lint and clean shutdown cleanup with no shutdown/resource-leak warnings; per-suite logs are not retained here.
 - Interactive tools and sandboxes listed above are not part of CI.
 - Balance conclusions come from seeded measurements and authored fixtures; they are not a guarantee of player-facing difficulty.
 
