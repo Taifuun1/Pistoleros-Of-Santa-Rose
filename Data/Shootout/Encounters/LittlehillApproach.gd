@@ -8,13 +8,17 @@ var data = {
 	"kind": "dustup",
 	"flair": "Ambush",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
+	"playerTeamMode": "authored",
 	"loot": false,
 	"winCondition": { "type": "rout" },
 	"teams": {
 		"player team": {
 			"Named People": {
 				"Walker Langley": {
-					"positions": [1, 2, 3]
+					"positions": [1]
+				},
+				"Gwyneth Remington": {
+					"positions": [2]
 				}
 			}
 		},

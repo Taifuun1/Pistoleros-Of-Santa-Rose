@@ -10,22 +10,10 @@ var data = {
 	"kind": "dustup",
 	"flair": "Land Dispute",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
+	"playerTeamMode": "party",
 	"loot": false,
 	"winCondition": { "type": "survive_rounds", "rounds": 12, "winner": "player team" },
 	"teams": {
-		"player team": {
-			"Named People": {
-				"Walker Langley": {
-					"positions": [1]
-				},
-				"Gwyneth Remington": {
-					"positions": [2]
-				},
-				"Aiyana": {
-					"positions": [3]
-				}
-			}
-		},
 		"enemy team": {
 			"Named People": {
 				"Texas Freedom": {

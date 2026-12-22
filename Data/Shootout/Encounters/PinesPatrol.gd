@@ -9,16 +9,10 @@ var data = {
 	"kind": "dustup",
 	"flair": "Scuffle",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
+	"playerTeamMode": "party",
 	"lootTable": "Bandits",
 	"winCondition": { "type": "rout" },
 	"teams": {
-		"player team": {
-			"Named People": {
-				"Walker Langley": {
-					"positions": [1, 2, 3]
-				}
-			}
-		},
 		"enemy team": {
 			"Bandits": {
 				"Pistolero": {

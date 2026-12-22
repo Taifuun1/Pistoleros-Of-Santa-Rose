@@ -9,22 +9,10 @@ var data = {
 	"kind": "dustup",
 	"flair": "Bank Escape",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
+	"playerTeamMode": "party",
 	"loot": false,
 	"winCondition": { "type": "rout" },
 	"teams": {
-		"player team": {
-			"Named People": {
-				"Walker Langley": {
-					"positions": [1]
-				},
-				"Gwyneth Remington": {
-					"positions": [2]
-				},
-				"Aiyana": {
-					"positions": [3]
-				}
-			}
-		},
 		"enemy team": {
 			"Named People": {
 				"Snakeflats Sheriff": {

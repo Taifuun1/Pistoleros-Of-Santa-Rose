@@ -5,8 +5,15 @@ extends SceneTree
 
 const TurnManagerScript = preload("res://Shootout/ShootoutTurnManager.gd")
 const LoadoutProjectorScript = preload("res://Globals/CombatLoadoutProjector.gd")
+const EncounterProjectorScript = preload("res://Globals/PartyEncounterProjector.gd")
 
 const SIDES = ["player team", "enemy team"]
+const TEST_FORMATION = [
+	{ "memberKey": "Walker Langley", "column": 1 },
+	{ "memberKey": "Gwyneth Remington", "column": 2 },
+	{ "memberKey": "Aiyana", "column": 3 },
+	{ "memberKey": "Manuel Cárdenas", "column": 4 },
+]
 
 var failures = 0
 var shootoutScript: GDScript = null
@@ -66,7 +73,20 @@ func addActor(ctx: Dictionary, nodeName: String, baseName: String, side: String,
 
 
 func validateEncounter(data: Dictionary, fileName: String, movesData: Dictionary) -> void:
-	var teams = data.get("teams", data)
+	var mode := str(data.get("playerTeamMode", ""))
+	_check([EncounterProjectorScript.MODE_PARTY, EncounterProjectorScript.MODE_AUTHORED].has(mode), "%s: explicit playerTeamMode is required" % fileName)
+	var rawTeamsValue = data.get("teams", data)
+	var rawTeams: Dictionary = rawTeamsValue if rawTeamsValue is Dictionary else {}
+	if mode == EncounterProjectorScript.MODE_PARTY:
+		_check(!rawTeams.has("player team"), "%s: a Party encounter carries no competing player team" % fileName)
+	elif mode == EncounterProjectorScript.MODE_AUTHORED:
+		_check(rawTeams.has("player team"), "%s: an authored encounter declares its player team" % fileName)
+	var resolved: Dictionary = EncounterProjectorScript.projectEncounter(data, TEST_FORMATION)
+	_check(!resolved.is_empty(), "%s: the player team resolves" % fileName)
+	if resolved.is_empty():
+		return
+	var teamsValue = resolved.get("teams", resolved)
+	var teams: Dictionary = teamsValue if teamsValue is Dictionary else {}
 	for side in teams:
 		_check(SIDES.has(side), "%s: unknown side '%s'" % [fileName, side])
 		var columns = {}
@@ -222,11 +242,73 @@ func loadMovesData() -> Dictionary:
 	return movesData
 
 
+func testPartyEncounterProjection() -> void:
+	print("\n--- Party encounter projection ---")
+	var partyEncounter := {
+		"name": "Fixture Party Fight",
+		"kind": "dustup",
+		"playerTeamMode": "party",
+		"teams": {
+			"enemy team": { "Bandits": { "Pistolero": { "positions": [1, 3] } } },
+		},
+	}
+	var partyBefore := partyEncounter.duplicate(true)
+	var customFormation := [
+		{ "memberKey": "Morrison Branson", "column": 1 },
+		{ "memberKey": "Aiyana", "column": 2 },
+		{ "memberKey": "Gwyneth Remington", "column": 3 },
+		{ "memberKey": "Walker Langley", "column": 4 },
+	]
+	var formationBefore := customFormation.duplicate(true)
+	var resolved: Dictionary = EncounterProjectorScript.projectEncounter(partyEncounter, customFormation)
+	_check(not resolved.is_empty(), "a Party fight projects from the selected formation")
+	_check(partyEncounter == partyBefore and customFormation == formationBefore, "projection does not mutate encounter data or formation")
+	_check(resolved != partyEncounter, "the projected encounter is a copy")
+	_check(resolved.teams["player team"] == {
+		"Named People": {
+			"Morrison Branson": { "positions": [1] },
+			"Aiyana": { "positions": [2] },
+			"Gwyneth Remington": { "positions": [3] },
+			"Walker Langley": { "positions": [4] },
+		},
+	}, "selected members map one-for-one to their custom starting columns, got %s" % [resolved.teams["player team"]])
+	_check(resolved.teams["enemy team"] == partyEncounter.teams["enemy team"], "enemy metadata stays unchanged")
+	var spawnPlan: Array = shootoutScript.actorSpawnPlan(resolved.teams)
+	var playerPlan := spawnPlan.filter(func(entry): return str(entry.side) == "player team")
+	var playerNames := playerPlan.map(func(entry): return str(entry.name))
+	_check(playerNames.size() == 4 and playerNames.count("Walker Langley") == 1 and not playerNames.has("Manuel Cárdenas"), "exactly the selected four spawn once each, got %s" % [playerNames])
+
+	var authoredHolder = load("res://Data/Shootout/Encounters/LittlehillApproach.gd").new()
+	var authoredEncounter: Dictionary = authoredHolder.data
+	authoredHolder.free()
+	var authoredResolved: Dictionary = EncounterProjectorScript.projectEncounter(authoredEncounter, customFormation)
+	_check(authoredResolved == authoredEncounter, "an authored encounter ignores the active formation")
+	_check(authoredResolved.teams["player team"]["Named People"].keys() == ["Walker Langley", "Gwyneth Remington"], "the tutorial keeps its designated two-member team")
+	_check(authoredResolved.teams["player team"]["Named People"]["Walker Langley"].positions == [1] and authoredResolved.teams["player team"]["Named People"]["Gwyneth Remington"].positions == [2], "the tutorial members keep distinct authored positions")
+
+	var malformedCases := [
+		[{ "teams": partyEncounter.teams }, customFormation, "missing mode"],
+		[partyEncounter, [], "empty formation"],
+		[partyEncounter, "not an array", "malformed formation container"],
+		[partyEncounter, [{ "memberKey": "Walker Langley", "column": 0 }], "column below one"],
+		[partyEncounter, [{ "memberKey": "Walker Langley", "column": 5 }], "column above four"],
+		[partyEncounter, [{ "memberKey": "Walker Langley", "column": 1.0 }], "noninteger column"],
+		[partyEncounter, [{ "memberKey": "", "column": 1 }], "empty member key"],
+		[partyEncounter, [{ "memberKey": "Walker Langley", "column": 1 }, { "memberKey": "Walker Langley", "column": 2 }], "duplicate member"],
+		[partyEncounter, [{ "memberKey": "Walker Langley", "column": 1 }, { "memberKey": "Aiyana", "column": 1 }], "duplicate column"],
+		[partyEncounter, ["not a dictionary"], "malformed formation entry"],
+		[{ "playerTeamMode": "party", "teams": { "player team": {} } }, customFormation, "missing enemy team"],
+	]
+	for item in malformedCases:
+		_check(EncounterProjectorScript.projectEncounter(item[0], item[1]).is_empty(), "projection rejects %s" % str(item[2]))
+
+
 func _run() -> void:
 	# Loaded at runtime: Shootout.gd references autoloads, which are not
 	# registered while the --script main loop compiles its preloads.
 	shootoutScript = load("res://Shootout/Shootout.gd")
 	var movesData = loadMovesData()
+	testPartyEncounterProjection()
 	print("--- Encounter files are valid ---")
 	var fileCount = 0
 	# Duplicate encounter names would silently shadow each other at runtime.
@@ -250,8 +332,10 @@ func _run() -> void:
 	var ratInstance = load("res://Data/Shootout/Encounters/RatAmbush.gd").new()
 	var rat = ratInstance.data
 	_check(rat.has("name") and rat.has("kind") and rat.has("teams"), "RatAmbush carries encounter metadata")
-	var legacyTeams = rat.get("teams", rat)
-	_check(legacyTeams.has("player team") and legacyTeams.has("enemy team"), "teams extraction works for the new format")
+	_check(str(rat.get("playerTeamMode", "")) == EncounterProjectorScript.MODE_PARTY, "RatAmbush uses the Party formation")
+	var ratResolved: Dictionary = EncounterProjectorScript.projectEncounter(rat, TEST_FORMATION)
+	var legacyTeams = ratResolved.get("teams", ratResolved)
+	_check(legacyTeams.has("player team") and legacyTeams.has("enemy team"), "teams extraction works for the projected format")
 	var legacy = { "player team": {}, "enemy team": {} }
 	_check(legacy.get("teams", legacy) == legacy, "legacy format (teams at root) still resolves")
 	ratInstance.free()
@@ -362,6 +446,7 @@ func _run() -> void:
 	var bossData: Dictionary = bossHolder.data
 	bossHolder.free()
 	var bossCondition: Dictionary = bossData.get("winCondition", {})
+	_check(str(bossData.get("playerTeamMode", "")) == EncounterProjectorScript.MODE_PARTY and !bossData.get("teams", {}).has("player team"), "the boss encounter uses the selected Party formation")
 	_check(str(bossData.get("kind", "")) == "showdown", "the boss fight is a Showdown")
 	_check(str(bossCondition.get("type", "")) == "hp_below", "the boss fight uses a non-rout win condition, got %s" % [bossCondition])
 	_check(str(bossCondition.get("actorName", "")) == "Wyatt Garrett", "the boss condition names the boss")

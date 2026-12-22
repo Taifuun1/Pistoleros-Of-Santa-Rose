@@ -10,22 +10,10 @@ var data = {
 	"kind": "showdown",
 	"flair": "High Noon",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
+	"playerTeamMode": "party",
 	"lootTable": "Wyatt Garrett",
 	"winCondition": { "type": "hp_below", "actorName": "Wyatt Garrett", "fraction": 0.5 },
 	"teams": {
-		"player team": {
-			"Named People": {
-				"Walker Langley": {
-					"positions": [1]
-				},
-				"Morrison Branson": {
-					"positions": [2]
-				},
-				"Manuel Cárdenas": {
-					"positions": [3]
-				}
-			}
-		},
 		"enemy team": {
 			"Named People": {
 				"Wyatt Garrett": {

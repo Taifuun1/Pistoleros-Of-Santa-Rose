@@ -128,6 +128,11 @@ func _fightAndReturn() -> bool:
 	_check(shootout != null and str(shootout.encounterName) == "Littlehill Approach", "the authored Littlehill encounter loads")
 	if shootout == null:
 		return false
+	var tutorialPlayers: Array = shootout.turnManager.shootoutActors.get(Shootout.TEAM_PLAYER, {}).keys()
+	_check(tutorialPlayers.size() == 2, "the tutorial Shootout fields exactly two player actors, got %s" % [tutorialPlayers])
+	_check(tutorialPlayers.has("Walker Langley0") and tutorialPlayers.has("Gwyneth Remington0"), "the tutorial uses Walker and Gwyneth, got %s" % [tutorialPlayers])
+	if tutorialPlayers.has("Walker Langley0") and tutorialPlayers.has("Gwyneth Remington0"):
+		_check(shootout.turnManager.getActorPosition("Walker Langley0") == 1 and shootout.turnManager.getActorPosition("Gwyneth Remington0") == 2, "the tutorial two members keep authored columns 1 and 2")
 	shootout.battleOver = true
 	shootout.presentFightResults({
 		"winningSide": Shootout.TEAM_PLAYER,

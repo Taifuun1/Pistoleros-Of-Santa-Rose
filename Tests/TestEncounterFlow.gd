@@ -75,6 +75,7 @@ func _run() -> void:
 	_testRequestValidation()
 	_testPoolSelection()
 	_testEventOutcomeDispatch()
+	_prepareSelectedFormation()
 	await _testKipleyWildsRoute()
 	await _testCassidyHillsRoute()
 	await _testOakleyPeakRoute()
@@ -473,6 +474,7 @@ func _testKipleyWildsRoute() -> void:
 	var shootout = sceneManager.get_current_scene()
 	_check(shootout.encounterName == "Whispering Pines Waylay", "the authored pines encounter initializes instead of the debug fallback")
 	_check(shootout.encounterZoneId == PINES_ZONE and shootout.encounterSeed == 1357, "the Shootout keeps the pines Zone and seed")
+	_checkSelectedFormation(shootout)
 	var rifleGuard = shootout.getActor("Bobtail Guard0")
 	_check(rifleGuard != null and rifleGuard.getAnimations() != null, "the rifle bandit spawns with animations")
 	if rifleGuard != null and rifleGuard.getAnimations() != null:
@@ -1251,6 +1253,32 @@ func _testQuestEncounterProgression() -> void:
 	trigger.free()
 
 
+func _prepareSelectedFormation() -> void:
+	Party.resetForNewGame()
+	Party.setInventoryManagementAllowed(true)
+	for memberKey in ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]:
+		Party.recruitMember(memberKey)
+	Party.toggleActorAtFormationPosition("Morrison Branson", 1)
+	Party.toggleActorAtFormationPosition("Aiyana", 2)
+	_check(Party.formation == ["Morrison Branson", "Aiyana", "Walker Langley", "Manuel Cárdenas"], "the test formation selects a custom four and benches Gwyneth, got %s" % [Party.formation])
+
+
+func _checkSelectedFormation(shootout: Node) -> void:
+	var actual := {}
+	for indexedName in shootout.turnManager.shootoutActors.get(Shootout.TEAM_PLAYER, {}):
+		var actor = shootout.getActor(str(indexedName))
+		if actor != null:
+			actual[str(actor.actorName)] = shootout.turnManager.getActorPosition(str(indexedName))
+	var expected := {
+		"Morrison Branson": 1,
+		"Aiyana": 2,
+		"Walker Langley": 3,
+		"Manuel Cárdenas": 4,
+	}
+	_check(actual == expected, "the real Shootout spawns the selected four at their formation columns, got %s" % [actual])
+	_check(!actual.has("Gwyneth Remington"), "the benched fifth member does not spawn in the Shootout")
+
+
 func _seededRng(value: int) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = value
@@ -1277,6 +1305,7 @@ func _cleanup() -> void:
 	OverworldEvents.encounterLauncher = Callable()
 	OverworldEvents.overworldProvider = null
 	OverworldEvents.resetEventState()
+	Party.resetForNewGame()
 	Locations.resetForNewGame()
 	Quests.resetForNewGame()
 	if is_instance_valid(sceneManager):

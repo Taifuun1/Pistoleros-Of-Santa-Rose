@@ -17,6 +17,7 @@ const CylinderManagerScript = preload("res://Shootout/ShootoutCylinderManager.gd
 const EffectManagerScript = preload("res://Shootout/ShootoutEffectManager.gd")
 const LootGeneratorScript = preload("res://Globals/ItemGeneration.gd")
 const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProjector.gd")
+const PartyEncounterProjectorScript = preload("res://Globals/PartyEncounterProjector.gd")
 const HPIndicatorScene = preload("res://Nodes/HP Indicator/HPIndicator.tscn")
 
 # Let the act presentation settle before the next fighter moves.
@@ -213,7 +214,14 @@ func _emitInvalidRequestResult() -> void:
 
 
 func init(encounterData: Dictionary, autostart := true) -> void:
-	var teams = encounterData.get("teams", encounterData)
+	var resolved := PartyEncounterProjectorScript.projectEncounter(encounterData, Party.getFightFormation())
+	if resolved.is_empty():
+		push_error("Shootout: the encounter could not resolve a valid player team.")
+		battleOver = true
+		_emitInvalidRequestResult()
+		return
+	encounterData = resolved
+	var teams: Dictionary = encounterData.get("teams", encounterData)
 	encounterDataUsed = encounterData.duplicate(true)
 	turnManager.setWinCondition(encounterData.get("winCondition", {}))
 	turnManager.setEncounterKind(encounterData.get("kind", "dustup"))

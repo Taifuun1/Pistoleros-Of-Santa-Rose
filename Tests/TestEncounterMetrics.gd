@@ -4,11 +4,13 @@ extends Node
 ## Runs the real Shootout scene and its
 ## production managers — loadout, targeting, Cylinder, effects, turns and AI —
 ## with only the player side substituted by a driver loop that skips the
-## presentation waits. Nothing here reimplements damage, effects, moves or AI,
-## and no Party/loot/save state is touched: the production result handler is
-## disconnected before driving. Run as TestEncounterMetrics.tscn.
+## presentation waits. Party membership/formation is prepared only to resolve the
+## production four-member player team; no loot or save state is touched, and the
+## production result handler is disconnected before driving. Run as
+## TestEncounterMetrics.tscn.
 
 const ShootoutScene = preload("res://Shootout/Shootout.tscn")
+const PartyEncounterProjectorScript = preload("res://Globals/PartyEncounterProjector.gd")
 const CanyonRaidersScript = preload("res://Data/Shootout/Encounters/CanyonRaiders.gd")
 const BASELINE_PATH := "res://Tests/EncounterMetricsBaseline.json"
 const MAX_TURNS := 400
@@ -17,6 +19,9 @@ var failures := 0
 
 
 func _ready() -> void:
+	for memberKey in ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]:
+		Party.recruitMember(memberKey)
+	Party.formation = ["Gwyneth Remington", "Walker Langley", "Aiyana", "Manuel Cárdenas"]
 	await _run()
 	var music = get_node_or_null("/root/MusicPlayer")
 	if music != null and music.has_method("shutdown"):
@@ -41,6 +46,7 @@ func _run() -> void:
 	var showdownDuel := {
 		"name": "Metrics Duel", "kind": "showdown", "flavor": "High Noon",
 		"background": str(canyonRaiders.get("background", "")),
+		"playerTeamMode": "authored",
 		"winCondition": { "type": "rout" },
 		"teams": {
 			"player team": { "Named People": { "Walker Langley": { "positions": [2] } } },
@@ -347,7 +353,6 @@ func measureEncounter(encounterData: Dictionary, seedValue: int, maxTurns: int, 
 		"encounterPath": encounterPath,
 		"zoneId": zoneId,
 		"source": "measurement_driver",
-		"teams": shootout.actorSpawnPlan(encounterData.get("teams", {})).map(func(entry): return str(entry.name)),
 	}
 	shootout.combatRng = RandomNumberGenerator.new()
 	shootout.combatRng.seed = seedValue
@@ -356,6 +361,9 @@ func measureEncounter(encounterData: Dictionary, seedValue: int, maxTurns: int, 
 		shootout.turnManager.battleEnded.disconnect(shootout._on_battle_ended)
 	var winningSide := [""]
 	shootout.turnManager.battleEnded.connect(func(side): winningSide[0] = str(side))
+	var resolved: Dictionary = PartyEncounterProjectorScript.projectEncounter(encounterData, Party.getFightFormation())
+	_check(not resolved.is_empty(), "metric fixture '%s' resolves a player team" % str(metrics.encounter))
+	metrics["teams"] = shootout.actorSpawnPlan(resolved.get("teams", {})).map(func(entry): return str(entry.name))
 	shootout.init(encounterData, false)
 	var turnResult := await driveFight(shootout, maxTurns)
 	metrics["outcome"] = "guard_tripped" if bool(turnResult.guarded) else ("victory" if str(winningSide[0]) == Shootout.TEAM_PLAYER else "vamoose")

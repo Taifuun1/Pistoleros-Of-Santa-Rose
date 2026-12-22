@@ -27,6 +27,9 @@ func _shutdown_audio() -> void:
 
 func _run() -> void:
 	print("\n--- Real scene: multi-target target set ---")
+	Party.resetForNewGame()
+	for memberKey in ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]:
+		Party.recruitMember(memberKey)
 	var shootout = ShootoutScene.instantiate()
 	add_child(shootout)
 	# Stop the default encounter's pending turn so only staged checks resolve.
@@ -89,11 +92,12 @@ func _run() -> void:
 
 	# Armed multi acts preview the complete legal set on the field; clicking any
 	# one of those anchors confirms the whole set.
+	var previewTurnOrder = shootout.turnManager.turnOrder.duplicate()
+	shootout.turnManager.turnOrder = [str(players[0])]
 	shootout.playerHasControl = true
 	shootout.selectedAct = { "type": "Items", "name": "multiHeal" }
 	shootout._refreshTargetHighlights()
-	var actingSide = shootout.turnManager.sideOfActor(shootout.turnManager.currentActorName())
-	var previewNames = players if actingSide == "player team" else enemies
+	var previewNames = players
 	var tinted = 0
 	var marked = 0
 	for previewName in previewNames:
@@ -103,8 +107,8 @@ func _run() -> void:
 		if actor != null and actor.get_node_or_null("Highlight") != null and actor.get_node("Highlight").visible:
 			marked += 1
 			_check(actor.get_node("Highlight").z_index < 0, "target markers draw behind the fighter body")
-	_check(tinted == 3, "the armed multi act previews every legal ally target, got %d" % tinted)
-	_check(marked == 3, "armed targets also get the distinct target highlight marker, got %d" % marked)
+	_check(tinted == players.size(), "the armed multi act previews every legal ally target, got %d of %d" % [tinted, players.size()])
+	_check(marked == players.size(), "armed targets also get the distinct target highlight marker, got %d of %d" % [marked, players.size()])
 	shootout.selectedAct = null
 	shootout._clearTargetHighlights()
 	for previewName in previewNames:
@@ -112,6 +116,7 @@ func _run() -> void:
 		if actor != null:
 			_check(!actor.get_node("Highlight").visible, "clearing the armed act hides its target marker")
 			_check(actor.get_node("Highlight").z_index == 0, "clearing the armed act restores marker depth")
+	shootout.turnManager.turnOrder = previewTurnOrder
 	shootout.playerHasControl = false
 
 	# Taunt redirect per protected position: the enemy tank appears twice when a

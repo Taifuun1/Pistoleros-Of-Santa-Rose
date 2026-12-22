@@ -1550,8 +1550,30 @@ func _questMapTargetErrors(catalog, mapData) -> Array:
 	return errors
 
 
+func _encounterPlayerModeErrors(data: Dictionary) -> Array:
+	var errors := []
+	var mode := str(data.get("playerTeamMode", ""))
+	if !["party", "authored"].has(mode):
+		errors.append("unknown playerTeamMode '%s'" % mode)
+	var teamsValue = data.get("teams", {})
+	var teams: Dictionary = teamsValue if teamsValue is Dictionary else {}
+	if mode == "party" and teams.has("player team"):
+		errors.append("Party encounter has a competing player team")
+	elif mode == "authored" and !teams.has("player team"):
+		errors.append("authored encounter has no player team")
+	return errors
+
+
 func _testLintHasTeeth() -> void:
 	print("\n--- The lint rejects broken fixtures ---")
+	var missingMode := _encounterPlayerModeErrors({ "teams": { "enemy team": {} } })
+	_check(missingMode.size() == 1, "an encounter without a player-team mode is rejected: %s" % [missingMode])
+	var competingTeam := _encounterPlayerModeErrors({ "playerTeamMode": "party", "teams": { "player team": {}, "enemy team": {} } })
+	_check(competingTeam.size() == 1, "a Party encounter with a hardcoded player team is rejected: %s" % [competingTeam])
+	var missingAuthored := _encounterPlayerModeErrors({ "playerTeamMode": "authored", "teams": { "enemy team": {} } })
+	_check(missingAuthored.size() == 1, "an authored encounter without its player team is rejected: %s" % [missingAuthored])
+	var validParty := _encounterPlayerModeErrors({ "playerTeamMode": "party", "teams": { "enemy team": {} } })
+	_check(validParty.is_empty(), "a clean Party encounter passes the mode lint: %s" % [validParty])
 	var duplicates := _duplicateNameErrors([
 		{ "file": "A.gd", "data": { "name": "Same Name" } },
 		{ "file": "B.gd", "data": { "name": "Same Name" } },
@@ -1677,6 +1699,8 @@ func _testReferenceIntegrity() -> void:
 		if background != "":
 			_check(ResourceLoader.exists(background), "encounter '%s' background exists" % encounterName)
 		var teams: Dictionary = entry.data.get("teams", entry.data)
+		var modeErrors := _encounterPlayerModeErrors(entry.data)
+		_check(modeErrors.is_empty(), "encounter '%s' player-team mode is valid: %s" % [encounterName, modeErrors])
 		for side in teams:
 			for actorType in teams[side]:
 				for referencedName in teams[side][actorType]:

@@ -9,22 +9,10 @@ var data = {
 	"kind": "showdown",
 	"flair": "Gunfight",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
+	"playerTeamMode": "party",
 	"lootTable": "Oakley Peak Bandits",
 	"winCondition": { "type": "rout" },
 	"teams": {
-		"player team": {
-			"Named People": {
-				"Walker Langley": {
-					"positions": [1]
-				},
-				"Morrison Branson": {
-					"positions": [2]
-				},
-				"Manuel Cárdenas": {
-					"positions": [3]
-				}
-			}
-		},
 		"enemy team": {
 			"Bandits": {
 				"Oakley Bulldozer": {

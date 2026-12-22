@@ -7,6 +7,7 @@ var data = {
 	"kind": "dustup",
 	"flair": "Test",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
+	"playerTeamMode": "party",
 	"lootTable": "Bandits",
 	# Per-encounter music override (Docs/System Design/Music player.md):
 	# a MusicPlayer track id. Omit to fall back to the MusicData encounter
@@ -14,13 +15,6 @@ var data = {
 	# "music": "Shootout/Shootout1",
 	"winCondition": { "type": "rout" },
 	"teams": {
-		"player team": {
-			"Named People": {
-				"Walker Langley": {
-					"positions": [1, 2, 3]
-				}
-			}
-		},
 		"enemy team": {
 			"Named People": {
 				"Walker Langley": {
