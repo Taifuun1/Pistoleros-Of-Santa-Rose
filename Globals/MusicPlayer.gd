@@ -61,6 +61,7 @@ var _tailResumeSeconds := 0.0
 ## paused explicitly and the tail timer is pausable; closing the Journal resumes
 ## the same playback position instead of starting or switching a song.
 var _journalPaused := false
+var _journalResumePending := false
 
 
 func _ready() -> void:
@@ -93,6 +94,7 @@ func _ready() -> void:
 func shutdown() -> void:
 	generation += 1
 	_journalPaused = false
+	_journalResumePending = false
 	_tailResumeSeconds = 0.0
 	if _tailTimer != null and is_instance_valid(_tailTimer):
 		_tailTimer.stop()
@@ -125,6 +127,7 @@ func pause_for_journal() -> void:
 	if _journalPaused:
 		return
 	_journalPaused = true
+	_journalResumePending = false
 	if _tailTimer != null and !_tailTimer.is_stopped():
 		_tailResumeSeconds = _tailTimer.time_left
 		_tailTimer.stop()
@@ -136,11 +139,24 @@ func pause_for_journal() -> void:
 func resume_after_journal() -> void:
 	if !_journalPaused:
 		return
+	if is_inside_tree() and get_tree().paused:
+		_journalResumePending = true
+		return
+	_resumeAfterJournal()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_UNPAUSED and _journalResumePending and _journalPaused:
+		_resumeAfterJournal()
+
+
+func _resumeAfterJournal() -> void:
 	_journalPaused = false
+	_journalResumePending = false
 	for player in players:
 		if is_instance_valid(player):
 			player.stream_paused = false
-	if _tailResumeSeconds > 0.0 and _tailTimer != null and !playlist.is_empty():
+	if _tailResumeSeconds > 0.0 and _tailTimer != null and !playlist.is_empty() and _tailTimer.is_stopped():
 		_tailTimer.start(_tailResumeSeconds)
 	_tailResumeSeconds = 0.0
 

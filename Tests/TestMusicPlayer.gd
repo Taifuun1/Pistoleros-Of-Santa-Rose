@@ -101,6 +101,7 @@ func _run() -> void:
 	var trackChanges = Counter.new()
 	music.track_changed.connect(trackChanges.bump)
 	await _test_tail_timer_holds_while_paused(music)
+	await _test_journal_resume_waits_for_tree_unpause(music)
 	trackChanges.count = 0
 	await _test_play_and_tail_loop(music, trackChanges)
 	await _test_playlist_transitions(music)
@@ -144,6 +145,18 @@ func _test_tail_timer_holds_while_paused(music) -> void:
 	_check(!music.is_journal_paused() and !music.players[music.activePlayerIndex].stream_paused, "closing the Journal resumes the same audio playback")
 	music.stop_music(0.0)
 	changes = null
+
+
+func _test_journal_resume_waits_for_tree_unpause(music) -> void:
+	music.play_music("loop", 0.0)
+	music.pause_for_journal()
+	paused = true
+	music.resume_after_journal()
+	_check(music.is_journal_paused() and music.players[music.activePlayerIndex].stream_paused, "closing the Journal while another modal holds the tree pause keeps music paused")
+	paused = false
+	await process_frame
+	_check(!music.is_journal_paused() and !music.players[music.activePlayerIndex].stream_paused, "music resumes once the outer modal releases the tree pause")
+	music.stop_music(0.0)
 
 
 ## Play a single looping track: the fade before its end blends back into the
