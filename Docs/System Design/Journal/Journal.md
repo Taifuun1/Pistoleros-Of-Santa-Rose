@@ -2,7 +2,7 @@
 
 The Journal is the game's central information and management interface: Overworld map, quests, character stats, inventory/equipment, and settings in one tabbed shell.
 
-This is a high-level design overview. Each tab is a separate feature with its own implementation and detailed design. **Status: shell, Overworld Map, Quests, Inventory, Character and Settings are implemented; Character's automated integration and full-suite verification pass, with only its manual 640×360 visual/controller review pending.**
+This is a high-level design overview. Each tab is a separate feature with its own implementation and detailed design. **Status: shell, Overworld Map, Quests, Inventory, Character and Settings are implemented; the Party formation/roster/Move-selection system and Character redesign are documented in the [Party Implementation Plan](../Iterative/Party%20Implementation%20Plan.md).**
 
 ## Goals
 
@@ -14,10 +14,10 @@ This is a high-level design overview. Each tab is a separate feature with its ow
 
 ## Current state and dependencies
 
-- The Journal shell, `TOGGLE_JOURNAL` action, lazy tab framework and shared modal/pause coordinator are implemented (`UI/Journal/`, the `JournalLayer` in `Nodes/Scene Manager/`, `Globals/ModalPauseCoordinator.gd`, `Tests/TestJournal.gd`). The shell's keyboard/controller focus handoff is implemented too: the tab bar moves down into a tab's exposed focus target (the Map tab's map clip or the Inventory tab's member selector), and `ui_cancel` backs out to the tab bar before closing. The Map tab renders the generated Overworld map, the Quests tab renders its read-only master/detail view, the Inventory tab manages the live party inventory/equipment, the Character tab renders its read-only sheet, and Settings hosts the shared Music volume/Fullscreen Apply/Revert controls plus a confirmed return-to-main-menu action.
+- The Journal shell, `TOGGLE_JOURNAL` action, lazy tab framework and shared modal/pause coordinator are implemented (`UI/Journal/`, the `JournalLayer` in `Nodes/Scene Manager/`, `Globals/ModalPauseCoordinator.gd`, `Tests/TestJournal.gd`). The shell's keyboard/controller focus handoff is implemented too: the tab bar moves down into a tab's exposed focus target (the Map tab's map clip or the Inventory tab's member selector), and `ui_cancel` backs out to the tab bar before closing. The Map tab renders the generated Overworld map, the Quests tab renders its read-only master/detail view, the Inventory tab manages the live party inventory/equipment, the Character tab inspects the party and manages formation/Move selection, and Settings hosts the shared Music volume/Fullscreen Apply/Revert controls plus a confirmed return-to-main-menu action.
 - `Globals/Party.gd` owns party members, persistent HP/injuries, money, the shared capacity-limited inventory, canonical seven-slot equipment, atomic equip swaps, and shared effective-stat previews (`Globals/InventoryRules.gd`, `Globals/CharacterStatCalculator.gd`, `Tests/TestInventory.gd`, `Tests/TestEquipmentStats.gd`, `Tests/TestShootoutLoot.gd`). `UI/Journal/Tabs/InventoryTab.*` consumes that provider through `UI/Journal/ItemSlotButton.*` and `Nodes/Item Stats/ItemStats.tscn`, covered by `Tests/TestInventoryTab.*`. The command surface is `addItem(s)`/`dropItem()`/`equipItem()`/`applyLoot()`/`getEquipmentPreview()` plus the Location-vendor transactions `completePurchase()`/`completeSale()`/`transferGearOut()`/`transferGearIn()`/`consumeItem()` and the `moneyChanged` notification, all returning a stable reason code on failure; `SceneManager._syncInventoryPolicy()` publishes whether the current scene may mutate (Overworld and normal Locations yes, Shootouts and transitions no). The vendor domain/storage layer is `Globals/Vendors.gd` (deterministic stock, shared Bank, save snapshots), covered by `Tests/TestVendors.gd`/`TestVendorStock.gd`.
 - The Inventory tab is fully implemented for the first iteration (patch 5 of [Inventory & Equipment](Inventory%20and%20Equipment.md)): shared rich-text controls, nine-patch item card with whole-scale sprite fitting, icon member/slot buttons, one-row equipment grid, quantity-confirmed dropping, and a scene-owned Shootout result panel that holds `shootoutEnded` until overflow is acknowledged. Opening and closing the Journal performs no RNG rolls, id allocation, item generation or state writes (`Tests/TestJournal.gd::testInventoryNoSideEffects`). Unsupported affix mechanics remain combat gaps (see that doc's "Remaining combat gaps").
-- The Character tab is implemented (patch 2 of [Character](Character.md)): `CharacterStatCalculator.projectCharacter()` supplies the ordered Base/Effective catalog and persistent modifier projection, `Party` exposes deep-copied snapshots plus `partyChanged` notifications independently of inventory availability, and `UI/Journal/Tabs/CharacterTab.*` renders the read-only sheet through the shared `UI/Journal/PartyMemberArt.gd` portrait lookup (`Tests/TestCharacterSheet.gd`, `Tests/TestCharacterTab.*`).
+- The Character tab is implemented through the [Party Implementation Plan](../Iterative/Party%20Implementation%20Plan.md): `CharacterStatCalculator.projectCharacter()` supplies the ordered stat catalog with per-stat Base/Effective/contribution explanations, `Party` exposes deep-copied character/formation/Move projections and commands, and `UI/Journal/Tabs/CharacterTab.*` renders the 48%/52% icon-driven sheet with 24 px left-margined formation buttons right of the party members, outlined 24 px Move icons with immediate hover tooltips, and a five-column native 12 px stat grid. Shared art lookup lives in `UI/Journal/PartyMemberArt.gd`, `CharacterStatArt.gd` and `MoveArt.gd` (`Tests/TestCharacterSheet.gd`, `Tests/TestCharacterTab.*`, `Tests/TestJournal.*`, `Tests/TestMoveGrantFlow.*`).
 - `Globals/Quests.gd` owns validated quest definitions/catalog and authoritative runtime state, projections and current-marker APIs (`Data/Quests/`, `Tests/TestQuests.gd`). The Quests tab reads it through an injectable provider, the shell forwards `showOnMapRequested` requests to MapTab's exact quest/objective marker path, and Pistoleros Regroup progresses through end-of-cutscene shots plus the Littlehill Grove Shootout trigger (`Tests/TestQuestsTab.gd`, `Tests/TestJournal.gd`, `Tests/TestOverworldMapTab.gd`, `Tests/TestQuestTriggers.gd`). `Globals/Locations.gd::currentQuest` remains a string used for scene selection.
 - Settings is implemented through the shared `UI/Settings/SettingsControls` scene, used by both the Journal Settings tab and the Main Menu Settings overlay. It provides Music volume, Fullscreen, Apply/Revert and the confirmed return-to-main-menu action. Controls preview immediately without persistence; Apply commits atomically through `Globals/UserSettings.gd`; Revert or leaving the surface restores the last applied values. Save-slot management lives in the Main Menu Saves overlay.
 - Existing popup scenes establish reusable UI conventions (`PanelContainer`, `ScrollContainer`, shared theme, close button), while `SceneManager` provides a persistent root above changing gameplay scenes.
@@ -71,7 +71,7 @@ Pause ownership needs a small shared modal/pause coordinator rather than every p
 | --- | --- | --- |
 | **Map** | Generated Overworld map, player marker, Location POIs, current quest key-point markers; pan/zoom and marker inspection | [Overworld Map](Overworld%20Map.md); Overworld position provider; quest map-marker API |
 | **Quests** | Active/current and completed quests, progress history, what happened, and the next objective | [Quests tab](Quests.md); real quest definitions/state and progress events; current quest targets shared with Map |
-| **Character** | Select a party member and inspect the full combat stat catalog, base/effective values, HP/injuries, class, Rodeo, and relevant persistent modifiers | [Character tab](Character.md); `Party`; shared stat/equipment calculation so values match Shootout setup |
+| **Character** | Inspect any party member, assign the inspected member to one of four Shootout columns, toggle active Moves, and inspect the compact effective-value stat grid with source tooltips, HP, class, Rodeo and persistent modifiers | [Character tab](Character.md); [Party Implementation Plan](../Iterative/Party%20Implementation%20Plan.md); `Party`; shared stat/equipment calculation so values match Shootout setup |
 | **Inventory & Equipment** | Shared limited inventory, stacking/unstackable items, supplies/loot/equipment, dropping, character selection, one-click valid-slot equipment swaps, stat comparison | [Inventory & Equipment tab](Inventory%20and%20Equipment.md); `Party.inventory`; item instance model; equipment/slot and inventory command APIs |
 | **Settings** | Audio/video, gameplay options, input/accessibility as needed, and save management | Persistent settings service; save service; apply/revert and confirmation flows |
 
@@ -79,44 +79,45 @@ The tab designs own their detailed layouts and sprites. The Journal overview onl
 
 ## Character tab
 
-**Status: high-level design approved; implementation pending.** The planned implementation replaces the intentional unavailable state with a read-only character sheet. Its code-level provider, scene, and testing contracts are defined in the [Character tab design](Character.md).
+**Status: implemented and covered by the Character/Party/Journal/MoveGrant gates.** The landed behavior and data contracts are in the [Character tab design](Character.md) and [Party Implementation Plan](../Iterative/Party%20Implementation%20Plan.md).
 
 ### First-iteration scope
 
-- Select any current party member through the same icon-button convention as Inventory. Preserve selection by stable member key across refreshes while that member remains present; otherwise choose the first valid member. Character and Inventory selections are independent.
-- Show a static character icon, name, class, shared party level, current/effective HP, and downed state. Do not render a model in this iteration; optional model presentation is a future enhancement.
-- Show the **full combat stat catalog** in grouped, scrollable Base/Effective rows: MxHP; Six Shootin', High Tailin', and Taffyin'; Lead by weapon family; Explosive by damage type; Lasso; Style and Sand; bleed and poison resistances; weapon family/damage; and belt space.
-- Show the current Rodeo's name and full authored description. Exact level-scaled numbers are deferred until a shared Rodeo projection/formatter can supply them without duplicating combat scaling logic.
-- Explain persistent conditions and modifier sources: journey injury and its MxHP penalty, knockout debuffs and remaining Shootouts, relevant class contributions, and supported equipped-item modifiers. Equipment management remains in Inventory.
-- Keep the tab read-only. Active Move/belt-loadout inspection or editing, healing, equipment actions, shared cross-tab member selection, and a **Manage equipment** shortcut are outside this iteration.
+- Select any current party member through the same 24×24 icon-button convention as Inventory. Portrait selection is inspection-only: it never changes formation or Move activation. Character and Inventory selections are independent.
+- Show the selected member's static icon, name, class, current/effective HP and the shared party level in the top-right top row. A member's Downed/projection fields remain provider data; the sheet does not fabricate combat state.
+- Show the four formation buttons to the right of the member selector with a 24 px margin between the two groups. Empty slots show their number; occupied slots show the actor portrait. Clicking a slot toggles the inspected member at that column through the one atomic `Party` command, independent of inspection selection.
+- Show the full 18-row combat stat catalog as a five-column compact grid of native 12×12 icon + effective value. The weapon-family cell shows only the first two letters so cell widths stay stable, while its tooltip keeps the full family. Hovering a cell shows the stat name, Base, Effective and every supported contribution source in deterministic order.
+- Show available direct/class/equipment Moves as 24×24 icon buttons at the top of the right column. Active Moves use an outline distinct from focus/hover; the shared Tooltip opens immediately on hover with name, description, category, grant source, active state and usable positions. Practice/protection rules remain authoritative in `Party`.
+- Show the Rodeo name/description and persistent modifier rows (including journey injury) below Moves. The Conditions section is removed.
+- Keep equipment management in Inventory. The tab exposes no equipment, healing, Rodeo, class, level or inventory mutation commands.
 
 ### Layout and interaction
 
-Use the existing 560×280 Journal panel and shared rich-text controls. A horizontal member selector and compact identity header sit above two scrolling areas: the full stat table and the Rodeo/conditions/modifiers details. Stat names and both values remain visible without horizontal scrolling; long descriptions and modifier lists scroll vertically rather than shrink the font.
+The Journal panel is 560×280 inside the 640×360 reference viewport, with a 2 px content margin. The top row holds member selection, a 24 px gap, the formation buttons and Party level; the body is a 48%/52% split with identity + five-column icon stat grid on the left and Moves + Rodeo/modifier details on the right.
 
 ```text
-[Walker] [Member...]                         Party level 1
-[Icon] Walker Langley — Gunslinger          HP 12 / 12  [Downed?]
-┌ Stats: Base | Effective ────────┐ ┌ Rodeo ───────────────────┐
-│ Core / Offense / Defense        │ │ Name + full description  │
-│ Resistances / Weapon / Belt     │ │ Injuries and knockouts   │
-│ (vertical scroll)               │ │ Class and gear modifiers │
-└─────────────────────────────────┘ └──────────────────────────┘
+[Walker] [Member...] 24px [Pos1][Pos2][Pos3][Pos4] Party level 1
+┌ Left 48% ───────────────────┐ ┌ Right 52% ──────────────────────────┐
+│ [Icon] Walker Langley       │ │ Moves: [icon][icon][icon][icon]      │
+│        Gunslinger  HP 12/12 │ ├ Rodeo ──────────────────────────────┤
+├ Stats ──────────────────────┤ │ Leaders Duck + full description      │
+│ [i] 15 [i] 7 [i] 2 [i] ...  │ ├ Modifiers ──────────────────────────┤
+│ (five-column 12px icon grid)│ │ Journey injury, class, equipment     │
+└─────────────────────────────┘ └──────────────────────────────────────┘
 ```
 
-`getFocusTarget()` returns the selected member button. Member buttons and both ScrollContainers support mouse and keyboard/controller navigation; `ui_cancel` follows the shell's existing content-to-tab-bar behavior. Tooltips can supplement stat explanations, but required values, Rodeo text, conditions, and modifier details cannot be hover-only. There are no secondary panels or close guards.
+`getFocusTarget()` returns the selected member button. Member right enters formation Position1 and down enters Stats; formation buttons cycle left/right with Position1 left returning to the member, up returns to the member and down enters Moves; Stats left returns to the member and right reaches detail; Details left returns to Stats. The shell wires member-up to the tab bar and `ui_cancel` backs out before closing. Refresh preserves the selected member, stat/detail scroll positions and focused member/formation/Move/Stats/Detail region while those targets remain valid.
 
-### Data semantics and lifecycle
+### Data semantics, commands and lifecycle
 
-`Party` remains authoritative and supplies a dedicated, deep-copied character-sheet projection through an injectable provider. Character data availability is independent of inventory/item-catalog validity. The UI does not read `Party.party`, class/Rodeo registries, Inventory tabs, or live Shootout actors directly.
+`Party` remains authoritative and supplies deep-copied snapshots through an injectable provider; Character availability is independent of inventory/item-catalog validity. Snapshot fields include `level`, `formation` (four member keys/null), `managementAllowed`, and `members` with identity, HP, stat rows, modifiers, Rodeo, `shootoutColumn`, and the normalized Move loadout. Invalid formation shapes, duplicate/unknown keys or inconsistent member columns fail closed as unavailable.
 
-**Base** is the member's stored unequipped, un-debuffed value, with class belt space and any legacy unequipped weapon handled explicitly. **Effective** is the persistent fight-start projection returned by the same `CharacterStatCalculator` path as `Party.getFightData()`: supported equipment, journey injuries, knockout debuffs, and belt bonuses are included. Current HP is displayed separately. Conditional Rodeo bonuses, transient combat effects, class-only attack additions such as `explosiveBase`, and live in-fight HP are not silently folded into these cells; applicable class contributions appear as modifiers instead. Unsupported item affixes must not be presented as active stat modifiers.
-
-The provider emits a party/character change notification after committed equipment, HP/injury, knockout, Rodeo, class, level, or membership changes. Only the active tab listens; activation always re-reads the snapshot, and hidden tabs do no polling. Opening, selecting, scrolling, and closing the tab perform no gameplay mutation, RNG, id allocation, or calculation write-back.
-
-A valid empty party shows **No party members**. A missing/unreadable provider or wholly invalid snapshot shows **Character data unavailable**. Preserve valid members when siblings are malformed, use the existing placeholder portrait for missing art, and withhold only affected fields for missing class/Rodeo definitions rather than fabricating zeroes or sample data. Distinguish no Rodeo, no injuries, and no persistent modifiers from unavailable data.
-
-Acceptance requires full stat/modifier parity with the shared projection, selection/focus/scroll preservation, no stale data after domain changes, no hidden-tab work or duplicate connections, and manual mouse/keyboard/controller review at 640×360 with long content.
+- **Effective grid values** come from the same persistent `CharacterStatCalculator` path as `Party.getFightData()`: supported equipment, journey injuries and belt bonuses are included; transient combat Effects and context-dependent Rodeo bonuses are excluded. Base/Effective values remain in the read model and tooltips.
+- **Stat contributions** are emitted beside each projected row with `kind` (`injury`/`class`/`equipment`/`weapon`), `sourceId`, `name`, `amount`, `format` and `detail`. Resistance equipment provenance is fractional and percent-formatted; canonical weapons add explicit family replacement and base-damage sources. Unknown `-1` sentinels and invalid values remain unavailable/em-dash, never fabricated zeroes.
+- **Formation** commands (`toggleActorAtFormationPosition(memberKey, column)`) validate membership, column and the shared management policy, preserve one member per column, move rather than duplicate, and normalize canonical vacancies atomically. Every committed change emits one `partyChanged`; rejected/no-op actions mutate and emit nothing.
+- **Moves** are read through the same projector the Shootout uses. Activate/deactivate commands enforce grants, the four-Move cap, the last-offensive protection and management policy. Presentation metadata is copied from Move definitions; the scene never reads `movesData` directly.
+- **Member selection** is UI/session state (`_selectedMemberKey`), not save data. Formation and Moves refresh from `partyChanged` only while the tab is active.
+- Missing/unreadable provider or wholly malformed snapshot shows **Character data unavailable**; valid empty `members` shows **No party members**. Malformed sibling members are skipped with warnings. Missing art uses shared fallbacks. All dynamic rows use shared rich-text controls; no native Labels are introduced.
 
 ## State and cross-tab contracts
 

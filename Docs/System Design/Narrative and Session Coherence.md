@@ -1,11 +1,11 @@
 # Narrative and session coherence
 
-**Status: implemented.** This document defines how supported Location selection, cutscene progress, quest completion and party recruitment remain consistent across scene changes, saves and restarts. It covers transactional cutscene progress, silent story gates, typed Location resume, the cross-domain narrative save audit, production narrative/scene lint, and the real prologue scene/restart proof.
+**Status: implemented.** This document defines how supported Location selection, cutscene progress, quest completion and party recruitment/departure remain consistent across scene changes, saves and restarts. It covers transactional cutscene progress, silent story gates, typed Location resume, the cross-domain narrative save audit, production narrative/scene lint, and the real prologue scene/restart proof. Party Patches 1–5 add the validated `party/depart` shot, archived departed/rejoined members, and formation-aware narrative audits.
 
 ## Scope and invariants
 
 - `Cutscene` owns committed played-cutscene state; a trigger only arms a cutscene.
-- `Quests` and `Party` remain the only owners of quest and membership mutations. Their commands are idempotent for replay/recovery.
+- `Quests` and `Party` remain the only owners of quest and membership mutations. `Party` keeps currently available members in `party` and archived departed state in `_departedMembers`; `recruitMember()` restores archived state on rejoin, and `departMember()` removes the member from roster/formation without destroying their state. Commands are idempotent for replay/recovery.
 - `Locations` owns the serializable resume context. `SceneManager` captures it only at safe boundaries and consumes it on Continue.
 - `SaveGame` remains the only disk writer and validates cross-domain narrative state before committing any domain.
 - No active cutscene shot, fade, actor node, pending encounter, combat state or animation state is serialized.
@@ -38,7 +38,7 @@ Do not add a replacement travel quest. Bank Robbery's own opening scene begins i
 - Add `narrativeErrors(played: Dictionary, questStates: Dictionary, memberKeys: Dictionary, arc := "") -> Array[String]`, a pure payload audit. For every played cutscene it checks, in shot order:
   - `start`: the quest exists in `questStates`;
   - `complete_objective`: the objective is in that quest's `completed_objective_ids`;
-  - `party/recruit`: the member key exists in `memberKeys`.
+  - `party/recruit` or `party/depart`: the member key is an authored member in `memberKeys` (save audits pass the union of current and archived member keys, because the played-cutscene map is not an ordered rejoin history; Party's current/archive split is authoritative).
   A missing cutscene data file or any missing effect returns a stable error. It must not read or mutate live Quests/Party state.
 
 **`Cutscenes/Cutscene.gd` (the AnimationPlayer scene)**
@@ -57,7 +57,7 @@ func isObjectiveCompleted(questId: String, objectiveId: String) -> bool
 func getCurrentObjectiveText(questId: String) -> String
 ```
 
-A quest shot accepts either a successful mutation or the already-target state (`startQuest()` or `isQuestKnown()`, `completeObjective()` or `isObjectiveCompleted()`). Party shots likewise accept `already_recruited`. Unknown ids and genuinely out-of-order commands still fail.
+A quest shot accepts either a successful mutation or the already-target state (`startQuest()` or `isQuestKnown()`, `completeObjective()` or `isObjectiveCompleted()`). Party shots accept either a successful command or the corresponding already-target result: `already_recruited` for `recruit` and `already_departed` for `depart`. Unknown ids, unknown actions and genuinely out-of-order commands still fail. A failed or interrupted cutscene leaves the played flag false so it can be retried.
 
 **`Location/Locations/BaseLocation.gd`**
 
@@ -138,7 +138,7 @@ Bump `SaveGame.SAVE_FORMAT_VERSION` to **4** and add migration step `3: "migrate
 
 ## 4. ✅ Cross-domain narrative audit
 
-Add `SaveGame._auditNarrative(payload)` after the Party/Quest/Cutscene audits. It calls `Cutscene.narrativeErrors()` with the payload's played flags, quest states and Party member keys, returning `_fail("narrative_inconsistent")` on the first contradiction. Validation remains pure and runs before any domain import.
+Add `SaveGame._auditNarrative(payload)` after the Party/Quest/Cutscene audits. It calls `Cutscene.narrativeErrors()` with the payload's played flags, quest states and the union of Party current and departed member keys, returning `_fail("narrative_inconsistent")` on the first contradiction. Validation remains pure and runs before any domain import.
 
 A pre-gate save whose ending is marked played while `find_morrison` or `regroup_pistoleros_of_santa_rose` is incomplete is rejected explicitly rather than silently accepted or “repaired” by fabricating completion. `migrationNotice("narrative_inconsistent")` tells the player the story state is incompatible and a New Game is required. Valid current saves need no repair.
 
@@ -150,7 +150,7 @@ Extend `Tests/TestContentLint.gd` with `_testNarrativeContent()` and pure per-fi
 
 - `data` and `shots` have the expected Dictionary/Array shape; each shot has a non-empty `object` and the required `data` payload.
 - `quest` shots use only `start`/`complete_objective` and resolve quest/objective ids against the catalog. Completion objectives must belong to the named quest and may not repeat within one cutscene.
-- `party` shots use only `recruit` and resolve members through `Party.isAuthoredMember()` on a temporary Party instance, without mutating live Party state.
+- `party` shots use only `recruit` and `depart`, resolving members through `Party.isAuthoredMember()` on a temporary Party instance without mutating live Party state. `TestContentLint` rejects unknown actions, unknown members and malformed party payloads.
 - Unknown gameplay actions fail instead of becoming runtime warnings. Presentation-only shot types keep their existing schema and are not forced to name production assets yet.
 
 **Playable prologue scenes only:**
@@ -215,4 +215,4 @@ No `.tscn` layout changes are required for the five prologue Locations. New scri
 
 The implemented contract covers: no post-prologue travel quest; transactional progress and silent story gates; contradictory narrative saves rejected before mutation; safe Location checkpoint/Continue in-process and in a fresh process; production narrative/scene lint with broken-fixture proof; and `TestPrologueFlow` driving the full prologue through real triggers, exits and the acknowledged Shootout without out-of-order or duplicate commits.
 
-Explicitly out of scope: quest rewards/level projection, the canonical main quests themselves (the next is Bank Robbery), canonical recruitment/actor-roster unification, new Zones/bosses, mid-cutscene or mid-combat saving, full asset lint for unwired future arcs, and additional backtracking scenes. Legacy `get_tree().current_scene` player-lookup migration was completed separately in post-Issues Phase A through `Globals/SceneReferences.gd`.
+Explicitly out of scope: quest rewards/level projection, the canonical main quests themselves (the next is Bank Robbery), new Zones/bosses, mid-cutscene or mid-combat saving, full asset lint for unwired future arcs, and additional backtracking scenes. Legacy `get_tree().current_scene` player-lookup migration was completed separately in post-Issues Phase A through `Globals/SceneReferences.gd`. Party formation/membership persistence and cutscene departure are defined in the [Party Implementation Plan](Iterative/Party%20Implementation%20Plan.md); production story content still has no authored departure scene beyond the tested system seam.
