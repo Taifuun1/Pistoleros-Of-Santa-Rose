@@ -10,6 +10,7 @@ extends Node
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const Characterization = preload("res://Location/Location Generation/Test/GenerationCharacterization.gd")
+const Geometry = preload("res://Location/Location Generation/Chunk Generation/ChunkGeometry.gd")
 const EventModifierProjectorScript = preload("res://Shootout/EventModifierProjector.gd")
 const QUEST_ID := "pistoleros_regroup"
 const MEMBER_ORDER := ["Walker Langley", "Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
@@ -237,8 +238,13 @@ func _verifyGeneratedContinue() -> void:
 		_check(Characterization.canonical(vegetation) == str(expected.canonical), "the restarted process reproduces the exact vegetation")
 		var blocking := 0
 		for entryValue in vegetation:
-			if bool((entryValue as Dictionary).get("blocking", false)):
-				blocking += 1
+			var vegetationEntry: Dictionary = entryValue
+			if !bool(vegetationEntry.get("blocking", false)):
+				continue
+			var vegetationTile: Vector2i = vegetationEntry.get("tile", Vector2i(-1, -1))
+			if !Geometry.isInside(vegetationTile, scene.chunkSize):
+				continue
+			blocking += 1
 		var activeBlocking := 0
 		var activeDecorations := 0
 		for object in scene.get_node("Entities/OutdoorObjects").get_children():
@@ -248,7 +254,7 @@ func _verifyGeneratedContinue() -> void:
 				var collision = object.get_node_or_null("CollisionShape2D")
 				if collision != null and !collision.disabled:
 					activeDecorations += 1
-		_check(activeBlocking == blocking, "every restored blocking vegetation object keeps its active collider (%d of %d)" % [
+		_check(activeBlocking == blocking, "every restored in-grid blocking vegetation object keeps its active collider (%d of %d)" % [
 			activeBlocking, blocking,
 		])
 		_check(activeDecorations == 0, "restored decorative vegetation has no active collider")

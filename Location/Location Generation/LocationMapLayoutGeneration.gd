@@ -1,5 +1,10 @@
 extends Node2D
 
+const CLEARWATER_GROVE_DEFINITIONS := [
+	"ClearwaterGrove", "Clearwater Grove", "BankRobberyHerb",
+	"BankRobberyHerb1", "BankRobberyHerb2", "BankRobberyHerb3",
+]
+
 var tileCount
 var tiles = [Vector2i(0, 0)]
 var borderTiles = [Vector2i(0, 0)]
@@ -13,9 +18,12 @@ func generateMapLayout(definitionId: String = "ClearwaterGrove", rng: RandomNumb
 	if generator == null:
 		generator = RandomNumberGenerator.new()
 		generator.randomize()
-	match definitionId:
-		"ClearwaterGrove", "Clearwater Grove":
-			createClearwaterGroveMapLayout(generator)
+	tiles = [Vector2i(0, 0)]
+	borderTiles = [Vector2i(0, 0)]
+	tileCount = 0
+	var generatedLayout: Array = generateLayoutForDefinition(definitionId, generator)
+	if !generatedLayout.is_empty():
+		tiles = generatedLayout
 
 	for tile in tiles:
 		$TileMap.set_cell(0, tile, 0, Vector2i(0, 0))
@@ -32,29 +40,50 @@ func generateMapLayout(definitionId: String = "ClearwaterGrove", rng: RandomNumb
 	return tiles.duplicate()
 
 
-func createClearwaterGroveMapLayout(rng: RandomNumberGenerator):
-	tileCount = 75
-	while tileCount > 0:
-		var expandedTile = borderTiles[rng.randi() % borderTiles.size()]
-		var expandedTileHorizontal = expandedTile.x
+## Pure layout generation for a definition; empty when the definition authors
+## its own layout or has no layout generator.
+## @param definitionId authored generation definition id.
+## @param rng session-local generator.
+static func generateLayoutForDefinition(definitionId: String, rng: RandomNumberGenerator) -> Array:
+	if CLEARWATER_GROVE_DEFINITIONS.has(definitionId):
+		return buildClearwaterGroveLayout(rng)
+	return []
+
+
+## Pure deterministic Clearwater Grove layout for one session RNG.
+## @param rng session-local generator seeded for the layout purpose.
+static func buildClearwaterGroveLayout(rng: RandomNumberGenerator) -> Array:
+	var generatedTiles := [Vector2i(0, 0)]
+	var frontier := [Vector2i(0, 0)]
+	var remaining := 75
+	while remaining > 0 and !frontier.is_empty():
+		var expandedTile: Vector2i = frontier[rng.randi() % frontier.size()]
+		var expandedHorizontal: int = expandedTile.x
 		if expandedTile.x == 0:
-			expandedTileHorizontal = 1
-		if rng.randi() % abs(expandedTileHorizontal) == 0:
-			var newTiles = [
+			expandedHorizontal = 1
+		if rng.randi() % absi(expandedHorizontal) == 0:
+			var newTiles := [
 				expandedTile + Vector2i(1, 0),
 				expandedTile + Vector2i(-1, 0),
 				expandedTile + Vector2i(0, 1)
 			]
 			for newTile in newTiles:
-				if !tiles.has(newTile):
-					tiles.append(newTile)
-					borderTiles.append(newTile)
-					tileCount -= 1
-				borderTiles.erase(expandedTile)
+				if !generatedTiles.has(newTile):
+					generatedTiles.append(newTile)
+					frontier.append(newTile)
+					remaining -= 1
+				frontier.erase(expandedTile)
 		else:
-			var newTile = expandedTile + Vector2i(0, 1)
-			if !tiles.has(newTile):
-				tiles.append(newTile)
-				borderTiles.append(newTile)
-				tileCount -= 1
-			borderTiles.erase(expandedTile)
+			var newTile: Vector2i = expandedTile + Vector2i(0, 1)
+			if !generatedTiles.has(newTile):
+				generatedTiles.append(newTile)
+				frontier.append(newTile)
+				remaining -= 1
+			frontier.erase(expandedTile)
+	return generatedTiles
+
+
+func createClearwaterGroveMapLayout(rng: RandomNumberGenerator):
+	tiles = buildClearwaterGroveLayout(rng)
+	borderTiles = []
+	tileCount = 0

@@ -40,8 +40,11 @@ func _ready() -> void:
 
 func _run() -> void:
 	await _test_static_flavor_and_combat_return()
+	await _test_static_direct_arrival_and_recovery()
 	await _test_pending_continue_restarts_step_one()
+	await _test_pending_direct_continue()
 	await _test_expedition_combat_return()
+	await _test_expedition_direct_return()
 
 
 func _set_pool(entries: Dictionary) -> void:
@@ -121,8 +124,54 @@ func _test_static_flavor_and_combat_return() -> void:
 	_check(map.currentChunk == Vector2i.ZERO, "the event test begins in its entry chunk")
 	_check(session.getChunkEventState(Vector2i.ZERO).is_empty(), "the entry chunk records no event plan")
 	_check(!map.isLocationEventOpen() and !Events.isActive() and !get_tree().paused, "the entry chunk opens no Location event")
+	var transition = map.get_node("ChunkTransition")
+	var fadeRect: ColorRect = transition.get_node("FadeRect")
+	var fadeOrder := []
+	var fadeProbes := [true]
+	var onFadeOut := func():
+		fadeOrder.append("fade_out_finished")
+		fadeProbes[0] = fadeProbes[0] and (
+			map.getTransitionState() == LocationMapBase.TransitionState.FADING_OUT and
+			transition.is_opaque() and map.currentChunk == Vector2i.ZERO and
+			fadeRect.mouse_filter == Control.MOUSE_FILTER_STOP and
+			map.getPlayer().paused and map.blocksJournal() and
+			!map.canOpenOverview() and !map.requestChunkCrossing("right") and
+			!map.requestHerbHarvest(null) and !Events.isActive()
+		)
+	var onArrived := func(chunk: Vector2i):
+		if chunk != Vector2i(1, 0):
+			return
+		fadeOrder.append("chunk_arrived")
+		fadeProbes[0] = fadeProbes[0] and (
+			map.getTransitionState() == LocationMapBase.TransitionState.COMMITTING and
+			transition.is_opaque() and map.getPlayer().paused and map.blocksJournal() and
+			!map.canOpenOverview() and !map.requestChunkCrossing("right") and
+			!map.requestHerbHarvest(null) and !Events.isActive()
+		)
+	var onFadeIn := func():
+		fadeOrder.append("fade_in_finished")
+		fadeProbes[0] = fadeProbes[0] and (
+			map.getTransitionState() == LocationMapBase.TransitionState.FADING_IN and
+			!transition.fading and map.getPlayer().paused and map.blocksJournal() and
+			!map.canOpenOverview() and !Events.isActive()
+		)
+	var onEventOpened := func(view: Dictionary):
+		fadeOrder.append("event_opened")
+		fadeProbes[0] = fadeProbes[0] and (
+			fadeOrder.has("fade_in_finished") and str(view.get("event_id", "")) == "quiet_test"
+		)
+	transition.fade_out_finished.connect(onFadeOut)
+	map.chunkArrived.connect(onArrived)
+	transition.fade_in_finished.connect(onFadeIn)
+	Events.opened.connect(onEventOpened)
 	_check(map.requestChunkCrossing("right"), "crossing to the first event-bearing chunk is accepted")
 	_check(await _await_chunk(map, Vector2i(1, 0)), "the second chunk commits")
+	transition.fade_out_finished.disconnect(onFadeOut)
+	map.chunkArrived.disconnect(onArrived)
+	transition.fade_in_finished.disconnect(onFadeIn)
+	Events.opened.disconnect(onEventOpened)
+	_check(fadeOrder == ["fade_out_finished", "chunk_arrived", "fade_in_finished", "event_opened"], "the Location event opens only after fade-out, arrival and fade-in: %s" % str(fadeOrder))
+	_check(fadeProbes[0], "controls, Journal, overview, harvest, crossings and the event stay locked throughout the fade sequence")
 	var first_state: Dictionary = session.getChunkEventState(Vector2i(1, 0))
 	_check(str(first_state.get("event_id", "")) == "quiet_test" and !bool(first_state.get("resolved", true)), "first discovery of a later chunk persists the planned event before UI")
 	_check(map.isLocationEventOpen() and Events.isActive(), "the Location event opens after settled readiness")
@@ -211,6 +260,93 @@ func _test_static_combat_return(map, session) -> void:
 	_check(!Events.isActive(), "no deferred offer reopens an event")
 
 
+func _test_static_direct_arrival_and_recovery() -> void:
+	print("\n--- Direct static Shootout arrival, rejected launch and revisit ---")
+	_start_static_test_setup(9191)
+	var session = GeneratedLocations.getStaticSession(LOCATION)
+	_set_pool(_production_pool)
+	var previous_scene_id: int = sceneManager.get_current_scene().get_instance_id() if sceneManager.get_current_scene() != null else 0
+	sceneManager.change_scene("wfc_location", { "location": LOCATION, "scenePath": SCENE_PATH })
+	_check(await _apply_rules_before_offer(previous_scene_id, { "chance": 100, "shootoutChance": 0, "directShootoutChance": 100 }), "the direct-action rules are applied before first discovery")
+	_check(await _await_scene_key("wfc_location"), "the direct-action test Location loads")
+	var map = sceneManager.get_current_scene()
+	if !_check(map != null and await _await_ready(map), "the direct-action map becomes ready"):
+		return
+	_check(session.getChunkEventState(Vector2i.ZERO).is_empty(), "the entry chunk records no direct plan")
+	map._encounterPools = load("res://Data/Shootout/EncounterPoolData.gd").new()
+	_check(map.requestChunkCrossing("right"), "crossing to the direct-action chunk is accepted")
+	_check(await _await_chunk(map, Vector2i(1, 0)), "the direct-action chunk commits without an Event popup")
+	var pending_state: Dictionary = session.getChunkEventState(Vector2i(1, 0))
+	_check(str(pending_state.get("arrival_action", "")) == "shootout" and str(pending_state.get("event_id", "")) == "" and bool(pending_state.get("allows_shootout", false)) and !bool(pending_state.get("resolved", true)), "first discovery persists a pending direct Shootout plan")
+	_check(sceneManager.currentSceneKey == "wfc_location" and !sceneManager.hasPendingShootout() and !Events.isActive(), "a failed direct request leaves the map active with no Event or Shootout")
+	_check(!map.isDirectShootoutPending() and !map.getPlayer().paused and !map.blocksJournal() and map.canOpenOverview(), "a rejected direct launch restores ordinary control")
+	map._encounterPools = null
+	map._offerLocationEvent(map._lastCommitWasFirstDiscovery)
+	_check(await _await_scene_key("shootout"), "the pending direct plan retries and launches without an Event popup")
+	var resolved_state: Dictionary = session.getChunkEventState(Vector2i(1, 0))
+	_check(str(resolved_state.get("arrival_action", "")) == "shootout" and bool(resolved_state.get("resolved", false)), "the accepted direct launch resolves its chunk once")
+	_check(!Events.isActive() and !get_tree().paused, "the direct Shootout never opens the Event popup")
+	var shootout = sceneManager.get_current_scene()
+	_check(shootout != null and str(shootout.encounterSource) == "location_chunk", "the Shootout keeps the location_chunk source")
+	_check(str(shootout.encounterSourceId) == "%s:1,0:direct_shootout" % LOCATION, "the Shootout source id scopes Location, chunk and direct Shootout")
+	var origin: Dictionary = sceneManager._shootoutContext.get("origin", {})
+	var origin_position = origin.get("playerPosition", null)
+	_check(str(origin.get("sceneKey", "")) == "wfc_location" and origin_position is Vector2, "the direct Shootout captures the exact generated origin")
+	if !(origin_position is Vector2):
+		return
+	await _finish_shootout(shootout)
+	_check(await _await_scene_key("wfc_location"), "the direct Shootout result returns to the generated Location")
+	var returned = sceneManager.get_current_scene()
+	if !_check(returned != null and await _await_ready(returned), "the returned direct map becomes ready"):
+		return
+	_check(returned.currentChunk == Vector2i(1, 0) and returned.session.instanceId == session.instanceId, "return restores the exact direct session and chunk")
+	var returned_player = returned.getPlayer()
+	_check(returned_player != null and returned_player.global_position.distance_to(origin_position) < 0.01, "return restores the exact direct origin position")
+	_check(bool(returned.session.getChunkEventState(Vector2i(1, 0)).get("resolved", false)) and !returned.isDirectShootoutPending() and !Events.isActive(), "the resolved direct chunk does not relaunch on return")
+	_check(returned.requestChunkCrossing("left") and await _await_chunk(returned, Vector2i.ZERO), "the party revisits the entry chunk after a direct Shootout")
+	_check(returned.requestChunkCrossing("right") and await _await_chunk(returned, Vector2i(1, 0)), "the party revisits the resolved direct chunk")
+	_check(sceneManager.currentSceneKey == "wfc_location" and !sceneManager.hasPendingShootout() and !returned.isDirectShootoutPending() and !Events.isActive(), "revisiting the resolved direct chunk never repeats its Shootout")
+
+
+func _test_pending_direct_continue() -> void:
+	print("\n--- Continue launches a persisted pending direct Shootout ---")
+	GeneratedLocations.releaseAllStaticSessions()
+	Locations.enterNonTownLocation(PENDING_LOCATION)
+	Overworld.spawnChunk = WILD_WEST_ANCHOR
+	_set_pool(_production_pool)
+	var session = GeneratedLocations.ensureStaticSession(
+		PENDING_LOCATION, "ClearwaterGrove", "Clearwater Grove", Vector2i(32, 64), Vector2i.ZERO)
+	session.sessionSeed = 7171
+	session.setLayout([Vector2i(0, 0), Vector2i(1, 0)])
+	session.discover(Vector2i(0, 0))
+	session.currentChunk = Vector2i(1, 0)
+	session.discover(Vector2i(1, 0))
+	var record: Dictionary = session.setChunkEventState(Vector2i(1, 0), {
+		"arrival_action": "shootout",
+		"event_id": "",
+		"allows_shootout": true,
+		"resolved": false,
+	})
+	_check(bool(record.get("success", false)), "the pending direct Shootout plan is persisted")
+	_check(Locations.captureResumeCheckpoint("wfc_location", Vector2(220.5, 420.25)), "a pending direct Shootout captures a checkpoint")
+	var saved: Dictionary = SaveGame.save()
+	_check(bool(saved.get("success", false)), "a format-3 pending direct session saves")
+	_check(sceneManager.continueGame(), "Continue accepts the pending direct Shootout checkpoint")
+	_check(await _await_scene_key("shootout"), "Continue launches the pending direct Shootout without an Event popup")
+	var restored_session = GeneratedLocations.getStaticSession(PENDING_LOCATION)
+	_check(restored_session != null and str(restored_session.getChunkEventState(Vector2i(1, 0)).get("arrival_action", "")) == "shootout" and bool(restored_session.getChunkEventState(Vector2i(1, 0)).get("resolved", false)), "Continue keeps the direct action and resolves it on accepted launch")
+	_check(!Events.isActive() and !get_tree().paused, "the continued direct plan opens no Event popup")
+	var shootout = sceneManager.get_current_scene()
+	if !_check(shootout != null and str(shootout.encounterSource) == "location_chunk", "the continued Shootout keeps the direct source"):
+		return
+	await _finish_shootout(shootout)
+	_check(await _await_scene_key("wfc_location"), "the continued direct Shootout returns to the generated Location")
+	var returned = sceneManager.get_current_scene()
+	if !_check(returned != null and await _await_ready(returned), "the returned continued direct map becomes ready"):
+		return
+	_check(returned.currentChunk == Vector2i(1, 0) and bool(returned.session.getChunkEventState(Vector2i(1, 0)).get("resolved", false)) and !Events.isActive(), "the restored direct chunk stays resolved without relaunching")
+
+
 func _test_pending_continue_restarts_step_one() -> void:
 	print("\n--- Continue reloads a pending chunk plan at step one ---")
 	GeneratedLocations.releaseAllStaticSessions()
@@ -225,6 +361,7 @@ func _test_pending_continue_restarts_step_one() -> void:
 	session.currentChunk = Vector2i(1, 0)
 	session.discover(Vector2i(1, 0))
 	var record: Dictionary = session.setChunkEventState(Vector2i(1, 0), {
+		"arrival_action": "event",
 		"event_id": "prospectors_cache",
 		"allows_shootout": false,
 		"resolved": false,
@@ -232,7 +369,7 @@ func _test_pending_continue_restarts_step_one() -> void:
 	_check(bool(record.get("success", false)), "the pending test plan is persisted")
 	_check(Locations.captureResumeCheckpoint("wfc_location", Vector2(220.5, 420.25)), "a pending generated Location captures a checkpoint")
 	var saved: Dictionary = SaveGame.save()
-	_check(bool(saved.get("success", false)), "a format-2 pending session saves")
+	_check(bool(saved.get("success", false)), "a format-3 pending session saves")
 	_check(sceneManager.continueGame(), "Continue accepts the pending generated Location checkpoint")
 	_check(await _await_scene_key("wfc_location"), "Continue loads the generated Location")
 	var resumed = sceneManager.get_current_scene()
@@ -286,6 +423,7 @@ func _test_expedition_combat_return() -> void:
 	var event_chunk := Vector2i(1, 0)
 	session.currentChunk = event_chunk
 	var pending: Dictionary = session.setChunkEventState(event_chunk, {
+		"arrival_action": "event",
 		"event_id": "canyon_waylayers",
 		"allows_shootout": true,
 		"resolved": false,
@@ -330,6 +468,56 @@ func _test_expedition_combat_return() -> void:
 	_check(returned_player != null and returned_player.global_position.distance_to(origin_position) < 0.01, "return restores the exact expedition player position")
 	_check(bool(returned.session.getChunkEventState(event_chunk).get("resolved", false)) and !returned.isLocationEventOpen(), "the returned expedition chunk stays resolved")
 	_check(!TrailExpedition.getLocationDescriptor(location_id).is_empty(), "the expedition descriptor remains owned across combat")
+
+
+func _test_expedition_direct_return() -> void:
+	print("\n--- Expedition direct Shootout return through its descriptor ---")
+	TrailExpedition.resetForNewGame()
+	Locations.enterTown("Lazysprings")
+	_check(bool(Locations.startTrail().get("success", false)), "a fresh Trail starts for the direct expedition test")
+	var descriptor: Dictionary = HerbTrailPlan.buildDescriptors(777)[0]
+	var started: Dictionary = TrailExpedition.startExpedition("bank_robbery", 777, [descriptor])
+	if !_check(bool(started.get("success", false)), "the direct descriptor expedition starts"):
+		return
+	var location_id := str(descriptor.location_id)
+	var session = TrailExpedition.getSession(location_id)
+	_check(session != null, "TrailExpedition owns the direct-test generated session")
+	if session == null:
+		return
+	Locations.enterNonTownLocation(location_id)
+	Overworld.spawnChunk = WILD_WEST_ANCHOR
+	_set_pool(_production_pool)
+	var event_chunk := Vector2i(1, 0)
+	session.currentChunk = event_chunk
+	var pending: Dictionary = session.setChunkEventState(event_chunk, {
+		"arrival_action": "shootout",
+		"event_id": "",
+		"allows_shootout": true,
+		"resolved": false,
+	})
+	_check(bool(pending.get("success", false)), "the expedition chunk gets a pending direct Shootout plan")
+	sceneManager.change_scene("wfc_location", { "location": location_id })
+	_check(await _await_scene_key("shootout"), "the pending expedition direct Shootout launches")
+	_check(str(session.getChunkEventState(event_chunk).get("arrival_action", "")) == "shootout" and bool(session.getChunkEventState(event_chunk).get("resolved", false)), "the expedition direct launch resolves its chunk once")
+	_check(!Events.isActive() and !get_tree().paused, "the expedition direct Shootout opens no Event popup")
+	var shootout = sceneManager.get_current_scene()
+	if !_check(shootout != null and str(shootout.encounterSource) == "location_chunk", "the expedition Shootout keeps the direct source"):
+		return
+	var origin: Dictionary = sceneManager._shootoutContext.get("origin", {})
+	var origin_position = origin.get("playerPosition", null)
+	_check(str(origin.get("descriptor", {}).get("location_id", "")) == location_id and str(origin.get("generatedSessionId", "")) == str(descriptor.session_id), "the direct Shootout origin keeps the expedition descriptor and session")
+	_check(str(origin.get("scenePath", "")) == str(descriptor.scene_path) and origin_position is Vector2, "the direct Shootout origin keeps the shared scene path and exact position")
+	if !(origin_position is Vector2):
+		return
+	await _finish_shootout(shootout)
+	_check(await _await_scene_key("wfc_location"), "the expedition direct Shootout returns to its Location")
+	var returned = sceneManager.get_current_scene()
+	if !_check(returned != null and await _await_ready(returned), "the returned expedition direct map becomes ready"):
+		return
+	_check(returned.name == "BankRobberyHerb" and returned.session.instanceId == str(descriptor.session_id) and returned.currentChunk == event_chunk, "return restores the shared scene, expedition session and chunk")
+	var returned_player = returned.getPlayer()
+	_check(returned_player != null and returned_player.global_position.distance_to(origin_position) < 0.01, "return restores the exact expedition direct origin position")
+	_check(bool(returned.session.getChunkEventState(event_chunk).get("resolved", false)) and !returned.isDirectShootoutPending() and !Events.isActive(), "the resolved expedition direct chunk stays resolved without relaunching")
 
 
 func _popup_choice_button(choiceId: String) -> Button:

@@ -5,7 +5,10 @@ const ShadowScript = preload("res://Nodes/Actor Shadow/ActorShadow.gd")
 
 @export var speed = 125
 
-var paused = false
+var paused = false:
+	set(value):
+		paused = value
+		_set_animation_pause(value)
 # The Idle/Run set resolves through the shared animation registry/service.
 var animations: Node = null
 
@@ -15,6 +18,7 @@ func _ready():
 	if animations != null:
 		animations.name = "Animations"
 		add_child(animations)
+		_set_animation_pause(paused)
 		_playAnimation("Idle")
 	# Drop shadow under the player (see Nodes/Actor Shadow/ActorShadow.gd).
 	ShadowScript.attachTo(self)
@@ -31,6 +35,12 @@ func get_input():
 		_playAnimation("Run")
 		if velocity.x != 0 and animations != null:
 			animations.get_node("AnimationSprite").set_flip_h(velocity.x < 0)
+
+
+func _set_animation_pause(value: bool) -> void:
+	if animations == null:
+		return
+	animations.process_mode = Node.PROCESS_MODE_DISABLED if value else Node.PROCESS_MODE_INHERIT
 
 
 ## Plays a registry state without restarting it every physics frame.

@@ -104,6 +104,7 @@ func _testEntryGates() -> void:
 
 	map._state = LocationMapBase.TransitionState.COMMITTING
 	_check(!map.canOpenOverview(), "the overview waits for an active transition state")
+	_check(map.blocksJournal(), "a non-active chunk transition blocks the Journal")
 	map._state = LocationMapBase.TransitionState.ACTIVE
 	_check(map.canOpenOverview(), "the settled Location is openable again")
 

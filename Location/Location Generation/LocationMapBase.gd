@@ -18,14 +18,19 @@ const INTERACTABLE_SCENE := preload("res://Location/Entities/Interactable/Intera
 const HERB_INTERACTABLE_SCENE := preload("res://Location/Entities/Interactable/HerbInteractable.tscn")
 const HERB_PICKING_SCENE := preload("res://Minigames/Herb Picking/HerbPicking.tscn")
 const HERB_DATA := preload("res://Data/Herbs/HerbData.gd")
+const CHUNK_ENTRANCE_SCENE := preload(
+	"res://Location/Entities/Chunk Entrance/LocationChunkEntranceIndicator.tscn"
+)
 const LocationEventPlannerScript = preload("res://Location/Location Generation/LocationEventPlanner.gd")
+const LocationEncounterRequestBuilderScript = preload("res://Location/Location Generation/LocationEncounterRequestBuilder.gd")
+const EncounterPoolDataScript = preload("res://Data/Shootout/EncounterPoolData.gd")
 const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
 const Geometry = preload("res://Location/Location Generation/Chunk Generation/ChunkGeometry.gd")
 const BORDERS := ["left", "right", "top", "bottom"]
 const ARRIVAL_INWARD_TILES := 2
 const ARRIVAL_SEARCH_RADIUS := 6
 
-enum TransitionState { ACTIVE, WAITING_FOR_GENERATION, COMMITTING }
+enum TransitionState { ACTIVE, FADING_OUT, WAITING_FOR_GENERATION, COMMITTING, FADING_IN }
 
 const OUTDOOR_OBJECT_SCENE := preload("res://Location/Outdoor Object/OutdoorObject.tscn")
 const DEFAULT_VEGETATION_PRESENTATION := {
@@ -61,8 +66,15 @@ var _pendingContext := {}
 var _resumeReady := false
 ## True only when the latest committed arrival inserted its chunk into discovery.
 var _lastCommitWasFirstDiscovery := false
+var _crossingOriginChunk := Vector2i.ZERO
+var _crossingPausedPlayer := false
+var _crossingSuspendedDirector := false
+var _crossingFailed := false
 ## Active Location event identity, or empty when this map owns no event session.
 var _locationEventRuntime: Dictionary = {}
+## Active direct-Shootout launch identity, or empty when none is in flight.
+var _directShootoutRuntime: Dictionary = {}
+var _encounterPools = null
 ## The open Clean Cut overlay, or null. Only one harvest may be in flight.
 var _harvestOverlay: Node = null
 ## The reusable overview bound to this Location, when its scene instantiates one.
@@ -103,6 +115,7 @@ func _exit_tree() -> void:
 		if manager.is_connected("scene_changed", changedCallback):
 			manager.disconnect("scene_changed", changedCallback)
 	_locationEventRuntime = {}
+	_directShootoutRuntime = {}
 
 
 ## Stores the Scene Manager context; generation always starts deferred.
@@ -152,14 +165,16 @@ func chunkFailed(generatedChunk: Vector2i, errors, idleGenerator: String) -> voi
 	if !idleGenerators.has(idleGenerator):
 		idleGenerators.append(idleGenerator)
 	push_error("LocationMap: chunk %s build failed: %s" % [str(generatedChunk), str(errors)])
-	if _state == TransitionState.WAITING_FOR_GENERATION and _requestedChunk == generatedChunk:
-		_state = TransitionState.COMMITTING
+	if _requestedChunk == generatedChunk and (_state == TransitionState.WAITING_FOR_GENERATION or _state == TransitionState.FADING_OUT):
+		_crossingFailed = true
 		_requestedChunk = Vector2i.ZERO
 		_requestedDirection = ""
 		var player := getPlayer()
 		if player != null:
 			player.position = _map().map_to_local(_failureSafeTile())
-		call_deferred("_finishFailedCrossing")
+		if _state == TransitionState.WAITING_FOR_GENERATION:
+			_state = TransitionState.FADING_IN
+			call_deferred("_finishFailedCrossing")
 	generateNewChunk()
 
 
@@ -171,6 +186,15 @@ func _failureSafeTile() -> Vector2i:
 
 
 func _finishFailedCrossing() -> void:
+	if _state == TransitionState.FADING_OUT:
+		var transition = _chunkTransition()
+		if transition != null and !transition.is_opaque():
+			await transition.fade_out_finished
+			if !is_inside_tree():
+				return
+	var player := getPlayer()
+	if player != null:
+		player.position = _map().map_to_local(_failureSafeTile())
 	await get_tree().physics_frame
 	if !is_inside_tree():
 		return
@@ -178,10 +202,16 @@ func _finishFailedCrossing() -> void:
 	await get_tree().physics_frame
 	if !is_inside_tree():
 		return
-	var player := getPlayer()
-	if player != null:
-		player.paused = false
+	_state = TransitionState.FADING_IN
+	var transition = _chunkTransition()
+	if transition != null:
+		transition.fade_in()
+		await transition.fade_in_finished
+		if !is_inside_tree():
+			return
+	_crossingFailed = false
 	_state = TransitionState.ACTIVE
+	_restoreCrossingControls()
 
 
 ## Overridden by the WFC map, which owns the idle generator pool.
@@ -266,6 +296,10 @@ func isLocationEventOpen() -> bool:
 	return str(view.get("surface", "")) == "location" and str(view.get("event_id", "")) == str(_locationEventRuntime.get("event_id", ""))
 
 
+func isDirectShootoutPending() -> bool:
+	return !_directShootoutRuntime.is_empty()
+
+
 func canOfferLocationEvent() -> bool:
 	if !_resumeReady or _state != TransitionState.ACTIVE:
 		return false
@@ -281,7 +315,7 @@ func canOfferLocationEvent() -> bool:
 			return false
 	if _harvestOverlay != null and is_instance_valid(_harvestOverlay):
 		return false
-	if _overviewOpen or isLocationEventOpen():
+	if _overviewOpen or isLocationEventOpen() or !_directShootoutRuntime.is_empty():
 		return false
 	var locations = get_node_or_null("/root/Locations")
 	if locations == null or !locations.has_method("isOnTrail") or !bool(locations.isOnTrail()):
@@ -292,6 +326,8 @@ func canOfferLocationEvent() -> bool:
 	var manager = get_node_or_null("/root/SceneManager")
 	if manager != null:
 		if bool(manager.get("transitioning")):
+			return false
+		if manager.has_method("hasPendingShootout") and bool(manager.hasPendingShootout()):
 			return false
 		if manager.has_method("get_current_scene"):
 			var current = manager.get_current_scene()
@@ -348,45 +384,57 @@ func _offerLocationEvent(firstDiscovery: bool) -> void:
 	var poolContext := _locationEventPoolContext(events)
 	var zone := str(poolContext.get("zone", ""))
 	var pool: Dictionary = poolContext.get("pool", {})
-	if zone.is_empty() or pool.is_empty():
+	if zone.is_empty():
 		return
 	var state: Dictionary = session.getChunkEventState(currentChunk)
-	var eventId := ""
-	var allowsShootout := false
 	if !state.is_empty():
 		if bool(state.get("resolved", false)):
 			return
-		eventId = str(state.get("event_id", ""))
-		allowsShootout = bool(state.get("allows_shootout", false))
-		if eventId.is_empty():
+		var action := str(state.get("arrival_action", ""))
+		if action == "shootout":
+			_startDirectChunkShootout(state)
 			return
-	else:
-		if !firstDiscovery:
+		if action != "event" or pool.is_empty():
 			return
-		var rules = generationVariables.get("events", {})
-		if !(rules is Dictionary):
-			rules = {}
-		var plan: Dictionary = LocationEventPlannerScript.plan(
-			session,
-			currentChunk,
-			rules,
-			pool,
-			zone)
-		if plan.has("reason"):
-			push_error("LocationMap: location event planning failed (%s)." % str(plan.get("reason", "")))
-			return
-		eventId = str(plan.get("event_id", ""))
-		allowsShootout = bool(plan.get("allows_shootout", false))
-		var append: Dictionary = session.setChunkEventState(currentChunk, {
-			"event_id": eventId,
-			"allows_shootout": allowsShootout,
-			"resolved": eventId.is_empty(),
-		})
-		if !bool(append.get("success", false)):
-			push_warning("LocationMap: chunk event plan was not recorded (%s)." % str(append.get("reason", "")))
-			return
-		if eventId.is_empty():
-			return
+		_startPlannedLocationEvent(state, pool, zone)
+		return
+	if !firstDiscovery:
+		return
+	var rules = generationVariables.get("events", {})
+	if !(rules is Dictionary):
+		rules = {}
+	var plan: Dictionary = LocationEventPlannerScript.plan(
+		session,
+		currentChunk,
+		rules,
+		pool,
+		zone)
+	if plan.has("reason"):
+		push_error("LocationMap: location event planning failed (%s)." % str(plan.get("reason", "")))
+		return
+	var append: Dictionary = session.setChunkEventState(currentChunk, plan)
+	if !bool(append.get("success", false)):
+		push_warning("LocationMap: chunk arrival plan was not recorded (%s)." % str(append.get("reason", "")))
+		return
+	var recorded: Dictionary = session.getChunkEventState(currentChunk)
+	if bool(recorded.get("resolved", false)):
+		return
+	match str(recorded.get("arrival_action", "")):
+		"event":
+			if !pool.is_empty():
+				_startPlannedLocationEvent(recorded, pool, zone)
+		"shootout":
+			_startDirectChunkShootout(recorded)
+
+
+func _startPlannedLocationEvent(state: Dictionary, pool: Dictionary, zone: String) -> void:
+	if session == null or currentChunk != session.currentChunk:
+		return
+	var eventId := str(state.get("event_id", ""))
+	if eventId.is_empty():
+		return
+	var allowsShootout := bool(state.get("allows_shootout", false))
+	var events = get_node_or_null("/root/Events")
 	var definitionValue = pool.get(eventId, null)
 	if !(definitionValue is Dictionary):
 		push_warning("LocationMap: recorded Location event '%s' is unavailable." % eventId)
@@ -423,11 +471,74 @@ func _offerLocationEvent(firstDiscovery: bool) -> void:
 	var director = _interactionDirector()
 	if director != null and director.has_method("setSuspended"):
 		director.setSuspended(true)
-	var started: Dictionary = events.start(request)
+	var started: Dictionary = events.start(request) if events != null and events.has_method("start") else {}
 	if !bool(started.get("success", false)):
 		_restoreLocationEventControl()
 		return
 	_locationEventRuntime = runtime
+
+
+func _startDirectChunkShootout(state: Dictionary) -> Dictionary:
+	if !_directShootoutRuntime.is_empty():
+		return { "success": false, "reason": "already_pending" }
+	if session == null or currentChunk != session.currentChunk or bool(state.get("resolved", false)):
+		return { "success": false, "reason": "invalid_state" }
+	if str(state.get("arrival_action", "")) != "shootout" or !str(state.get("event_id", "")).is_empty() or !bool(state.get("allows_shootout", false)):
+		return { "success": false, "reason": "invalid_state" }
+	var zone := _locationEventZone()
+	if zone.is_empty():
+		push_warning("LocationMap: direct Shootout zone is unavailable.")
+		return { "success": false, "reason": "zone_unavailable" }
+	var sourceId := "%s:%s:direct_shootout" % [
+		str(session.locationId),
+		GeneratedLocationSession.cellKey(currentChunk),
+	]
+	var origin := getShootoutOriginContext()
+	if origin.is_empty():
+		return { "success": false, "reason": "invalid_origin" }
+	if _encounterPools == null:
+		_encounterPools = EncounterPoolDataScript.new()
+		_encounterPools.loadProductionPools()
+	var built: Dictionary = LocationEncounterRequestBuilderScript.build(
+		session,
+		currentChunk,
+		zone,
+		sourceId,
+		origin,
+		_encounterPools,
+		ZoneCatalogScript.new(),
+		get_node_or_null("/root/Locations"))
+	if !bool(built.get("success", false)):
+		push_warning("LocationMap: direct Shootout request failed (%s)." % str(built.get("reason", "invalid_request")))
+		return { "success": false, "reason": str(built.get("reason", "invalid_request")) }
+	var runtime := {
+		"session_id": str(session.instanceId),
+		"location_id": str(session.locationId),
+		"chunk": currentChunk,
+		"source_id": sourceId,
+	}
+	_directShootoutRuntime = runtime
+	_setSensorsEnabled(false)
+	var director = _interactionDirector()
+	if director != null and director.has_method("setSuspended"):
+		director.setSuspended(true)
+	var player := getPlayer()
+	var pausedPlayer := false
+	if player != null and !player.paused:
+		player.paused = true
+		pausedPlayer = true
+	var manager = get_node_or_null("/root/SceneManager")
+	var launched := false
+	if manager != null and manager.has_method("launchShootout"):
+		launched = bool(manager.launchShootout(built.request))
+	if !launched:
+		_directShootoutRuntime = {}
+		if pausedPlayer and player != null and is_instance_valid(player):
+			player.paused = false
+		_restoreLocationEventControl()
+		return { "success": false, "reason": "launch_failed" }
+	session.markChunkArrivalResolved(currentChunk, "shootout")
+	return { "success": true, "reason": "", "runtime": runtime }
 
 
 func _restoreLocationEventControl() -> void:
@@ -455,6 +566,10 @@ func _on_scene_changed_for_location_event(_sceneKey: String) -> void:
 		return
 	var manager = get_node_or_null("/root/SceneManager")
 	if manager != null and manager.has_method("get_current_scene") and manager.get_current_scene() != self:
+		return
+	if manager != null and bool(manager.get("transitioning")):
+		return
+	if manager != null and manager.has_method("hasPendingShootout") and bool(manager.hasPendingShootout()):
 		return
 	_offerLocationEvent(_lastCommitWasFirstDiscovery)
 
@@ -549,19 +664,38 @@ func _displayCurrentChunk() -> void:
 	_renderVegetation(record)
 	_renderInteractables(record)
 	_addExits(record)
+	_renderChunkEntrances(record)
 	_addLocationExit(record)
-	_applyCameraLimits()
+	_applyCameraLimits(record)
 
 
 func _renderTerrain(record: Dictionary) -> void:
 	if record.is_empty():
 		return
-	var tileTypes := transformWFCTilesToMapTiles(record.get("tiles", {}))
+	var tileTypes := transformWFCTilesToMapTiles(_renderableTerrainRecordTiles(record.get("tiles", {})))
 	var tilesetIndex: int = int(generationVariables.get("tileset", 0))
 	_map().setTerrainTiles(tileTypes.ground, tilesetIndex, 0)
 	_map().setTerrainTiles(tileTypes.water, tilesetIndex, 1)
 	_map().setTerrainTiles(tileTypes.trees, tilesetIndex, 2)
 	_map().setTerrainTiles(tileTypes.walls, tilesetIndex, 3)
+
+
+## Padding contains enforced trees plus carved ground opening corridors.
+func _renderableTerrainRecordTiles(tiles: Dictionary) -> Dictionary:
+	var playable := {}
+	var padding: Dictionary = Geometry.paddingBounds(chunkSize)
+	var minimum: Vector2i = padding.minimum
+	var maximum: Vector2i = padding.maximum
+	for cellValue in tiles:
+		if !(cellValue is Vector2i):
+			continue
+		var cell: Vector2i = cellValue
+		if Geometry.isInside(cell, chunkSize) or (
+			cell.x >= minimum.x and cell.y >= minimum.y and
+			cell.x <= maximum.x and cell.y <= maximum.y
+		):
+			playable[cell] = tiles[cell]
+	return playable
 
 
 ## Semantic WFC ids map to the same terrain layers for every generated biome.
@@ -592,7 +726,7 @@ func _process(_delta):
 		if _state == TransitionState.ACTIVE and generatedChunks.has(currentChunk):
 			_showInitialChunk()
 		return
-	if _state == TransitionState.WAITING_FOR_GENERATION and generatedChunks.has(_requestedChunk):
+	if _state == TransitionState.WAITING_FOR_GENERATION and _requestedDirection != "" and generatedChunks.has(_requestedChunk):
 		_commitArrival()
 
 
@@ -613,6 +747,8 @@ func _renderVegetation(record: Dictionary) -> void:
 		var presentation := _vegetationPresentation(generationType, kind)
 		var blocking := bool(entry.get("blocking", true))
 		var tile: Vector2i = entry.get("tile", Vector2i.ZERO)
+		if !Geometry.isInside(tile, chunkSize):
+			continue
 		var object = OUTDOOR_OBJECT_SCENE.instantiate()
 		object.texture = load("res://Assets/%s/%s.png" % [
 			str(presentation.spriteType), spriteName,
@@ -703,7 +839,7 @@ func _renderInteractables(record: Dictionary) -> void:
 	if placements.is_empty():
 		return
 	var revealController = get_node_or_null("Entities/PlayerRevealController")
-	var herbId := str(generationVariables.get("herbId", "golden_alexander"))
+	var fallbackHerbId := str(generationVariables.get("herbId", "golden_alexander"))
 	for sourceValue in placements:
 		var sourceId := str(sourceValue)
 		if session != null and session.isHarvested(sourceId):
@@ -715,14 +851,16 @@ func _renderInteractables(record: Dictionary) -> void:
 		newInteractable.init(entry.get("type", ""), entry.get("name", ""), Vector2i(_map().map_to_local(entry.get("tile", Vector2i.ZERO))))
 		newInteractable.sourceId = sourceId
 		if isHerb:
-			newInteractable.herbId = herbId
+			var entryHerbId := str(entry.get("herbId", "")).strip_edges()
+			newInteractable.herbId = fallbackHerbId if entryHerbId.is_empty() else entryHerbId
 			newInteractable.locationMap = self
 		else:
 			newInteractable.used.connect(_onInteractableUsed)
 		$Entities/Interactables.add_child(newInteractable)
-		newInteractable.add_to_group("revealable")
-		if revealController != null and revealController.has_method("_apply_material_to_node"):
-			revealController._apply_material_to_node(newInteractable)
+		if !isHerb:
+			newInteractable.add_to_group("revealable")
+			if revealController != null and revealController.has_method("_apply_material_to_node"):
+				revealController._apply_material_to_node(newInteractable)
 
 
 ## Commits one persistent plant's depletion. Reward ownership arrives in B3.5b;
@@ -763,7 +901,7 @@ func _harvestOwner():
 ## Opens Clean Cut for one recorded herb source. The plant is untouched until the
 ## owner accepts the result; a cancelled or refused harvest leaves it available.
 func requestHerbHarvest(interactable) -> bool:
-	if _overviewOpen or isLocationEventOpen() or interactable == null or !is_instance_valid(interactable) or _harvestOverlay != null:
+	if _overviewOpen or isLocationEventOpen() or isDirectShootoutPending() or _state != TransitionState.ACTIVE or interactable == null or !is_instance_valid(interactable) or _harvestOverlay != null:
 		return false
 	var owner = _harvestOwner()
 	if owner == null:
@@ -845,7 +983,7 @@ func _onHerbHarvestResultDismissed() -> void:
 
 ## True while Clean Cut holds the player for the result/refusal acknowledgement.
 func blocksJournal() -> bool:
-	return (_harvestOverlay != null and is_instance_valid(_harvestOverlay)) or _overviewOpen or isLocationEventOpen()
+	return _state != TransitionState.ACTIVE or (_harvestOverlay != null and is_instance_valid(_harvestOverlay)) or _overviewOpen or isLocationEventOpen() or isDirectShootoutPending()
 
 
 ## Binds the reusable discovered-chunk overview. The overlay is a child of the
@@ -880,7 +1018,7 @@ func isOverviewOpen() -> bool:
 ## Overview entry is available only from a settled, interactive Location with no
 ## other modal owning input.
 func canOpenOverview() -> bool:
-	if _overviewOpen or !_resumeReady or _state != TransitionState.ACTIVE or isLocationEventOpen():
+	if _overviewOpen or !_resumeReady or _state != TransitionState.ACTIVE or isLocationEventOpen() or isDirectShootoutPending():
 		return false
 	if _harvestOverlay != null and is_instance_valid(_harvestOverlay):
 		return false
@@ -1007,6 +1145,57 @@ func _addExits(record: Dictionary) -> void:
 			area.add_child(_sensorCollision(sensorTile))
 
 
+## @param record generated chunk record for the displayed chunk.
+func _renderChunkEntrances(record: Dictionary) -> void:
+	if session == null:
+		return
+	var container := get_node_or_null("Entities/ChunkEntrances")
+	if container == null:
+		return
+	var openBorders: Dictionary = record.get("openBorders", {})
+	for border in BORDERS:
+		if !_isLogicalChunkExit(border):
+			continue
+		var openBorder = openBorders.get(border, null)
+		if openBorder == null:
+			continue
+		for tileValue in openBorder.get("tiles", []):
+			var tile: Vector2i = tileValue
+			var indicator = CHUNK_ENTRANCE_SCENE.instantiate()
+			indicator.configure(tile, border)
+			container.add_child(indicator)
+			indicator.position = _map().map_to_local(tile)
+			indicator.name = "%s_%s_%d_%d" % [currentChunk, border, tile.x, tile.y]
+
+
+## @param border border name in BORDERS.
+func _isLogicalChunkExit(border: String) -> bool:
+	if session == null:
+		return false
+	var direction = HelperVariables.cardinalDirections.get(border, null)
+	if !(direction is Vector2i):
+		return false
+	return session.hasChunk(currentChunk + direction)
+
+
+## Sorted opening tiles of the indicators currently present under the map.
+func getEntranceIndicatorTiles() -> Array[Vector2i]:
+	var tiles: Array[Vector2i] = []
+	var container := get_node_or_null("Entities/ChunkEntrances")
+	if container == null:
+		return tiles
+	for child in container.get_children():
+		var tileValue = child.get_meta("tile", null)
+		if tileValue is Vector2i:
+			tiles.append(tileValue)
+	tiles.sort_custom(func(a: Vector2i, b: Vector2i):
+		if a.y != b.y:
+			return a.y < b.y
+		return a.x < b.x
+	)
+	return tiles
+
+
 ## Thin outward sensor shape; it never covers the playable tile under the player.
 ## Polygon points are relative to the sensor's own origin, not map coordinates.
 func _sensorCollision(collisionPosition: Vector2i) -> CollisionShape2D:
@@ -1035,7 +1224,7 @@ func checkIfChangeChunk(body, direction: String, _directionRelative = Vector2i.Z
 
 
 func requestChunkCrossing(direction: String) -> bool:
-	if _overviewOpen or isLocationEventOpen() or !_resumeReady or _state != TransitionState.ACTIVE:
+	if _overviewOpen or isLocationEventOpen() or isDirectShootoutPending() or !_resumeReady or _state != TransitionState.ACTIVE:
 		return false
 	if session == null or !session.hasChunk(currentChunk + HelperVariables.cardinalDirections[direction]):
 		return false
@@ -1045,45 +1234,101 @@ func requestChunkCrossing(direction: String) -> bool:
 	var openBorder = generatedChunks.get(currentChunk, {}).get("openBorders", {}).get(direction, null)
 	if openBorder == null:
 		return false
+	_crossingOriginChunk = currentChunk
+	_crossingFailed = false
 	_requestedDirection = direction
 	_requestedChunk = currentChunk + HelperVariables.cardinalDirections[direction]
-	_state = TransitionState.WAITING_FOR_GENERATION if !generatedChunks.has(_requestedChunk) else TransitionState.COMMITTING
-	player.paused = true
+	_crossingPausedPlayer = false
+	_crossingSuspendedDirector = false
+	if !player.paused:
+		player.paused = true
+		_crossingPausedPlayer = true
+	var director = _interactionDirector()
+	if director != null and director.has_method("setSuspended") and !bool(director.get("suspended")):
+		director.setSuspended(true)
+		_crossingSuspendedDirector = true
 	_setSensorsEnabled(false)
-	if _state == TransitionState.WAITING_FOR_GENERATION:
+	_state = TransitionState.FADING_OUT
+	if !generatedChunks.has(_requestedChunk):
 		requestChunk(_requestedChunk, true)
-		set_process(true)
-	else:
-		call_deferred("_commitArrival")
+	var transition = _chunkTransition()
+	if transition != null:
+		transition.fade_out()
+	_continueCrossingAfterFadeOut()
 	return true
 
 
-## Commits the requested crossing. The lock is released only after the player is
-## placed inside the playable area and the sensors have settled on a physics
-## frame; a timeout is never the mechanism that makes placement correct.
+func _continueCrossingAfterFadeOut() -> void:
+	if _state != TransitionState.FADING_OUT:
+		return
+	var transition = _chunkTransition()
+	if transition != null and !transition.is_opaque():
+		await transition.fade_out_finished
+	if !is_inside_tree() or _state != TransitionState.FADING_OUT:
+		return
+	if _crossingFailed:
+		_finishFailedCrossing()
+		return
+	if generatedChunks.has(_requestedChunk):
+		_state = TransitionState.COMMITTING
+		_commitArrival()
+	else:
+		_state = TransitionState.WAITING_FOR_GENERATION
+		set_process(true)
+
+
+## Commits the requested crossing behind the opaque fade. Placement and sensors
+## settle before fade-in; control and arrival actions restore only afterward.
 func _commitArrival() -> void:
 	if _state != TransitionState.COMMITTING and _state != TransitionState.WAITING_FOR_GENERATION:
 		return
 	_state = TransitionState.COMMITTING
 	set_process(false)
 	if !generatedChunks.has(_requestedChunk):
-		# The destination vanished between the request and the commit; stay put.
 		_state = TransitionState.WAITING_FOR_GENERATION
 		set_process(true)
 		return
 	currentChunk = _requestedChunk
 	await showArrivalChunk(_requestedDirection)
+	if !is_inside_tree():
+		return
 	await get_tree().physics_frame
+	if !is_inside_tree():
+		return
 	_setSensorsEnabled(true)
 	await get_tree().physics_frame
-	var player := getPlayer()
-	if player != null:
-		player.paused = false
+	if !is_inside_tree():
+		return
+	_state = TransitionState.FADING_IN
+	var transition = _chunkTransition()
+	if transition != null:
+		transition.fade_in()
+		await transition.fade_in_finished
+		if !is_inside_tree():
+			return
 	_requestedDirection = ""
 	_requestedChunk = Vector2i.ZERO
+	_crossingFailed = false
 	_state = TransitionState.ACTIVE
+	_restoreCrossingControls()
 	requestChunkNeighborhood(currentChunk)
 	_offerLocationEvent(_lastCommitWasFirstDiscovery)
+
+
+func _restoreCrossingControls() -> void:
+	var director = _interactionDirector()
+	if _crossingSuspendedDirector and director != null and director.has_method("setSuspended"):
+		director.setSuspended(false)
+	_crossingSuspendedDirector = false
+	if _crossingPausedPlayer:
+		var player := getPlayer()
+		if player != null:
+			player.paused = false
+	_crossingPausedPlayer = false
+
+
+func _chunkTransition():
+	return get_node_or_null("ChunkTransition")
 
 
 func _setSensorsEnabled(enabled: bool) -> void:
@@ -1214,10 +1459,8 @@ func _oppositeBorder(border: String) -> String:
 	return Geometry.oppositeBorder(border)
 
 
-## Camera limits use the playable tile footprint at the current zoom, expanded by
-## the half-tile footprint, and reset smoothing so a previous chunk's bounds can
-## never drag the camera.
-func _applyCameraLimits() -> void:
+## @param record generated chunk record.
+func _applyCameraLimits(record: Dictionary = {}) -> void:
 	var map := _map()
 	var camera: Camera2D = null
 	var player := getPlayer()
@@ -1225,18 +1468,42 @@ func _applyCameraLimits() -> void:
 		camera = player.get_node_or_null("Camera2D")
 	if map == null or map.tile_set == null or camera == null:
 		return
-	var halfTile := Vector2(map.tile_set.tile_size) * 0.5
-	var minimum := Vector2(INF, INF)
-	var maximum := Vector2(-INF, -INF)
-	for cell in Geometry.playableCorners(chunkSize):
-		var point := Vector2(map.map_to_local(cell))
-		minimum = Vector2(minf(minimum.x, point.x - halfTile.x), minf(minimum.y, point.y - halfTile.y))
-		maximum = Vector2(maxf(maximum.x, point.x + halfTile.x), maxf(maximum.y, point.y + halfTile.y))
-	camera.limit_left = floori(minimum.x)
-	camera.limit_top = floori(minimum.y)
-	camera.limit_right = ceili(maximum.x)
-	camera.limit_bottom = ceili(maximum.y)
+	var bounds: Rect2 = Geometry.playableWorldBounds(map, chunkSize)
+	if bounds.size.x <= 0.0 or bounds.size.y <= 0.0:
+		return
+	camera.limit_left = floori(bounds.position.x)
+	camera.limit_top = floori(bounds.position.y)
+	camera.limit_right = ceili(bounds.end.x)
+	camera.limit_bottom = ceili(bounds.end.y + _bottomTreeSpriteOverhang(record))
 	camera.reset_smoothing()
+
+
+func _bottomTreeSpriteOverhang(record: Dictionary) -> float:
+	var map := _map()
+	if map == null or map.tile_set == null:
+		return 0.0
+	var halfTileHeight := float(map.tile_set.tile_size.y) * 0.5
+	var generationType := str(record.get("generationType", ""))
+	var overhang := 0.0
+	for entryValue in record.get("vegetation", []):
+		var entry: Dictionary = entryValue
+		if !bool(entry.get("blocking", true)):
+			continue
+		var tile: Vector2i = entry.get("tile", Vector2i.ZERO)
+		if !Geometry.isInside(tile, chunkSize) or tile.y < chunkSize.y - 2:
+			continue
+		var spriteName := str(entry.get("sprite", ""))
+		if spriteName.is_empty():
+			continue
+		var kind := str(entry.get("kind", "tree"))
+		var presentation := _vegetationPresentation(generationType, kind)
+		var texture: Texture2D = load("res://Assets/%s/%s.png" % [str(presentation.spriteType), spriteName])
+		if texture == null:
+			continue
+		var spriteOffset: Vector2 = presentation.get("spriteOffset", Vector2.ZERO)
+		var bottom: float = spriteOffset.y + float(texture.get_height()) * 0.5 - halfTileHeight
+		overhang = maxf(overhang, bottom)
+	return overhang
 
 
 func _map() -> TileMap:

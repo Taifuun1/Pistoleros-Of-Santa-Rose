@@ -11,11 +11,12 @@ extends RefCounted
 ## GENERATION_VERSION invalidates stale records whenever generation rules change.
 ## Runtime chunk records are never serialized.
 
-const FORMAT_VERSION := 2
+const FORMAT_VERSION := 3
 const LEGACY_FORMAT_VERSION := 1
+const PREVIOUS_FORMAT_VERSION := 2
 ## Bumped whenever the deterministic generation contract changes; it invalidates
 ## cached chunk records without touching the saved session shape.
-const GENERATION_VERSION := 2
+const GENERATION_VERSION := 3
 ## Stable across generation-output versions so structural and retry behavior does
 ## not churn when rendering/content rules change.
 const SEED_CONTRACT_VERSION := 1
@@ -24,7 +25,9 @@ const SNAPSHOT_KEYS := [
 	"sessionSeed", "chunkSize", "entryChunk", "currentChunk", "layoutChunks",
 	"discoveredChunks", "harvestedInteractableIds", "chunkEventStates",
 ]
-const CHUNK_EVENT_STATE_KEYS := ["event_id", "allows_shootout", "resolved"]
+const ARRIVAL_ACTIONS := ["none", "event", "shootout"]
+const CHUNK_EVENT_STATE_KEYS := ["arrival_action", "event_id", "allows_shootout", "resolved"]
+const LEGACY_CHUNK_EVENT_STATE_KEYS := ["event_id", "allows_shootout", "resolved"]
 ## Kept local so this pure-data class compiles without autoloads (script tests).
 const CARDINAL_DIRECTIONS := {
 	"left": Vector2i(-1, 0),
@@ -54,7 +57,7 @@ var currentChunk := Vector2i.ZERO
 var discoveredChunks := {}
 ## Stable interactable source id -> true, persisted.
 var harvestedInteractableIds := {}
-## Vector2i -> { event_id, allows_shootout, resolved }, persisted.
+## Vector2i -> { arrival_action, event_id, allows_shootout, resolved }, persisted.
 var chunkEventStates: Dictionary = {}
 ## Vector2i -> chunk state record, runtime cache only.
 var chunks := {}
@@ -197,49 +200,100 @@ func hasChunkEventState(chunk: Vector2i) -> bool:
 	return chunkEventStates.has(chunk)
 
 
-## Appends the one-time event plan for a chunk. Refuses to overwrite a record
+## Appends the one-time arrival plan for a chunk. Refuses to overwrite a record
 ## and validates the record before mutating.
 func setChunkEventState(chunk: Vector2i, state: Dictionary) -> Dictionary:
 	if !layoutChunks.has(chunk):
 		return { "success": false, "reason": "invalid_chunk" }
 	if chunkEventStates.has(chunk):
 		return { "success": false, "reason": "already_planned" }
-	for keyValue in state:
-		if !CHUNK_EVENT_STATE_KEYS.has(str(keyValue)):
-			return { "success": false, "reason": "invalid_state" }
-	for requiredKey in CHUNK_EVENT_STATE_KEYS:
-		if !state.has(requiredKey):
-			return { "success": false, "reason": "invalid_state" }
-	if typeof(state.get("event_id", null)) != TYPE_STRING:
+	var normalized := _validatedArrivalRecord(state, false)
+	if normalized.is_empty():
 		return { "success": false, "reason": "invalid_state" }
-	if typeof(state.get("allows_shootout", null)) != TYPE_BOOL or typeof(state.get("resolved", null)) != TYPE_BOOL:
-		return { "success": false, "reason": "invalid_state" }
-	var id := str(state.get("event_id", "")).strip_edges()
-	var allowsShootout := bool(state.get("allows_shootout", false))
-	var resolved := bool(state.get("resolved", false))
-	if id.is_empty() and (!resolved or allowsShootout):
-		return { "success": false, "reason": "invalid_state" }
-	chunkEventStates[chunk] = {
-		"event_id": id,
-		"allows_shootout": allowsShootout,
-		"resolved": resolved,
-	}
+	chunkEventStates[chunk] = normalized
 	return { "success": true, "reason": "" }
 
 
-## One-time pending -> resolved transition. A repeated call or mismatched event
-## returns false so callbacks can never resolve a different plan.
-func markChunkEventResolved(chunk: Vector2i, eventId: String) -> bool:
+## One-time pending -> resolved transition. Verifies action, chunk, session and
+## expected event identity so callbacks can never resolve a different plan.
+func markChunkArrivalResolved(chunk: Vector2i, action: String, expectedEventId := "") -> bool:
 	if !chunkEventStates.has(chunk):
+		return false
+	var resolvedAction := action.strip_edges()
+	if !ARRIVAL_ACTIONS.has(resolvedAction) or resolvedAction == "none":
 		return false
 	var state: Dictionary = chunkEventStates[chunk]
 	if bool(state.get("resolved", false)):
 		return false
-	if str(state.get("event_id", "")) != eventId.strip_edges() or eventId.strip_edges().is_empty():
+	if str(state.get("arrival_action", "")) != resolvedAction:
 		return false
+	var expectedId := expectedEventId.strip_edges()
+	if resolvedAction == "event":
+		if expectedId.is_empty() or str(state.get("event_id", "")) != expectedId:
+			return false
+	elif resolvedAction == "shootout":
+		if !expectedId.is_empty() or !str(state.get("event_id", "")).is_empty() or !bool(state.get("allows_shootout", false)):
+			return false
 	state["resolved"] = true
 	chunkEventStates[chunk] = state
 	return true
+
+
+func markChunkEventResolved(chunk: Vector2i, eventId: String) -> bool:
+	return markChunkArrivalResolved(chunk, "event", eventId)
+
+
+static func _validatedArrivalRecord(record: Dictionary, legacy: bool) -> Dictionary:
+	var expectedKeys: Array = LEGACY_CHUNK_EVENT_STATE_KEYS if legacy else CHUNK_EVENT_STATE_KEYS
+	for keyValue in record:
+		if !expectedKeys.has(str(keyValue)):
+			return {}
+	for requiredKey in expectedKeys:
+		if !record.has(requiredKey):
+			return {}
+	if typeof(record.get("event_id", null)) != TYPE_STRING:
+		return {}
+	if typeof(record.get("allows_shootout", null)) != TYPE_BOOL or typeof(record.get("resolved", null)) != TYPE_BOOL:
+		return {}
+	var eventId := str(record.get("event_id", "")).strip_edges()
+	var allowsShootout := bool(record.get("allows_shootout", false))
+	var resolved := bool(record.get("resolved", false))
+	if legacy:
+		if eventId.is_empty():
+			if !resolved or allowsShootout:
+				return {}
+			return {
+				"arrival_action": "none",
+				"event_id": "",
+				"allows_shootout": false,
+				"resolved": true,
+			}
+		return {
+			"arrival_action": "event",
+			"event_id": eventId,
+			"allows_shootout": allowsShootout,
+			"resolved": resolved,
+		}
+	if typeof(record.get("arrival_action", null)) != TYPE_STRING:
+		return {}
+	var action := str(record.get("arrival_action", "")).strip_edges()
+	if !ARRIVAL_ACTIONS.has(action):
+		return {}
+	if action == "none":
+		if !eventId.is_empty() or allowsShootout or !resolved:
+			return {}
+	elif action == "event":
+		if eventId.is_empty():
+			return {}
+	elif action == "shootout":
+		if !eventId.is_empty() or !allowsShootout:
+			return {}
+	return {
+		"arrival_action": action,
+		"event_id": eventId,
+		"allows_shootout": allowsShootout,
+		"resolved": resolved,
+	}
 
 
 func exportState() -> Dictionary:
@@ -265,6 +319,7 @@ func exportState() -> Dictionary:
 			continue
 		var state: Dictionary = chunkEventStates[eventChunk]
 		eventStates[str(keyValue)] = {
+			"arrival_action": str(state.get("arrival_action", "")),
 			"event_id": str(state.get("event_id", "")),
 			"allows_shootout": bool(state.get("allows_shootout", false)),
 			"resolved": bool(state.get("resolved", false)),
@@ -331,9 +386,10 @@ static func parseSnapshot(state) -> Dictionary:
 		if !SNAPSHOT_KEYS.has(str(keyValue)):
 			return { "success": false, "reason": "invalid_state" }
 	var version = _intValue(snapshot.get("formatVersion", null))
-	if version == null or (int(version) != FORMAT_VERSION and int(version) != LEGACY_FORMAT_VERSION):
+	if version == null or ![LEGACY_FORMAT_VERSION, PREVIOUS_FORMAT_VERSION, FORMAT_VERSION].has(int(version)):
 		return { "success": false, "reason": "invalid_state" }
 	var isLegacy := int(version) == LEGACY_FORMAT_VERSION
+	var isPrevious := int(version) == PREVIOUS_FORMAT_VERSION
 	var parsedLocation := str(snapshot.get("locationId", "")).strip_edges()
 	var parsedDefinition := str(snapshot.get("definitionId", "")).strip_edges()
 	var parsedInputSet := str(snapshot.get("inputSetId", "")).strip_edges()
@@ -399,26 +455,10 @@ static func parseSnapshot(state) -> Dictionary:
 			if !(recordValue is Dictionary):
 				return { "success": false, "reason": "invalid_state" }
 			var record: Dictionary = recordValue
-			for recordKeyValue in record:
-				if !CHUNK_EVENT_STATE_KEYS.has(str(recordKeyValue)):
-					return { "success": false, "reason": "invalid_state" }
-			for requiredKey in CHUNK_EVENT_STATE_KEYS:
-				if !record.has(requiredKey):
-					return { "success": false, "reason": "invalid_state" }
-			if typeof(record.get("event_id", null)) != TYPE_STRING:
+			var normalized := _validatedArrivalRecord(record, isPrevious)
+			if normalized.is_empty():
 				return { "success": false, "reason": "invalid_state" }
-			if typeof(record.get("allows_shootout", null)) != TYPE_BOOL or typeof(record.get("resolved", null)) != TYPE_BOOL:
-				return { "success": false, "reason": "invalid_state" }
-			var eventId := str(record.get("event_id", "")).strip_edges()
-			var allowsShootout := bool(record.get("allows_shootout", false))
-			var resolved := bool(record.get("resolved", false))
-			if eventId.is_empty() and (!resolved or allowsShootout):
-				return { "success": false, "reason": "invalid_state" }
-			eventStates[eventChunk] = {
-				"event_id": eventId,
-				"allows_shootout": allowsShootout,
-				"resolved": resolved,
-			}
+			eventStates[eventChunk] = normalized
 	return {
 		"success": true,
 		"reason": "",

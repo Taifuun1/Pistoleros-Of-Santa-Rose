@@ -7,7 +7,7 @@ extends RefCounted
 ## production.
 
 const FORMAT_VERSION := 1
-const SOURCES := ["overworld_event", "location_event", "location_ambush", "quest", "debug"]
+const SOURCES := ["overworld_event", "location_event", "location_ambush", "location_chunk", "quest", "debug"]
 const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
 
 var encounterPath := ""

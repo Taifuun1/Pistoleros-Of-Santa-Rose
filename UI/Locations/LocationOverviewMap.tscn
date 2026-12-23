@@ -1,20 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://UI/Locations/LocationOverviewMap.gd" id="1_overview"]
 [ext_resource type="Script" path="res://UI/Locations/LocationOverviewGraph.gd" id="2_graph"]
 [ext_resource type="Script" path="res://UI/Locations/LocationOverviewDecorativeBackground.gd" id="3_background"]
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-bg_color = Color(0.12, 0.1, 0.07, 0.96)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.72, 0.58, 0.3, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
+[ext_resource type="Theme" path="res://Assets/UI/UI.tres" id="4_theme"]
+[ext_resource type="TileSet" path="res://Tilesets/OverworldTileset.tres" id="5_tileset"]
 
 [node name="LocationOverviewMap" type="CanvasLayer"]
 visible = false
@@ -29,6 +19,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 0
+theme = ExtResource("4_theme")
 
 [node name="Dimmer" type="ColorRect" parent="ModalControl"]
 layout_mode = 1
@@ -51,7 +42,6 @@ offset_right = -18.0
 offset_bottom = -18.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
 [node name="Margin" type="MarginContainer" parent="ModalControl/Panel"]
 layout_mode = 2
@@ -76,7 +66,6 @@ theme_override_constants/separation = 8
 [node name="Title" type="Label" parent="ModalControl/Panel/Margin/VBox/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 18
 text = "Explored chunks"
 
 [node name="Close" type="Button" parent="ModalControl/Panel/Margin/VBox/Header"]
@@ -112,6 +101,10 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("3_background")
 
+[node name="GroundTiles" type="TileMapLayer" parent="ModalControl/Panel/Margin/VBox/MapClip/MapContent/DecorativeBackground"]
+tile_set = ExtResource("5_tileset")
+y_sort_enabled = true
+
 [node name="GraphControl" type="Control" parent="ModalControl/Panel/Margin/VBox/MapClip/MapContent"]
 layout_mode = 1
 anchors_preset = 15
@@ -131,7 +124,6 @@ theme_override_constants/separation = 6
 [node name="Legend" type="Label" parent="ModalControl/Panel/Margin/VBox/Footer"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 12
 text = "Diamond: entry/exit   Ring: current chunk"
 
 [node name="ZoomOut" type="Button" parent="ModalControl/Panel/Margin/VBox/Footer"]

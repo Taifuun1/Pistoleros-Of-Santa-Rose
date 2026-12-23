@@ -11,7 +11,15 @@ signal viewChanged
 
 const NODE_RADIUS := 7.0
 const ENTRY_MARKER_RADIUS := 4.0
+const CURRENT_RING_OFFSET := 5.0
+const OUTLINE_WIDTH := 1.5
+const ENTRY_LINE_WIDTH := 1.5
+const CURRENT_RING_WIDTH := 2.5
 const EDGE_WIDTH := 2.0
+const MIN_OUTLINE_WIDTH := 0.75
+const MIN_EDGE_WIDTH := 1.0
+const DETAIL_ZOOM := 0.6
+const MIN_VISUAL_SCALE := 0.38
 const FIT_PADDING := 28.0
 const MIN_ZOOM := 0.015
 const MAX_ZOOM := 4.0
@@ -95,7 +103,7 @@ func zoomAt(factor: float, screenPosition: Vector2) -> void:
 	if projection == null or factor <= 0.0:
 		return
 	var anchorWorld := screenToWorld(screenPosition)
-	zoom = clampf(zoom * factor, MIN_ZOOM, MAX_ZOOM)
+	zoom = clampf(zoom * factor, minimumZoom(), MAX_ZOOM)
 	if zoom <= 0.0:
 		return
 	panWorld = anchorWorld - (screenPosition - size * 0.5) / zoom
@@ -127,6 +135,68 @@ func screenToWorld(screenPosition: Vector2) -> Vector2:
 
 func getFitZoom() -> float:
 	return _fitZoom
+
+
+func minimumZoom() -> float:
+	if _fitZoom <= 0.0:
+		return MIN_ZOOM
+	return clampf(_fitZoom, MIN_ZOOM, MAX_ZOOM)
+
+
+func fitPadding() -> float:
+	return maxf(FIT_PADDING, maxMarkerRadius() + 4.0)
+
+
+func visualScale() -> float:
+	return clampf(zoom / DETAIL_ZOOM, MIN_VISUAL_SCALE, 1.0)
+
+
+func visualNodeRadius() -> float:
+	return NODE_RADIUS * visualScale()
+
+
+func visualOutlineWidth() -> float:
+	return maxf(OUTLINE_WIDTH * visualScale(), MIN_OUTLINE_WIDTH)
+
+
+func nodeOuterRadius() -> float:
+	return visualNodeRadius() + visualOutlineWidth()
+
+
+func entryMarkerRadius() -> float:
+	return (NODE_RADIUS + ENTRY_MARKER_RADIUS) * visualScale()
+
+
+func entryMarkerWidth() -> float:
+	return maxf(ENTRY_LINE_WIDTH * visualScale(), MIN_OUTLINE_WIDTH)
+
+
+func currentRingRadius() -> float:
+	return (NODE_RADIUS + CURRENT_RING_OFFSET) * visualScale()
+
+
+func currentRingWidth() -> float:
+	return maxf(CURRENT_RING_WIDTH * visualScale(), MIN_EDGE_WIDTH)
+
+
+func edgeWidth() -> float:
+	return maxf(EDGE_WIDTH * visualScale(), MIN_EDGE_WIDTH)
+
+
+func markerOuterRadius(chunk: Vector2i) -> float:
+	var radius := nodeOuterRadius()
+	if chunk == entryChunk:
+		radius = maxf(radius, entryMarkerRadius() + entryMarkerWidth() * 0.5)
+	if chunk == currentChunk:
+		radius = maxf(radius, currentRingRadius() + currentRingWidth() * 0.5)
+	return radius
+
+
+func maxMarkerRadius() -> float:
+	return maxf(
+		maxf(NODE_RADIUS + OUTLINE_WIDTH, NODE_RADIUS + ENTRY_MARKER_RADIUS + ENTRY_LINE_WIDTH * 0.5),
+		NODE_RADIUS + CURRENT_RING_OFFSET + CURRENT_RING_WIDTH * 0.5
+	)
 
 
 func _clampPan() -> void:
@@ -161,31 +231,72 @@ func _gui_input(event: InputEvent) -> void:
 func _draw() -> void:
 	if projection == null:
 		return
-	var viewBounds := Rect2(Vector2.ZERO, size)
 	var visible := {}
 	for chunk in projection.visibleChunks():
 		visible[chunk] = true
+	var viewBounds := Rect2(Vector2.ZERO, size)
+	_drawEdges(visible, viewBounds)
+	_drawNodes(visible, viewBounds)
+	_drawHighlights(visible, viewBounds)
+
+
+func _drawEdges(visible: Dictionary, viewBounds: Rect2) -> void:
+	var width := edgeWidth()
+	var cullBounds := viewBounds.grow(maxMarkerRadius() + 2.0)
 	for edgeValue in projection.visibleEdges():
 		var edge: Array = edgeValue
 		var first: Vector2i = edge[0]
 		var second: Vector2i = edge[1]
 		if !visible.has(first) or !visible.has(second):
 			continue
-		draw_line(viewPositionFor(first), viewPositionFor(second), EDGE_COLOR, EDGE_WIDTH, true)
+		var firstPosition := viewPositionFor(first)
+		var secondPosition := viewPositionFor(second)
+		if !cullBounds.has_point(firstPosition) and !cullBounds.has_point(secondPosition):
+			var edgeRect := Rect2(firstPosition, secondPosition - firstPosition).abs().grow(maxMarkerRadius())
+			if !viewBounds.intersects(edgeRect):
+				continue
+		draw_line(firstPosition, secondPosition, EDGE_COLOR, width, true)
+
+
+func _drawNodes(visible: Dictionary, viewBounds: Rect2) -> void:
+	var outlineRadius := nodeOuterRadius()
+	var fillRadius := visualNodeRadius()
+	var cullBounds := viewBounds.grow(outlineRadius + 2.0)
 	for chunk in projection.visibleChunks():
-		var position := viewPositionFor(chunk)
-		if !viewBounds.grow(NODE_RADIUS + 6.0).has_point(position):
+		if !visible.has(chunk):
 			continue
-		draw_circle(position, NODE_RADIUS + 1.5, OUTLINE_COLOR)
-		draw_circle(position, NODE_RADIUS, NODE_COLOR)
+		var position := viewPositionFor(chunk)
+		if !cullBounds.has_point(position):
+			continue
+		draw_circle(position, outlineRadius, OUTLINE_COLOR)
+		draw_circle(position, fillRadius, NODE_COLOR)
+
+
+func _drawHighlights(visible: Dictionary, viewBounds: Rect2) -> void:
+	var cullBounds := viewBounds.grow(maxMarkerRadius() + 2.0)
+	for chunk in projection.visibleChunks():
+		if !visible.has(chunk):
+			continue
+		var position := viewPositionFor(chunk)
+		if !cullBounds.has_point(position):
+			continue
 		if chunk == entryChunk:
 			_drawEntryMarker(position)
 		if chunk == currentChunk:
-			draw_arc(position, NODE_RADIUS + 5.0, 0.0, TAU, 32, CURRENT_COLOR, 2.5, true)
+			draw_arc(
+				position,
+				currentRingRadius(),
+				0.0,
+				TAU,
+				32,
+				CURRENT_COLOR,
+				currentRingWidth(),
+				true
+			)
 
 
 func _drawEntryMarker(position: Vector2) -> void:
-	var radius := NODE_RADIUS + ENTRY_MARKER_RADIUS
+	var radius := entryMarkerRadius()
 	var points := PackedVector2Array([
 		position + Vector2(0.0, -radius),
 		position + Vector2(radius, 0.0),
@@ -193,4 +304,4 @@ func _drawEntryMarker(position: Vector2) -> void:
 		position + Vector2(-radius, 0.0),
 		position + Vector2(0.0, -radius),
 	])
-	draw_polyline(points, ENTRY_COLOR, 1.5, true)
+	draw_polyline(points, ENTRY_COLOR, entryMarkerWidth(), true)

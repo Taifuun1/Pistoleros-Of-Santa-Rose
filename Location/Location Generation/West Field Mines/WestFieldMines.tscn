@@ -12,6 +12,7 @@
 [ext_resource type="PackedScene" path="res://Nodes/Interaction/LocationInteractionDirector.tscn" id="14_director"]
 [ext_resource type="PackedScene" path="res://UI/Locations/LocationOverviewMap.tscn" id="15_overview"]
 [ext_resource type="PackedScene" uid="uid://bv4nj3hnjc8im" path="res://Actors/Location/PlayerLocationActor.tscn" id="10_5ny1b"]
+[ext_resource type="PackedScene" path="res://UI/Locations/ChunkTransition.tscn" id="16_transition"]
 
 [node name="WestFieldMines" type="Node2D" unique_id=372840963]
 script = ExtResource("1_m33h7")
@@ -59,6 +60,10 @@ script = ExtResource("5_nw3qr")
 [node name="Entities" type="Node2D" parent="." unique_id=1527494666]
 y_sort_enabled = true
 
+[node name="ChunkEntrances" type="Node2D" parent="Entities"]
+z_index = 1
+y_sort_enabled = true
+
 [node name="Actors" type="Node2D" parent="Entities" unique_id=952459688]
 y_sort_enabled = true
 
@@ -92,4 +97,6 @@ layout_mode = 1
 [node name="Minigame" type="CanvasLayer" parent="." unique_id=2109724479]
 
 [node name="LocationOverviewMap" parent="." instance=ExtResource("15_overview")]
+
+[node name="ChunkTransition" parent="." instance=ExtResource("16_transition")]
 

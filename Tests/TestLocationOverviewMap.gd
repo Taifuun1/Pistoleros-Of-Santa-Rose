@@ -5,6 +5,8 @@ extends Node
 
 const OverlayScene = preload("res://UI/Locations/LocationOverviewMap.tscn")
 const GraphScript = preload("res://UI/Locations/LocationOverviewGraph.gd")
+const LayoutScene = preload("res://Location/Location Generation/LocationMapLayoutGeneration.tscn")
+const OverworldTemplateScene = preload("res://Overworld/OverworldTileChunkTemplate.tscn")
 const BEHAVIOR_LAYOUT := [
 	Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1),
 	Vector2i(2, 1), Vector2i(1, 2), Vector2i(2, 2),
@@ -38,6 +40,7 @@ func _run() -> void:
 	await _testPartialDiscoveryAndActions()
 	await _testResumeDiscovery()
 	await _testFullLayoutAtReferenceSize()
+	await _testRealClearwaterLayout()
 	await _testReopenStability()
 
 
@@ -52,12 +55,15 @@ func _testEntryOnly() -> void:
 	_check(overlay.graph.entryChunk == Vector2i.ZERO, "the entry/Overworld-exit chunk is marked")
 	_check(!overlay.projection.hasPosition(Vector2i(1, 0)), "undiscovered chunks have no position")
 	_check(overlay.graph.viewPositionFor(Vector2i(1, 0)) == Vector2.ZERO, "undiscovered chunks have no screen position")
-	_check(_visibleInsideClip(), "the entry-only node fits the 640x360 map clip")
 	_check(overlay.titleLabel.text.contains("Overview Test"), "the title names the bound Location")
 	var decoration = overlay.decorativeBackground
 	entryDecoration = decoration.decorationSnapshot()
 	_check(!entryDecoration.is_empty() and decoration.regenerateCount == 1, "the seeded decoration builds once for the session")
-	_check(decoration.visibleTreeCount() > 0, "the entry-only view shows seeded trees")
+	_check(_backgroundUsesOverworldConfig(), "the decoration matches the Overworld tileset and tilemap configuration")
+	_check(decoration.groundCoverageComplete(), "the entry-only Overworld ground tilemap covers the full map clip")
+	_check(_nodesSeparated(0.5), "entry-only node visuals stay separated")
+	_check(_highlightsSeparatedFromNodes(0.5), "entry-only highlight markers stay clear of the node")
+	_check(_visibleInsideClip(), "the entry-only node and highlight fit the 640x360 map clip")
 
 
 func _testPartialDiscoveryAndActions() -> void:
@@ -93,8 +99,15 @@ func _testPartialDiscoveryAndActions() -> void:
 
 	overlay.graph.zoomAt(1.5, overlay.graph.size * 0.5)
 	var beforePan: Vector2 = overlay.graph.panWorld
+	var beforeGroundPosition: Vector2 = overlay.decorativeBackground.groundTiles.position
 	_press_action("ui_right")
+	var panDelta: Vector2 = overlay.graph.panWorld - beforePan
 	_check(overlay.graph.panWorld != beforePan, "arrow panning moves the projection")
+	_check(
+		(overlay.decorativeBackground.groundTiles.position - beforeGroundPosition).is_equal_approx(-panDelta * overlay.graph.zoom),
+		"the Overworld tilemap follows the graph pan"
+	)
+	_check(overlay.decorativeBackground.groundCoverageComplete(), "the Overworld tilemap stays covered after panning")
 	_press_action("MAP_CENTER_PLAYER")
 	var currentScreen: Vector2 = overlay.graph.viewPositionFor(initial.currentChunk)
 	_check(currentScreen.distance_to(overlay.graph.size * 0.5) < 0.01, "MAP_CENTER_PLAYER centers the current chunk")
@@ -102,7 +115,8 @@ func _testPartialDiscoveryAndActions() -> void:
 	overlay.graph.zoomAt(1000.0, overlay.graph.size * 0.5)
 	_check(overlay.graph.zoom <= GraphScript.MAX_ZOOM + 0.0001, "zoom is clamped at the maximum")
 	overlay.graph.zoomAt(0.00001, overlay.graph.size * 0.5)
-	_check(overlay.graph.zoom >= GraphScript.MIN_ZOOM - 0.0001, "zoom is clamped at the minimum")
+	_check(overlay.graph.zoom >= GraphScript.MIN_ZOOM - 0.0001, "zoom stays above the absolute minimum")
+	_check(is_equal_approx(overlay.graph.zoom, fitZoom), "zooming far out clamps at the fitted discovered content")
 	overlay.fitDiscovered()
 	overlay.graph.panBy(Vector2(100000.0, 100000.0))
 	var contentBounds: Rect2 = overlay.projection.contentBounds(GraphScript.NODE_RADIUS)
@@ -117,6 +131,7 @@ func _testPartialDiscoveryAndActions() -> void:
 		overlay.graph.panWorld.y >= contentBounds.position.y and overlay.graph.panWorld.y <= contentBounds.end.y,
 		"panning clamps at every content edge"
 	)
+	_check(overlay.decorativeBackground.groundCoverageComplete(), "the Overworld tilemap stays covered at the pan limits")
 	overlay.fitDiscovered()
 
 	var beforeWheel: float = overlay.graph.zoom
@@ -167,11 +182,38 @@ func _testFullLayoutAtReferenceSize() -> void:
 	await get_tree().process_frame
 	_check(overlay.graph.visibleNodeCount() == 77, "all 77 discovered chunks are rendered")
 	_check(overlay.graph.visibleEdgeCount() == 136, "all 136 logical connections are rendered")
-	_check(_visibleInsideClip(), "the full 77-chunk graph fits the reference-sized clip")
+	_check(_visibleInsideClip(), "the full 77-chunk graph fits the reference-sized clip with full marker extents")
+	_check(_nodesSeparated(0.5), "all 77 node visuals remain individually separated")
+	_check(_edgesVisible(0.5), "all 136 edges remain visible between node visuals")
+	_check(_highlightsSeparatedFromNodes(0.5), "the full-layout highlights stay clear of neighboring nodes")
 	_check(overlay.mapClip.size.x > 500.0 and overlay.mapClip.size.y > 150.0, "the map clip fills the 640x360 panel")
 	_check(overlay.decorativeBackground.decorationSnapshot() == entryDecoration, "the full layout keeps the same seeded decoration")
-	_check(overlay.decorativeBackground.visibleTreeCount() > 0, "the full layout shows seeded trees")
+	_check(overlay.decorativeBackground.groundCoverageComplete(), "the full-layout Overworld ground tilemap covers the full map clip")
+	_check(overlay.decorativeBackground.lastGroundTileCount > 0, "the full layout populates the Overworld ground tilemap")
 	_check(overlay.projection.positionFor(Vector2i(0, 0)) != overlay.projection.positionFor(Vector2i(1, 0)), "full-layout offsets remain distinct")
+
+
+func _testRealClearwaterLayout() -> void:
+	print("\n--- Real seeded Clearwater full discovery at 640x360 ---")
+	var generator = LayoutScene.instantiate()
+	add_child(generator)
+	await get_tree().process_frame
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261210
+	var layout: Array = generator.generateMapLayout("ClearwaterGrove", rng)
+	generator.free()
+	var current: Vector2i = layout[layout.size() / 2]
+	_bind(_session(layout, layout.duplicate(), current))
+	_check(overlay.open(), "the real seeded Clearwater overview opens")
+	await get_tree().process_frame
+	_check(overlay.graph.visibleNodeCount() == layout.size(), "every real discovered Clearwater chunk is rendered")
+	_check(overlay.graph.visibleEdgeCount() > 0, "the real Clearwater layout renders its connections")
+	_check(_visibleInsideClip(), "the real Clearwater graph fits the reference-sized clip with full marker extents")
+	_check(_nodesSeparated(0.5), "the real Clearwater node visuals remain individually separated")
+	_check(_edgesVisible(0.5), "the real Clearwater edges remain visible between node visuals")
+	_check(_highlightsSeparatedFromNodes(0.5), "the real Clearwater highlights stay clear of neighboring nodes")
+	_check(overlay.decorativeBackground.groundCoverageComplete(), "the real Clearwater Overworld ground tilemap covers the full map clip")
+	overlay.close()
 
 
 func _testReopenStability() -> void:
@@ -217,11 +259,71 @@ func _bind(boundSession) -> void:
 	overlay.bindLocation(map)
 
 
+func _backgroundUsesOverworldConfig() -> bool:
+	var layer: TileMapLayer = overlay.decorativeBackground.groundTiles
+	if layer == null or layer.tile_set == null:
+		return false
+	var template = OverworldTemplateScene.instantiate()
+	var matches: bool = (
+		layer.tile_set == template.tile_set and
+		layer.y_sort_enabled == template.y_sort_enabled and
+		layer.modulate.is_equal_approx(Color.WHITE)
+	)
+	template.free()
+	return matches
+
+
 func _visibleInsideClip() -> bool:
 	var bounds := Rect2(Vector2.ZERO, overlay.graph.size)
 	for chunk in overlay.projection.visibleChunks():
-		if !bounds.has_point(overlay.graph.viewPositionFor(chunk)):
+		var radius: float = overlay.graph.markerOuterRadius(chunk)
+		var position: Vector2 = overlay.graph.viewPositionFor(chunk)
+		if (
+			position.x - radius < bounds.position.x or
+			position.y - radius < bounds.position.y or
+			position.x + radius > bounds.end.x or
+			position.y + radius > bounds.end.y
+		):
 			return false
+	return true
+
+
+func _nodesSeparated(minimumGap: float) -> bool:
+	var chunks: Array[Vector2i] = overlay.projection.visibleChunks()
+	var minimumDistance: float = overlay.graph.nodeOuterRadius() * 2.0 + minimumGap
+	for index in chunks.size():
+		var first: Vector2 = overlay.graph.viewPositionFor(chunks[index])
+		for other in range(index + 1, chunks.size()):
+			if first.distance_to(overlay.graph.viewPositionFor(chunks[other])) < minimumDistance:
+				return false
+	return true
+
+
+func _edgesVisible(minimumGap: float) -> bool:
+	var minimumDistance: float = overlay.graph.nodeOuterRadius() * 2.0 + minimumGap
+	if overlay.graph.edgeWidth() < GraphScript.MIN_EDGE_WIDTH:
+		return false
+	for edgeValue in overlay.projection.visibleEdges():
+		var edge: Array = edgeValue
+		var firstPosition: Vector2 = overlay.graph.viewPositionFor(edge[0])
+		var secondPosition: Vector2 = overlay.graph.viewPositionFor(edge[1])
+		if firstPosition.distance_to(secondPosition) < minimumDistance:
+			return false
+	return true
+
+
+func _highlightsSeparatedFromNodes(minimumGap: float) -> bool:
+	for chunk in overlay.projection.visibleChunks():
+		if chunk != overlay.graph.entryChunk and chunk != overlay.graph.currentChunk:
+			continue
+		var highlightRadius: float = overlay.graph.markerOuterRadius(chunk)
+		var highlightPosition: Vector2 = overlay.graph.viewPositionFor(chunk)
+		for other in overlay.projection.visibleChunks():
+			if other == chunk:
+				continue
+			var otherPosition: Vector2 = overlay.graph.viewPositionFor(other)
+			if highlightPosition.distance_to(otherPosition) < highlightRadius + overlay.graph.nodeOuterRadius() + minimumGap:
+				return false
 	return true
 
 

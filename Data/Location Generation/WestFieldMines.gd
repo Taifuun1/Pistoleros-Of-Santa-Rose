@@ -12,6 +12,7 @@ var generationVariables = {
 	"events": {
 		"chance": 35,
 		"shootoutChance": 25,
+		"directShootoutChance": 10,
 	},
 	"vegetationDefaults": {
 		"treeKind": "mushroom",

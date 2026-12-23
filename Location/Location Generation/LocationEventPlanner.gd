@@ -1,41 +1,47 @@
 class_name LocationEventPlanner
 extends RefCounted
 
-## Pure generated-Location event planning (Events Implementation Plan §11.1).
+## Pure generated-Location arrival planning (WFC 5).
 ## Deterministic per session/chunk; never touches global RNG, UI or persistence.
 
 const PURPOSE := "location-event-v1"
-const RULE_KEYS := ["chance", "shootoutChance"]
+const RULE_KEYS := ["chance", "shootoutChance", "directShootoutChance"]
 const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
 
 
 ## Validates authored `generationVariables.events`. Missing rules are valid and
-## disabled (0/0).
+## disabled (0/0). `directShootoutChance` is optional and defaults to zero.
 static func validateRules(rules) -> Dictionary:
 	if rules == null:
-		return { "success": true, "reason": "", "chance": 0, "shootoutChance": 0 }
+		return { "success": true, "reason": "", "chance": 0, "shootoutChance": 0, "directShootoutChance": 0 }
 	if !(rules is Dictionary):
-		return { "success": false, "reason": "invalid_rules", "chance": 0, "shootoutChance": 0 }
+		return { "success": false, "reason": "invalid_rules", "chance": 0, "shootoutChance": 0, "directShootoutChance": 0 }
 	var value: Dictionary = rules
 	for keyValue in value:
 		if !RULE_KEYS.has(str(keyValue)):
-			return { "success": false, "reason": "invalid_rules", "chance": 0, "shootoutChance": 0 }
+			return { "success": false, "reason": "invalid_rules", "chance": 0, "shootoutChance": 0, "directShootoutChance": 0 }
 	if value.is_empty():
-		return { "success": true, "reason": "", "chance": 0, "shootoutChance": 0 }
+		return { "success": true, "reason": "", "chance": 0, "shootoutChance": 0, "directShootoutChance": 0 }
 	if !value.has("chance") or !value.has("shootoutChance"):
-		return { "success": false, "reason": "invalid_rules", "chance": 0, "shootoutChance": 0 }
+		return { "success": false, "reason": "invalid_rules", "chance": 0, "shootoutChance": 0, "directShootoutChance": 0 }
 	var chance = value.get("chance", null)
 	var shootoutChance = value.get("shootoutChance", null)
-	if typeof(chance) != TYPE_INT or typeof(shootoutChance) != TYPE_INT:
-		return { "success": false, "reason": "invalid_rules", "chance": 0, "shootoutChance": 0 }
-	if int(chance) < 0 or int(chance) > 100 or int(shootoutChance) < 0 or int(shootoutChance) > 100:
-		return { "success": false, "reason": "invalid_rules", "chance": 0, "shootoutChance": 0 }
-	return { "success": true, "reason": "", "chance": int(chance), "shootoutChance": int(shootoutChance) }
+	var directShootoutChance = value.get("directShootoutChance", 0)
+	if typeof(chance) != TYPE_INT or typeof(shootoutChance) != TYPE_INT or typeof(directShootoutChance) != TYPE_INT:
+		return { "success": false, "reason": "invalid_rules", "chance": 0, "shootoutChance": 0, "directShootoutChance": 0 }
+	if int(chance) < 0 or int(chance) > 100 or int(shootoutChance) < 0 or int(shootoutChance) > 100 or int(directShootoutChance) < 0 or int(directShootoutChance) > 100:
+		return { "success": false, "reason": "invalid_rules", "chance": 0, "shootoutChance": 0, "directShootoutChance": 0 }
+	return {
+		"success": true,
+		"reason": "",
+		"chance": int(chance),
+		"shootoutChance": int(shootoutChance),
+		"directShootoutChance": int(directShootoutChance),
+	}
 
 
-## Plans one chunk. Success returns only `{event_id, allows_shootout}` (empty
-## event_id means deliberately no event). Errors add `reason` and leave the
-## event id empty so callers never persist a content error as a no-event plan.
+## Plans one chunk's arrival action. Success returns `arrival_action` plus the
+## compatible event fields; errors add `reason` and never persist as a plan.
 static func plan(session, chunk: Vector2i, rules: Dictionary, pool: Dictionary, zoneId: String) -> Dictionary:
 	var zone := zoneId.strip_edges()
 	var zoneCatalog = ZoneCatalogScript.new()
@@ -47,13 +53,21 @@ static func plan(session, chunk: Vector2i, rules: Dictionary, pool: Dictionary, 
 	if !bool(validated.get("success", false)):
 		return _failure(str(validated.get("reason", "invalid_rules")))
 	if chunk == session.entryChunk:
-		return { "event_id": "", "allows_shootout": false }
+		return _nonePlan()
 	var chance := int(validated.chance)
 	if chance <= 0:
-		return { "event_id": "", "allows_shootout": false }
+		return _nonePlan()
 	var rng: RandomNumberGenerator = session.rngFor(PURPOSE, chunk)
 	if rng.randf() * 100.0 >= float(chance):
-		return { "event_id": "", "allows_shootout": false }
+		return _nonePlan()
+	var directChance := int(validated.directShootoutChance)
+	if directChance > 0 and rng.randf() * 100.0 < float(directChance):
+		return {
+			"arrival_action": "shootout",
+			"event_id": "",
+			"allows_shootout": true,
+			"resolved": false,
+		}
 	var allowsShootout := rng.randf() * 100.0 < float(validated.shootoutChance)
 	var candidates := _candidateIds(pool, allowsShootout)
 	if allowsShootout and !_hasEncounterCandidate(pool):
@@ -70,7 +84,12 @@ static func plan(session, chunk: Vector2i, rules: Dictionary, pool: Dictionary, 
 		if target <= 0:
 			selected = str(eventId)
 			break
-	return { "event_id": selected, "allows_shootout": allowsShootout }
+	return {
+		"arrival_action": "event",
+		"event_id": selected,
+		"allows_shootout": allowsShootout,
+		"resolved": false,
+	}
 
 
 static func containsEncounter(definition: Dictionary) -> bool:
@@ -134,5 +153,20 @@ static func _hasEncounterCandidate(pool: Dictionary) -> bool:
 	return false
 
 
+static func _nonePlan() -> Dictionary:
+	return {
+		"arrival_action": "none",
+		"event_id": "",
+		"allows_shootout": false,
+		"resolved": true,
+	}
+
+
 static func _failure(reason: String) -> Dictionary:
-	return { "event_id": "", "allows_shootout": false, "reason": reason }
+	return {
+		"arrival_action": "",
+		"event_id": "",
+		"allows_shootout": false,
+		"resolved": false,
+		"reason": reason,
+	}

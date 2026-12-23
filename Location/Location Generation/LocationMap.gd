@@ -67,8 +67,6 @@ func _beginGeneration() -> void:
 	# 24x48 saves remain valid after a definition moves to a larger size.
 	chunkSize = session.chunkSize
 	entryChunk = session.entryChunk
-	# A fresh expedition/static session with an authored small layout skips the
-	# generated layout expansion and seeds the same topology every time.
 	var authoredLayout = generationVariables.get("layout", [])
 	if session.layoutChunks.is_empty() and authoredLayout is Array and !authoredLayout.is_empty():
 		session.setLayout(authoredLayout)

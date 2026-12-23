@@ -24,16 +24,16 @@
           },
           "top": null
         },
-        "forestTiles": 162,
-        "groundTiles": 1828,
+        "forestTiles": 395,
+        "groundTiles": 1600,
         "interactableCount": 8,
-        "interactableDigest": "33a6686c01acd5a9b3c3615e1c35db25",
+        "interactableDigest": "f441e187f3031555b728963e7b82b11f",
         "outsideTiles": 544,
-        "tileDigest": "f8ead13d56c8ce875a8e85e421ed9100",
-        "vegetationCount": 954,
-        "vegetationDigest": "51e95ab839fb8baf5e43c1e35b9a2783",
+        "tileDigest": "9221b07e3c3ecdd744e558fd28985568",
+        "vegetationCount": 1148,
+        "vegetationDigest": "1900ad4ac4345ab865b58cd05f44a4d5",
         "wallTiles": 0,
-        "waterTiles": 58
+        "waterTiles": 53
       },
       "(-1, 1)": {
         "borders": {
@@ -62,16 +62,16 @@
             "tileCount": 10
           }
         },
-        "forestTiles": 353,
-        "groundTiles": 1661,
-        "interactableCount": 8,
-        "interactableDigest": "a3e7f21897239628a89eb88a4c54dd20",
+        "forestTiles": 528,
+        "groundTiles": 1494,
+        "interactableCount": 9,
+        "interactableDigest": "015f31563df81c25b86c7207d156afaa",
         "outsideTiles": 544,
-        "tileDigest": "6d33b2af4621dbeb5781518039adf3f6",
-        "vegetationCount": 1038,
-        "vegetationDigest": "11b2f8d82dc2027bf0dba63ce246dbc1",
+        "tileDigest": "7bbbd25b8bfdaa822532a9942f61f834",
+        "vegetationCount": 1176,
+        "vegetationDigest": "99b3a5757161b86630414c4530082b1d",
         "wallTiles": 0,
-        "waterTiles": 34
+        "waterTiles": 26
       },
       "(-1, 10)": {
         "borders": {
@@ -90,16 +90,16 @@
             "tileCount": 8
           }
         },
-        "forestTiles": 403,
-        "groundTiles": 1565,
-        "interactableCount": 6,
-        "interactableDigest": "8ea86cfedfdd5eb38bcea7b055b97199",
+        "forestTiles": 597,
+        "groundTiles": 1376,
+        "interactableCount": 5,
+        "interactableDigest": "d2bdbe374920480bd99cab696d2d73ad",
         "outsideTiles": 544,
-        "tileDigest": "7c5780437780ad430c5cb300012d9bc2",
-        "vegetationCount": 1143,
-        "vegetationDigest": "d4766e3c1d7d74292f77df103c06ad14",
+        "tileDigest": "33ce5f9d35eda7efc361b58de5e94fb4",
+        "vegetationCount": 1313,
+        "vegetationDigest": "e5e5defb9a89278b9be518889cd6517b",
         "wallTiles": 0,
-        "waterTiles": 80
+        "waterTiles": 75
       },
       "(-1, 2)": {
         "borders": {
@@ -128,14 +128,14 @@
             "tileCount": 12
           }
         },
-        "forestTiles": 256,
-        "groundTiles": 1761,
-        "interactableCount": 5,
-        "interactableDigest": "0522fae79c31110dfce4f801154c0d5c",
+        "forestTiles": 452,
+        "groundTiles": 1565,
+        "interactableCount": 8,
+        "interactableDigest": "58dbcfa5fbc942512c4ddad383f3c688",
         "outsideTiles": 544,
-        "tileDigest": "99e6e07db94c40f671fd420a200e62eb",
-        "vegetationCount": 1066,
-        "vegetationDigest": "52f4e78c54944d3a6e224c55e31a72d8",
+        "tileDigest": "c29801a5be1a9630f2087ce0eae71705",
+        "vegetationCount": 1226,
+        "vegetationDigest": "67d3c2539dff1d554cbed86e26c7f83a",
         "wallTiles": 0,
         "waterTiles": 31
       },
@@ -166,16 +166,16 @@
             "tileCount": 10
           }
         },
-        "forestTiles": 239,
-        "groundTiles": 1693,
-        "interactableCount": 10,
-        "interactableDigest": "a77298af50346f871395599e2b33c25b",
+        "forestTiles": 423,
+        "groundTiles": 1515,
+        "interactableCount": 13,
+        "interactableDigest": "b649d139b32dc06af10b51b19626a740",
         "outsideTiles": 544,
-        "tileDigest": "6af01f3c08f829a036fd4e9efaaccb7c",
-        "vegetationCount": 950,
-        "vegetationDigest": "e02cf823b5be59d8689e04d40b550058",
+        "tileDigest": "c6e19198ac8927dacfbdb5d26bd17981",
+        "vegetationCount": 1098,
+        "vegetationDigest": "986aabc9160a05c2536d711b58726991",
         "wallTiles": 0,
-        "waterTiles": 116
+        "waterTiles": 110
       },
       "(-1, 4)": {
         "borders": {
@@ -204,16 +204,16 @@
             "tileCount": 6
           }
         },
-        "forestTiles": 19,
-        "groundTiles": 1934,
-        "interactableCount": 4,
-        "interactableDigest": "90a27e92f8c8aad0bc3f4369c7a26e16",
+        "forestTiles": 208,
+        "groundTiles": 1754,
+        "interactableCount": 6,
+        "interactableDigest": "f336debe4fe3a11d4fa026aa62308129",
         "outsideTiles": 544,
-        "tileDigest": "b2618a5744df89f278a17fae0e34953a",
-        "vegetationCount": 670,
-        "vegetationDigest": "cde73ddef20614a8d79f98dead74308d",
+        "tileDigest": "a6a15cce68d153fe9e6f738ee21de89f",
+        "vegetationCount": 838,
+        "vegetationDigest": "2fc9335b50240099ed3e53bf2807f525",
         "wallTiles": 0,
-        "waterTiles": 95
+        "waterTiles": 86
       },
       "(-1, 5)": {
         "borders": {
@@ -242,14 +242,14 @@
             "tileCount": 18
           }
         },
-        "forestTiles": 199,
-        "groundTiles": 1818,
-        "interactableCount": 11,
-        "interactableDigest": "63910a8381c8786722a951d870f769bb",
+        "forestTiles": 363,
+        "groundTiles": 1654,
+        "interactableCount": 12,
+        "interactableDigest": "a5ed6a5be755c28b990102cb8dd3d758",
         "outsideTiles": 544,
-        "tileDigest": "a428b908749bcae6d0432b2203eaf6e7",
-        "vegetationCount": 900,
-        "vegetationDigest": "392de3a6b372c8cacc66a83d57690073",
+        "tileDigest": "e78d4150450d4f007b141b1c5e3b1492",
+        "vegetationCount": 1035,
+        "vegetationDigest": "53db2f93cf25958a33b3cb43ab274065",
         "wallTiles": 0,
         "waterTiles": 31
       },
@@ -280,16 +280,16 @@
             "tileCount": 22
           }
         },
-        "forestTiles": 230,
-        "groundTiles": 1672,
-        "interactableCount": 11,
-        "interactableDigest": "08512acc0027d78fbd8bcf38a04e04cc",
+        "forestTiles": 391,
+        "groundTiles": 1520,
+        "interactableCount": 6,
+        "interactableDigest": "5a40a716ffb0b04bf7db60a9ce286252",
         "outsideTiles": 544,
-        "tileDigest": "bc091dd9c0730117b2cb4f29099b4e6a",
-        "vegetationCount": 976,
-        "vegetationDigest": "4d7cd84d9eab0c61eb2536af87ba7fc1",
+        "tileDigest": "faf510f26dcbc3e0545f649f46efdc0a",
+        "vegetationCount": 1114,
+        "vegetationDigest": "8fa81d48e6a7dbd0e6a1a9eae469ac7a",
         "wallTiles": 0,
-        "waterTiles": 146
+        "waterTiles": 137
       },
       "(-1, 7)": {
         "borders": {
@@ -318,16 +318,16 @@
             "tileCount": 4
           }
         },
-        "forestTiles": 444,
-        "groundTiles": 1523,
-        "interactableCount": 4,
-        "interactableDigest": "3c6e4cc29972c70ad21bf175a436650d",
+        "forestTiles": 604,
+        "groundTiles": 1378,
+        "interactableCount": 12,
+        "interactableDigest": "880b79fdc083dae495b61a3842794f1c",
         "outsideTiles": 544,
-        "tileDigest": "fec04a07b5ec35c4f2a38bdafb94fada",
-        "vegetationCount": 1140,
-        "vegetationDigest": "b8e60714f0852e4d0c2021a96ad56b3a",
+        "tileDigest": "196b297f405d1bace14fc3caf1f9909b",
+        "vegetationCount": 1283,
+        "vegetationDigest": "f79712b06ce1442448141192015c28e3",
         "wallTiles": 0,
-        "waterTiles": 81
+        "waterTiles": 66
       },
       "(-1, 8)": {
         "borders": {
@@ -356,16 +356,16 @@
             "tileCount": 12
           }
         },
-        "forestTiles": 185,
-        "groundTiles": 1780,
-        "interactableCount": 9,
-        "interactableDigest": "00f661991e72ab06d340930002934bbf",
+        "forestTiles": 384,
+        "groundTiles": 1585,
+        "interactableCount": 4,
+        "interactableDigest": "1a61b8102c34b00273f69ed9854ea32b",
         "outsideTiles": 544,
-        "tileDigest": "49c920bce5f50a242103efee9a4e783f",
-        "vegetationCount": 934,
-        "vegetationDigest": "a29994b61f11c83a437eb1925e2a9415",
+        "tileDigest": "4b2a83870aaf3ab400dd4b082cab2634",
+        "vegetationCount": 1112,
+        "vegetationDigest": "3dff898bcb07494d00ad2e54a76f2b91",
         "wallTiles": 0,
-        "waterTiles": 83
+        "waterTiles": 79
       },
       "(-1, 9)": {
         "borders": {
@@ -394,16 +394,16 @@
             "tileCount": 6
           }
         },
-        "forestTiles": 250,
-        "groundTiles": 1682,
-        "interactableCount": 13,
-        "interactableDigest": "82b940ee1488ada000cd67279604b0a3",
+        "forestTiles": 431,
+        "groundTiles": 1502,
+        "interactableCount": 12,
+        "interactableDigest": "4b1de4a52adc9b55672c437d055e1128",
         "outsideTiles": 544,
-        "tileDigest": "c160bd72120c18db443339f6e3b385c9",
-        "vegetationCount": 1017,
-        "vegetationDigest": "1b7c6eb0af1083149e9ae949a6d55698",
+        "tileDigest": "089718699704cce8cef441433cc82fda",
+        "vegetationCount": 1176,
+        "vegetationDigest": "c3511290aaacde2dec60dfb0ff5d5814",
         "wallTiles": 0,
-        "waterTiles": 116
+        "waterTiles": 115
       },
       "(-2, 0)": {
         "borders": {
@@ -422,16 +422,16 @@
           },
           "top": null
         },
-        "forestTiles": 497,
-        "groundTiles": 1457,
-        "interactableCount": 12,
-        "interactableDigest": "4208544e59e58abd5cb3f77f8b9f066d",
+        "forestTiles": 672,
+        "groundTiles": 1294,
+        "interactableCount": 6,
+        "interactableDigest": "3ea96248d67eb0e646a67e25436d82b1",
         "outsideTiles": 544,
-        "tileDigest": "1461d388b38bcf1efb150ea2348be5cf",
-        "vegetationCount": 1244,
-        "vegetationDigest": "1f3cb1fb7caec547e493a507228d31a8",
+        "tileDigest": "2ba7876a6ed2971c77fd99618e710e6f",
+        "vegetationCount": 1402,
+        "vegetationDigest": "f54d892bccad75fae36a0a184d017278",
         "wallTiles": 0,
-        "waterTiles": 94
+        "waterTiles": 82
       },
       "(-2, 1)": {
         "borders": {
@@ -455,16 +455,16 @@
             "tileCount": 4
           }
         },
-        "forestTiles": 212,
-        "groundTiles": 1758,
-        "interactableCount": 12,
-        "interactableDigest": "004a4b969c324de9910a0f1a755aae4b",
+        "forestTiles": 442,
+        "groundTiles": 1531,
+        "interactableCount": 3,
+        "interactableDigest": "24ac1aa9be9ce781a831595db543348d",
         "outsideTiles": 544,
-        "tileDigest": "2380dee6a56f0531a8181ff2a47ab753",
-        "vegetationCount": 1024,
-        "vegetationDigest": "6286b16e15a1aec53be37809b36fc5e0",
+        "tileDigest": "2c88c97021f1f58b7c7987893b26e4c2",
+        "vegetationCount": 1209,
+        "vegetationDigest": "6eef2f45ac020681f2561f0a936c83d7",
         "wallTiles": 0,
-        "waterTiles": 78
+        "waterTiles": 75
       },
       "(-2, 2)": {
         "borders": {
@@ -488,16 +488,16 @@
             "tileCount": 18
           }
         },
-        "forestTiles": 228,
-        "groundTiles": 1750,
-        "interactableCount": 9,
-        "interactableDigest": "f461ecf849d3d634917bbb592bf01475",
+        "forestTiles": 405,
+        "groundTiles": 1589,
+        "interactableCount": 5,
+        "interactableDigest": "36d2ee4ece2d03b5fa538b94fe4d3258",
         "outsideTiles": 544,
-        "tileDigest": "fde9cfbcce22e45c09a5a68e292abd3e",
-        "vegetationCount": 986,
-        "vegetationDigest": "b1aa1cf091863f13e2d664c5f87ecf0b",
+        "tileDigest": "66ffe3e8922e78364b3822ebeabcd957",
+        "vegetationCount": 1124,
+        "vegetationDigest": "4f32e66cf0a257c38e12d858991b31da",
         "wallTiles": 0,
-        "waterTiles": 70
+        "waterTiles": 54
       },
       "(-2, 3)": {
         "borders": {
@@ -521,16 +521,16 @@
             "tileCount": 12
           }
         },
-        "forestTiles": 465,
-        "groundTiles": 1459,
+        "forestTiles": 632,
+        "groundTiles": 1314,
         "interactableCount": 3,
-        "interactableDigest": "ab12a3e8dd7bcef846ba2f82dac0af25",
+        "interactableDigest": "b2293a87cc70ed99c8d73919cd34759c",
         "outsideTiles": 544,
-        "tileDigest": "fdde9b91caf3b13db893821a3c53ba05",
-        "vegetationCount": 1207,
-        "vegetationDigest": "86a4ab70c6f390ed3e47bf7356e41ea5",
+        "tileDigest": "9561fb078b7471598581e540d1aa383d",
+        "vegetationCount": 1346,
+        "vegetationDigest": "c1e6ab7a846deda3a18293f8a418494b",
         "wallTiles": 0,
-        "waterTiles": 124
+        "waterTiles": 102
       },
       "(-2, 4)": {
         "borders": {
@@ -554,14 +554,14 @@
             "tileCount": 14
           }
         },
-        "forestTiles": 515,
-        "groundTiles": 1468,
-        "interactableCount": 13,
-        "interactableDigest": "cfa21c0450390362460bf6d71c6a4b1d",
+        "forestTiles": 683,
+        "groundTiles": 1300,
+        "interactableCount": 11,
+        "interactableDigest": "157d3edd46a1f388c2a7ff93195ce643",
         "outsideTiles": 544,
-        "tileDigest": "7c5fde614cb31943517f53249407447c",
-        "vegetationCount": 1219,
-        "vegetationDigest": "2d118dab3dc6b75f4944a403fb1074ce",
+        "tileDigest": "b94e4655edb25074fa8491b463702c00",
+        "vegetationCount": 1360,
+        "vegetationDigest": "a3acdb7043f9636567a747c3fbee9315",
         "wallTiles": 0,
         "waterTiles": 65
       },
@@ -592,16 +592,16 @@
             "tileCount": 14
           }
         },
-        "forestTiles": 231,
-        "groundTiles": 1717,
+        "forestTiles": 428,
+        "groundTiles": 1522,
         "interactableCount": 6,
-        "interactableDigest": "78a14462cdfec61582ce952034e67d85",
+        "interactableDigest": "ffa0f2df7bb12d16a560519189eaf994",
         "outsideTiles": 544,
-        "tileDigest": "ec9dce2e443839e711d09ae2a6d2c2bf",
-        "vegetationCount": 1002,
-        "vegetationDigest": "5d26812010582de231d0f2281ed4ae8a",
+        "tileDigest": "61acb728ea123915a991f43abbda9a12",
+        "vegetationCount": 1168,
+        "vegetationDigest": "584b23de84919a10efd22b18cb50cb82",
         "wallTiles": 0,
-        "waterTiles": 100
+        "waterTiles": 98
       },
       "(-2, 6)": {
         "borders": {
@@ -625,16 +625,16 @@
             "tileCount": 6
           }
         },
-        "forestTiles": 85,
-        "groundTiles": 1900,
-        "interactableCount": 8,
-        "interactableDigest": "fdf074c4ccb3f3f24430465338418a24",
+        "forestTiles": 284,
+        "groundTiles": 1711,
+        "interactableCount": 5,
+        "interactableDigest": "be5a8c8268b2252f43d1685c9ad899bb",
         "outsideTiles": 544,
-        "tileDigest": "0dfc8dbef5a8951de5671ae9e3cf08f7",
-        "vegetationCount": 800,
-        "vegetationDigest": "ab9e0c90ec5b47cbfc6a28c7870d838b",
+        "tileDigest": "06b399e23b671b56d51a24062e1692f4",
+        "vegetationCount": 963,
+        "vegetationDigest": "cad64d74a338dbf29a7486977b7be32c",
         "wallTiles": 0,
-        "waterTiles": 63
+        "waterTiles": 53
       },
       "(-2, 7)": {
         "borders": {
@@ -663,16 +663,16 @@
             "tileCount": 20
           }
         },
-        "forestTiles": 287,
-        "groundTiles": 1654,
-        "interactableCount": 13,
-        "interactableDigest": "5b43e4ed3020088fab68c5b2d8282420",
+        "forestTiles": 476,
+        "groundTiles": 1475,
+        "interactableCount": 12,
+        "interactableDigest": "ddd70a6311a60256bc499dff7ca94879",
         "outsideTiles": 544,
-        "tileDigest": "7e5afc226050423bd5f589ae5b0b6651",
-        "vegetationCount": 1044,
-        "vegetationDigest": "aa94f9d10d498584e2cfbbd8cc3732af",
+        "tileDigest": "70d4993292fe2474ecfb70bd28ccb68b",
+        "vegetationCount": 1204,
+        "vegetationDigest": "1317fd3f27b955d0c69ccdac106d9fda",
         "wallTiles": 0,
-        "waterTiles": 107
+        "waterTiles": 97
       },
       "(-2, 8)": {
         "borders": {
@@ -701,16 +701,16 @@
             "tileCount": 8
           }
         },
-        "forestTiles": 529,
-        "groundTiles": 1465,
-        "interactableCount": 5,
-        "interactableDigest": "928a2c085d59b20e12f2c956480944c7",
+        "forestTiles": 693,
+        "groundTiles": 1302,
+        "interactableCount": 7,
+        "interactableDigest": "84a7acb8a359219cc601bf6b0aae01dc",
         "outsideTiles": 544,
-        "tileDigest": "cbe553b871780f8a89864a9e6f123ded",
-        "vegetationCount": 1237,
-        "vegetationDigest": "cfde9c1c17b227e1388bcf94f99a3986",
+        "tileDigest": "fb658b01003c0d79a34c168b0f9aaa21",
+        "vegetationCount": 1370,
+        "vegetationDigest": "23d636f5bae4ddd4aeda8368571d27ed",
         "wallTiles": 0,
-        "waterTiles": 54
+        "waterTiles": 53
       },
       "(-2, 9)": {
         "borders": {
@@ -734,16 +734,16 @@
             "tileCount": 4
           }
         },
-        "forestTiles": 584,
-        "groundTiles": 1394,
-        "interactableCount": 9,
-        "interactableDigest": "ce1e6c1eebf944609faafbbe4d049511",
+        "forestTiles": 745,
+        "groundTiles": 1237,
+        "interactableCount": 8,
+        "interactableDigest": "ac08dd6a505d8b3f9504dbcf588bb7ae",
         "outsideTiles": 544,
-        "tileDigest": "3239a852abbb544050ec94875673af19",
-        "vegetationCount": 1348,
-        "vegetationDigest": "284ba7bd7d5fe9314f46f24da847c71b",
+        "tileDigest": "21545baa3ee8f879f70f4fddd9ddd5ad",
+        "vegetationCount": 1474,
+        "vegetationDigest": "1727a9124d8cf9808b3dd20d5b2648ad",
         "wallTiles": 0,
-        "waterTiles": 70
+        "waterTiles": 66
       },
       "(-3, 5)": {
         "borders": {
@@ -757,16 +757,16 @@
           },
           "top": null
         },
-        "forestTiles": 247,
-        "groundTiles": 1697,
-        "interactableCount": 9,
-        "interactableDigest": "c98cac1b64208a683693808e867f79b8",
+        "forestTiles": 457,
+        "groundTiles": 1492,
+        "interactableCount": 3,
+        "interactableDigest": "66b9d345f0f0b2c185e91e96875181cb",
         "outsideTiles": 544,
-        "tileDigest": "1936d5775f233159db9ac829a3676a94",
-        "vegetationCount": 1077,
-        "vegetationDigest": "b3ef93a29fac79d37688328443e29543",
+        "tileDigest": "d729be9ea25947c2a33dffabc6feb546",
+        "vegetationCount": 1253,
+        "vegetationDigest": "38479fe1ffe467baf42986f8d60f6292",
         "wallTiles": 0,
-        "waterTiles": 104
+        "waterTiles": 99
       },
       "(-3, 7)": {
         "borders": {
@@ -785,16 +785,16 @@
           },
           "top": null
         },
-        "forestTiles": 296,
-        "groundTiles": 1721,
-        "interactableCount": 5,
-        "interactableDigest": "183d1c04f6535b6747211f6571efbac6",
+        "forestTiles": 464,
+        "groundTiles": 1556,
+        "interactableCount": 12,
+        "interactableDigest": "bb5a74ff746ae12b9535577f7667f9de",
         "outsideTiles": 544,
-        "tileDigest": "190471c1af0024c0f133932b01061a8d",
-        "vegetationCount": 1117,
-        "vegetationDigest": "f754b19033f75228e05a9768bcc8fcad",
+        "tileDigest": "053df02a361c72a49dcc7b27c9aaa64d",
+        "vegetationCount": 1261,
+        "vegetationDigest": "09bb2f2f96839e43fcffc7300a8c8832",
         "wallTiles": 0,
-        "waterTiles": 31
+        "waterTiles": 28
       },
       "(-3, 8)": {
         "borders": {
@@ -823,16 +823,16 @@
             "tileCount": 12
           }
         },
-        "forestTiles": 338,
-        "groundTiles": 1622,
-        "interactableCount": 7,
-        "interactableDigest": "5c919a103293f361ba4d5a6ae6ab0c67",
+        "forestTiles": 493,
+        "groundTiles": 1480,
+        "interactableCount": 10,
+        "interactableDigest": "4a44d04036c2609d879e93423a1eeef2",
         "outsideTiles": 544,
-        "tileDigest": "fc7f8aa21f29b734761d82cd4b56fb97",
-        "vegetationCount": 1069,
-        "vegetationDigest": "776ef14dff2a7e56a5bda52b74dde999",
+        "tileDigest": "2c024e399cbaacd990188f9935fc64a5",
+        "vegetationCount": 1198,
+        "vegetationDigest": "25c1d9ec8b9973b5758a5fa90f97a735",
         "wallTiles": 0,
-        "waterTiles": 88
+        "waterTiles": 75
       },
       "(-3, 9)": {
         "borders": {
@@ -856,16 +856,16 @@
             "tileCount": 4
           }
         },
-        "forestTiles": 463,
-        "groundTiles": 1521,
-        "interactableCount": 13,
-        "interactableDigest": "fbf1a31542cb96a10d57d032f616fc27",
+        "forestTiles": 663,
+        "groundTiles": 1325,
+        "interactableCount": 3,
+        "interactableDigest": "0567737d865fc3da8661e0ca82ff1fc1",
         "outsideTiles": 544,
-        "tileDigest": "cd2c04b810e9c133c2722a049a07c751",
-        "vegetationCount": 1195,
-        "vegetationDigest": "6b7b46d6f1036f2ef6cb9768f3863bc5",
+        "tileDigest": "f55cd2c328705638f990adb0917dcdf0",
+        "vegetationCount": 1365,
+        "vegetationDigest": "92f2e0a49127ee0b44ffd04534ceda36",
         "wallTiles": 0,
-        "waterTiles": 64
+        "waterTiles": 60
       },
       "(-4, 10)": {
         "borders": {
@@ -879,16 +879,16 @@
             "tileCount": 16
           }
         },
-        "forestTiles": 155,
-        "groundTiles": 1822,
-        "interactableCount": 4,
-        "interactableDigest": "4ba3f27c04d6c9b646bf661c2bcf0a6e",
+        "forestTiles": 366,
+        "groundTiles": 1615,
+        "interactableCount": 7,
+        "interactableDigest": "aed2745e569493ed6acd286e6a6621e3",
         "outsideTiles": 544,
-        "tileDigest": "7a958051a5195a8ce457cbb98d88aa3a",
-        "vegetationCount": 914,
-        "vegetationDigest": "a43a4fa9556834a8f46fcc4727290571",
+        "tileDigest": "e15a8698eadebf9328e60ab8681b571e",
+        "vegetationCount": 1093,
+        "vegetationDigest": "0ddb4f3574f5c207c8b5b9dea1357fe2",
         "wallTiles": 0,
-        "waterTiles": 71
+        "waterTiles": 67
       },
       "(-4, 8)": {
         "borders": {
@@ -907,16 +907,16 @@
           },
           "top": null
         },
-        "forestTiles": 617,
-        "groundTiles": 1381,
-        "interactableCount": 8,
-        "interactableDigest": "545d3a09563d0594a241b340544ce8a1",
+        "forestTiles": 785,
+        "groundTiles": 1219,
+        "interactableCount": 13,
+        "interactableDigest": "41dc0f8058dd325919aebe383aa80aa6",
         "outsideTiles": 544,
-        "tileDigest": "f8290dc199debcddc7674c508ab1dc43",
-        "vegetationCount": 1411,
-        "vegetationDigest": "d993ab709e89df060db975872ac38db9",
+        "tileDigest": "24a1be89db92bd443716660be3d45f21",
+        "vegetationCount": 1540,
+        "vegetationDigest": "31a96d54542e23c28bb7380598ffc33b",
         "wallTiles": 0,
-        "waterTiles": 50
+        "waterTiles": 44
       },
       "(-4, 9)": {
         "borders": {
@@ -945,16 +945,16 @@
             "tileCount": 10
           }
         },
-        "forestTiles": 177,
-        "groundTiles": 1216,
+        "forestTiles": 373,
+        "groundTiles": 1075,
         "interactableCount": 13,
-        "interactableDigest": "071e45f49717eac088bf7de872a95448",
+        "interactableDigest": "f22522078e14c8b49b34b8ec7af66695",
         "outsideTiles": 544,
-        "tileDigest": "00db7abc298e32c2d35ee54e5bb46973",
-        "vegetationCount": 762,
-        "vegetationDigest": "a216a433e39a1d2350e08b97144fde34",
+        "tileDigest": "1880f6a2b005af42f29b4443a0885111",
+        "vegetationCount": 938,
+        "vegetationDigest": "0d22679387ccaa79ffce8ba73f46b35e",
         "wallTiles": 0,
-        "waterTiles": 655
+        "waterTiles": 600
       },
       "(-5, 9)": {
         "borders": {
@@ -968,16 +968,16 @@
           },
           "top": null
         },
-        "forestTiles": 254,
-        "groundTiles": 1738,
-        "interactableCount": 8,
-        "interactableDigest": "2fb3b1be4bcad62236bb6b41959fd150",
+        "forestTiles": 470,
+        "groundTiles": 1530,
+        "interactableCount": 5,
+        "interactableDigest": "4ec4353e44239d8832b11b6ae4be9a84",
         "outsideTiles": 544,
-        "tileDigest": "85a305fffb71e009a219771fd07db97a",
-        "vegetationCount": 1087,
-        "vegetationDigest": "c352774d6ee6af2f8acfcc9501135a10",
+        "tileDigest": "848ce6e9625ded6c4d87dec32255c788",
+        "vegetationCount": 1260,
+        "vegetationDigest": "36025a575b5e9b281d3ef555cea639bb",
         "wallTiles": 0,
-        "waterTiles": 56
+        "waterTiles": 48
       },
       "(0, 0)": {
         "borders": {
@@ -1006,16 +1006,16 @@
             "tileCount": 4
           }
         },
-        "forestTiles": 194,
-        "groundTiles": 1816,
-        "interactableCount": 5,
-        "interactableDigest": "e75e2dcaea351f8424d14352e13664d1",
+        "forestTiles": 379,
+        "groundTiles": 1634,
+        "interactableCount": 12,
+        "interactableDigest": "f8968f7736014dc15a0e25919e76174a",
         "outsideTiles": 544,
-        "tileDigest": "ff629bbd5beac49e9539ee5939392aba",
-        "vegetationCount": 919,
-        "vegetationDigest": "27f2faed241063482fb7c62d5b1a0aaa",
+        "tileDigest": "df04c8efc16fc64741fe682b42cde6b0",
+        "vegetationCount": 1063,
+        "vegetationDigest": "b5ab61924fa92797b52c305d2f80631e",
         "wallTiles": 0,
-        "waterTiles": 38
+        "waterTiles": 35
       },
       "(0, 1)": {
         "borders": {
@@ -1044,16 +1044,16 @@
             "tileCount": 12
           }
         },
-        "forestTiles": 139,
-        "groundTiles": 1354,
-        "interactableCount": 5,
-        "interactableDigest": "05be34fb1a1636414d6e268b39d5a88e",
+        "forestTiles": 334,
+        "groundTiles": 1203,
+        "interactableCount": 10,
+        "interactableDigest": "59961485a8f5f0af2c554cf3626bc0a7",
         "outsideTiles": 544,
-        "tileDigest": "5c72f343f62c8aaa97d288a100e21588",
-        "vegetationCount": 720,
-        "vegetationDigest": "9f919ffb05ca0200a376989604629de7",
+        "tileDigest": "0eea8db786f798c4f50da8e4196e0695",
+        "vegetationCount": 889,
+        "vegetationDigest": "8aeb0071146132f44522ab14222fc693",
         "wallTiles": 0,
-        "waterTiles": 555
+        "waterTiles": 511
       },
       "(0, 10)": {
         "borders": {
@@ -1077,16 +1077,16 @@
             "tileCount": 10
           }
         },
-        "forestTiles": 442,
-        "groundTiles": 1561,
-        "interactableCount": 4,
-        "interactableDigest": "98c7ec991d036c72a19f0a1583466989",
+        "forestTiles": 636,
+        "groundTiles": 1377,
+        "interactableCount": 7,
+        "interactableDigest": "288c58d3334e8c8e70dc19a06207075a",
         "outsideTiles": 544,
-        "tileDigest": "a9a9762415576d6e9760462a1cc28130",
-        "vegetationCount": 1189,
-        "vegetationDigest": "a391e6e26b3166c488cd2042198cb130",
+        "tileDigest": "f1090f32f6eedeb8e3d4d1a263fb7132",
+        "vegetationCount": 1339,
+        "vegetationDigest": "12fbb49cdd43f183d46a1c7af88cfebe",
         "wallTiles": 0,
-        "waterTiles": 45
+        "waterTiles": 35
       },
       "(0, 2)": {
         "borders": {
@@ -1115,16 +1115,16 @@
             "tileCount": 12
           }
         },
-        "forestTiles": 333,
-        "groundTiles": 1659,
+        "forestTiles": 501,
+        "groundTiles": 1494,
         "interactableCount": 5,
-        "interactableDigest": "28f8766d2325ac5a01ca08f35c73d242",
+        "interactableDigest": "7762dfdc7223120724a4cb9297cd71f1",
         "outsideTiles": 544,
-        "tileDigest": "1f4c81007c20f36265aa93cb2aa274ad",
-        "vegetationCount": 1008,
-        "vegetationDigest": "158181f1a03ecfdfe2b8c5e7d8e7489e",
+        "tileDigest": "30742f46540972f44482364b8b403e12",
+        "vegetationCount": 1161,
+        "vegetationDigest": "200e4bc834484c27e2cc9a4222fe652f",
         "wallTiles": 0,
-        "waterTiles": 56
+        "waterTiles": 53
       },
       "(0, 3)": {
         "borders": {
@@ -1153,16 +1153,16 @@
             "tileCount": 4
           }
         },
-        "forestTiles": 422,
-        "groundTiles": 1561,
-        "interactableCount": 6,
-        "interactableDigest": "5c6cc5813b83cf2fba393dc4d7c1aca5",
+        "forestTiles": 605,
+        "groundTiles": 1390,
+        "interactableCount": 13,
+        "interactableDigest": "eb263ecebedf391682765a015e80e595",
         "outsideTiles": 544,
-        "tileDigest": "cfa85b8426a7ef3d145202bf0afddd7c",
-        "vegetationCount": 1177,
-        "vegetationDigest": "768c6c0842bd43070e18c99ca9ed4743",
+        "tileDigest": "2b044112b2dd1f1750a7f66439831a1e",
+        "vegetationCount": 1332,
+        "vegetationDigest": "34baec32aa15988540ed19c7c6ba1f6f",
         "wallTiles": 0,
-        "waterTiles": 65
+        "waterTiles": 53
       },
       "(0, 4)": {
         "borders": {
@@ -1191,16 +1191,16 @@
             "tileCount": 12
           }
         },
-        "forestTiles": 261,
-        "groundTiles": 1119,
-        "interactableCount": 4,
-        "interactableDigest": "635a823172a81dc853a5bcb4cb0acf58",
+        "forestTiles": 441,
+        "groundTiles": 1024,
+        "interactableCount": 10,
+        "interactableDigest": "475d14afff1c4d442a2005f81b4c521c",
         "outsideTiles": 544,
-        "tileDigest": "96ab3b3253590241d3d2776d16df5f68",
-        "vegetationCount": 872,
-        "vegetationDigest": "91ab0c525884c1f5f5c51f0ffdf88aa8",
+        "tileDigest": "1d0c18790396ca3f44ac1dc02190ffaa",
+        "vegetationCount": 1044,
+        "vegetationDigest": "2e068f75d5ebeeb1b077b8f65b1df913",
         "wallTiles": 0,
-        "waterTiles": 668
+        "waterTiles": 583
       },
       "(0, 5)": {
         "borders": {
@@ -1229,16 +1229,16 @@
             "tileCount": 26
           }
         },
-        "forestTiles": 163,
-        "groundTiles": 1172,
-        "interactableCount": 11,
-        "interactableDigest": "ea8ef1b31f67b681881157bd2f2d05fd",
+        "forestTiles": 354,
+        "groundTiles": 1060,
+        "interactableCount": 8,
+        "interactableDigest": "f01efa68d53737a018bd07386432e956",
         "outsideTiles": 544,
-        "tileDigest": "e285762deca712a20bcc683f77ceabe4",
-        "vegetationCount": 721,
-        "vegetationDigest": "e746e7e9ea92c1acc63f7222a93c8b15",
+        "tileDigest": "d2d4b3e1672996e904e0d5c2ea46cebf",
+        "vegetationCount": 903,
+        "vegetationDigest": "4bbd1754531b77bc11db7e7cd69293dd",
         "wallTiles": 0,
-        "waterTiles": 713
+        "waterTiles": 634
       },
       "(0, 6)": {
         "borders": {
@@ -1267,16 +1267,16 @@
             "tileCount": 16
           }
         },
-        "forestTiles": 210,
-        "groundTiles": 1760,
+        "forestTiles": 373,
+        "groundTiles": 1607,
         "interactableCount": 13,
-        "interactableDigest": "a93630b8fc05b20750c486540c605359",
+        "interactableDigest": "1ee771e1454708dd3b6f1c19217fcb1e",
         "outsideTiles": 544,
-        "tileDigest": "a0d424458e778419ee750f3586e46a7f",
-        "vegetationCount": 901,
-        "vegetationDigest": "b1212411c23c51983ef6168d247aa0eb",
+        "tileDigest": "fc52ba3f4c98f44d4fdd95114fba5f9d",
+        "vegetationCount": 1038,
+        "vegetationDigest": "76ab2d47394f37eccd96aa8328eec7ea",
         "wallTiles": 0,
-        "waterTiles": 78
+        "waterTiles": 68
       },
       "(0, 7)": {
         "borders": {
@@ -1305,16 +1305,16 @@
             "tileCount": 4
           }
         },
-        "forestTiles": 513,
-        "groundTiles": 1443,
-        "interactableCount": 3,
-        "interactableDigest": "119e50ecd53926f629c93f1ca1d0a882",
+        "forestTiles": 686,
+        "groundTiles": 1279,
+        "interactableCount": 4,
+        "interactableDigest": "caa242ecb41b45bd42b672c321e1d5cb",
         "outsideTiles": 544,
-        "tileDigest": "df233d2137315b982800d1723d09e499",
-        "vegetationCount": 1243,
-        "vegetationDigest": "364ad3e808493987b579d615d1238528",
+        "tileDigest": "c66a4a4d4ab2a93e024ccbd03b8371d5",
+        "vegetationCount": 1384,
+        "vegetationDigest": "809547269e44d308de5385d166a95b44",
         "wallTiles": 0,
-        "waterTiles": 92
+        "waterTiles": 83
       },
       "(0, 8)": {
         "borders": {
@@ -1343,16 +1343,16 @@
             "tileCount": 12
           }
         },
-        "forestTiles": 507,
-        "groundTiles": 1488,
-        "interactableCount": 9,
-        "interactableDigest": "d54ddc225f978e1f3ab66d60f59df95d",
+        "forestTiles": 658,
+        "groundTiles": 1342,
+        "interactableCount": 12,
+        "interactableDigest": "299ec0adaf457e50d1c00389ab0048e6",
         "outsideTiles": 544,
-        "tileDigest": "12f2793f5a2b04896a525f22b6d5bc53",
-        "vegetationCount": 1207,
-        "vegetationDigest": "c80469527573c951754a8e6108018d1b",
+        "tileDigest": "81a4d561153f44cd9616ad5b9f638a98",
+        "vegetationCount": 1342,
+        "vegetationDigest": "78abf3d61c9e9ee60ce1877b8c194102",
         "wallTiles": 0,
-        "waterTiles": 53
+        "waterTiles": 48
       },
       "(0, 9)": {
         "borders": {
@@ -1381,16 +1381,16 @@
             "tileCount": 4
           }
         },
-        "forestTiles": 539,
-        "groundTiles": 1435,
+        "forestTiles": 701,
+        "groundTiles": 1274,
         "interactableCount": 3,
-        "interactableDigest": "11beffc37f6dfbaac6a039382bdc409f",
+        "interactableDigest": "57c5938499cbf4d1366ce96269b8c16a",
         "outsideTiles": 544,
-        "tileDigest": "e03f65144075d70146772b5cb42f2df7",
-        "vegetationCount": 1262,
-        "vegetationDigest": "586ca9c443eb6d079cd382e8fdf4176d",
+        "tileDigest": "2cdea7ca65d5079be2d16109821166a6",
+        "vegetationCount": 1399,
+        "vegetationDigest": "bc489428e0ed4d460d66f219bb4c636a",
         "wallTiles": 0,
-        "waterTiles": 74
+        "waterTiles": 73
       },
       "(1, 0)": {
         "borders": {
@@ -1414,16 +1414,16 @@
           },
           "top": null
         },
-        "forestTiles": 211,
-        "groundTiles": 1797,
-        "interactableCount": 7,
-        "interactableDigest": "df18b2b95be0b80f936251cbc87fd7af",
+        "forestTiles": 384,
+        "groundTiles": 1628,
+        "interactableCount": 4,
+        "interactableDigest": "6ef9adb236827442884df79f6caed1f9",
         "outsideTiles": 544,
-        "tileDigest": "269c859b4577f2b249e7c4cf593cefd7",
-        "vegetationCount": 940,
-        "vegetationDigest": "6987e1d2b9387a1aa03eb1d5f43ca201",
+        "tileDigest": "1379981c54028426ca60dfb00bd46307",
+        "vegetationCount": 1099,
+        "vegetationDigest": "0af73753641d2b1704b7cfe1677301fe",
         "wallTiles": 0,
-        "waterTiles": 40
+        "waterTiles": 36
       },
       "(1, 1)": {
         "borders": {
@@ -1452,14 +1452,14 @@
             "tileCount": 6
           }
         },
-        "forestTiles": 440,
-        "groundTiles": 1557,
+        "forestTiles": 619,
+        "groundTiles": 1378,
         "interactableCount": 8,
-        "interactableDigest": "7917af0a07708fdcd6c59e3bf0b62ab4",
+        "interactableDigest": "50e69f551cd8c69a5681218b99714d55",
         "outsideTiles": 544,
-        "tileDigest": "159c5c30993cd160db657dd9e68298be",
-        "vegetationCount": 1153,
-        "vegetationDigest": "5e3a4a288e5443962ddd475b890e92f5",
+        "tileDigest": "c74c3e92342d8358507e6a37f9e46b8d",
+        "vegetationCount": 1300,
+        "vegetationDigest": "048fe4314d7cda8747cf81e3bfdf6eab",
         "wallTiles": 0,
         "waterTiles": 51
       },
@@ -1490,14 +1490,14 @@
             "tileCount": 6
           }
         },
-        "forestTiles": 243,
-        "groundTiles": 1742,
-        "interactableCount": 6,
-        "interactableDigest": "6ae3bcda7cefcf72f9974435354af0f7",
+        "forestTiles": 443,
+        "groundTiles": 1542,
+        "interactableCount": 8,
+        "interactableDigest": "0f8004a501f1a12881805799cff2ff99",
         "outsideTiles": 544,
-        "tileDigest": "63774a48924d05ab2f2f511a5bced316",
-        "vegetationCount": 977,
-        "vegetationDigest": "4a809d982838b30178c2a2ff0abce3f2",
+        "tileDigest": "6baad741cda3831d0ee49a0bda8dd849",
+        "vegetationCount": 1142,
+        "vegetationDigest": "e5e04e254dfd7ac2b43fc88f91c48ce2",
         "wallTiles": 0,
         "waterTiles": 63
       },
@@ -1513,16 +1513,16 @@
             "tileCount": 6
           }
         },
-        "forestTiles": 469,
-        "groundTiles": 1477,
-        "interactableCount": 3,
-        "interactableDigest": "add7ad19e00edf59967d83cda24a2620",
+        "forestTiles": 638,
+        "groundTiles": 1316,
+        "interactableCount": 5,
+        "interactableDigest": "58af5276b5bc7c89a76ba34ee361b167",
         "outsideTiles": 544,
-        "tileDigest": "62abae43fc129025a33637893bfc625a",
-        "vegetationCount": 1234,
-        "vegetationDigest": "8c3a5159772b60627fe5049bfcc8ef44",
+        "tileDigest": "db0490d0d9e5fc7b6cb72658b7964b15",
+        "vegetationCount": 1382,
+        "vegetationDigest": "c5e0073275cb1c93bf6f86d963215ff9",
         "wallTiles": 0,
-        "waterTiles": 102
+        "waterTiles": 94
       },
       "(1, 2)": {
         "borders": {
@@ -1551,14 +1551,14 @@
             "tileCount": 4
           }
         },
-        "forestTiles": 228,
-        "groundTiles": 1735,
-        "interactableCount": 7,
-        "interactableDigest": "9a22feb1421dcd0f92aa1eda5abe17ab",
+        "forestTiles": 426,
+        "groundTiles": 1537,
+        "interactableCount": 10,
+        "interactableDigest": "7bd090341d1cd05828049aae57d88f9f",
         "outsideTiles": 544,
-        "tileDigest": "4898f665b9e0c43e1f03a116f37561fd",
-        "vegetationCount": 936,
-        "vegetationDigest": "429e08af50f4c57cc0c2ea35f27a28d5",
+        "tileDigest": "c6135bf294d695b513347dd438c9da4d",
+        "vegetationCount": 1107,
+        "vegetationDigest": "33e076200b9c018633d4b28b0c64cafe",
         "wallTiles": 0,
         "waterTiles": 85
       },
@@ -1589,16 +1589,16 @@
             "tileCount": 44
           }
         },
-        "forestTiles": 173,
-        "groundTiles": 1742,
-        "interactableCount": 6,
-        "interactableDigest": "20ce3e684e81ee3af4e95fc0956f248f",
+        "forestTiles": 336,
+        "groundTiles": 1591,
+        "interactableCount": 12,
+        "interactableDigest": "06bddfad21a88e5fe53d161369541a68",
         "outsideTiles": 544,
-        "tileDigest": "ad1b7c8bec6c583d2c41ed26cd6bc2f0",
-        "vegetationCount": 843,
-        "vegetationDigest": "9419474341cfafab6c84aab683d174f7",
+        "tileDigest": "1c6dd0bd5b7c0aac6a688e1e25b89842",
+        "vegetationCount": 977,
+        "vegetationDigest": "2ed7e5058d6070ed6532c3d97e47394c",
         "wallTiles": 0,
-        "waterTiles": 133
+        "waterTiles": 121
       },
       "(1, 4)": {
         "borders": {
@@ -1627,16 +1627,16 @@
             "tileCount": 4
           }
         },
-        "forestTiles": 255,
-        "groundTiles": 1736,
-        "interactableCount": 9,
-        "interactableDigest": "0de09936ee170d2d67800e1f53f8b563",
+        "forestTiles": 447,
+        "groundTiles": 1551,
+        "interactableCount": 13,
+        "interactableDigest": "7d7ade92b207ed199293dd8de4982317",
         "outsideTiles": 544,
-        "tileDigest": "baf0f8395df80786702414ca53c9a283",
-        "vegetationCount": 1021,
-        "vegetationDigest": "c0ad89862300519df3da1bcba17e69a5",
+        "tileDigest": "58cfd95067fda14a2079ba968e902afd",
+        "vegetationCount": 1174,
+        "vegetationDigest": "85c6a44a816c6fb92c95fdacec830efe",
         "wallTiles": 0,
-        "waterTiles": 57
+        "waterTiles": 50
       },
       "(1, 5)": {
         "borders": {
@@ -1665,16 +1665,16 @@
             "tileCount": 8
           }
         },
-        "forestTiles": 260,
-        "groundTiles": 1668,
+        "forestTiles": 439,
+        "groundTiles": 1497,
         "interactableCount": 5,
-        "interactableDigest": "31f3263d86fe9438453be33629cc4ab0",
+        "interactableDigest": "c57b16566e2c152dd1db758143aaef32",
         "outsideTiles": 544,
-        "tileDigest": "25f8a1d9add2899d15dd3da3d7a6117d",
-        "vegetationCount": 1009,
-        "vegetationDigest": "af0615c5f4e37a8f01d249657370a24e",
+        "tileDigest": "d4e40a07b353277baf48092e8a83470c",
+        "vegetationCount": 1146,
+        "vegetationDigest": "4132b6a0ca725d43c178298aa5efd95b",
         "wallTiles": 0,
-        "waterTiles": 120
+        "waterTiles": 112
       },
       "(1, 6)": {
         "borders": {
@@ -1703,16 +1703,16 @@
             "tileCount": 4
           }
         },
-        "forestTiles": 156,
-        "groundTiles": 1763,
-        "interactableCount": 6,
-        "interactableDigest": "bb60bf2611e33db99f68e18b613ec4d3",
+        "forestTiles": 328,
+        "groundTiles": 1598,
+        "interactableCount": 8,
+        "interactableDigest": "3357a0c54174d8d781da06ff72db3457",
         "outsideTiles": 544,
-        "tileDigest": "0413a190c8f81186c7d7d09eb589962b",
-        "vegetationCount": 866,
-        "vegetationDigest": "efa1fd8b2ebeed5bf38532fb3009cd6c",
+        "tileDigest": "502804633fe3bea10386e9b749a2b983",
+        "vegetationCount": 995,
+        "vegetationDigest": "80d84bff0b9f44c237dde02dedf869e1",
         "wallTiles": 0,
-        "waterTiles": 129
+        "waterTiles": 122
       },
       "(1, 7)": {
         "borders": {
@@ -1736,16 +1736,16 @@
             "tileCount": 34
           }
         },
-        "forestTiles": 210,
-        "groundTiles": 1765,
-        "interactableCount": 9,
-        "interactableDigest": "226ca7df6d40751fe696597728fdac6c",
+        "forestTiles": 374,
+        "groundTiles": 1606,
+        "interactableCount": 13,
+        "interactableDigest": "276b8b2aa93d56f8e5a5a3014fe4fdd5",
         "outsideTiles": 544,
-        "tileDigest": "5b364e681938dff5f83655895b160b4b",
-        "vegetationCount": 913,
-        "vegetationDigest": "c9400848785c67a73740730f7b41e5a3",
+        "tileDigest": "ad72ad874a7c96394fc33eac2c8e5e23",
+        "vegetationCount": 1053,
+        "vegetationDigest": "ef0e29817b5bc0a0b20c168afe6d5770",
         "wallTiles": 0,
-        "waterTiles": 73
+        "waterTiles": 68
       },
       "(1, 8)": {
         "borders": {
@@ -1769,16 +1769,16 @@
             "tileCount": 8
           }
         },
-        "forestTiles": 158,
-        "groundTiles": 1302,
-        "interactableCount": 6,
-        "interactableDigest": "2ef04e515059d174a1f906137aa1bd2a",
+        "forestTiles": 360,
+        "groundTiles": 1183,
+        "interactableCount": 11,
+        "interactableDigest": "23ecc028099683326110233600b13764",
         "outsideTiles": 544,
-        "tileDigest": "3084f5650c3b226db791ef6fd1d1b29c",
-        "vegetationCount": 771,
-        "vegetationDigest": "7b9c6c75c0f9b1f29da4c43551e0109a",
+        "tileDigest": "9f656a44ba2411b7cb14a95b822edd89",
+        "vegetationCount": 955,
+        "vegetationDigest": "8c7e88dc38f338d3e248b9d701016e8f",
         "wallTiles": 0,
-        "waterTiles": 588
+        "waterTiles": 505
       },
       "(1, 9)": {
         "borders": {
@@ -1807,16 +1807,16 @@
             "tileCount": 8
           }
         },
-        "forestTiles": 255,
-        "groundTiles": 1757,
-        "interactableCount": 8,
-        "interactableDigest": "7ed1abfb819e44d66db55d7fccb9451b",
+        "forestTiles": 431,
+        "groundTiles": 1583,
+        "interactableCount": 9,
+        "interactableDigest": "ced409fdc468409932bc2f5a4af3a952",
         "outsideTiles": 544,
-        "tileDigest": "d75eb87b96a06b4e4cab161fa0c1af54",
-        "vegetationCount": 935,
-        "vegetationDigest": "f4d59cfc0fd15820c1fb8756dd705481",
+        "tileDigest": "b165ddd0f8c2c5cdae6b4a407e5ed9aa",
+        "vegetationCount": 1090,
+        "vegetationDigest": "cf9a8b87ea5595b6492aa01d8ebcbe40",
         "wallTiles": 0,
-        "waterTiles": 36
+        "waterTiles": 34
       },
       "(2, 0)": {
         "borders": {
@@ -1835,16 +1835,16 @@
           "right": null,
           "top": null
         },
-        "forestTiles": 48,
-        "groundTiles": 1817,
-        "interactableCount": 13,
-        "interactableDigest": "54c0a4e35da9ee2e18b699b32e2f5b78",
+        "forestTiles": 253,
+        "groundTiles": 1624,
+        "interactableCount": 11,
+        "interactableDigest": "28590d0c802cd17fc0647e7ffbf2c14d",
         "outsideTiles": 544,
-        "tileDigest": "8926cb7f9a91c4be395d7d13e0e7d5d1",
-        "vegetationCount": 731,
-        "vegetationDigest": "b29ca7becdaf5dc6bdd4b598185f13a8",
+        "tileDigest": "fac8a0a692b16e12851d57aa912f92a9",
+        "vegetationCount": 922,
+        "vegetationDigest": "e1c40b801ee446fa19a52a1005dcfa31",
         "wallTiles": 0,
-        "waterTiles": 183
+        "waterTiles": 171
       },
       "(2, 1)": {
         "borders": {
@@ -1873,16 +1873,16 @@
             "tileCount": 8
           }
         },
-        "forestTiles": 137,
-        "groundTiles": 1808,
-        "interactableCount": 8,
-        "interactableDigest": "7dfb7e77154fe87460f5ff6b8410309b",
+        "forestTiles": 338,
+        "groundTiles": 1609,
+        "interactableCount": 4,
+        "interactableDigest": "605b776efbc5ac18d4dbea5b8f790e69",
         "outsideTiles": 544,
-        "tileDigest": "e158a8c47e4f76d097b40702b6dbe938",
-        "vegetationCount": 846,
-        "vegetationDigest": "90a2e32e8e2d50808c7fe4a7fd57d1f8",
+        "tileDigest": "7f16e19eb30181d10c1bcd9961dcc317",
+        "vegetationCount": 1024,
+        "vegetationDigest": "9441d09c2812c0fbbb826a6629471230",
         "wallTiles": 0,
-        "waterTiles": 103
+        "waterTiles": 101
       },
       "(2, 10)": {
         "borders": {
@@ -1901,16 +1901,16 @@
             "tileCount": 14
           }
         },
-        "forestTiles": 276,
-        "groundTiles": 1738,
+        "forestTiles": 465,
+        "groundTiles": 1558,
         "interactableCount": 11,
-        "interactableDigest": "a3c0e4d2a6eecfa7fe4295d8fe927c2a",
+        "interactableDigest": "4234d43fd17c10ad0d9b63d151480043",
         "outsideTiles": 544,
-        "tileDigest": "e3a245f82faa54c985a796bdc6ae4a7f",
-        "vegetationCount": 977,
-        "vegetationDigest": "e8c81676f180d4b3435aca2a947a58ca",
+        "tileDigest": "516dac91345504ce449edab1e71553ce",
+        "vegetationCount": 1145,
+        "vegetationDigest": "ed0bcaab17ac4bb9087c8350934a7ff0",
         "wallTiles": 0,
-        "waterTiles": 34
+        "waterTiles": 25
       },
       "(2, 2)": {
         "borders": {
@@ -1939,16 +1939,16 @@
             "tileCount": 8
           }
         },
-        "forestTiles": 305,
-        "groundTiles": 1642,
-        "interactableCount": 3,
-        "interactableDigest": "014079d9d67af135e15158e99676857f",
+        "forestTiles": 477,
+        "groundTiles": 1483,
+        "interactableCount": 7,
+        "interactableDigest": "375a692ccfd50a342fa5a76c72ba7b79",
         "outsideTiles": 544,
-        "tileDigest": "4c9f5aa3d909bade7b47627f2a8a77a2",
-        "vegetationCount": 1045,
-        "vegetationDigest": "9f17f93cb889ee3600c53ae74a7ab2de",
+        "tileDigest": "e25610c2b4f1acb36a459081a2c51e79",
+        "vegetationCount": 1184,
+        "vegetationDigest": "26970d04b783fa0134006da892024e7d",
         "wallTiles": 0,
-        "waterTiles": 101
+        "waterTiles": 88
       },
       "(2, 3)": {
         "borders": {
@@ -1977,16 +1977,16 @@
             "tileCount": 8
           }
         },
-        "forestTiles": 450,
-        "groundTiles": 1513,
-        "interactableCount": 9,
-        "interactableDigest": "b8dd498f5e8b142393a43ea19ac526f3",
+        "forestTiles": 631,
+        "groundTiles": 1336,
+        "interactableCount": 8,
+        "interactableDigest": "9f0b2048e64895db4a53c00618695ab7",
         "outsideTiles": 544,
-        "tileDigest": "ff8bc7d95a0984cfcba47770c1ad42f2",
-        "vegetationCount": 1221,
-        "vegetationDigest": "613519e02370fd61fa2536392c9b693a",
+        "tileDigest": "1777d247a957072990fb9f80582d99f9",
+        "vegetationCount": 1372,
+        "vegetationDigest": "b1dcde9ff6e21e3dd44d2b5dc870dc28",
         "wallTiles": 0,
-        "waterTiles": 85
+        "waterTiles": 81
       },
       "(2, 4)": {
         "borders": {
@@ -2015,14 +2015,14 @@
             "tileCount": 6
           }
         },
-        "forestTiles": 469,
-        "groundTiles": 1518,
-        "interactableCount": 9,
-        "interactableDigest": "95503fe9db442d79145039871567ba68",
+        "forestTiles": 628,
+        "groundTiles": 1359,
+        "interactableCount": 3,
+        "interactableDigest": "55e84b908b4653cc593dff24fd1aadd0",
         "outsideTiles": 544,
-        "tileDigest": "f20f6eb632b80b7637147e4826219d29",
-        "vegetationCount": 1203,
-        "vegetationDigest": "56b190ab53ddab1893d82f8f23e28095",
+        "tileDigest": "7a83b765245a325a4e062ed4fdc9681e",
+        "vegetationCount": 1340,
+        "vegetationDigest": "6194b5f4483bc48889abc4e78d6eaf54",
         "wallTiles": 0,
         "waterTiles": 61
       },
@@ -2053,16 +2053,16 @@
             "tileCount": 6
           }
         },
-        "forestTiles": 429,
-        "groundTiles": 1552,
-        "interactableCount": 4,
-        "interactableDigest": "dcb6dd8ecde3c3aeb88baf10b8061d88",
+        "forestTiles": 606,
+        "groundTiles": 1378,
+        "interactableCount": 7,
+        "interactableDigest": "a9c92927126937e063615260c43fb80c",
         "outsideTiles": 544,
-        "tileDigest": "dc09a3533de2136ae657d7e3cb131e5f",
-        "vegetationCount": 1170,
-        "vegetationDigest": "721a4641a8fc6ab42e1025f0973a1875",
+        "tileDigest": "0255afac8cf3ed94c0b6e7a946fc1ecf",
+        "vegetationCount": 1306,
+        "vegetationDigest": "b03bec1dc2f7a9064c5e1ad6b761806e",
         "wallTiles": 0,
-        "waterTiles": 67
+        "waterTiles": 64
       },
       "(2, 6)": {
         "borders": {
@@ -2086,16 +2086,16 @@
             "tileCount": 46
           }
         },
-        "forestTiles": 158,
-        "groundTiles": 1860,
-        "interactableCount": 10,
-        "interactableDigest": "9a3ba2224fd32c11799ea4c6d517a907",
+        "forestTiles": 301,
+        "groundTiles": 1720,
+        "interactableCount": 12,
+        "interactableDigest": "5b16e12c0f12fe9729515fcc4dcb7685",
         "outsideTiles": 544,
-        "tileDigest": "c1a45dc53d079e26436c54b27d8e7bda",
-        "vegetationCount": 789,
-        "vegetationDigest": "bf970675c536f2cb2c2c51f9f7531ff0",
+        "tileDigest": "a4eacdbc3dc9102b44632d02752d0431",
+        "vegetationCount": 912,
+        "vegetationDigest": "98024f411dde0bf2aed2842158afe54e",
         "wallTiles": 0,
-        "waterTiles": 30
+        "waterTiles": 27
       },
       "(2, 9)": {
         "borders": {
@@ -2114,16 +2114,16 @@
           "right": null,
           "top": null
         },
-        "forestTiles": 497,
-        "groundTiles": 1451,
-        "interactableCount": 8,
-        "interactableDigest": "11c1a4de2ca02fc7a8c225967034b66f",
+        "forestTiles": 684,
+        "groundTiles": 1280,
+        "interactableCount": 6,
+        "interactableDigest": "8dbffbd7369c53202f1ca3afc7387d4c",
         "outsideTiles": 544,
-        "tileDigest": "feb7067d4e2b5014ef4e89058122f57f",
-        "vegetationCount": 1268,
-        "vegetationDigest": "7d3b769316ff532d9582653e93004d46",
+        "tileDigest": "943083b4b15cce2056733945ea7e543f",
+        "vegetationCount": 1423,
+        "vegetationDigest": "c54d0b7bbe40c17fca2207d9327b09bd",
         "wallTiles": 0,
-        "waterTiles": 100
+        "waterTiles": 84
       },
       "(3, 1)": {
         "borders": {
@@ -2142,14 +2142,14 @@
           "right": null,
           "top": null
         },
-        "forestTiles": 553,
-        "groundTiles": 1445,
-        "interactableCount": 11,
-        "interactableDigest": "f008e853d82b9a382673335ec19dfedd",
+        "forestTiles": 734,
+        "groundTiles": 1264,
+        "interactableCount": 5,
+        "interactableDigest": "ff20b6ea630060b8f58aa5cb3b6b8a69",
         "outsideTiles": 544,
-        "tileDigest": "8b669bc226b6c1fee33f48ee66cb0e3f",
-        "vegetationCount": 1339,
-        "vegetationDigest": "e94058adc3e0b1c0a9345bfa5819ffca",
+        "tileDigest": "156fb0c50d52f9f02e11c5bb17eac4f5",
+        "vegetationCount": 1479,
+        "vegetationDigest": "86c86fc250c499377a6740205542739b",
         "wallTiles": 0,
         "waterTiles": 50
       },
@@ -2180,16 +2180,16 @@
             "tileCount": 6
           }
         },
-        "forestTiles": 216,
-        "groundTiles": 1768,
-        "interactableCount": 7,
-        "interactableDigest": "e2e0e88c6e1a2190fd38b250e6febad5",
+        "forestTiles": 390,
+        "groundTiles": 1598,
+        "interactableCount": 11,
+        "interactableDigest": "cd878f9d4a11114a6d2c59649efd87e3",
         "outsideTiles": 544,
-        "tileDigest": "8abf0b0b1a4cbfa6bf2c8418fdd4f952",
-        "vegetationCount": 936,
-        "vegetationDigest": "2e14aa536d7a99670083acb4a9a15ac8",
+        "tileDigest": "01db102781783db9db0dc90d5e81305e",
+        "vegetationCount": 1072,
+        "vegetationDigest": "cfcbeb88544f40dbb252e68aea7fbfea",
         "wallTiles": 0,
-        "waterTiles": 64
+        "waterTiles": 60
       },
       "(3, 3)": {
         "borders": {
@@ -2218,16 +2218,16 @@
             "tileCount": 10
           }
         },
-        "forestTiles": 511,
-        "groundTiles": 1466,
-        "interactableCount": 13,
-        "interactableDigest": "95f14c0996616733fc489cb7090a8404",
+        "forestTiles": 657,
+        "groundTiles": 1322,
+        "interactableCount": 11,
+        "interactableDigest": "2acfa02ce63ac095fd6687254e7adefb",
         "outsideTiles": 544,
-        "tileDigest": "2d6e20c787f9d5ba7871bc69487f9a8c",
-        "vegetationCount": 1211,
-        "vegetationDigest": "e7392a2ab8085858aaed0571bf1ae453",
+        "tileDigest": "dd87a48bb9be2b6fb247aa823f5abc1d",
+        "vegetationCount": 1331,
+        "vegetationDigest": "6e8efbb2723e308321c5dd13304d67fb",
         "wallTiles": 0,
-        "waterTiles": 71
+        "waterTiles": 69
       },
       "(3, 4)": {
         "borders": {
@@ -2256,16 +2256,16 @@
             "tileCount": 10
           }
         },
-        "forestTiles": 367,
-        "groundTiles": 1575,
+        "forestTiles": 534,
+        "groundTiles": 1428,
         "interactableCount": 10,
-        "interactableDigest": "a471bcd649f0b9b79023ddf740a844bb",
+        "interactableDigest": "0571db2056be5717444f6597d346b134",
         "outsideTiles": 544,
-        "tileDigest": "0840cd9f962648ba87a4aba898dcada4",
-        "vegetationCount": 1090,
-        "vegetationDigest": "735bea0cc22e95f578a1e3322a688ed5",
+        "tileDigest": "d125d0f3a347ad1ff50b7ea4b2e6afb7",
+        "vegetationCount": 1242,
+        "vegetationDigest": "5948b9278a9d1888dd3cdb94ac68b5c5",
         "wallTiles": 0,
-        "waterTiles": 106
+        "waterTiles": 86
       },
       "(3, 5)": {
         "borders": {
@@ -2294,16 +2294,16 @@
             "tileCount": 6
           }
         },
-        "forestTiles": 489,
-        "groundTiles": 1505,
+        "forestTiles": 667,
+        "groundTiles": 1337,
         "interactableCount": 6,
-        "interactableDigest": "7b11d984be86f4e5508052477defbe13",
+        "interactableDigest": "f999afe04dfcadd27ac8830866d257ba",
         "outsideTiles": 544,
-        "tileDigest": "1fde425ebae7ecc727b8f94ef867edfb",
-        "vegetationCount": 1229,
-        "vegetationDigest": "4d9936e55e462ca294ca9beee80cf5cd",
+        "tileDigest": "f2dc7e1d0290364eef1e7cc9c2003d90",
+        "vegetationCount": 1387,
+        "vegetationDigest": "c8635a47575905f1c7db9053fa8d83b5",
         "wallTiles": 0,
-        "waterTiles": 54
+        "waterTiles": 44
       },
       "(3, 6)": {
         "borders": {
@@ -2327,14 +2327,14 @@
             "tileCount": 12
           }
         },
-        "forestTiles": 432,
-        "groundTiles": 1510,
-        "interactableCount": 3,
-        "interactableDigest": "b206c8f388a7f7fa5a1ff76864042e52",
+        "forestTiles": 606,
+        "groundTiles": 1336,
+        "interactableCount": 8,
+        "interactableDigest": "59c2ee528e5e783a159cdae47b533776",
         "outsideTiles": 544,
-        "tileDigest": "8d802b47d53fc9f5e4b069281192dc22",
-        "vegetationCount": 1159,
-        "vegetationDigest": "97749a4c0aeec885549ed1fb1f721a97",
+        "tileDigest": "1992482114cc95d119d2305b6e9aca0f",
+        "vegetationCount": 1312,
+        "vegetationDigest": "ef5a6620417cebfd3549100a118e703f",
         "wallTiles": 0,
         "waterTiles": 106
       },
@@ -2355,16 +2355,16 @@
           "right": null,
           "top": null
         },
-        "forestTiles": 510,
-        "groundTiles": 1475,
-        "interactableCount": 8,
-        "interactableDigest": "63262e61cbb82f71a3ff864ee5cd879e",
+        "forestTiles": 695,
+        "groundTiles": 1293,
+        "interactableCount": 4,
+        "interactableDigest": "5c268f7547a6752b4e1677d3ac91d7c1",
         "outsideTiles": 544,
-        "tileDigest": "bcb36d4bae272ea38ee1809d4a592388",
-        "vegetationCount": 1283,
-        "vegetationDigest": "fe44aa17c10a64ce013010da33b33747",
+        "tileDigest": "8d75e3e6b89d50cf35363bf2b29f51bc",
+        "vegetationCount": 1442,
+        "vegetationDigest": "55203e36c065bb45639e8ba5fa5f4bd3",
         "wallTiles": 0,
-        "waterTiles": 63
+        "waterTiles": 60
       },
       "(4, 3)": {
         "borders": {
@@ -2393,16 +2393,16 @@
             "tileCount": 10
           }
         },
-        "forestTiles": 446,
-        "groundTiles": 1564,
-        "interactableCount": 8,
-        "interactableDigest": "777473d38a8654bb2ca16a5fa03e5528",
+        "forestTiles": 622,
+        "groundTiles": 1390,
+        "interactableCount": 4,
+        "interactableDigest": "f65bde42c69155ba74de7992dc5d678f",
         "outsideTiles": 544,
-        "tileDigest": "c1163bd84308d208155345cb61bc312d",
-        "vegetationCount": 1185,
-        "vegetationDigest": "a35e4a9373ba857427375ee5397d7a83",
+        "tileDigest": "185bdfe43471fd2c93c45544470e8262",
+        "vegetationCount": 1335,
+        "vegetationDigest": "7efb2fd01e1c33b5c9cfa46bcab7ca1a",
         "wallTiles": 0,
-        "waterTiles": 38
+        "waterTiles": 36
       },
       "(4, 4)": {
         "borders": {
@@ -2431,16 +2431,16 @@
             "tileCount": 6
           }
         },
-        "forestTiles": 283,
-        "groundTiles": 1665,
-        "interactableCount": 10,
-        "interactableDigest": "134f3acbf11c6b448f2977d1002b088d",
+        "forestTiles": 459,
+        "groundTiles": 1495,
+        "interactableCount": 4,
+        "interactableDigest": "622b9431665a91ab4f34402015f398f5",
         "outsideTiles": 544,
-        "tileDigest": "8cf06901c4cfbb7f5d794cbd61e966d6",
-        "vegetationCount": 1033,
-        "vegetationDigest": "f9a94a266f993fe297406e59d45f3075",
+        "tileDigest": "abd9deabd06c6a0b0db6d332faa69901",
+        "vegetationCount": 1176,
+        "vegetationDigest": "2cc30b207f09be124466bfc5b07ead72",
         "wallTiles": 0,
-        "waterTiles": 100
+        "waterTiles": 94
       },
       "(4, 5)": {
         "borders": {
@@ -2469,14 +2469,14 @@
             "tileCount": 8
           }
         },
-        "forestTiles": 407,
-        "groundTiles": 1540,
-        "interactableCount": 5,
-        "interactableDigest": "e5f6f02ceeb1edb0b6d0ae10d1da89a9",
+        "forestTiles": 574,
+        "groundTiles": 1373,
+        "interactableCount": 10,
+        "interactableDigest": "317680bcd9ec357c32a039a71433055b",
         "outsideTiles": 544,
-        "tileDigest": "b30fbba1919adce27082c73eaaea76c5",
-        "vegetationCount": 1104,
-        "vegetationDigest": "109ecbfe4a690283f52afd58680b7243",
+        "tileDigest": "34a9f2d2d72bddc8e29b5433a419cc4d",
+        "vegetationCount": 1250,
+        "vegetationDigest": "a1b3a2645171866d5ae77841b8f0fa3a",
         "wallTiles": 0,
         "waterTiles": 101
       },
@@ -2507,16 +2507,16 @@
             "tileCount": 6
           }
         },
-        "forestTiles": 189,
-        "groundTiles": 1809,
-        "interactableCount": 5,
-        "interactableDigest": "7912aeb16f385fec64a0bc2624edbbae",
+        "forestTiles": 378,
+        "groundTiles": 1621,
+        "interactableCount": 12,
+        "interactableDigest": "4a0649c81db83d7b5e097f93c807e403",
         "outsideTiles": 544,
-        "tileDigest": "4a4467ccced20b3fcadc4c0effcd77e9",
-        "vegetationCount": 917,
-        "vegetationDigest": "c9b871943e2d32ca05d7beec2c8f8af1",
+        "tileDigest": "b1512b626a95a29d483d69c8327f7e15",
+        "vegetationCount": 1071,
+        "vegetationDigest": "11efd4fd9ffb60d79059f379fcc93151",
         "wallTiles": 0,
-        "waterTiles": 50
+        "waterTiles": 49
       },
       "(4, 7)": {
         "borders": {
@@ -2530,16 +2530,16 @@
             "tileCount": 6
           }
         },
-        "forestTiles": 437,
-        "groundTiles": 1510,
-        "interactableCount": 7,
-        "interactableDigest": "c48012d6218cc76075fcbb7de6c1a0f5",
+        "forestTiles": 607,
+        "groundTiles": 1351,
+        "interactableCount": 8,
+        "interactableDigest": "f6270d2e5701819a42fe573166645175",
         "outsideTiles": 544,
-        "tileDigest": "108b1488be2b46c49120969eee443fe7",
-        "vegetationCount": 1208,
-        "vegetationDigest": "b111a9998310a469148647bd691c7373",
+        "tileDigest": "db1d916f8fffc20107bd2ec2fa0de5a2",
+        "vegetationCount": 1350,
+        "vegetationDigest": "454ced1f6981297ecb7ba0024be07f98",
         "wallTiles": 0,
-        "waterTiles": 101
+        "waterTiles": 90
       },
       "(5, 3)": {
         "borders": {
@@ -2558,16 +2558,16 @@
           "right": null,
           "top": null
         },
-        "forestTiles": 193,
-        "groundTiles": 1751,
-        "interactableCount": 12,
-        "interactableDigest": "8df878e4c0cf85f6f50d9642375fe3b4",
+        "forestTiles": 405,
+        "groundTiles": 1548,
+        "interactableCount": 11,
+        "interactableDigest": "a4151da28a2e149c472e5ddc18fd6299",
         "outsideTiles": 544,
-        "tileDigest": "b778f6b4bf1cb6d5f86892fa5963ed0f",
-        "vegetationCount": 887,
-        "vegetationDigest": "9d470d7509c808d4dc362094883e7bb0",
+        "tileDigest": "f4245586da9be7214a718002db264729",
+        "vegetationCount": 1073,
+        "vegetationDigest": "8fbc6d336a96d4ff934fa9340c78d100",
         "wallTiles": 0,
-        "waterTiles": 104
+        "waterTiles": 95
       },
       "(5, 4)": {
         "borders": {
@@ -2591,16 +2591,16 @@
             "tileCount": 6
           }
         },
-        "forestTiles": 72,
-        "groundTiles": 1454,
-        "interactableCount": 10,
-        "interactableDigest": "ecef16a60e9d802ee8c5b132832f7be5",
+        "forestTiles": 297,
+        "groundTiles": 1283,
+        "interactableCount": 12,
+        "interactableDigest": "43f2b7509e000b9267b6ab026f88d5c1",
         "outsideTiles": 544,
-        "tileDigest": "435b0b3deecd33b73b20e4ff1e748802",
-        "vegetationCount": 678,
-        "vegetationDigest": "9c34343542c37fdb6166cb3f61abf3b6",
+        "tileDigest": "66ac5f5abf750c276653d40124dbc884",
+        "vegetationCount": 887,
+        "vegetationDigest": "dc16997573728dadb320d8e8ef91091b",
         "wallTiles": 0,
-        "waterTiles": 522
+        "waterTiles": 468
       },
       "(5, 5)": {
         "borders": {
@@ -2624,16 +2624,16 @@
             "tileCount": 8
           }
         },
-        "forestTiles": 561,
-        "groundTiles": 1434,
-        "interactableCount": 8,
-        "interactableDigest": "af3789abb03dee611d7d8269f8f07c79",
+        "forestTiles": 739,
+        "groundTiles": 1263,
+        "interactableCount": 7,
+        "interactableDigest": "9946f564f005aedda965c419467842f4",
         "outsideTiles": 544,
-        "tileDigest": "0621e227568c7a9ba05353a63eab6349",
-        "vegetationCount": 1315,
-        "vegetationDigest": "a5a2247528da12116d951414e7745ec0",
+        "tileDigest": "18cc337128eb5e7625b54fbae451fe97",
+        "vegetationCount": 1464,
+        "vegetationDigest": "7cd75e8957b285b970e04fae173f9d3b",
         "wallTiles": 0,
-        "waterTiles": 53
+        "waterTiles": 46
       },
       "(5, 6)": {
         "borders": {
@@ -2652,27 +2652,29 @@
             "tileCount": 10
           }
         },
-        "forestTiles": 517,
-        "groundTiles": 1462,
-        "interactableCount": 9,
-        "interactableDigest": "658769b890e28be5e5ee4f90858603b8",
+        "forestTiles": 690,
+        "groundTiles": 1290,
+        "interactableCount": 13,
+        "interactableDigest": "c97f2853a931ab33cf91642faf4c15ee",
         "outsideTiles": 544,
-        "tileDigest": "a408371879cf7afc9cd0faaaf4b5dac3",
-        "vegetationCount": 1298,
-        "vegetationDigest": "10ff989891e09b3f3ddcd81178b47df3",
+        "tileDigest": "0dae4cd81df500c61436d32a8c8f8208",
+        "vegetationCount": 1440,
+        "vegetationDigest": "021ae91fc90c486c73875511d3fc8f0d",
         "wallTiles": 0,
-        "waterTiles": 69
+        "waterTiles": 68
       }
     },
     "display": {
       "chunk": "(0, 0)",
+      "entranceIndicatorCount": 43,
+      "entranceIndicatorDigest": "5a83f393475e7190eac5799307cbc934",
       "exitSensors": 4,
       "hasOverworldExit": true,
-      "interactableCount": 5,
-      "interactableDigest": "e75e2dcaea351f8424d14352e13664d1",
+      "interactableCount": 12,
+      "interactableDigest": "f8968f7736014dc15a0e25919e76174a",
       "playerCell": "(15, 3)",
-      "treeCount": 919,
-      "treeSpriteDigest": "2c9a8f41b0819227041067719ad0d3b7"
+      "treeCount": 613,
+      "treeSpriteDigest": "336536ca95322d42dfcf8a66df43963f"
     },
     "layoutChunkCount": 77,
     "location": "Clearwater Grove",
@@ -2683,21 +2685,23 @@
       "arrivalInwardTiles": 2,
       "arrivalTile": "(2, 33)",
       "destination": "(1, 0)",
+      "destinationEntranceIndicatorCount": 50,
+      "destinationEntranceIndicatorDigest": "29c81f708530e06f6257888c81bd691b",
       "direction": "right",
       "origin": "(0, 0)"
     }
   },
   "characterizationSeed": 20261210,
   "formatVersion": 1,
-  "signature": "53f424334251eb065e3400f77186ee7c",
+  "signature": "4b9f1dc141f123309d346666c097715c",
   "timings": {
-    "averageBuildMs": 873.4,
-    "averagePostProcessMs": 99.5,
-    "averageSolveMs": 773.9,
-    "backgroundGenerationSeconds": 67.318,
+    "averageBuildMs": 840.0,
+    "averagePostProcessMs": 95.8,
+    "averageSolveMs": 744.2,
+    "backgroundGenerationSeconds": 64.779,
     "buildSampleCount": 77,
-    "entryNeighborhoodSeconds": 2.73,
-    "initialChunkSeconds": 1.003,
-    "maxFrameGapSeconds": 0.009
+    "entryNeighborhoodSeconds": 2.625,
+    "initialChunkSeconds": 0.981,
+    "maxFrameGapSeconds": 0.033
   }
 }

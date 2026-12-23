@@ -4,6 +4,7 @@ extends SceneTree
 ## (Docs/System Design/Iterative/Generated Location Polish.md §6.2).
 
 const Geometry = preload("res://Location/Location Generation/Chunk Generation/ChunkGeometry.gd")
+const LocationTilesetResource = preload("res://Tilesets/LocationTileset.tres")
 const SMALL := Vector2i(24, 48)
 const LARGE := Vector2i(32, 64)
 
@@ -16,6 +17,7 @@ func _init() -> void:
 
 func _run() -> void:
 	_testBounds()
+	_testPlayableWorldBounds()
 	_testBorders()
 	_testHalfwayTiles()
 	_testDirections()
@@ -41,6 +43,27 @@ func _testBounds() -> void:
 		_check(bounds.minimum == Vector2i(-2, -4), "%s uses the authored padding minimum" % str(size))
 		_check(bounds.maximum == size - Vector2i.ONE + Vector2i(2, 4), "%s derives the padding maximum" % str(size))
 	_check(!Geometry.isInside(Vector2i.ZERO, Vector2i.ZERO), "an unset size rejects every cell")
+
+
+func _testPlayableWorldBounds() -> void:
+	print("\n--- Shared playable world bounds ---")
+	var map := TileMap.new()
+	map.tile_set = LocationTilesetResource
+	root.add_child(map)
+	var small: Rect2 = Geometry.playableWorldBounds(map, SMALL)
+	_check(small == Rect2(0.0, 0.0, 588.0, 294.0), "24x48 world bounds are (0, 0, 588, 294), got %s" % str(small))
+	var large: Rect2 = Geometry.playableWorldBounds(map, LARGE)
+	_check(large == Rect2(0.0, 0.0, 780.0, 390.0), "32x64 world bounds are (0, 0, 780, 390), got %s" % str(large))
+	map.position = Vector2(40.0, -30.0)
+	_check(Geometry.playableWorldBounds(map, SMALL) == Rect2(40.0, -30.0, 588.0, 294.0), "world bounds follow the TileMap global transform")
+	map.queue_free()
+	_check(Geometry.playableWorldBounds(null, LARGE) == Rect2(), "missing TileMap returns an empty rect")
+	var missingTileSet := TileMap.new()
+	var unsetTileSet := TileMap.new()
+	_check(Geometry.playableWorldBounds(missingTileSet, LARGE) == Rect2(), "missing tile set returns an empty rect")
+	_check(Geometry.playableWorldBounds(unsetTileSet, Vector2i.ZERO) == Rect2(), "invalid chunk size returns an empty rect")
+	missingTileSet.free()
+	unsetTileSet.free()
 
 
 func _testBorders() -> void:

@@ -12,6 +12,7 @@
 [ext_resource type="PackedScene" path="res://Nodes/Interaction/LocationInteractionDirector.tscn" id="14_director"]
 [ext_resource type="PackedScene" path="res://UI/Locations/LocationOverviewMap.tscn" id="15_overview"]
 [ext_resource type="PackedScene" uid="uid://bv4nj3hnjc8im" path="res://Actors/Location/PlayerLocationActor.tscn" id="10_5ny1b"]
+[ext_resource type="PackedScene" path="res://UI/Locations/ChunkTransition.tscn" id="16_transition"]
 
 [node name="DonnafolkCave" type="Node2D"]
 script = ExtResource("1_w7hbl")
@@ -59,6 +60,10 @@ script = ExtResource("5_nw3qr")
 [node name="Entities" type="Node2D" parent="."]
 y_sort_enabled = true
 
+[node name="ChunkEntrances" type="Node2D" parent="Entities"]
+z_index = 1
+y_sort_enabled = true
+
 [node name="Actors" type="Node2D" parent="Entities"]
 y_sort_enabled = true
 
@@ -90,4 +95,6 @@ offset_bottom = 40.0
 layout_mode = 1
 
 [node name="LocationOverviewMap" parent="." instance=ExtResource("15_overview")]
+
+[node name="ChunkTransition" parent="." instance=ExtResource("16_transition")]
 

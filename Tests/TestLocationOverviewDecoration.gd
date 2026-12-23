@@ -5,6 +5,7 @@ extends SceneTree
 
 const BackgroundScript = preload("res://UI/Locations/LocationOverviewDecorativeBackground.gd")
 const Characterization = preload("res://Location/Location Generation/Test/GenerationCharacterization.gd")
+const OverworldTileset = preload("res://Tilesets/OverworldTileset.tres")
 const BASELINE_PATH := "res://Tests/LocationOverviewDecorationBaseline.json"
 const INSTANCE := "static:clearwater_grove"
 const OTHER_INSTANCE := "static:donnafolk_cave"
@@ -20,6 +21,7 @@ func _run() -> void:
 	_testDeterministicField()
 	_testSessionRegeneration()
 	_testNoTopologyInputs()
+	_testOverworldGroundTiles()
 	_testCrossProcessBaseline()
 	print("")
 	if failures == 0:
@@ -30,25 +32,18 @@ func _run() -> void:
 
 
 func _testDeterministicField() -> void:
-	print("--- Decoration is a deterministic, subdued sprite field ---")
+	print("--- Decoration is a deterministic ground/tree tile field ---")
 	var first = BackgroundScript.new()
 	first.bind(null, INSTANCE)
-	_check(!first.treeEntries.is_empty(), "the seeded field contains trees")
+	_check(!first.decorationSnapshot().is_empty(), "the seeded field contains ground selections")
 	_check(first.regenerateCount == 1, "the field generates once for its session")
 	_check(first.decorationSnapshot() == first.decorationSnapshot(), "the same field replays its exact snapshot")
 	var replay = BackgroundScript.new()
 	replay.bind(null, INSTANCE)
 	_check(replay.decorationSnapshot() == first.decorationSnapshot(), "a separate background reproduces the same field")
-	_check(first.get_child_count() == 0, "decoration creates no child nodes")
-	_check(first is Control and !(first is PhysicsBody2D) and !(first is TileMap), "decoration is draw-only and has no gameplay body")
-	_check(BackgroundScript.TREE_MODULATE.a < 0.5 and BackgroundScript.GRASS_MODULATE.a < 0.5, "decoration uses a subdued palette")
-	var nearOrigin := false
-	for entry in first.treeEntries:
-		var position: Vector2 = entry.position
-		if position.length() < 48.0:
-			nearOrigin = true
-			break
-	_check(nearOrigin, "an accent tree keeps the entry-scale view decorated")
+	_check(first.get_child_count() == 0, "the decoration script creates no child nodes")
+	_check(first is Control and !(first is PhysicsBody2D) and !(first is TileMap), "the decoration root is draw-only and has no gameplay body")
+	_check(BackgroundScript.BASE_COLOR.a < 0.5, "the fallback backdrop uses a subdued palette")
 	first.free()
 	replay.free()
 
@@ -77,14 +72,35 @@ func _testNoTopologyInputs() -> void:
 	var second = BackgroundScript.new()
 	second.bind(null, INSTANCE)
 	_check(first.decorationSnapshot() == second.decorationSnapshot(), "field identity depends only on the session id")
-	_check(first.treeEntries.size() == second.treeEntries.size(), "no discovery or layout input changes the tree count")
-	var positions := {}
-	for entry in first.treeEntries:
-		var position: Vector2 = entry.position
-		positions[position] = true
-	_check(positions.size() == first.treeEntries.size(), "tree positions stay individually seeded")
+	_check(first.decorationSnapshot().size() == second.decorationSnapshot().size(), "no discovery or layout input changes the tile selection samples")
+	_check(first.tileAtlasFor(Vector2i.ZERO) == second.tileAtlasFor(Vector2i.ZERO), "tile choices stay individually seeded")
 	first.free()
 	second.free()
+
+
+func _testOverworldGroundTiles() -> void:
+	print("\n--- Ground and tree tiles come from the Overworld Grasslands source ---")
+	var source := OverworldTileset.get_source(BackgroundScript.GROUND_SOURCE_ID) as TileSetAtlasSource
+	_check(source != null, "the configured ground source exists in the Overworld tileset")
+	for tile in BackgroundScript.GROUND_ATLAS_TILES:
+		_check(source != null and source.has_tile(tile), "Overworld ground tile %s is authored" % str(tile))
+	for tile in BackgroundScript.TREE_ATLAS_TILES:
+		_check(source != null and source.has_tile(tile), "Overworld tree tile %s is authored" % str(tile))
+	var background = BackgroundScript.new()
+	background.bind(null, INSTANCE)
+	var treeCount := 0
+	var total := 0
+	for y in range(-20, 20):
+		for x in range(-20, 20):
+			total += 1
+			if BackgroundScript.TREE_ATLAS_TILES.has(background.tileAtlasFor(Vector2i(x, y))):
+				treeCount += 1
+	var treePercent := float(treeCount) / float(total) * 100.0
+	_check(
+		treePercent >= 50.0 and treePercent <= 70.0,
+		"tree tiles cover roughly 60% of the seeded field (" + String.num(treePercent, 1) + "%)"
+	)
+	background.free()
 
 
 func _testCrossProcessBaseline() -> void:

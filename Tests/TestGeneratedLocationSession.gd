@@ -10,6 +10,7 @@ const DEFINITION_SIZES := {
 	"res://Data/Location Generation/ClearwaterGrove.gd": Vector2i(32, 64),
 	"res://Data/Location Generation/DonnafolkCave.gd": Vector2i(32, 64),
 	"res://Data/Location Generation/WestFieldMines.gd": Vector2i(32, 64),
+	"res://Data/Location Generation/BankRobberyHerb.gd": Vector2i(32, 64),
 	"res://Data/Location Generation/BankRobberyHerb1.gd": Vector2i(32, 64),
 	"res://Data/Location Generation/BankRobberyHerb2.gd": Vector2i(32, 64),
 	"res://Data/Location Generation/BankRobberyHerb3.gd": Vector2i(32, 64),
@@ -125,7 +126,7 @@ func testDefinitionDimensions() -> void:
 		_check(size == DEFINITION_SIZES[path], "%s authors %s" % [path.get_file(), str(DEFINITION_SIZES[path])])
 		definition.free()
 	var largeSession = SessionScript.create("Large Test", "ClearwaterGrove", "Clearwater Grove", DEFINITION_SIZES["res://Data/Location Generation/ClearwaterGrove.gd"])
-	var herbSession = SessionScript.create("Herb Test", "BankRobberyHerb1", "Clearwater Grove", DEFINITION_SIZES["res://Data/Location Generation/BankRobberyHerb1.gd"])
+	var herbSession = SessionScript.create("Herb Test", "BankRobberyHerb", "Clearwater Grove", DEFINITION_SIZES["res://Data/Location Generation/BankRobberyHerb.gd"])
 	_check(largeSession.chunkSize == Vector2i(32, 64), "a new original-Location session is 32x64")
 	_check(herbSession.chunkSize == Vector2i(32, 64), "a new herb session uses 32x64")
 	_check(_vegetationDefault("res://Data/Location Generation/ClearwaterGrove.gd", "treeKind") == "tree", "grassland uses tree vegetation")
@@ -167,62 +168,106 @@ func testChunkRecordVersioning() -> void:
 
 func testChunkEvents() -> void:
 	print("")
-	print("--- Persisted chunk event plans ---")
+	print("--- Persisted chunk arrival plans ---")
 	var session = _session()
-	session.setLayout([Vector2i(0, 0), Vector2i(1, 0)])
+	session.setLayout([Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)])
 	session.currentChunk = Vector2i(0, 0)
 	session.discover(Vector2i(0, 0))
-	_check(session.getChunkEventState(Vector2i(0, 0)).is_empty(), "a fresh chunk has no event record")
-	var pending := { "event_id": "quiet_spring", "allows_shootout": true, "resolved": false }
+	_check(session.getChunkEventState(Vector2i(0, 0)).is_empty(), "a fresh chunk has no arrival record")
+	var pending := { "arrival_action": "event", "event_id": "quiet_spring", "allows_shootout": true, "resolved": false }
 	_check(bool(session.setChunkEventState(Vector2i(0, 0), pending).get("success", false)), "the first plan is appended")
-	_check(!bool(session.setChunkEventState(Vector2i(0, 0), { "event_id": "other", "allows_shootout": false, "resolved": false }).get("success", true)), "an existing plan cannot be overwritten")
+	_check(!bool(session.setChunkEventState(Vector2i(0, 0), { "arrival_action": "event", "event_id": "other", "allows_shootout": false, "resolved": false }).get("success", true)), "an existing plan cannot be overwritten")
 	_check(str(session.getChunkEventState(Vector2i(0, 0)).event_id) == "quiet_spring", "the original plan survives a refused overwrite")
 	_check(!bool(session.setChunkEventState(Vector2i(9, 9), pending).get("success", true)), "a plan outside the layout is refused")
 	_check(!session.markChunkEventResolved(Vector2i(0, 0), "other"), "resolution requires the matching event id")
-	_check(session.markChunkEventResolved(Vector2i(0, 0), "quiet_spring"), "the pending plan resolves once")
+	_check(!session.markChunkArrivalResolved(Vector2i(0, 0), "shootout"), "an event plan cannot resolve as a Shootout")
+	_check(session.markChunkEventResolved(Vector2i(0, 0), "quiet_spring"), "the pending event plan resolves once")
 	_check(!session.markChunkEventResolved(Vector2i(0, 0), "quiet_spring"), "a repeated resolution is refused")
-	_check(bool(session.getChunkEventState(Vector2i(0, 0)).resolved), "the record reads back resolved")
-	var empty_plan := { "event_id": "", "allows_shootout": false, "resolved": true }
-	_check(bool(session.setChunkEventState(Vector2i(1, 0), empty_plan).get("success", false)), "a deliberate no-event plan is recorded resolved")
-	_check(bool(session.getChunkEventState(Vector2i(1, 0)).resolved), "the no-event record stays resolved")
+	_check(bool(session.getChunkEventState(Vector2i(0, 0)).resolved), "the event record reads back resolved")
+	var empty_plan := { "arrival_action": "none", "event_id": "", "allows_shootout": false, "resolved": true }
+	_check(bool(session.setChunkEventState(Vector2i(1, 0), empty_plan).get("success", false)), "a deliberate no-action plan is recorded resolved")
+	_check(bool(session.getChunkEventState(Vector2i(1, 0)).resolved) and str(session.getChunkEventState(Vector2i(1, 0)).arrival_action) == "none", "the no-action record stays resolved")
 	_check(!bool(session.setChunkEventState(Vector2i(0, 0), pending).get("success", true)), "a resolved plan remains append-only")
+	var direct_plan := { "arrival_action": "shootout", "event_id": "", "allows_shootout": true, "resolved": false }
+	_check(bool(session.setChunkEventState(Vector2i(0, 1), direct_plan).get("success", false)), "a direct Shootout plan is appended pending")
+	_check(!session.markChunkEventResolved(Vector2i(0, 1), ""), "a direct Shootout cannot resolve through the Event wrapper")
+	_check(!session.markChunkArrivalResolved(Vector2i(0, 1), "shootout", "unexpected"), "Shootout resolution rejects an event id")
+	_check(session.markChunkArrivalResolved(Vector2i(0, 1), "shootout"), "the pending Shootout plan resolves once")
+	_check(!session.markChunkArrivalResolved(Vector2i(0, 1), "shootout"), "a repeated Shootout resolution is refused")
+
+	var validation_session = _session()
+	validation_session.setLayout([Vector2i(0, 0), Vector2i(1, 0)])
+	var malformed_plans := [
+		{ "event_id": "legacy_shape", "allows_shootout": false, "resolved": false },
+		{ "arrival_action": "unknown", "event_id": "", "allows_shootout": false, "resolved": true },
+		{ "arrival_action": "none", "event_id": "", "allows_shootout": false, "resolved": false },
+		{ "arrival_action": "none", "event_id": "", "allows_shootout": true, "resolved": true },
+		{ "arrival_action": "none", "event_id": "quiet_spring", "allows_shootout": false, "resolved": true },
+		{ "arrival_action": "event", "event_id": "", "allows_shootout": false, "resolved": false },
+		{ "arrival_action": "shootout", "event_id": "quiet_spring", "allows_shootout": true, "resolved": false },
+		{ "arrival_action": "shootout", "event_id": "", "allows_shootout": false, "resolved": false },
+		{ "arrival_action": "event", "event_id": "quiet_spring", "allows_shootout": false, "resolved": false, "extra": true },
+		{ "arrival_action": "event", "event_id": 7, "allows_shootout": false, "resolved": false },
+	]
+	for malformed_plan in malformed_plans:
+		_check(!bool(validation_session.setChunkEventState(Vector2i(1, 0), malformed_plan).get("success", true)), "malformed arrival plan is refused: %s" % str(malformed_plan))
 
 	var exported: Dictionary = session.exportState()
-	_check(int(exported.formatVersion) == SessionScript.FORMAT_VERSION and SessionScript.FORMAT_VERSION == 2, "the session snapshot advances to format 2")
-	_check(exported.chunkEventStates.has("0,0") and exported.chunkEventStates.has("1,0"), "chunk event records export keyed by cell")
-	_check(exported.chunkEventStates["0,0"] == { "event_id": "quiet_spring", "allows_shootout": true, "resolved": true }, "an exported record carries only the three persisted fields")
+	_check(int(exported.formatVersion) == SessionScript.FORMAT_VERSION and SessionScript.FORMAT_VERSION == 3, "the session snapshot advances to format 3")
+	_check(exported.chunkEventStates.has("0,0") and exported.chunkEventStates.has("1,0") and exported.chunkEventStates.has("0,1"), "chunk arrival records export keyed by cell")
+	_check(exported.chunkEventStates["0,0"] == { "arrival_action": "event", "event_id": "quiet_spring", "allows_shootout": true, "resolved": true }, "an exported event record carries the four persisted fields")
+	_check(exported.chunkEventStates["0,1"] == { "arrival_action": "shootout", "event_id": "", "allows_shootout": true, "resolved": true }, "an exported direct Shootout record carries the four persisted fields")
 	var restored = _session()
-	_check(bool(restored.importState(JSON.parse_string(JSON.stringify(exported))).get("success", false)), "a format-2 event snapshot imports")
+	_check(bool(restored.importState(JSON.parse_string(JSON.stringify(exported))).get("success", false)), "a format-3 arrival snapshot imports")
 	_check(bool(restored.getChunkEventState(Vector2i(0, 0)).resolved) and str(restored.getChunkEventState(Vector2i(0, 0)).event_id) == "quiet_spring", "event resolution survives a JSON round trip")
-	_check(bool(restored.getChunkEventState(Vector2i(1, 0)).resolved), "the no-event plan survives a JSON round trip")
+	_check(bool(restored.getChunkEventState(Vector2i(1, 0)).resolved), "the no-action plan survives a JSON round trip")
+	_check(str(restored.getChunkEventState(Vector2i(0, 1)).arrival_action) == "shootout" and bool(restored.getChunkEventState(Vector2i(0, 1)).resolved), "the direct Shootout plan survives a JSON round trip")
+
+	var legacy2: Dictionary = JSON.parse_string(JSON.stringify(exported))
+	legacy2.formatVersion = 2
+	legacy2.chunkEventStates = {
+		"0,0": { "event_id": "quiet_spring", "allows_shootout": true, "resolved": false },
+		"1,0": { "event_id": "", "allows_shootout": false, "resolved": true },
+	}
+	var migrated2 = _session()
+	_check(bool(migrated2.importState(legacy2).get("success", false)), "a version-2 snapshot migrates")
+	_check(str(migrated2.getChunkEventState(Vector2i(0, 0)).arrival_action) == "event" and str(migrated2.getChunkEventState(Vector2i(0, 0)).event_id) == "quiet_spring" and !bool(migrated2.getChunkEventState(Vector2i(0, 0)).resolved), "format-2 pending Events normalize to pending event actions")
+	_check(str(migrated2.getChunkEventState(Vector2i(1, 0)).arrival_action) == "none" and bool(migrated2.getChunkEventState(Vector2i(1, 0)).resolved), "format-2 resolved no-event records normalize to resolved none actions")
+	_check(int(migrated2.exportState().formatVersion) == 3, "a migrated format-2 session exports as format 3")
 
 	var legacy: Dictionary = JSON.parse_string(JSON.stringify(exported))
 	legacy.formatVersion = 1
 	legacy.erase("chunkEventStates")
 	var migrated = _session()
 	_check(bool(migrated.importState(legacy).get("success", false)), "a version-1 snapshot migrates")
-	_check(migrated.chunkEventStates.is_empty() and int(migrated.exportState().formatVersion) == 2, "legacy import starts with an empty format-2 event map")
+	_check(migrated.chunkEventStates.is_empty() and int(migrated.exportState().formatVersion) == 3, "legacy import starts with an empty format-3 arrival map")
 
 	var malformed := [
 		{ "chunkEventStates": [] },
-		{ "chunkEventStates": { "9,9": { "event_id": "a", "allows_shootout": false, "resolved": false } } },
-		{ "chunkEventStates": { "0,0": { "event_id": 7, "allows_shootout": false, "resolved": false } } },
-		{ "chunkEventStates": { "0,0": { "event_id": "a", "allows_shootout": "no", "resolved": false } } },
-		{ "chunkEventStates": { "0,0": { "event_id": "a", "allows_shootout": false, "resolved": 0 } } },
-		{ "chunkEventStates": { "0,0": { "event_id": "a", "allows_shootout": false } } },
-		{ "chunkEventStates": { "0,0": { "event_id": "a", "allows_shootout": false, "resolved": false, "extra": true } } },
-		{ "chunkEventStates": { "0,0": { "event_id": "", "allows_shootout": true, "resolved": true } } },
-		{ "chunkEventStates": { "0,0": { "event_id": "", "allows_shootout": false, "resolved": false } } },
+		{ "chunkEventStates": { "9,9": { "arrival_action": "shootout", "event_id": "", "allows_shootout": true, "resolved": false } } },
+		{ "chunkEventStates": { "0,0": { "arrival_action": "shootout", "event_id": "unexpected", "allows_shootout": true, "resolved": false } } },
+		{ "chunkEventStates": { "0,0": { "arrival_action": "shootout", "event_id": "", "allows_shootout": false, "resolved": false } } },
+		{ "chunkEventStates": { "0,0": { "arrival_action": "none", "event_id": "", "allows_shootout": false, "resolved": false } } },
+		{ "chunkEventStates": { "0,0": { "arrival_action": "event", "event_id": "", "allows_shootout": false, "resolved": false } } },
+		{ "chunkEventStates": { "0,0": { "arrival_action": "event", "event_id": "quiet_spring", "allows_shootout": "no", "resolved": false } } },
+		{ "chunkEventStates": { "0,0": { "arrival_action": "event", "event_id": "quiet_spring", "allows_shootout": false, "resolved": false, "extra": true } } },
+		{ "chunkEventStates": { "0,0": { "event_id": "quiet_spring", "allows_shootout": false, "resolved": false } } },
 	]
 	for change in malformed:
 		var broken: Dictionary = JSON.parse_string(JSON.stringify(exported))
 		for keyValue in change:
 			broken[keyValue] = change[keyValue]
-		_check(!bool(restored.importState(broken).get("success", true)), "malformed event state is refused: %s" % [str(change)])
+		_check(!bool(restored.importState(broken).get("success", true)), "malformed format-3 arrival state is refused: %s" % [str(change)])
+	var legacyWithAction: Dictionary = legacy2.duplicate(true)
+	legacyWithAction.chunkEventStates["0,0"]["arrival_action"] = "event"
+	_check(!bool(restored.importState(legacyWithAction).get("success", true)), "a version-2 snapshot cannot smuggle a format-3 action field")
+	var legacyBadNone: Dictionary = legacy2.duplicate(true)
+	legacyBadNone.chunkEventStates["1,0"] = { "event_id": "", "allows_shootout": true, "resolved": true }
+	_check(!bool(restored.importState(legacyBadNone).get("success", true)), "malformed legacy no-event state is refused")
 	var legacyWithEvents: Dictionary = legacy.duplicate(true)
 	legacyWithEvents.chunkEventStates = {}
-	_check(!bool(restored.importState(legacyWithEvents).get("success", true)), "a version-1 snapshot cannot smuggle format-2 event state")
-	_check(restored.exportState() == exported, "refused event snapshots leave the live session untouched")
+	_check(!bool(restored.importState(legacyWithEvents).get("success", true)), "a version-1 snapshot cannot smuggle arrival state")
+	_check(restored.exportState() == exported, "refused arrival snapshots leave the live session untouched")
 
 
 func testSnapshotRoundTrip() -> void:
@@ -264,7 +309,7 @@ func testSnapshotRejections() -> void:
 	var before: Dictionary = session.exportState()
 
 	var wrongVersion := good.duplicate(true)
-	wrongVersion.formatVersion = 3
+	wrongVersion.formatVersion = SessionScript.FORMAT_VERSION + 1
 	_check(!bool(session.importState(wrongVersion).get("success", true)), "an unsupported snapshot version is refused")
 
 	var missingLayout := good.duplicate(true)
@@ -306,12 +351,12 @@ func testStaticOwnership() -> void:
 	var seedValue: int = session.sessionSeed
 	_check(generated.ensureStaticSession("Clearwater Grove", "ClearwaterGrove", "Clearwater Grove", Vector2i(24, 48), Vector2i.ZERO) == session, "the same Location reuses its session")
 	_check(session.sessionSeed == seedValue, "the created seed is kept for the life of the session")
-	_check(generated.ensureStaticSession("Herb Trail 1-01", "BankRobberyHerb1", "Clearwater Grove", Vector2i(24, 48), Vector2i.ZERO) == null, "an expedition-owned Location gets no static session")
+	_check(generated.ensureStaticSession("Herb Trail 1-01", "BankRobberyHerb", "Clearwater Grove", Vector2i(24, 48), Vector2i.ZERO) == null, "an expedition-owned Location gets no static session")
 
 	session.setLayout([Vector2i(0, 0), Vector2i(1, 0)])
 	generated.setCurrentChunk("Clearwater Grove", Vector2i(1, 0))
 	generated.discover("Clearwater Grove", Vector2i(0, 0))
-	_check(bool(session.setChunkEventState(Vector2i(0, 0), { "event_id": "quiet_spring", "allows_shootout": true, "resolved": true }).get("success", false)), "a static session owns its chunk event plan")
+	_check(bool(session.setChunkEventState(Vector2i(0, 0), { "arrival_action": "event", "event_id": "quiet_spring", "allows_shootout": true, "resolved": true }).get("success", false)), "a static session owns its chunk event plan")
 	_check(generated.markHarvested("Clearwater Grove", "static:clearwater_grove|0,0|3,4"), "depletion routes to the static session")
 	_check(generated.isHarvested("Clearwater Grove", "static:clearwater_grove|0,0|3,4"), "the static owner reads depletion back")
 	var metadata: Dictionary = generated.getResumeMetadata("Clearwater Grove")

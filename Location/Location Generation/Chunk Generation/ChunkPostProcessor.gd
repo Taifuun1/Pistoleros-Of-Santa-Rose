@@ -11,8 +11,9 @@ const Geometry = preload("res://Location/Location Generation/Chunk Generation/Ch
 const Reachability = preload("res://Location/Location Generation/Chunk Generation/ChunkReachability.gd")
 const BORDERS: Array[String] = ["left", "right", "top", "bottom"]
 const STAGE_COMMANDS := [
-	"getOpenBorderTiles", "connectBorderEntrances", "transformOpenBordersToTiles",
-	"fillVisibleEmptyTiles", "recordVegetation", "addInteractables",
+	"getOpenBorderTiles", "transformOpenBordersToTiles", "cleanUpBorders",
+	"connectBorderEntrances", "fillVisibleEmptyTiles", "recordVegetation",
+	"addInteractables",
 ]
 const CARDINAL_DIRECTIONS := {
 	"left": Vector2i(-1, 0),
@@ -81,10 +82,12 @@ func process(
 			break
 	if reachabilityValid and commands.has("getOpenBorderTiles"):
 		getOpenBorderTiles()
-	if reachabilityValid and commands.has("connectBorderEntrances"):
-		connectBorderEntrances()
 	if reachabilityValid and commands.has("transformOpenBordersToTiles"):
 		transformOpenBordersToTiles()
+	if reachabilityValid:
+		cleanUpBorders()
+	if reachabilityValid and commands.has("connectBorderEntrances"):
+		connectBorderEntrances()
 	if reachabilityValid and commands.has("fillVisibleEmptyTiles"):
 		fillVisibleEmptyTiles()
 	if reachabilityValid:
@@ -449,6 +452,8 @@ func _clearRouteSide(path: PackedVector2Array, index: int, corridor: Dictionary,
 		var tileId := int(chunk.tiles.get(cell, -1))
 		if tileId < 0 or tileId == WALL_TILE:
 			continue
+		if _isBorderTreeCell(cell) and !_isTileInOpenBorder(cell):
+			continue
 		var cost := 0 if tileId == GROUND_TILE or corridor.has(cell) else 1
 		if cost < bestCost:
 			bestCost = cost
@@ -505,6 +510,8 @@ func _makeWeightedGraph() -> AStar2D:
 	for x in chunkSize.x:
 		for y in chunkSize.y:
 			var cell := Vector2i(x, y)
+			if _isBorderTreeCell(cell) and !_isTileInOpenBorder(cell):
+				continue
 			var cost := _routeCost(int(chunk.tiles.get(cell, -1)))
 			if cost <= 0.0:
 				continue
@@ -594,6 +601,15 @@ func transformOpenBorderToTiles(border: String, tiles) -> Dictionary:
 
 
 func fillVisibleEmptyTiles() -> void:
+	var padding: Dictionary = Geometry.paddingBounds(chunkSize)
+	var minimum: Vector2i = padding.minimum
+	var maximum: Vector2i = padding.maximum
+	for x in range(minimum.x, maximum.x + 1):
+		for y in range(minimum.y, maximum.y + 1):
+			var cell := Vector2i(x, y)
+			if Geometry.isInside(cell, chunkSize) or _isTileInOpenBorder(cell):
+				continue
+			chunk.tiles[cell] = TREE_TILE
 	for border in chunk.openBorders:
 		if chunk.openBorders[border] == null:
 			continue
@@ -605,11 +621,6 @@ func fillVisibleEmptyTiles() -> void:
 			else:
 				for index in range(1, 3):
 					chunk.tiles[tile + CARDINAL_DIRECTIONS[border] * index] = GROUND_TILE
-	for x in range(-Geometry.TILE_PADDING.x, chunkSize.x + Geometry.TILE_PADDING.x):
-		for y in range(-Geometry.TILE_PADDING.y, chunkSize.y + Geometry.TILE_PADDING.y):
-			var cell := Vector2i(x, y)
-			if !chunk.tiles.has(cell) and !_isTileInOpenBorder(cell):
-				chunk.tiles[cell] = TREE_TILE
 
 
 func randomizeTileToTile(parameters) -> void:
@@ -654,6 +665,10 @@ func recordVegetation(parameters = null) -> void:
 			chunk.tiles[cell] = GROUND_TILE
 			continue
 		if !Geometry.isInside(cell, chunkSize):
+			vegetation.append(_vegetationEntry(cell, treeKind, _pickSprite(treeSprites), true, chunkKey))
+			occupied[cell] = true
+			continue
+		if _isBorderTreeCell(cell):
 			vegetation.append(_vegetationEntry(cell, treeKind, _pickSprite(treeSprites), true, chunkKey))
 			occupied[cell] = true
 			continue
@@ -934,46 +949,21 @@ func _shuffle(values: Array) -> void:
 		values[index] = values[swapIndex]
 		values[swapIndex] = held
 
+func _isBorderTreeCell(cell: Vector2i) -> bool:
+	if chunkSize.x < 8 or chunkSize.y < 8 or !Geometry.isInside(cell, chunkSize):
+		return false
+	return cell.x == 0 or cell.x == chunkSize.x - 1 or cell.y <= 1 or cell.y >= chunkSize.y - 2
+
+
 func cleanUpBorders() -> void:
-	var rightEdge := chunkSize.x - 1
-	for y in chunkSize.y:
-		if (
-			int(chunk.tiles.get(Vector2i(0, y), -1)) != TREE_TILE and
-			(
-				chunk.openBorders.left == null or
-				(chunk.openBorders.left != null and !chunk.openBorders.left.tiles.has(Vector2i(0, y)))
-			)
-		):
-			chunk.tiles[Vector2i(0, y)] = TREE_TILE
-	for y in chunkSize.y:
-		if (
-			int(chunk.tiles.get(Vector2i(rightEdge, y), -1)) != TREE_TILE and
-			(
-				chunk.openBorders.right == null or
-				(chunk.openBorders.right != null and !chunk.openBorders.right.tiles.has(Vector2i(rightEdge, y)))
-			)
-		):
-			chunk.tiles[Vector2i(rightEdge, y)] = TREE_TILE
 	for x in chunkSize.x:
-		for y in 2:
-			if (
-				int(chunk.tiles.get(Vector2i(x, y), -1)) != TREE_TILE and
-				(
-					chunk.openBorders.top == null or
-					(chunk.openBorders.top != null and !chunk.openBorders.top.tiles.has(Vector2i(x, y)))
-				)
-			):
-				chunk.tiles[Vector2i(x, y)] = TREE_TILE
-	for x in chunkSize.x:
-		for y in range(chunkSize.y - 2, chunkSize.y):
-			if (
-				int(chunk.tiles.get(Vector2i(x, y), -1)) != TREE_TILE and
-				(
-					chunk.openBorders.bottom == null or
-					(chunk.openBorders.bottom != null and !chunk.openBorders.bottom.tiles.has(Vector2i(x, y)))
-				)
-			):
-				chunk.tiles[Vector2i(x, y)] = TREE_TILE
+		for y in chunkSize.y:
+			var cell := Vector2i(x, y)
+			if !_isBorderTreeCell(cell) or _isTileInOpenBorder(cell):
+				continue
+			if int(chunk.tiles.get(cell, -1)) == TREE_TILE:
+				continue
+			chunk.tiles[cell] = TREE_TILE
 
 
 func _checkAdjacentTilesForTile(tile: Vector2i, tileTypes: Array, checkForTile: bool = true) -> Array:

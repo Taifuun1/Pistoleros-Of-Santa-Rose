@@ -23,6 +23,7 @@ func _run() -> void:
 	_testRouteWeights()
 	_testRouteClearance()
 	_testVegetationKinds()
+	_testBorderTreeRing()
 	_testVegetationGroundFilter()
 	_testHerbCapacityGrowth()
 	_testDeterminismAndOrder()
@@ -46,6 +47,9 @@ func _testProductionCommands() -> void:
 		_check(!record.get("arrivalTiles", {}).is_empty(), "24x48 record has validated arrivals")
 		_check(record.get("generationType", "") == "forest", "the selected generation type is recorded")
 		_check(int(record.get("generationVersion", -1)) == SessionScript.GENERATION_VERSION, "the generation contract version is recorded")
+		_check(_borderTreeStateValid(record, SMALL), "24x48 non-opening boundary cells are a tree ring")
+		_check(_borderTreeRecordsValid(record, SMALL), "24x48 boundary trees record forced blocking tree-kind vegetation")
+		_check(_paddingTreeBandValid(record, SMALL), "24x48 padding is trees except carved outward opening corridors")
 		_check(!record.get("interactables", {}).is_empty(), "reachable interactables are recorded")
 		_check(record.has("requiredPathTiles"), "carved route tiles are recorded")
 		_check(record.get("entrySpawn", null) is Vector2i, "the entry spawn is recorded")
@@ -65,6 +69,9 @@ func _testProductionCommands() -> void:
 	if _check(bool(large.get("success", false)), "32x64 post-processing succeeds: %s" % str(large.get("errors", []))):
 		var record: Dictionary = large.record
 		_check(_hasAllPlayableCells(record.tiles, LARGE), "32x64 record contains every playable cell")
+		_check(_borderTreeStateValid(record, LARGE), "32x64 non-opening boundary cells are a tree ring")
+		_check(_borderTreeRecordsValid(record, LARGE), "32x64 boundary trees record forced blocking tree-kind vegetation")
+		_check(_paddingTreeBandValid(record, LARGE), "32x64 padding is trees except carved outward opening corridors")
 		for border in ["left", "right", "top", "bottom"]:
 			var openBorder = record.openBorders.get(border, null)
 			if openBorder == null:
@@ -201,6 +208,65 @@ func _vegetationRules(overrides: Dictionary) -> Dictionary:
 	for key in overrides:
 		rules[key] = overrides[key]
 	return rules
+
+
+func _testBorderTreeRing() -> void:
+	print("\n--- Non-opening boundaries become a forced tree ring ---")
+	var processor = Processor.new()
+	processor.chunkSize = Vector2i(8, 8)
+	var tiles := {}
+	for x in 8:
+		for y in 8:
+			tiles[Vector2i(x, y)] = 1
+	var opening := [Vector2i(7, 3), Vector2i(7, 4)]
+	processor.chunk = {
+		"tiles": tiles,
+		"openBorders": {
+			"left": null, "top": null, "bottom": null,
+			"right": { "tiles": opening },
+		},
+		"interactables": {},
+	}
+	processor.generationVariables = {}
+	processor.chunkGenerationTypes = {}
+	processor.instanceId = "border-test"
+	processor.rng = RandomNumberGenerator.new()
+	processor.rng.seed = 9191
+	processor.cleanUpBorders()
+	_check(int(processor.chunk.tiles[Vector2i(7, 3)]) == 1 and int(processor.chunk.tiles[Vector2i(7, 4)]) == 1, "selected open-border means stay ground")
+	var ringComplete := true
+	var ringCount := 0
+	for x in 8:
+		for y in 8:
+			var cell := Vector2i(x, y)
+			if !processor._isBorderTreeCell(cell) or opening.has(cell):
+				continue
+			ringCount += 1
+			if int(processor.chunk.tiles[cell]) != 2:
+				ringComplete = false
+	_check(ringComplete and ringCount == 38, "every non-opening boundary cell becomes tree (%d cells)" % ringCount)
+	_check(int(processor.chunk.tiles[Vector2i(3, 3)]) == 1, "interior ground remains unchanged")
+	processor.recordVegetation(_vegetationRules({
+		"clearingChance": 100, "treeKind": "tree", "treeSprites": ["Birch1"],
+	}))
+	_check(processor.chunk.vegetation.size() == ringCount, "forced border trees survive a clearing-only vegetation rule")
+	_check(_allKind(processor.chunk.vegetation, "tree", true, "Birch1"), "border-ring records use the biome tree kind and stay blocking")
+	processor.fillVisibleEmptyTiles()
+	_check(int(processor.chunk.tiles[Vector2i(8, 3)]) == 1 and int(processor.chunk.tiles[Vector2i(9, 4)]) == 1, "outward opening corridors stay ground")
+	_check(int(processor.chunk.tiles[Vector2i(-2, -4)]) == 2 and int(processor.chunk.tiles[Vector2i(9, 11)]) == 2, "outer padding corners are forced trees")
+	var paddingAllTreesOrCorridor := true
+	for x in range(-2, 10):
+		for y in range(-4, 12):
+			var cell := Vector2i(x, y)
+			if x >= 0 and y >= 0 and x < 8 and y < 8:
+				continue
+			var corridor := x >= 8 and x <= 9 and (y == 3 or y == 4)
+			if corridor:
+				if int(processor.chunk.tiles.get(cell, -1)) != 1:
+					paddingAllTreesOrCorridor = false
+			elif int(processor.chunk.tiles.get(cell, -1)) != 2:
+				paddingAllTreesOrCorridor = false
+	_check(paddingAllTreesOrCorridor, "the padding band is a tree border with only opening corridors carved")
 
 
 func _testVegetationGroundFilter() -> void:
@@ -372,6 +438,79 @@ func _groundTiles(size: Vector2i) -> Dictionary:
 		for y in size.y:
 			tiles[Vector2i(x, y)] = 1
 	return tiles
+
+
+func _openBorderTiles(record: Dictionary) -> Dictionary:
+	var result := {}
+	for value in record.get("openBorders", {}).values():
+		if value == null:
+			continue
+		var openBorder: Dictionary = value
+		for tileValue in openBorder.get("tiles", []):
+			result[Vector2i(tileValue)] = true
+	return result
+
+
+func _isBorderBandCell(cell: Vector2i, size: Vector2i) -> bool:
+	return cell.x == 0 or cell.x == size.x - 1 or cell.y <= 1 or cell.y >= size.y - 2
+
+
+func _borderTreeStateValid(record: Dictionary, size: Vector2i) -> bool:
+	var open := _openBorderTiles(record)
+	var tiles: Dictionary = record.get("tiles", {})
+	for x in size.x:
+		for y in size.y:
+			var cell := Vector2i(x, y)
+			if _isBorderBandCell(cell, size) and !open.has(cell) and int(tiles.get(cell, -1)) != 2:
+				return false
+	return true
+
+
+func _paddingTreeBandValid(record: Dictionary, size: Vector2i) -> bool:
+	var corridor := {}
+	var directions := {
+		"left": Vector2i.LEFT, "right": Vector2i.RIGHT,
+		"top": Vector2i.UP, "bottom": Vector2i.DOWN,
+	}
+	for borderValue in record.get("openBorders", {}):
+		var openBorder = record.openBorders[borderValue]
+		if openBorder == null:
+			continue
+		var border := str(borderValue)
+		var depth := 4 if border == "top" or border == "bottom" else 2
+		for tileValue in openBorder.get("tiles", []):
+			for index in range(1, depth + 1):
+				corridor[Vector2i(tileValue) + directions[border] * index] = true
+	var tiles: Dictionary = record.get("tiles", {})
+	for x in range(-2, size.x + 2):
+		for y in range(-4, size.y + 4):
+			var cell := Vector2i(x, y)
+			if x >= 0 and y >= 0 and x < size.x and y < size.y:
+				continue
+			var expected := 1 if corridor.has(cell) else 2
+			if int(tiles.get(cell, -1)) != expected:
+				return false
+	return true
+
+
+func _borderTreeRecordsValid(record: Dictionary, size: Vector2i) -> bool:
+	var open := _openBorderTiles(record)
+	var vegetation := {}
+	for entryValue in record.get("vegetation", []):
+		var entry: Dictionary = entryValue
+		vegetation[entry.get("tile", Vector2i(-1, -1))] = entry
+	for x in size.x:
+		for y in size.y:
+			var cell := Vector2i(x, y)
+			if !_isBorderBandCell(cell, size) or open.has(cell):
+				continue
+			var entryValue = vegetation.get(cell, null)
+			if !(entryValue is Dictionary):
+				return false
+			var entry: Dictionary = entryValue
+			if str(entry.get("kind", "")) != "tree" or !bool(entry.get("blocking", false)):
+				return false
+	return true
 
 
 func _hasAllPlayableCells(tiles: Dictionary, size: Vector2i) -> bool:

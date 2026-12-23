@@ -408,6 +408,8 @@ func _displayRecord() -> Dictionary:
 	_check(exitSensors == openBorderCount, "the entry chunk installs one exit sensor per open border (%d of %d)" % [
 		exitSensors, openBorderCount
 	])
+	_check(_entranceIndicatorsMatch(), "the entry chunk installs one looping indicator per playable opening tile")
+	var indicatorBindings := _actualEntranceBindings()
 	var tiles: Dictionary = _map.generatedChunks[ENTRY_CHUNK].tiles
 	var playerCell := map.local_to_map(player.position)
 	_check(_isInside(playerCell, CHARACTERIZED_CHUNK_SIZE), "the player spawns inside the playable grid")
@@ -419,6 +421,9 @@ func _displayRecord() -> Dictionary:
 	var blockingRecords := 0
 	for entryValue in vegetation:
 		var entry: Dictionary = entryValue
+		var tile: Vector2i = entry.get("tile", Vector2i.ZERO)
+		if !_isInside(tile, CHARACTERIZED_CHUNK_SIZE):
+			continue
 		recordSprites.append(str(entry.get("sprite", "")))
 		if bool(entry.get("blocking", false)):
 			blockingRecords += 1
@@ -458,8 +463,8 @@ func _displayRecord() -> Dictionary:
 	])
 	_check(invalidPresentation == 0, "vegetation presentation offsets and reveal membership match their kinds")
 	var treeSprites := _treeSpriteNames()
-	_check(treeSprites.size() == vegetation.size(), "the displayed vegetation matches the records (%d sprites, %d records)" % [
-		treeSprites.size(), vegetation.size()
+	_check(treeSprites.size() == recordSprites.size(), "the displayed in-grid vegetation matches the records (%d sprites, %d records)" % [
+		treeSprites.size(), recordSprites.size()
 	])
 	_check(treeSprites == recordSprites, "the displayed sprites reproduce the recorded sprite identities")
 	await _traverseEntryRoute(_map.generatedChunks[ENTRY_CHUNK], blockingRecords)
@@ -488,6 +493,8 @@ func _displayRecord() -> Dictionary:
 		"playerCell": str(playerCell),
 		"exitSensors": exitSensors,
 		"hasOverworldExit": _hasLocationExit(),
+		"entranceIndicatorCount": indicatorBindings.size(),
+		"entranceIndicatorDigest": GenerationCharacterization.digest(indicatorBindings),
 		"treeCount": treeSprites.size(),
 		"treeSpriteDigest": GenerationCharacterization.digest(treeSprites),
 		"interactableCount": ids.size(),
@@ -695,6 +702,8 @@ func _transitionRecord() -> Dictionary:
 	_check(int(destinationTiles.get(arrivalTile, -1)) == 1, "the arrival tile is walkable")
 	var inwardTiles := _inwardDistance(arrivalTile, arrivalBorder, CHARACTERIZED_CHUNK_SIZE)
 	_check(inwardTiles >= 2, "the arrival is at least two tiles inside the %s border (got %d)" % [arrivalBorder, inwardTiles])
+	_check(_entranceIndicatorsMatch(), "the destination chunk installs one looping indicator per playable opening tile")
+	var destinationIndicators := _actualEntranceBindings()
 	print("transition: %s crossing from %s to %s, arrival %d tiles inside the %s border at %s" % [
 		direction, str(origin), str(destination), inwardTiles, arrivalBorder, str(arrivalTile)
 	])
@@ -705,7 +714,88 @@ func _transitionRecord() -> Dictionary:
 		"arrivalBorder": arrivalBorder,
 		"arrivalTile": str(arrivalTile),
 		"arrivalInwardTiles": inwardTiles,
+		"destinationEntranceIndicatorCount": destinationIndicators.size(),
+		"destinationEntranceIndicatorDigest": GenerationCharacterization.digest(destinationIndicators),
 	}
+
+
+## @return sorted `tile@border` bindings required by the displayed chunk.
+func _expectedEntranceBindings() -> Array:
+	var bindings := []
+	var chunk: Vector2i = _map.currentChunk
+	var record: Dictionary = _map.generatedChunks.get(chunk, {})
+	var openBorders: Dictionary = record.get("openBorders", {})
+	for border in BORDERS:
+		var neighbor: Vector2i = chunk + HelperVariables.cardinalDirections[border]
+		if !_map.session.hasChunk(neighbor):
+			continue
+		var openBorder = openBorders.get(border, null)
+		if openBorder == null:
+			continue
+		for tileValue in openBorder.get("tiles", []):
+			bindings.append("%s@%s" % [str(Vector2i(tileValue)), border])
+	bindings.sort()
+	return bindings
+
+
+func _actualEntranceBindings() -> Array:
+	var bindings := []
+	var container = _map.get_node_or_null("Entities/ChunkEntrances")
+	if container == null:
+		return bindings
+	for child in container.get_children():
+		bindings.append("%s@%s" % [str(child.get_meta("tile", Vector2i(-1, -1))), str(child.get_meta("border", ""))])
+	bindings.sort()
+	return bindings
+
+
+func _entranceIndicatorsMatch() -> bool:
+	var expected := _expectedEntranceBindings()
+	var actual := _actualEntranceBindings()
+	if actual != expected:
+		return false
+	var container = _map.get_node_or_null("Entities/ChunkEntrances")
+	var tileMap: TileMap = _map.get_node("Map")
+	if container == null or container.get_child_count() != expected.size() or container.z_index != 1:
+		return false
+	var tiles: Array = _map.getEntranceIndicatorTiles()
+	if tiles.size() != expected.size():
+		return false
+	for tileValue in tiles:
+		if !(tileValue is Vector2i) or !_isInside(Vector2i(tileValue), CHARACTERIZED_CHUNK_SIZE):
+			return false
+	for child in container.get_children():
+		if !(child is Node2D):
+			return false
+		var tileValue = child.get_meta("tile", null)
+		var borderValue = child.get_meta("border", null)
+		if !(tileValue is Vector2i) or typeof(borderValue) != TYPE_STRING:
+			return false
+		var tile: Vector2i = tileValue
+		if !child.position.is_equal_approx(Vector2(tileMap.map_to_local(tile))):
+			return false
+		if !_indicatorHasNoCollision(child):
+			return false
+		var sprite = child.get_node_or_null("AnimatedSprite2D")
+		if !(sprite is AnimatedSprite2D) or sprite.sprite_frames == null:
+			return false
+		var frames: SpriteFrames = sprite.sprite_frames
+		if !frames.has_animation("default") or !frames.get_animation_loop("default"):
+			return false
+		if frames.get_frame_count("default") != 8 or !is_equal_approx(frames.get_animation_speed("default"), 10.0):
+			return false
+		if sprite.animation != "default" or !sprite.is_playing():
+			return false
+	return true
+
+
+func _indicatorHasNoCollision(node: Node) -> bool:
+	if node is CollisionObject2D or node is CollisionShape2D or node is CollisionPolygon2D:
+		return false
+	for child in node.get_children():
+		if !_indicatorHasNoCollision(child):
+			return false
+	return true
 
 
 func _worldInteractableSourceIds() -> Array:

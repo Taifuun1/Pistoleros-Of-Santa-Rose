@@ -19,6 +19,8 @@ const EquipmentDataScript = preload("res://Data/Items/EquipmentData.gd")
 const WeaponDataScript = preload("res://Data/Items/WeaponData.gd")
 const ItemGenerationScript = preload("res://Globals/ItemGeneration.gd")
 const SceneReferencesScript = preload("res://Globals/SceneReferences.gd")
+const BuilderScript = preload("res://Location/Location Generation/LocationEncounterRequestBuilder.gd")
+const SessionScript = preload("res://Location/Location Generation/GeneratedLocationSession.gd")
 
 const CANYON_RATS := "res://Data/Shootout/Encounters/CanyonRaiders.gd"
 const CANYON_RAT_NEST := "res://Data/Shootout/Encounters/CanyonRaiderCamp.gd"
@@ -73,6 +75,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	_testRequestValidation()
+	_testDirectLocationChunkBuilder()
 	_testPoolSelection()
 	_testEventOutcomeDispatch()
 	_prepareSelectedFormation()
@@ -108,6 +111,10 @@ func _testRequestValidation() -> void:
 	var locationEventOptions = validOptions.duplicate(true)
 	locationEventOptions.source = "location_event"
 	_check(RequestScript.make(locationEventOptions, catalog, Locations).isValid(), "a generated-Location event source validates")
+	var locationChunkOptions = validOptions.duplicate(true)
+	locationChunkOptions.source = "location_chunk"
+	locationChunkOptions.sourceId = "Event Test Grove:1,0:direct_shootout"
+	_check(RequestScript.make(locationChunkOptions, catalog, Locations).isValid(), "a generated-Location direct chunk source validates")
 	var dictionary: Dictionary = request.toDictionary()
 	_check(dictionary.encounterPath == CANYON_RATS and dictionary.zoneId == "wild_west", "the snapshot keeps the encounter and Zone")
 	_check(dictionary.source == "overworld_event" and dictionary.seed == 7, "the snapshot keeps source and seed")
@@ -139,6 +146,36 @@ func _testRequestValidation() -> void:
 	var noTrail = validOptions.duplicate(true)
 	noTrail.erase("trailState")
 	_check(RequestScript.make(noTrail, catalog, Locations).isValid(), "the Locations snapshot is captured when omitted")
+
+
+func _testDirectLocationChunkBuilder() -> void:
+	print("\n--- Direct location_chunk request builder ---")
+	var catalog = ZoneCatalogScript.new()
+	var pools = PoolScript.new()
+	_check(pools.loadProductionPools().is_empty(), "production encounter pools load for direct selection")
+	var session = SessionScript.create("Builder Test", "ClearwaterGrove", "Clearwater Grove", Vector2i(32, 64))
+	session.instanceId = "static:builder_test"
+	session.sessionSeed = 424242
+	session.setLayout([Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)])
+	var origin := { "sceneKey": "wfc_location", "location": "Builder Test", "currentChunk": Vector2i(1, 0) }
+	var sourceId := "Builder Test:1,0:direct_shootout"
+	var built: Dictionary = BuilderScript.build(session, Vector2i(1, 0), "wild_west", sourceId, origin, pools, catalog, Locations)
+	_check(bool(built.get("success", false)) and built.request is RequestScript and built.request.isValid(), "the builder returns a validated canonical request")
+	if bool(built.get("success", false)):
+		var request = built.request
+		_check(request.source == "location_chunk", "the request uses the direct location_chunk source")
+		_check(request.zoneId == "wild_west" and request.sourceId == sourceId, "the request keeps the Zone and exact source id")
+		_check(request.encounterPath in [CANYON_RATS, CANYON_RAT_NEST], "the request selects from the canonical Zone pool")
+		_check(request.seedValue >= 0, "the request carries a nonnegative combat seed")
+		_check(str(request.origin.get("sceneKey", "")) == "wfc_location", "the request keeps the captured Location origin")
+	var replay: Dictionary = BuilderScript.build(session, Vector2i(1, 0), "wild_west", sourceId, origin, pools, catalog, Locations)
+	_check(bool(replay.get("success", false)) and replay.request.encounterPath == built.request.encounterPath and replay.request.seedValue == built.request.seedValue, "the same session/chunk rebuilds the same direct encounter")
+	var invalidChunk: Dictionary = BuilderScript.build(session, Vector2i(9, 9), "wild_west", sourceId, origin, pools, catalog, Locations)
+	_check(!bool(invalidChunk.get("success", true)) and str(invalidChunk.get("reason", "")) == "invalid_chunk", "a chunk outside the session layout is rejected")
+	var invalidZone: Dictionary = BuilderScript.build(session, Vector2i(1, 0), "nowhere", sourceId, origin, pools, catalog, Locations)
+	_check(!bool(invalidZone.get("success", true)) and str(invalidZone.get("reason", "")) == "invalid_zone", "a non-canonical Zone is rejected")
+	var missingContent: Dictionary = BuilderScript.build(session, Vector2i(1, 0), "wild_west", sourceId, origin, PoolScript.new(), catalog, Locations)
+	_check(!bool(missingContent.get("success", true)) and str(missingContent.get("reason", "")) == "no_pool", "missing direct encounter content propagates as a content error")
 
 
 func _testPoolSelection() -> void:

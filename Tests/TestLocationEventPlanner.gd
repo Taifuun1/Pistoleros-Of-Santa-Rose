@@ -14,6 +14,7 @@ func _init() -> void:
 
 func _run() -> void:
 	_testRules()
+	_testArrivalActionPlanning()
 	_testDeterministicSelection()
 	_testCapabilityFiltering()
 	_testZonesAndErrors()
@@ -29,11 +30,13 @@ func _run() -> void:
 func _testRules() -> void:
 	print("--- Event rule validation ---")
 	var missing: Dictionary = PlannerScript.validateRules(null)
-	_check(bool(missing.success) and int(missing.chance) == 0 and int(missing.shootoutChance) == 0, "missing rules are disabled")
+	_check(bool(missing.success) and int(missing.chance) == 0 and int(missing.shootoutChance) == 0 and int(missing.directShootoutChance) == 0, "missing rules are disabled")
 	var empty: Dictionary = PlannerScript.validateRules({})
-	_check(bool(empty.success) and int(empty.chance) == 0 and int(empty.shootoutChance) == 0, "empty rules are disabled")
+	_check(bool(empty.success) and int(empty.chance) == 0 and int(empty.shootoutChance) == 0 and int(empty.directShootoutChance) == 0, "empty rules are disabled")
 	var valid: Dictionary = PlannerScript.validateRules({ "chance": 35, "shootoutChance": 25 })
-	_check(bool(valid.success) and int(valid.chance) == 35 and int(valid.shootoutChance) == 25, "valid integer percentages pass")
+	_check(bool(valid.success) and int(valid.chance) == 35 and int(valid.shootoutChance) == 25 and int(valid.directShootoutChance) == 0, "valid integer percentages pass and direct defaults to zero")
+	var validDirect: Dictionary = PlannerScript.validateRules({ "chance": 35, "shootoutChance": 25, "directShootoutChance": 10 })
+	_check(bool(validDirect.success) and int(validDirect.directShootoutChance) == 10, "directShootoutChance validates")
 	for broken in [
 		{ "chance": 35 },
 		{ "shootoutChance": 25 },
@@ -42,9 +45,48 @@ func _testRules() -> void:
 		{ "chance": 35.0, "shootoutChance": 25 },
 		{ "chance": "35", "shootoutChance": 25 },
 		{ "chance": 0, "shootoutChance": 0, "extra": 1 },
+		{ "chance": 0, "shootoutChance": 0, "directShootoutChance": -1 },
+		{ "chance": 0, "shootoutChance": 0, "directShootoutChance": 101 },
+		{ "chance": 0, "shootoutChance": 0, "directShootoutChance": 10.0 },
+		{ "chance": 0, "shootoutChance": 0, "directShootoutChance": "10" },
 		[],
 	]:
 		_check(!bool(PlannerScript.validateRules(broken).success), "invalid rules fail: %s" % [str(broken)])
+
+
+func _testArrivalActionPlanning() -> void:
+	print("\n--- Deterministic none, event and direct Shootout planning ---")
+	var session = _session(20261223)
+	var flavor := _event("flavor_test", [_choice("leave", { "kind": "none" })])
+	var combat := _event("combat_test", [_choice("fight", { "kind": "encounter", "poolZone": "wild_west" })])
+	var pool := { "flavor_test": flavor, "combat_test": combat }
+	var zero: Dictionary = PlannerScript.plan(
+		session, Vector2i(1, 0), { "chance": 0, "shootoutChance": 100, "directShootoutChance": 100 }, pool, "wild_west")
+	_check(str(zero.get("arrival_action", "")) == "none" and str(zero.get("event_id", "x")).is_empty() and !bool(zero.get("allows_shootout", true)) and bool(zero.get("resolved", false)) and !zero.has("reason"), "zero chance produces a resolved none action")
+	var entry: Dictionary = PlannerScript.plan(
+		session, session.entryChunk, { "chance": 100, "shootoutChance": 100, "directShootoutChance": 100 }, pool, "wild_west")
+	_check(str(entry.get("arrival_action", "")) == "none" and bool(entry.get("resolved", false)), "the entry chunk always plans none")
+	var direct: Dictionary = PlannerScript.plan(
+		session, Vector2i(1, 0), { "chance": 100, "shootoutChance": 0, "directShootoutChance": 100 }, pool, "wild_west")
+	_check(direct == { "arrival_action": "shootout", "event_id": "", "allows_shootout": true, "resolved": false }, "direct chance 100 produces a pending direct Shootout at chance 100")
+	var eventOnly: Dictionary = PlannerScript.plan(
+		session, Vector2i(1, 0), { "chance": 100, "shootoutChance": 100, "directShootoutChance": 0 }, pool, "wild_west")
+	_check(str(eventOnly.get("event_id", "")) in ["flavor_test", "combat_test"] and bool(eventOnly.get("allows_shootout", false)) and !bool(eventOnly.get("resolved", true)), "encounter-capable Event planning stays on the event action")
+	var flavorOnly: Dictionary = PlannerScript.plan(
+		session, Vector2i(1, 0), { "chance": 100, "shootoutChance": 0, "directShootoutChance": 0 }, pool, "wild_west")
+	_check(str(flavorOnly.get("arrival_action", "")) == "event" and str(flavorOnly.get("event_id", "")) == "flavor_test" and !bool(flavorOnly.get("allows_shootout", true)), "flavor-only Event planning permits only non-encounter Events")
+	var mixedRules := { "chance": 100, "shootoutChance": 0, "directShootoutChance": 50 }
+	var actions := {}
+	for x in 100:
+		var chunk := Vector2i(x, 1)
+		var plan: Dictionary = PlannerScript.plan(session, chunk, mixedRules, pool, "wild_west")
+		_check(plan == PlannerScript.plan(session, chunk, mixedRules, pool, "wild_west"), "the action plan is stable for chunk %s" % str(chunk))
+		actions[str(plan.get("arrival_action", ""))] = int(actions.get(str(plan.get("arrival_action", "")), 0)) + 1
+	_check(int(actions.get("event", 0)) > 0 and int(actions.get("shootout", 0)) > 0, "seeded direct sampling produces both Event and direct Shootout actions (%s)" % str(actions))
+	_check(!actions.has("none"), "action roll 100 never produces none")
+	var missingCombat: Dictionary = PlannerScript.plan(
+		session, Vector2i(1, 0), { "chance": 100, "shootoutChance": 100, "directShootoutChance": 0 }, { "flavor_test": flavor }, "wild_west")
+	_check(str(missingCombat.get("reason", "")) == "missing_encounter_candidate", "an encounter-capable Event plan without encounter content is a content error")
 
 
 func _testDeterministicSelection() -> void:
@@ -195,7 +237,7 @@ func _testSeededSampling() -> void:
 
 func _testProductionContent() -> void:
 	print("\n--- Production definition and Location catalog ---")
-	for definitionId in ["ClearwaterGrove", "DonnafolkCave", "WestFieldMines", "BankRobberyHerb1", "BankRobberyHerb2", "BankRobberyHerb3"]:
+	for definitionId in ["ClearwaterGrove", "DonnafolkCave", "WestFieldMines", "BankRobberyHerb"]:
 		var definition = load("res://Data/Location Generation/%s.gd" % definitionId).new()
 		var variables: Dictionary = definition.generationVariables
 		_check(variables.has("events"), "%s authors event knobs" % definitionId)

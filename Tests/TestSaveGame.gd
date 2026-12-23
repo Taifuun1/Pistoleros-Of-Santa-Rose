@@ -225,7 +225,7 @@ func testRoundTrip() -> void:
 	_check((savedCapture.party.members["Walker Langley"].moves as Array).size() == 3, "the saved session carries the activated class grant")
 	var savedPayload: Dictionary = context.saveGame.exportPayload()
 	var staticSnapshot: Dictionary = savedPayload.generated_locations.sessions.get("Clearwater Grove", {})
-	_check(int(staticSnapshot.get("formatVersion", -1)) == 2 and staticSnapshot.get("chunkEventStates", {}).has("0,0"), "the save payload carries the format-2 static chunk event plan")
+	_check(int(staticSnapshot.get("formatVersion", -1)) == 3 and staticSnapshot.get("chunkEventStates", {}).get("0,0", {}).get("arrival_action", "") == "event", "the save payload carries the format-3 static arrival plan")
 	var malformedGeneratedEvent := savedPayload.duplicate(true)
 	malformedGeneratedEvent.generated_locations.sessions["Clearwater Grove"].chunkEventStates["0,0"].allows_shootout = "yes"
 	_check(context.saveGame.validatePayload(malformedGeneratedEvent).reason == "invalid_state", "a malformed static chunk event record is rejected by the save audit")
@@ -819,6 +819,7 @@ func _dirtySession(context: Dictionary, changeRoster := true) -> void:
 		context.generated.discover("Clearwater Grove", Vector2i(0, 0))
 		context.generated.markHarvested("Clearwater Grove", "static:clearwater_grove|0,0|12,7")
 		generatedSession.setChunkEventState(Vector2i(0, 0), {
+			"arrival_action": "event",
 			"event_id": "quiet_spring",
 			"allows_shootout": true,
 			"resolved": true,

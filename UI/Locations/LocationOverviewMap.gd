@@ -79,8 +79,9 @@ func open() -> bool:
 		return false
 	isOpen = true
 	visible = true
+	if decorativeBackground != null and decorativeBackground.has_method("refreshGroundTiles"):
+		decorativeBackground.refreshGroundTiles()
 	fitDiscovered()
-	decorativeBackground.queue_redraw()
 	graph.grab_focus()
 	opened.emit()
 	call_deferred("_fitAfterOpen")
@@ -128,7 +129,7 @@ func refreshDiscovery() -> void:
 func fitDiscovered() -> void:
 	if projection == null or projection.visibleChunks().is_empty():
 		return
-	graph.fitTo(projection.contentBounds(GraphScript.NODE_RADIUS), FIT_PADDING)
+	graph.fitTo(projection.contentBounds(GraphScript.NODE_RADIUS), graph.fitPadding())
 
 
 func centerCurrentChunk() -> void:
@@ -214,7 +215,7 @@ func _refreshTitle() -> void:
 	var locationName := ""
 	if session != null:
 		locationName = str(session.locationId).strip_edges()
-	titleLabel.text = "Explored chunks" if locationName.is_empty() else "Explored chunks — %s" % locationName
+	titleLabel.text = "Explored chunks" if locationName.is_empty() else "Explored chunks: %s" % locationName
 
 
 func _disconnectSources() -> void:

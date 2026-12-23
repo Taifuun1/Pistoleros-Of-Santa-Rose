@@ -10,8 +10,9 @@ var generationVariables = {
 	"definitionId": "ClearwaterGrove",
 	"inputSetId": "Clearwater Grove",
 	"events": {
-		"chance": 0,
-		"shootoutChance": 0,
+		"chance": 50,
+		"shootoutChance": 25,
+		"directShootoutChance": 0,
 	},
 	"vegetationDefaults": {
 		"treeKind": "tree",
