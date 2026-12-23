@@ -8,19 +8,19 @@ extends Node
 ## in the generated entry neighborhood. The same seed must reconstruct the same
 ## source ids. Run as TestHerbReachability.tscn.
 
-const HerbScene = preload("res://Location/Location Generation/BankRobberyHerb/BankRobberyHerb.tscn")
+const HerbScene = preload("res://Location/Location Generation/Clearwater Grove Expedition/ClearwaterGroveExpedition.tscn")
 const Reachability = preload("res://Location/Location Generation/Chunk Generation/ChunkReachability.gd")
 const LayoutGenerationScript = preload("res://Location/Location Generation/LocationMapLayoutGeneration.gd")
 const HerbDataScript = preload("res://Data/Herbs/HerbData.gd")
 const CHUNK_SIZE := Vector2i(32, 64)
 const HERB_IDS := ["bee_balm", "st_johns_wort", "yarrow"]
 const CASES := [
-	{ "definition": "BankRobberyHerb", "seed": 3481914202 },
-	{ "definition": "BankRobberyHerb", "seed": 707 },
-	{ "definition": "BankRobberyHerb", "seed": 918273 },
-	{ "definition": "BankRobberyHerb", "seed": 424242 },
-	{ "definition": "BankRobberyHerb", "seed": 55 },
-	{ "definition": "BankRobberyHerb", "seed": 9001 },
+	{ "definition": "ClearwaterGroveExpedition", "seed": 3481914202 },
+	{ "definition": "ClearwaterGroveExpedition", "seed": 707 },
+	{ "definition": "ClearwaterGroveExpedition", "seed": 918273 },
+	{ "definition": "ClearwaterGroveExpedition", "seed": 424242 },
+	{ "definition": "ClearwaterGroveExpedition", "seed": 55 },
+	{ "definition": "ClearwaterGroveExpedition", "seed": 9001 },
 ]
 
 var failures := 0
@@ -39,9 +39,9 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	var first: Dictionary = await _generate("BankRobberyHerb", 3481914202, "Herb Reachability Repeat")
+	var first: Dictionary = await _generate("ClearwaterGroveExpedition", 3481914202, "Herb Reachability Repeat")
 	_check(bool(first.valid), "the recorded departure seed keeps every border, arrival and herb reachable: %s" % str(first.errors))
-	var replay: Dictionary = await _generate("BankRobberyHerb", 3481914202, "Herb Reachability Repeat")
+	var replay: Dictionary = await _generate("ClearwaterGroveExpedition", 3481914202, "Herb Reachability Repeat")
 	_check(bool(replay.valid), "the replayed seed keeps every border, arrival and herb reachable: %s" % str(replay.errors))
 	_check(first.sources == replay.sources, "the same session seed reconstructs the same reachable source ids")
 	_check(int(first.get("maxAttempt", 0)) == int(replay.get("maxAttempt", 0)), "the same seed reproduces the same post-processing retry depth")

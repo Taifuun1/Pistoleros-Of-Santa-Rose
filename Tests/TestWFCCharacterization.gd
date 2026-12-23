@@ -10,7 +10,7 @@ const GENERATED_SCENES := [
 	"res://Location/Location Generation/Clearwater Grove/ClearwaterGrove.tscn",
 	"res://Location/Location Generation/Donnafolk Cave/DonnafolkCave.tscn",
 	"res://Location/Location Generation/West Field Mines/WestFieldMines.tscn",
-	"res://Location/Location Generation/BankRobberyHerb/BankRobberyHerb.tscn",
+	"res://Location/Location Generation/Clearwater Grove Expedition/ClearwaterGroveExpedition.tscn",
 ]
 const SMALL := Vector2i(24, 48)
 const LARGE := Vector2i(32, 64)
@@ -104,7 +104,7 @@ func _test_arrival_action_contract() -> void:
 	var definition = load("res://Data/Location Generation/ClearwaterGrove.gd").new()
 	var events: Dictionary = definition.generationVariables.get("events", {})
 	print("Clearwater Grove events=%s" % str(events))
-	_check(int(events.get("chance", -1)) == 50 and int(events.get("shootoutChance", -1)) == 25 and int(events.get("directShootoutChance", -1)) == 0, "Clearwater Grove and the herb trail share the 50/25/0 event knobs")
+	_check(int(events.get("chance", -1)) == 50 and int(events.get("shootoutChance", -1)) == 25 and int(events.get("directShootoutChance", -1)) == 0, "Clearwater Grove and its expedition Locations share the 50/25/0 event knobs")
 	definition.free()
 
 

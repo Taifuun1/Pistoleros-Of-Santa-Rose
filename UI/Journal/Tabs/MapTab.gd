@@ -19,9 +19,10 @@ const LOCATION_MARKER_COLOR := Color(0.96, 0.83, 0.55)
 const PLAYER_MARKER_COLOR := Color(0.85, 0.25, 0.15)
 const SECRET_LOCATION_MARKER_COLOR := Color(0.98, 0.66, 0.2)
 const SECRET_ITEM_MARKER_COLOR := Color(0.45, 0.86, 0.66)
-## Active herb-trail expedition Locations use their own round glyph so they are
-## never mistaken for permanent Locations or quest badges.
+## Active Clearwater Grove expedition Locations use their own round glyph so they
+## are never mistaken for permanent Locations or quest badges.
 const EXPEDITION_MARKER_COLOR := Color(0.55, 0.85, 0.4)
+const EXPEDITION_LOCATION_KIND := "Clearwater Grove"
 const MARKER_PIXELS := 12
 const PLAYER_REFRESH_SECONDS := 0.1
 const KEYBOARD_PAN_PIXELS := 48.0
@@ -224,7 +225,7 @@ func _poiKindText(targetId: String) -> String:
 		if location["id"] == targetId:
 			return _locationKindText(location)
 	if _expeditionMarkers.has(targetId):
-		return "Herb trail"
+		return EXPEDITION_LOCATION_KIND
 	return "Secret cache"
 
 
@@ -604,7 +605,7 @@ func _markerTexture(kind: String) -> Texture2D:
 		for x in MARKER_PIXELS:
 			var distance := absf(x - 5.5) + absf(y - 5.5)
 			if kind == "expedition":
-				# Round herb-trail glyph, distinct from Location diamonds.
+				# Round expedition glyph, distinct from Location diamonds.
 				if Vector2(x - 5.5, y - 5.5).length() <= 4.0:
 					image.set_pixel(x, y, color)
 			elif kind == "secret_location":
@@ -778,7 +779,10 @@ func _onExpeditionChanged() -> void:
 func _selectMarker(marker: TextureButton, kind: String) -> void:
 	if _selectionPanel == null:
 		return
-	_selectionLabel.text = "{kind}: {name}".format({ "kind": kind, "name": marker.tooltip_text })
+	var label := "{kind}: {name}".format({ "kind": kind, "name": marker.tooltip_text })
+	if kind == marker.tooltip_text:
+		label = kind
+	_selectionLabel.text = label
 	_selectionPanel.visible = true
 
 
@@ -877,8 +881,8 @@ func _refreshExpeditionMarkers() -> void:
 		if !projection.hasCell(cell):
 			push_warning("Overworld map: expedition Location '%s' anchor is outside the map." % locationId)
 			continue
-		var marker := _addMarker(_markerTexture("expedition"), projection.cellToImage(cell), locationId)
-		marker.pressed.connect(_selectMarker.bind(marker, "Herb trail"))
+		var marker := _addMarker(_markerTexture("expedition"), projection.cellToImage(cell), EXPEDITION_LOCATION_KIND)
+		marker.pressed.connect(_selectMarker.bind(marker, EXPEDITION_LOCATION_KIND))
 		marker.set_meta("expedition_id", locationId)
 		_expeditionMarkers[locationId] = marker
 	_buildPoiFocusOrder()

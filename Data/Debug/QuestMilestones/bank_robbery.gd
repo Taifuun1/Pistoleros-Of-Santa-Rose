@@ -30,7 +30,7 @@ var data = {
 				{ "type": "money", "amount": 25 },
 			],
 			"scene": { "key": "pregenerated_location", "location": "Lazysprings", "playerPosition": Vector2i(320, 320), "isTown": true },
-			"notes": "Herb trail and ranch branches are both available.",
+			"notes": "Clearwater Grove and ranch branches are both available.",
 		},
 		{
 			"id": "funds_raised",

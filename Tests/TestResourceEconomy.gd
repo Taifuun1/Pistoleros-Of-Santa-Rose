@@ -7,7 +7,7 @@ extends Node
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const ResourceConversionScript = preload("res://Globals/ResourceConversion.gd")
 const HerbDataScript = preload("res://Data/Herbs/HerbData.gd")
-const BankHerb = preload("res://Data/Location Generation/BankRobberyHerb.gd")
+const ClearwaterExpedition = preload("res://Data/Location Generation/ClearwaterGroveExpedition.gd")
 const PanningScript = preload("res://Minigames/Gold Rush/Panning.gd")
 const PanningScene = preload("res://Minigames/Gold Rush/Panning.tscn")
 
@@ -151,9 +151,9 @@ func _testCatalogAndHerbContent() -> void:
 	_check(str(HerbDataScript.getHerb("yarrow").get("rarity", "")) == "rare", "Yarrow is rare")
 	_check(int(HerbDataScript.getChunkSpawnCount("bee_balm")[0]) > int(HerbDataScript.getChunkSpawnCount("st_johns_wort")[0]) and int(HerbDataScript.getChunkSpawnCount("st_johns_wort")[0]) > int(HerbDataScript.getChunkSpawnCount("yarrow")[0]), "rarer herbs have lower chunk spawn counts")
 	_check(str(HerbDataScript.getHerb("golden_alexander").get("worldAnimation", "")) != "", "Golden Alexander keeps its animation")
-	var bankHerbIds: Array = _herbIdsOf(BankHerb)
-	_check(bankHerbIds == NEW_HERBS, "BankRobberyHerb spawns all three trail herbs in generated chunks")
-	_check(!bankHerbIds.has("golden_alexander"), "the Bank Robbery trail does not use Golden Alexander")
+	var expeditionHerbIds: Array = _herbIdsOf(ClearwaterExpedition)
+	_check(expeditionHerbIds == NEW_HERBS, "ClearwaterGroveExpedition spawns all three trail herbs in generated chunks")
+	_check(!expeditionHerbIds.has("golden_alexander"), "the Clearwater Grove expedition does not use Golden Alexander")
 
 	print("\n--- Rose Quartz and gold resource separation ---")
 	var panning = PanningScript.new()

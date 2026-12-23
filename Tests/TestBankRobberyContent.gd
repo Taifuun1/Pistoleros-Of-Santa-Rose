@@ -379,7 +379,7 @@ func _testTrailReturnScreen() -> void:
 	QuestFund.resetForNewGame()
 	Locations.enterTown("Lazysprings")
 	Locations.startTrail()
-	TrailExpedition.startExpedition("bank_robbery", 808, ["Herb Trail 3-01"])
+	TrailExpedition.startExpedition("bank_robbery", 808, ["ClearwaterGroveExpedition1"])
 	TrailExpedition.recordLoot("bank_robbery", 5, "herb_gathering")
 	TrailExpedition.recordLoot("", 2, "trail_loot")
 	var moneyBefore: int = int(Party.money)

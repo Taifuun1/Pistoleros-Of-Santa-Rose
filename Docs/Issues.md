@@ -108,26 +108,26 @@ Markdown file for listing issues that pop up.
     - `ChunkReachability` now shares the staggered gameplay adjacency with `AStar`; every required border cell, recorded safe arrival and interactable source must belong to one component
     - Transformed top/bottom openings are carved completely, ground-only routes preserve active tree colliders, and missing herb capacity is grown deterministically before placement
     - Post-processing retries up to four times with purpose-scoped attempt RNGs and reports a test-visible error after exhaustion
-    - `TestHerbReachability` covers the recorded departure seed plus six definition/seed cases and deterministic source reconstruction; `TestExpeditionLocations` validates the production seed; `TestChunkReachability` covers adjacency/components/arrivals; `TestBankRobberyFlow` now walks every herb Location and activates each source through real body proximity. The Clearwater scene fixture was intentionally re-recorded
+    - `TestHerbReachability` covers the recorded departure seed plus six definition/seed cases and deterministic source reconstruction; `TestExpeditionLocations` validates the production seed; `TestChunkReachability` covers adjacency/components/arrivals; `TestBankRobberyFlow` now walks every Clearwater Grove expedition Location and activates each source through real body proximity. The Clearwater scene fixture was intentionally re-recorded
 
 - Fixed — Expedition Continue loaded a nonexistent runtime-id scene
     - `SceneManager._resolveScenePath()` now resolves an expedition-owned runtime Location through `TrailExpedition.getLocationDescriptor()` and uses its shared `scene_path`; a missing descriptor path fails closed instead of falling back to `{runtime id}/{file}`
-    - `TestExpeditionLocations` now routes through the production Main Menu and requires a newly instantiated `BankRobberyHerb` scene, descriptor path, runtime id, recorded chunk, session and depletion
+    - `TestExpeditionLocations` now routes through the production Main Menu and requires a newly instantiated Clearwater Grove expedition scene, descriptor path, runtime id, recorded chunk, session and depletion
     - `TestSaveRestart`/`SaveRestartVerify` now Continue inside a second Godot process and load the shared scene there; the restart test also clears interrupted prior test slots before running
 
 - Fixed — Bank Robbery entry cutscenes loaded their Location before the beat
     - Entry beats are authored on the saloon/bank `SceneDoor.entryBeats` and the Lazysprings/ranch/Snakeflats chunk `locations` entries; `Cutscene.playEntryBeat()` routes to the cutscene before the Location loads, including the confirmed Trail Return, and the in-Location triggers remain as fallbacks
     - `TestBankRobberyFlow` asserts the first scene after each entry is `cutscene`
 
-- Fixed — Herb-trail entrances were invisible and chunk cleanup could free them
+- Fixed — Clearwater Grove expedition entrances were invisible and chunk cleanup could free them
     - Each dynamic expedition area carries a floating herb marker, and `removeFarawayObjects()` leaves `expedition_locations` to `reconcileExpeditionLocations()`
     - The entrance hitboxes were built from polygon points that were already local, so they sat at the mirrored world coordinate and could never be entered; they now use the authored tile diamond plus one at the wagon's body offset
-    - The Journal map draws temporary "Herb trail" markers from the saved descriptor anchors while the expedition is active, and removes them at Trail end
+    - The Journal map draws temporary "Clearwater Grove" markers from the saved descriptor anchors while the expedition is active, and removes them at Trail end
     - The authored anchors now sit in the three chunks surrounding Lazysprings (`8#16`, `8#18`, `9#17`) instead of beside the town, and the generated-map arrival search falls back to the nearest walkable interior tile so fresh seeds cannot spawn the player in a wall or outside the playable grid
     - The initial entry originally fell back to a whole-chunk walkable scan, which could pick a one-tile pocket surrounded by forest; entry now prefers the authored open-border halfway tile stepped inward and requires at least two walkable cardinal neighbours (also for the fallback), so the first chunk always has a usable entry
     - Blocking tree collision used the original neighboring-cell point cloud but sat half a tile left of its tree; the same hull is now translated by half a positive isometric X tile-axis vector and half a tile height downward, producing a ground-centered diamond without changing the original geometry. The generated-tree sprite retains its original `-36` offset. `TestExpeditionLocations` retains authored-cell and sprite alignment checks; collision alignment and herb collection were verified manually
     - Small authored layouts generated no side exits because border authoring read the layout-generation node's default tiles instead of the session's `layoutChunks`; openings now come from the session. Border sensors occupy the first tile outside each opening and use the same tile diamond, and crossing requests validate the opening instead of rejecting the player after their center crosses the logical border. `TestGeneratedLocationFlow` drives the real player through all four directions
-    - A debug scene jump into a mapped Location now seeds the Overworld spawn to that Location's anchor, so departing to the Overworld lands beside the herb trail instead of the default spawn
+    - A debug scene jump into a mapped Location now seeds the Overworld spawn to that Location's anchor, so departing to the Overworld lands beside the Clearwater Grove expedition instead of the default spawn
     - `TestExpeditionLocations` covers the authored anchors, entrance markers and crossing cleanup, and now executes the real-body overlap and settled-return probes; `TestOverworldMapTab` covers the map markers
 
 - Fixed — General store shopkeeper sprite didn't render

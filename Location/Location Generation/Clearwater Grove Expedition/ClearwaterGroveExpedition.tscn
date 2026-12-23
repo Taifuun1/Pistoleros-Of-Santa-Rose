@@ -15,7 +15,7 @@
 [ext_resource type="PackedScene" uid="uid://bv4nj3hnjc8im" path="res://Actors/Location/PlayerLocationActor.tscn" id="3_ptpse"]
 [ext_resource type="PackedScene" path="res://UI/Locations/ChunkTransition.tscn" id="16_transition"]
 
-[node name="BankRobberyHerb" type="Node2D" unique_id=273375940]
+[node name="ClearwaterGroveExpedition" type="Node2D" unique_id=273375940]
 script = ExtResource("1_m33h7")
 
 [node name="Map" type="TileMap" parent="." unique_id=1345078214]

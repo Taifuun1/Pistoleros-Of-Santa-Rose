@@ -57,7 +57,7 @@ func _run() -> void:
 		"modifiers": [{ "definition_id": "steady_hands", "scope": "party", "member": "", "remaining_shootouts": 2, "source_id": "test:new_game_dirty" }],
 	})
 	_check(bool(dirtyModifier.get("success", false)), "a journey modifier is dirty before New Game: %s" % str(dirtyModifier))
-	TrailExpedition.startExpedition("bank_robbery", 91, ["Herb Trail 1-01", "Herb Trail 1-02"])
+	TrailExpedition.startExpedition("bank_robbery", 91, ["ClearwaterGroveExpedition1", "ClearwaterGroveExpedition2"])
 	TrailExpedition.recordLoot("bank_robbery", 4, "herb_gathering")
 	QuestFund.addFromTrailLoot("bank_robbery", 12, "herb_gathering")
 	Locations.minigamePoints["Mining"] = 42

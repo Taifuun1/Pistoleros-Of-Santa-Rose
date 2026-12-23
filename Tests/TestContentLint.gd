@@ -1946,7 +1946,7 @@ func _loadEvents(path: String) -> Dictionary:
 ## Generated-Location event rules and broken fixtures.
 func _testLocationEventRules() -> void:
 	print("\n--- Generated-Location event rules ---")
-	for definitionId in ["ClearwaterGrove", "DonnafolkCave", "WestFieldMines", "BankRobberyHerb"]:
+	for definitionId in ["ClearwaterGrove", "DonnafolkCave", "WestFieldMines", "ClearwaterGroveExpedition"]:
 		var path := "res://Data/Location Generation/%s.gd" % definitionId
 		var definition = load(path).new()
 		var variables = definition.get("generationVariables")
@@ -1977,7 +1977,7 @@ func _testLocationEventRules() -> void:
 ## trail herbs with rarity-driven chunk counts, and keep no per-location identity.
 func _testHerbDefinitionsUseClearwaterGeneration() -> void:
 	print("\n--- Herb definition reuses Clearwater Grove generation ---")
-	var definitionId := "BankRobberyHerb"
+	var definitionId := "ClearwaterGroveExpedition"
 	var clearwater = load("res://Data/Location Generation/ClearwaterGrove.gd").new()
 	var definition = load("res://Data/Location Generation/%s.gd" % definitionId).new()
 	var clearwaterVariables: Dictionary = clearwater.get("generationVariables")
@@ -1989,21 +1989,21 @@ func _testHerbDefinitionsUseClearwaterGeneration() -> void:
 	expectedKeys.sort()
 	var actualKeys: Array = variables.keys()
 	actualKeys.sort()
-	_check(actualKeys == expectedKeys, "BankRobberyHerb adds only ensureInteractableCapacity to Clearwater Grove generationVariables")
-	_check(!variables.has("layout"), "BankRobberyHerb uses the generated Clearwater Grove layout")
-	_check(!variables.has("herbId"), "BankRobberyHerb spawns the full herb pool rather than one herbId")
+	_check(actualKeys == expectedKeys, "ClearwaterGroveExpedition adds only ensureInteractableCapacity to Clearwater Grove generationVariables")
+	_check(!variables.has("layout"), "ClearwaterGroveExpedition uses the generated Clearwater Grove layout")
+	_check(!variables.has("herbId"), "ClearwaterGroveExpedition spawns the full herb pool rather than one herbId")
 	var overriddenKeys := ["definitionId", "ensureInteractableCapacity"]
 	for key in clearwaterVariables:
 		if overriddenKeys.has(str(key)):
 			continue
 		_check(
 			_configurationValue(variables.get(key)) == _configurationValue(clearwaterVariables[key]),
-			"BankRobberyHerb matches Clearwater Grove generationVariables.%s" % str(key)
+			"ClearwaterGroveExpedition matches Clearwater Grove generationVariables.%s" % str(key)
 		)
-	_check(str(variables.get("definitionId", "")) == definitionId, "BankRobberyHerb keeps its runtime definitionId")
-	_check(bool(variables.get("ensureInteractableCapacity", false)), "BankRobberyHerb keeps herb interactable capacity")
-	_check(_configurationValue(variables.get("events", {})) == { "chance": 50, "shootoutChance": 25, "directShootoutChance": 0 }, "BankRobberyHerb inherits Clearwater Grove's 50/25/0 event knobs")
-	_check(_configurationValue(types.get("chance", {})) == _configurationValue(clearwaterTypes.get("chance", {})), "BankRobberyHerb matches Clearwater Grove chunk type weights")
+	_check(str(variables.get("definitionId", "")) == definitionId, "ClearwaterGroveExpedition keeps its runtime definitionId")
+	_check(bool(variables.get("ensureInteractableCapacity", false)), "ClearwaterGroveExpedition keeps herb interactable capacity")
+	_check(_configurationValue(variables.get("events", {})) == { "chance": 50, "shootoutChance": 25, "directShootoutChance": 0 }, "ClearwaterGroveExpedition inherits Clearwater Grove's 50/25/0 event knobs")
+	_check(_configurationValue(types.get("chance", {})) == _configurationValue(clearwaterTypes.get("chance", {})), "ClearwaterGroveExpedition matches Clearwater Grove chunk type weights")
 	var expectedHerbs := ["bee_balm", "st_johns_wort", "yarrow"]
 	var expectedRarities := { "bee_balm": "common", "st_johns_wort": "uncommon", "yarrow": "rare" }
 	var expectedCounts := { "bee_balm": [4, 6], "st_johns_wort": [2, 4], "yarrow": [1, 2] }
@@ -2018,7 +2018,7 @@ func _testHerbDefinitionsUseClearwaterGeneration() -> void:
 	clearwaterTypeNames.sort()
 	var herbTypeNames: Array = herbChunkTypes.keys()
 	herbTypeNames.sort()
-	_check(herbTypeNames == clearwaterTypeNames, "BankRobberyHerb matches Clearwater Grove chunk generation types")
+	_check(herbTypeNames == clearwaterTypeNames, "ClearwaterGroveExpedition matches Clearwater Grove chunk generation types")
 	for typeName in clearwaterChunkTypes:
 		var clearwaterType: Dictionary = clearwaterChunkTypes[typeName]
 		var herbType: Dictionary = herbChunkTypes.get(typeName, {})
@@ -2027,7 +2027,7 @@ func _testHerbDefinitionsUseClearwaterGeneration() -> void:
 				continue
 			_check(
 				_configurationValue(herbType.get(typeKey)) == _configurationValue(clearwaterType[typeKey]),
-				"BankRobberyHerb matches Clearwater Grove %s.%s" % [str(typeName), str(typeKey)]
+				"ClearwaterGroveExpedition matches Clearwater Grove %s.%s" % [str(typeName), str(typeKey)]
 			)
 		var additions = herbType.get("addInteractables", null)
 		var validHerbTable: bool = additions is Array and (additions as Array).size() == expectedHerbs.size()
@@ -2044,7 +2044,7 @@ func _testHerbDefinitionsUseClearwaterGeneration() -> void:
 					and str(entry.get("tileType", "")) == "ground"
 					and _configurationValue(entry.get("count", null)) == HerbDataScript.getChunkSpawnCount(herbId)
 				)
-		_check(validHerbTable, "BankRobberyHerb %s spawns all three trail herbs with their rarity counts" % str(typeName))
+		_check(validHerbTable, "ClearwaterGroveExpedition %s spawns all three trail herbs with their rarity counts" % str(typeName))
 	if definition is Node:
 		definition.free()
 	if clearwater is Node:

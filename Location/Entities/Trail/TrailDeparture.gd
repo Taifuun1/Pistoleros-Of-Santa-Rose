@@ -7,11 +7,12 @@ extends "res://Nodes/Interaction/LocationInteractable.gd"
 ## centred on it.
 ##
 ## Bank Robbery B3.5b: an eligible Lazysprings departure (raise_robbery_funds
-## available) preflights the three herb-trail Locations and seeds their
-## expedition descriptors/sessions before leaving. A preflight failure starts no
-## Trail and changes no scene; a failed seed rolls the Trail back.
+## available) preflights the three Clearwater Grove expedition Locations and
+## seeds their expedition descriptors/sessions before leaving. A preflight
+## failure starts no Trail and changes no scene; a failed seed rolls the Trail
+## back.
 
-const HerbTrailPlan = preload("res://Data/Herbs/HerbTrailPlan.gd")
+const ClearwaterGroveExpeditionPlan = preload("res://Data/Location Generation/ClearwaterGroveExpeditionPlan.gd")
 
 
 func activate() -> void:
@@ -30,34 +31,35 @@ func activate() -> void:
 	if !plan.is_empty():
 		var expedition = get_node_or_null("/root/TrailExpedition")
 		var seeded: Dictionary = expedition.startExpedition(
-			HerbTrailPlan.QUEST_ID, int(plan.seed), plan.descriptors) if expedition != null else {}
+			ClearwaterGroveExpeditionPlan.QUEST_ID, int(plan.seed), plan.descriptors) if expedition != null else {}
 		if !bool(seeded.get("success", false)):
 			# Never leave a half-started expedition behind: the Trail ends again
 			# and the party stays in the Town.
 			Locations.endTrail()
-			push_warning("TrailDeparture: herb expedition seeding failed (%s)." % str(seeded.get("reason", "expedition_unavailable")))
+			push_warning("TrailDeparture: Clearwater Grove expedition seeding failed (%s)." % str(seeded.get("reason", "expedition_unavailable")))
 			return
 	HelperFunctions.changeScene("overworld")
 	activated.emit(self)
 
 
 ## Empty for an ordinary Trail departure. Returns { refused: true } without
-## changing anything when the eligible herb expedition cannot be prepared.
+## changing anything when the eligible Clearwater Grove expedition cannot be
+## prepared.
 func _buildExpeditionPlan() -> Dictionary:
 	if str(Locations.currentLocation) != "Lazysprings" or !Locations.isCurrentLocationTown():
 		return {}
 	var quests = get_node_or_null("/root/Quests")
 	if quests == null or !quests.has_method("isObjectiveAvailable"):
 		return {}
-	if !quests.isObjectiveAvailable(HerbTrailPlan.QUEST_ID, HerbTrailPlan.OBJECTIVE_ID):
+	if !quests.isObjectiveAvailable(ClearwaterGroveExpeditionPlan.QUEST_ID, ClearwaterGroveExpeditionPlan.OBJECTIVE_ID):
 		return {}
 	var expedition = get_node_or_null("/root/TrailExpedition")
 	if expedition == null or expedition.hasExpedition():
 		return { "refused": true }
-	var seedValue: int = HerbTrailPlan.departureSeed(Locations.trailDepartureId + 1)
-	var descriptors: Array = HerbTrailPlan.buildDescriptors(seedValue)
-	var check: Dictionary = HerbTrailPlan.validateDescriptors(descriptors)
+	var seedValue: int = ClearwaterGroveExpeditionPlan.departureSeed(Locations.trailDepartureId + 1)
+	var descriptors: Array = ClearwaterGroveExpeditionPlan.buildDescriptors(seedValue)
+	var check: Dictionary = ClearwaterGroveExpeditionPlan.validateDescriptors(descriptors)
 	if !bool(check.get("success", false)):
-		push_warning("TrailDeparture: herb trail preflight failed (%s)." % str(check.get("reason", "")))
+		push_warning("TrailDeparture: Clearwater Grove expedition preflight failed (%s)." % str(check.get("reason", "")))
 		return { "refused": true }
 	return { "seed": seedValue, "descriptors": descriptors }

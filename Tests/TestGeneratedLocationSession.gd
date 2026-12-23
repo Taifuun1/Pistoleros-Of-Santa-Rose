@@ -10,10 +10,7 @@ const DEFINITION_SIZES := {
 	"res://Data/Location Generation/ClearwaterGrove.gd": Vector2i(32, 64),
 	"res://Data/Location Generation/DonnafolkCave.gd": Vector2i(32, 64),
 	"res://Data/Location Generation/WestFieldMines.gd": Vector2i(32, 64),
-	"res://Data/Location Generation/BankRobberyHerb.gd": Vector2i(32, 64),
-	"res://Data/Location Generation/BankRobberyHerb1.gd": Vector2i(32, 64),
-	"res://Data/Location Generation/BankRobberyHerb2.gd": Vector2i(32, 64),
-	"res://Data/Location Generation/BankRobberyHerb3.gd": Vector2i(32, 64),
+	"res://Data/Location Generation/ClearwaterGroveExpedition.gd": Vector2i(32, 64),
 }
 
 var failures := 0
@@ -126,7 +123,7 @@ func testDefinitionDimensions() -> void:
 		_check(size == DEFINITION_SIZES[path], "%s authors %s" % [path.get_file(), str(DEFINITION_SIZES[path])])
 		definition.free()
 	var largeSession = SessionScript.create("Large Test", "ClearwaterGrove", "Clearwater Grove", DEFINITION_SIZES["res://Data/Location Generation/ClearwaterGrove.gd"])
-	var herbSession = SessionScript.create("Herb Test", "BankRobberyHerb", "Clearwater Grove", DEFINITION_SIZES["res://Data/Location Generation/BankRobberyHerb.gd"])
+	var herbSession = SessionScript.create("Herb Test", "ClearwaterGroveExpedition", "Clearwater Grove", DEFINITION_SIZES["res://Data/Location Generation/ClearwaterGroveExpedition.gd"])
 	_check(largeSession.chunkSize == Vector2i(32, 64), "a new original-Location session is 32x64")
 	_check(herbSession.chunkSize == Vector2i(32, 64), "a new herb session uses 32x64")
 	_check(_vegetationDefault("res://Data/Location Generation/ClearwaterGrove.gd", "treeKind") == "tree", "grassland uses tree vegetation")
@@ -342,7 +339,7 @@ func testStaticOwnership() -> void:
 	print("--- Static session ownership ---")
 	var generated = GeneratedLocationsScript.new()
 	var expedition := _FakeExpedition.new()
-	expedition.owned = ["Herb Trail 1-01"]
+	expedition.owned = ["ClearwaterGroveExpedition1"]
 	generated.expeditionProvider = expedition
 
 	var session = generated.ensureStaticSession("Clearwater Grove", "ClearwaterGrove", "Clearwater Grove", Vector2i(24, 48), Vector2i.ZERO)
@@ -351,7 +348,7 @@ func testStaticOwnership() -> void:
 	var seedValue: int = session.sessionSeed
 	_check(generated.ensureStaticSession("Clearwater Grove", "ClearwaterGrove", "Clearwater Grove", Vector2i(24, 48), Vector2i.ZERO) == session, "the same Location reuses its session")
 	_check(session.sessionSeed == seedValue, "the created seed is kept for the life of the session")
-	_check(generated.ensureStaticSession("Herb Trail 1-01", "BankRobberyHerb", "Clearwater Grove", Vector2i(24, 48), Vector2i.ZERO) == null, "an expedition-owned Location gets no static session")
+	_check(generated.ensureStaticSession("ClearwaterGroveExpedition1", "ClearwaterGroveExpedition", "Clearwater Grove", Vector2i(24, 48), Vector2i.ZERO) == null, "an expedition-owned Location gets no static session")
 
 	session.setLayout([Vector2i(0, 0), Vector2i(1, 0)])
 	generated.setCurrentChunk("Clearwater Grove", Vector2i(1, 0))

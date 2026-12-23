@@ -210,7 +210,7 @@ func getQuestJournalEntries() -> Array[Dictionary]:
 ## Every available objective that carries a map target, in the same
 ## deterministic order as the journal projection (quest sort order, then authored
 ## objective order). Completed quests, completed objectives and targetless
-## objectives are absent, so the generated herb trail draws no Journal badge.
+## objectives are absent, so the generated Clearwater Grove expedition draws no Journal badge.
 func getCurrentMapMarkers() -> Array[Dictionary]:
 	var markers: Array[Dictionary] = []
 	if !_dataAvailable:

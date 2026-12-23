@@ -10,7 +10,7 @@ extends Node
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const OverworldCoordinatesScript = preload("res://Overworld/OverworldCoordinates.gd")
 const ItemGenerationScript = preload("res://Globals/ItemGeneration.gd")
-const HerbTrailPlanScript = preload("res://Data/Herbs/HerbTrailPlan.gd")
+const ClearwaterGroveExpeditionPlanScript = preload("res://Data/Location Generation/ClearwaterGroveExpeditionPlan.gd")
 const ClearwaterScene = preload("res://Location/Location Generation/Clearwater Grove/ClearwaterGrove.tscn")
 const Characterization = preload("res://Location/Location Generation/Test/GenerationCharacterization.gd")
 const PanningScene = preload("res://Minigames/Gold Rush/Panning.tscn")
@@ -170,7 +170,7 @@ func _run() -> void:
 
 	print("\n--- An expedition resume loads the shared scene in a fresh process ---")
 	var expeditionSeed := 918273
-	var expeditionDescriptors: Array = HerbTrailPlanScript.buildDescriptors(expeditionSeed)
+	var expeditionDescriptors: Array = ClearwaterGroveExpeditionPlanScript.buildDescriptors(expeditionSeed)
 	var expeditionStarted: Dictionary = TrailExpedition.startExpedition("bank_robbery", expeditionSeed, expeditionDescriptors)
 	_check(bool(expeditionStarted.get("success", false)), "an expedition is active for the resume restart")
 	if bool(expeditionStarted.get("success", false)):

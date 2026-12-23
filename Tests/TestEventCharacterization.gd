@@ -60,7 +60,7 @@ func _run() -> void:
 	_check(str(origin.get("generatedSessionId", "")) == beforeSessionId, "the generated origin carries generatedSessionId")
 	_check(str(origin.get("scenePath", "")) == "res://Location/Location Generation/Clearwater Grove/ClearwaterGrove.tscn", "the generated origin carries the explicit shared scene path")
 	_check(origin.get("currentChunk", null) == beforeChunk, "the generated origin carries the exact current chunk")
-	var guessedPath: String = sceneManager._resolveScenePath("wfc_location", { "location": "BankRobberyHerbRuntimeCharacterization" })
+	var guessedPath: String = sceneManager._resolveScenePath("wfc_location", { "location": "ClearwaterGroveExpeditionRuntimeCharacterization" })
 	_check(!ResourceLoader.exists(guessedPath), "a shared-scene expedition id still cannot resolve from a string-only origin")
 	_check(sceneManager._restoreShootoutOrigin(origin.duplicate(true)), "the current string-only origin starts a same-process restore")
 	var restored = await _awaitGeneratedScene()

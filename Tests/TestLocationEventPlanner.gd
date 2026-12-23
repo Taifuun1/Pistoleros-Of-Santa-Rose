@@ -237,7 +237,7 @@ func _testSeededSampling() -> void:
 
 func _testProductionContent() -> void:
 	print("\n--- Production definition and Location catalog ---")
-	for definitionId in ["ClearwaterGrove", "DonnafolkCave", "WestFieldMines", "BankRobberyHerb"]:
+	for definitionId in ["ClearwaterGrove", "DonnafolkCave", "WestFieldMines", "ClearwaterGroveExpedition"]:
 		var definition = load("res://Data/Location Generation/%s.gd" % definitionId).new()
 		var variables: Dictionary = definition.generationVariables
 		_check(variables.has("events"), "%s authors event knobs" % definitionId)

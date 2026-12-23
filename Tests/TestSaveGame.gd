@@ -161,7 +161,7 @@ func testPayloadAssembly() -> void:
 	var offTrailExpedition := payload.duplicate(true)
 	offTrailExpedition.expedition.expedition = {
 		"quest_id": "bank_robbery", "return_town_id": "Lazysprings", "seed": 7,
-		"location_ids": ["Herb Trail 1"], "locations": [], "sessions": {},
+		"location_ids": ["ClearwaterGroveExpedition1"], "locations": [], "sessions": {},
 		"visited": [], "cleared": [], "loot": [],
 	}
 	_check(context.saveGame.validatePayload(offTrailExpedition).reason == "invalid_state", "an active expedition Off Trail is rejected")
@@ -169,8 +169,8 @@ func testPayloadAssembly() -> void:
 	badLootExpedition.locations.onTrail = true
 	badLootExpedition.expedition.expedition = {
 		"quest_id": "bank_robbery", "return_town_id": "Lazysprings", "seed": 7,
-		"location_ids": ["Herb Trail 1"], "locations": [], "sessions": {},
-		"visited": ["Herb Trail 1"], "cleared": [],
+		"location_ids": ["ClearwaterGroveExpedition1"], "locations": [], "sessions": {},
+		"visited": ["ClearwaterGroveExpedition1"], "cleared": [],
 		"loot": [{ "quest_id": "bank_robbery", "amount": 0, "source_id": "herb_gathering" }],
 	}
 	_check(context.saveGame.validatePayload(badLootExpedition).reason == "invalid_state", "a non-positive pending loot amount is rejected")
@@ -243,7 +243,7 @@ func testRoundTrip() -> void:
 	_check(int(context.fund.getFund("bank_robbery")) == 25, "the quest fund balance survives the restart-shaped round trip")
 	_check(context.expedition.getExpeditionSeed() == 2468, "the active expedition seed survives the restart-shaped round trip")
 	_check(int(context.expedition.getPendingLootTotal("bank_robbery")) == 7, "pending quest loot survives the restart-shaped round trip")
-	_check(context.expedition.isLocationCleared("Herb Trail 1-01"), "the cleared generated Location survives the restart-shaped round trip")
+	_check(context.expedition.isLocationCleared("ClearwaterGroveExpedition1"), "the cleared generated Location survives the restart-shaped round trip")
 	var restoredEventSession = context.generated.getStaticSession("Clearwater Grove")
 	_check(restoredEventSession != null and bool(restoredEventSession.getChunkEventState(Vector2i(0, 0)).get("resolved", false)) and str(restoredEventSession.getChunkEventState(Vector2i(0, 0)).get("event_id", "")) == "quiet_spring", "the static chunk event plan survives save and restore")
 	_check(context.party.getResourceQuantity("pelt") == 5 and context.party.getResourceQuantity("rock") == 2, "resource stacks survive the restart-shaped round trip")
@@ -764,11 +764,11 @@ func _dirtySession(context: Dictionary, changeRoster := true) -> void:
 	# The active expedition, its generated ids and the pending Trail Return loot
 	# are session state and must survive the round trip untouched.
 	var started: Dictionary = context.expedition.startExpedition(
-		"bank_robbery", 2468, ["Herb Trail 1-01", "Herb Trail 1-02", "Herb Trail 1-03"])
+		"bank_robbery", 2468, ["ClearwaterGroveExpedition1", "ClearwaterGroveExpedition2", "ClearwaterGroveExpedition3"])
 	if !bool(started.get("success", false)):
 		push_warning("TestSaveGame: could not start the expedition: %s" % str(started))
-	context.expedition.markLocationVisited("Herb Trail 1-01")
-	context.expedition.markLocationCleared("Herb Trail 1-01")
+	context.expedition.markLocationVisited("ClearwaterGroveExpedition1")
+	context.expedition.markLocationCleared("ClearwaterGroveExpedition1")
 	context.expedition.recordLoot("bank_robbery", 7, "herb_gathering")
 	context.expedition.recordLoot("", 3, "trail_loot")
 	context.fund.addFromTrailLoot("bank_robbery", 25, "herb_gathering")

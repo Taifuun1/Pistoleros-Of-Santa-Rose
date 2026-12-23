@@ -286,7 +286,7 @@ func _verifyExpeditionContinue() -> void:
 		await get_tree().process_frame
 	_check(manager.currentSceneKey == "wfc_location" and !manager.transitioning, "Continue enters the generated Location scene")
 	var scene = manager.get_current_scene()
-	_check(scene != null and scene.name == "BankRobberyHerb", "Continue instantiates the shared BankRobberyHerb scene")
+	_check(scene != null and scene.name == "ClearwaterGroveExpedition", "Continue instantiates the shared ClearwaterGroveExpedition scene")
 	if scene == null:
 		manager.queue_free()
 		await get_tree().process_frame
@@ -300,7 +300,7 @@ func _verifyExpeditionContinue() -> void:
 		var expectedSessionId := _expectString("resume_session", "")
 		var expectedChunk = GeneratedLocationSession.parseCell(_expectString("resume_chunk", ""))
 		var expectedHarvest := _expectString("resume_harvest", "")
-		_check(str(scene.get_scene_file_path()).ends_with("/BankRobberyHerb.tscn"), "the loaded scene path is the shared descriptor path")
+		_check(str(scene.get_scene_file_path()).ends_with("/ClearwaterGroveExpedition.tscn"), "the loaded scene path is the shared descriptor path")
 		_check(str(Locations.currentLocation) == expectedLocationId, "the loaded scene keeps the runtime Location id")
 		_check(scene.currentChunk == expectedChunk, "the loaded scene starts in the recorded chunk")
 		_check(scene.session != null and str(scene.session.instanceId) == expectedSessionId, "the loaded scene keeps the expedition session")

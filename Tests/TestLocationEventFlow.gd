@@ -1,7 +1,7 @@
 extends Node
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
-const HerbTrailPlan = preload("res://Data/Herbs/HerbTrailPlan.gd")
+const ClearwaterGroveExpeditionPlan = preload("res://Data/Location Generation/ClearwaterGroveExpeditionPlan.gd")
 const SAVE_PATH := "user://location_event_flow_test.json"
 const LOCATION := "Event Test Grove"
 const PENDING_LOCATION := "Clearwater Grove"
@@ -408,7 +408,7 @@ func _test_expedition_combat_return() -> void:
 	TrailExpedition.resetForNewGame()
 	Locations.enterTown("Lazysprings")
 	_check(bool(Locations.startTrail().get("success", false)), "a fresh Trail starts for the expedition test")
-	var descriptor: Dictionary = HerbTrailPlan.buildDescriptors(777)[0]
+	var descriptor: Dictionary = ClearwaterGroveExpeditionPlan.buildDescriptors(777)[0]
 	var started: Dictionary = TrailExpedition.startExpedition("bank_robbery", 777, [descriptor])
 	if !_check(bool(started.get("success", false)), "the descriptor expedition starts"):
 		return
@@ -434,7 +434,7 @@ func _test_expedition_combat_return() -> void:
 	var map = sceneManager.get_current_scene()
 	if !_check(map != null and await _await_ready(map), "the expedition map becomes ready"):
 		return
-	_check(map.name == "BankRobberyHerb", "the runtime id resolves through the descriptor scene path")
+	_check(map.name == "ClearwaterGroveExpedition", "the runtime id resolves through the descriptor scene path")
 	_check(map.session == session and map.session.instanceId == str(descriptor.session_id), "the map binds the expedition-owned session")
 	_check(map.isLocationEventOpen() and str(Events.getView().get("event_id", "")) == "canyon_waylayers", "the pending expedition event opens")
 	var context: Dictionary = map.getShootoutOriginContext()
@@ -462,7 +462,7 @@ func _test_expedition_combat_return() -> void:
 	var returned = sceneManager.get_current_scene()
 	if !_check(returned != null and await _await_ready(returned), "the returned expedition map becomes ready"):
 		return
-	_check(returned.name == "BankRobberyHerb", "return uses the shared descriptor scene instead of guessing from the runtime id")
+	_check(returned.name == "ClearwaterGroveExpedition", "return uses the shared descriptor scene instead of guessing from the runtime id")
 	_check(returned.session.instanceId == str(descriptor.session_id) and returned.currentChunk == event_chunk, "return restores the expedition session and chunk")
 	var returned_player = returned.getPlayer()
 	_check(returned_player != null and returned_player.global_position.distance_to(origin_position) < 0.01, "return restores the exact expedition player position")
@@ -475,7 +475,7 @@ func _test_expedition_direct_return() -> void:
 	TrailExpedition.resetForNewGame()
 	Locations.enterTown("Lazysprings")
 	_check(bool(Locations.startTrail().get("success", false)), "a fresh Trail starts for the direct expedition test")
-	var descriptor: Dictionary = HerbTrailPlan.buildDescriptors(777)[0]
+	var descriptor: Dictionary = ClearwaterGroveExpeditionPlan.buildDescriptors(777)[0]
 	var started: Dictionary = TrailExpedition.startExpedition("bank_robbery", 777, [descriptor])
 	if !_check(bool(started.get("success", false)), "the direct descriptor expedition starts"):
 		return
@@ -514,7 +514,7 @@ func _test_expedition_direct_return() -> void:
 	var returned = sceneManager.get_current_scene()
 	if !_check(returned != null and await _await_ready(returned), "the returned expedition direct map becomes ready"):
 		return
-	_check(returned.name == "BankRobberyHerb" and returned.session.instanceId == str(descriptor.session_id) and returned.currentChunk == event_chunk, "return restores the shared scene, expedition session and chunk")
+	_check(returned.name == "ClearwaterGroveExpedition" and returned.session.instanceId == str(descriptor.session_id) and returned.currentChunk == event_chunk, "return restores the shared scene, expedition session and chunk")
 	var returned_player = returned.getPlayer()
 	_check(returned_player != null and returned_player.global_position.distance_to(origin_position) < 0.01, "return restores the exact expedition direct origin position")
 	_check(bool(returned.session.getChunkEventState(event_chunk).get("resolved", false)) and !returned.isDirectShootoutPending() and !Events.isActive(), "the resolved expedition direct chunk stays resolved without relaunching")

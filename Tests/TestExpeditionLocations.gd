@@ -1,6 +1,6 @@
 extends Node
 
-## Scene-run proof of the production herb-trail slice
+## Scene-run proof of the production Clearwater Grove expedition slice
 ## (Docs/System Design/Iterative/Generated Location Polish.md §15 B3.5b).
 ##
 ## Covers the authored descriptor set, the Lazysprings departure preflight and
@@ -11,7 +11,7 @@ extends Node
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const TrailDepartureScene = preload("res://Location/Entities/Trail/TrailDeparture.tscn")
-const HerbTrailPlan = preload("res://Data/Herbs/HerbTrailPlan.gd")
+const ClearwaterGroveExpeditionPlan = preload("res://Data/Location Generation/ClearwaterGroveExpeditionPlan.gd")
 const HerbDataScript = preload("res://Data/Herbs/HerbData.gd")
 const Reachability = preload("res://Location/Location Generation/Chunk Generation/ChunkReachability.gd")
 const CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
@@ -49,9 +49,9 @@ func _ready() -> void:
 
 func _run() -> void:
 	print("--- Authored plan and preflight ---")
-	var plan: Array = HerbTrailPlan.buildDescriptors(1234)
-	_check(bool(HerbTrailPlan.validateDescriptors(plan).get("success", false)), "the authored descriptor set validates")
-	_check(plan.size() == 3, "three herb Locations are authored")
+	var plan: Array = ClearwaterGroveExpeditionPlan.buildDescriptors(1234)
+	_check(bool(ClearwaterGroveExpeditionPlan.validateDescriptors(plan).get("success", false)), "the authored descriptor set validates")
+	_check(plan.size() == 3, "three Clearwater Grove Locations are authored")
 	var ids := {}
 	var anchors := {}
 	var definitions := {}
@@ -60,14 +60,14 @@ func _run() -> void:
 		anchors["%s|%s" % [str(descriptor.anchor_chunk), str(descriptor.anchor_tile)]] = true
 		definitions[str(descriptor.definition_id)] = true
 		_check(str(descriptor.input_set_id) == "Clearwater Grove", "%s shares the Clearwater Grove input set" % str(descriptor.location_id))
-		_check(str(descriptor.scene_path) == HerbTrailPlan.SCENE_PATH, "%s uses the shared herb scene" % str(descriptor.location_id))
-	_check(ids.size() == 3 and anchors.size() == 3 and definitions.size() == 1 and definitions.has(HerbTrailPlan.DEFINITION_ID), "ids and anchors are distinct and all Locations share one herb definition")
+		_check(str(descriptor.scene_path) == ClearwaterGroveExpeditionPlan.SCENE_PATH, "%s uses the shared Clearwater Grove expedition scene" % str(descriptor.location_id))
+	_check(ids.size() == 3 and anchors.size() == 3 and definitions.size() == 1 and definitions.has(ClearwaterGroveExpeditionPlan.DEFINITION_ID), "ids and anchors are distinct and all Locations share one Clearwater Grove expedition definition")
 	var duplicate := plan.duplicate(true)
 	duplicate[1].location_id = duplicate[0].location_id
-	_check(!bool(HerbTrailPlan.validateDescriptors(duplicate).get("success", true)), "duplicate Location ids are rejected")
+	_check(!bool(ClearwaterGroveExpeditionPlan.validateDescriptors(duplicate).get("success", true)), "duplicate Location ids are rejected")
 	var missing := plan.duplicate(true)
-	missing[0].definition_id = "MissingHerbDefinition"
-	_check(!bool(HerbTrailPlan.validateDescriptors(missing).get("success", true)), "a missing generation definition is rejected")
+	missing[0].definition_id = "MissingClearwaterGroveDefinition"
+	_check(!bool(ClearwaterGroveExpeditionPlan.validateDescriptors(missing).get("success", true)), "a missing generation definition is rejected")
 
 	print("\n--- Authored Overworld anchors ---")
 	_checkAuthoredAnchors()
@@ -158,7 +158,7 @@ func _run() -> void:
 
 
 	print("\n--- Future departures reseed, never reuse ---")
-	var secondSeed: int = HerbTrailPlan.departureSeed(Locations.trailDepartureId + 1)
+	var secondSeed: int = ClearwaterGroveExpeditionPlan.departureSeed(Locations.trailDepartureId + 1)
 	var reseeded: bool = await _departFromLazysprings()
 	_check(reseeded, "a later eligible departure seeds a fresh expedition")
 	var newDescriptors: Array = TrailExpedition.getLocationDescriptors()
@@ -292,7 +292,7 @@ func _run() -> void:
 	if !_check(continuedReady, "the continued herb Location becomes ready"):
 		return
 	_check(continued.get_instance_id() != previousMapId, "Continue replaces the previous Location scene")
-	_check(continued.name == "BankRobberyHerb", "Continue loads the shared herb scene instead of a runtime-id path")
+	_check(continued.name == "ClearwaterGroveExpedition", "Continue loads the shared Clearwater Grove expedition scene instead of a runtime-id path")
 	_check(str(Locations.currentLocation) == locationId, "Continue restores the runtime Location id")
 	_check(continued.currentChunk == recordedChunk, "Continue restores the recorded herb chunk")
 	_check(continued.session != null and str(continued.session.instanceId) == str(descriptor.session_id), "Continue restores the expedition session")
@@ -476,7 +476,7 @@ func _checkAuthoredAnchors() -> void:
 	var tileSet: TileSet = load(WorldData.TEMPLATE_TILESET_PATH)
 	var cellsByChunk := {}
 	var chunks := {}
-	for anchorValue in HerbTrailPlan.ANCHORS:
+	for anchorValue in ClearwaterGroveExpeditionPlan.ANCHORS:
 		var anchor: Dictionary = anchorValue
 		var chunk: Vector2i = anchor.chunk
 		chunks[chunk] = true

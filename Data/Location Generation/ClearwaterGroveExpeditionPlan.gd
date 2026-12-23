@@ -1,16 +1,18 @@
 extends RefCounted
 
-## Authored Bank Robbery herb-trail plan
+## Authored Clearwater Grove expedition plan
 ## (Docs/System Design/Iterative/Generated Location Polish.md §5.5, §15 B3.5b).
 ##
-## One shared scene, one shared WFC input set and one shared herb-generation
-## definition extending Clearwater Grove's production configuration and layout
-## serve all three herb Locations. A Lazysprings departure samples the authored
-## Overworld anchors without replacement, so the descriptors are deterministic
-## for a departure seed and never enter the map manifest or Journal.
+## One shared scene, one shared WFC input set and one shared Clearwater Grove
+## expedition definition extending Clearwater Grove's production configuration
+## and layout serve all three Locations. The Journal presents every expedition
+## Location as Clearwater Grove without numbering. A Lazysprings departure
+## samples the authored Overworld anchors without replacement, so the descriptors
+## stay deterministic for a departure seed and never enter the map manifest.
 
-const SCENE_PATH := "res://Location/Location Generation/BankRobberyHerb/BankRobberyHerb.tscn"
+const SCENE_PATH := "res://Location/Location Generation/Clearwater Grove Expedition/ClearwaterGroveExpedition.tscn"
 const INPUT_SET_ID := "Clearwater Grove"
+const DISPLAY_NAME := "Clearwater Grove"
 const DEFINITION_PATH := "res://Data/Location Generation/%s.gd"
 const QUEST_ID := "bank_robbery"
 const OBJECTIVE_ID := "raise_robbery_funds"
@@ -24,17 +26,19 @@ const ANCHORS := [
 	{ "chunk": Vector2i(8, 18), "tile": Vector2i(32, 6) },
 	{ "chunk": Vector2i(9, 17), "tile": Vector2i(6, 32) },
 ]
-const DEFINITION_ID := "BankRobberyHerb"
+const DEFINITION_ID := "ClearwaterGroveExpedition"
 
 
+## Unique internal id for one simultaneous expedition Location; user-facing
+## surfaces display DISPLAY_NAME without the index.
 static func locationIdForIndex(index: int) -> String:
-	return "Herb Trail 1-0%d" % (index + 1)
+	return "ClearwaterGroveExpedition%d" % (index + 1)
 
 
 ## Deterministic expedition seed for one Trail departure cycle. The same
 ## departure state reproduces the same anchors and sessions.
 static func departureSeed(departureId: int) -> int:
-	return hash([QUEST_ID, "herb_trail", departureId])
+	return hash([QUEST_ID, "clearwater_grove_expedition", departureId])
 
 
 ## Deterministic descriptor set for one expedition seed: every authored id gets
@@ -42,7 +46,7 @@ static func departureSeed(departureId: int) -> int:
 static func buildDescriptors(seedValue: int) -> Array:
 	var anchors := ANCHORS.duplicate()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([seedValue, "bank_robbery_herb_anchors"])
+	rng.seed = hash([seedValue, "clearwater_grove_expedition_anchors"])
 	for index in range(anchors.size() - 1, 0, -1):
 		var swapIndex := rng.randi() % (index + 1)
 		var held = anchors[index]

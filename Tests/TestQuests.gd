@@ -220,7 +220,7 @@ func testProductionCatalog() -> void:
 		_check(!bankRobbery.prerequisitesMet("prepare_for_snakeflats", afterPlan + ["raise_robbery_funds"]), "the join waits for the ranch branch")
 		_check(bankRobbery.prerequisitesMet("prepare_for_snakeflats", afterPlan + ["raise_robbery_funds", "get_horses_from_texas_freedom"]), "the join opens when both branches complete")
 		var herbObjective := bankRobbery.objectiveById("raise_robbery_funds")
-		_check(herbObjective != null and herbObjective.map_target_id.is_empty(), "the generated herb trail carries no map target")
+		_check(herbObjective != null and herbObjective.map_target_id.is_empty(), "the generated Clearwater Grove expedition carries no map target")
 		_check(bankRobbery.fund_target == 200, "Bank Robbery authors the 200-unit quest fund target")
 		_check(service.getQuestFundTarget("bank_robbery") == 200, "the service exposes the authored fund target read-only")
 		_check(service.getQuestFundTarget("pistoleros_regroup") == 0, "a quest without an authored fund reports a zero target")

@@ -110,13 +110,13 @@ func check(condition: bool, testName: String) -> void:
 
 ## The production tutorial is confined to premade Locations, so its objectives
 ## never render quest badges even though the marker pipeline stays functional.
-## Active herb-trail Locations are temporary, so their markers come from the
-## saved descriptors and disappear with the expedition.
+## Active Clearwater Grove expedition Locations are temporary, so their markers
+## come from the saved descriptors and disappear with the expedition.
 func testExpeditionMarkers() -> void:
-	print("\n--- Active herb-trail markers ---")
+	print("\n--- Active Clearwater Grove expedition markers ---")
 	var expedition := FakeExpedition.new()
 	expedition.descriptors = [{
-		"location_id": "Herb Trail 1-01",
+		"location_id": "ClearwaterGroveExpedition1",
 		"anchor_chunk": Vector2i(0, 0),
 		"anchor_tile": Vector2i(2, 1),
 	}]
@@ -134,20 +134,19 @@ func testExpeditionMarkers() -> void:
 	await get_tree().process_frame
 
 	check(expeditionTab._expeditionMarkers.size() == 1, "an active expedition Location gets a map marker")
-	var marker: TextureButton = expeditionTab._expeditionMarkers.get("Herb Trail 1-01")
-	check(marker != null and marker.visible, "the herb marker is visible")
+	var marker: TextureButton = expeditionTab._expeditionMarkers.get("ClearwaterGroveExpedition1")
+	check(marker != null and marker.visible, "the Clearwater Grove marker is visible")
 	var cell: Vector2i = coordinates.chunkTileToCell(Vector2i(0, 0), Vector2i(2, 1))
 	check(marker != null and (marker.get_meta("image_position") as Vector2).is_equal_approx(projection.cellToImage(cell)), "the marker uses the saved descriptor anchor")
-	check(expeditionTab._poiFocusOrder.has("Herb Trail 1-01"), "the herb marker joins POI cycling")
-	expeditionTab.focusTarget("Herb Trail 1-01")
-	check(expeditionTab._selectionPanel.visible and expeditionTab._selectionLabel.text.contains("Herb trail"), "focusing the marker selects it as a herb trail")
-	check(expeditionTab._selectionLabel.text.contains("Herb Trail 1-01"), "the marker is labelled by its runtime id")
+	check(expeditionTab._poiFocusOrder.has("ClearwaterGroveExpedition1"), "the Clearwater Grove marker joins POI cycling")
+	expeditionTab.focusTarget("ClearwaterGroveExpedition1")
+	check(expeditionTab._selectionPanel.visible and expeditionTab._selectionLabel.text == "Clearwater Grove", "focusing the marker shows Clearwater Grove without numbering")
 
 	expedition.descriptors = []
 	expedition.expeditionChanged.emit()
 	await get_tree().process_frame
-	check(expeditionTab._expeditionMarkers.is_empty(), "Trail end removes the herb markers")
-	check(!expeditionTab._poiFocusOrder.has("Herb Trail 1-01"), "the removed marker leaves the POI cycle")
+	check(expeditionTab._expeditionMarkers.is_empty(), "Trail end removes the Clearwater Grove markers")
+	check(!expeditionTab._poiFocusOrder.has("ClearwaterGroveExpedition1"), "the removed marker leaves the POI cycle")
 
 	expedition.descriptors = [
 		{ "location_id": "Broken", "anchor_chunk": "not-a-vector", "anchor_tile": Vector2i.ZERO },

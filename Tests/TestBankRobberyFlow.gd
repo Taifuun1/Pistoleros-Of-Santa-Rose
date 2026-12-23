@@ -202,6 +202,7 @@ func _harvestAllHerbLocations(descriptors: Array) -> bool:
 		var map = sceneManager.get_current_scene()
 		if !await _awaitReady(map):
 			return false
+		await _resolve_location_event(map)
 		if !await _harvestLocation(map):
 			return false
 		if !_check(await _leaveGenerated(map), "herb Location '%s' exits to the Overworld" % str(descriptor.location_id)):
@@ -333,26 +334,70 @@ func _cross(map, direction: String) -> bool:
 	for _index in 600:
 		await get_tree().physics_frame
 		if map.currentChunk != before and map.getTransitionState() == 0:
+			await _resolve_location_event(map)
 			return true
 	return false
 
 
+func _resolve_location_event(map) -> void:
+	for _frame in 2:
+		await get_tree().process_frame
+	if map == null or !map.has_method("isLocationEventOpen") or !map.isLocationEventOpen():
+		return
+	var view: Dictionary = Events.getView()
+	var event_id := str(view.get("event_id", ""))
+	var zone := str(map._locationEventZone())
+	var definition: Dictionary = Events.catalog.getEvent("location", zone, event_id)
+	var choice_id := _flavor_choice_id(definition, str(view.get("step_id", "")))
+	if choice_id != "":
+		Events.choose(choice_id)
+		Events.acknowledge()
+	elif Events.isActive():
+		Events.cancelActive()
+	for _frame in 3:
+		await get_tree().process_frame
+
+
+func _flavor_choice_id(definition: Dictionary, step_id: String) -> String:
+	var steps: Dictionary = definition.get("steps", {})
+	var step: Dictionary = steps.get(step_id, {})
+	for choice_value in step.get("choices", []):
+		if !(choice_value is Dictionary):
+			continue
+		var choice: Dictionary = choice_value
+		if choice.has("next_step"):
+			continue
+		var outcome: Dictionary = choice.get("outcome", {})
+		if str(outcome.get("kind", "")) in ["none", "text"]:
+			return str(choice.get("id", ""))
+	return ""
+
+
 func _leaveGenerated(map) -> bool:
+	await _resolve_location_event(map)
 	var exit = null
 	for node in map.get_node("Entities/Interactables").get_children():
 		if node.has_method("activate") and node.get("sourceId") == null:
 			exit = node
 			break
 	if exit == null:
+		printerr("  exit interactable missing")
 		return false
 	var player = map.getPlayer()
 	player.position = exit.position
-	await get_tree().physics_frame
-	await get_tree().physics_frame
+	for _frame in 3:
+		await get_tree().physics_frame
 	if !is_instance_valid(exit) or !exit.canActivate():
+		printerr("  exit not activatable player=", player.position, " exit=", exit.position, " enabled=", exit.enabled, " nearby=", exit.playerNearby, " playerPaused=", player.paused, " treePaused=", get_tree().paused, " eventOpen=", map.isLocationEventOpen(), " state=", map.getTransitionState())
 		return false
 	exit.activate()
-	return await _awaitSceneKey("overworld")
+	var deadline := Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < deadline:
+		if sceneManager.currentSceneKey == "overworld" and !sceneManager.transitioning:
+			return true
+		await get_tree().process_frame
+	printerr("  exit did not reach Overworld: key=", sceneManager.currentSceneKey, " transitioning=", sceneManager.transitioning)
+	return false
 
 
 func _trailReturn() -> bool:

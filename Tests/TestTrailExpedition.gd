@@ -7,13 +7,13 @@ extends Node
 ## TestTrailExpedition.tscn because these services are autoloads.
 
 const HerbPickingScene = preload("res://Minigames/Herb Picking/HerbPicking.tscn")
-const HerbTrailPlanScript = preload("res://Data/Herbs/HerbTrailPlan.gd")
+const ClearwaterGroveExpeditionPlanScript = preload("res://Data/Location Generation/ClearwaterGroveExpeditionPlan.gd")
 const HerbDataScript = preload("res://Data/Herbs/HerbData.gd")
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const TrailReturnScene = preload("res://UI/Trail Return/TrailReturn.tscn")
 const QUEST_ID := "bank_robbery"
 const CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
-const EXPEDITION_IDS := ["Herb Trail 1-01", "Herb Trail 1-02", "Herb Trail 1-03"]
+const EXPEDITION_IDS := ["ClearwaterGroveExpedition1", "ClearwaterGroveExpedition2", "ClearwaterGroveExpedition3"]
 
 var failures := 0
 
@@ -258,7 +258,7 @@ func _testTrailEndDiscardsExpedition() -> void:
 	_check(!TrailExpedition.hasExpedition(), "ending the Trail removes the generated expedition")
 	_check(QuestFund.getFund(QUEST_ID) == 0, "an unconfirmed expedition pays nothing when the Trail ends")
 	_startTrail()
-	var next: Dictionary = TrailExpedition.startExpedition(QUEST_ID, 556, ["Herb Trail 2-01", "Herb Trail 2-02", "Herb Trail 2-03"])
+	var next: Dictionary = TrailExpedition.startExpedition(QUEST_ID, 556, ["ClearwaterGroveExpedition1", "ClearwaterGroveExpedition2", "ClearwaterGroveExpedition3"])
 	_check(bool(next.get("success", false)), "the next expedition seeds from the next deterministic seed")
 	_check(!TrailExpedition.isLocationCleared(str(EXPEDITION_IDS[1])), "a new expedition never carries a cleared Location forward")
 	_check(TrailExpedition.getPendingLoot().is_empty(), "a new expedition starts with no pending Trail Return loot")
@@ -290,7 +290,7 @@ func _testHerbMinigamePayout() -> void:
 	print("\n--- Clean Cut herb harvest payout ---")
 	_check(_resetSession(), "the catalog reloads")
 	_startTrail()
-	var plan: Array = HerbTrailPlanScript.buildDescriptors(707)
+	var plan: Array = ClearwaterGroveExpeditionPlanScript.buildDescriptors(707)
 	var seeded: Dictionary = TrailExpedition.startExpedition(QUEST_ID, 707, plan)
 	_check(bool(seeded.get("success", false)), "the herb expedition seeds its descriptors: %s" % str(seeded))
 	var descriptor: Dictionary = plan[0]

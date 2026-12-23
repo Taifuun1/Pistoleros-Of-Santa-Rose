@@ -1,8 +1,7 @@
 extends Node2D
 
 const CLEARWATER_GROVE_DEFINITIONS := [
-	"ClearwaterGrove", "Clearwater Grove", "BankRobberyHerb",
-	"BankRobberyHerb1", "BankRobberyHerb2", "BankRobberyHerb3",
+	"ClearwaterGrove", "Clearwater Grove", "ClearwaterGroveExpedition",
 ]
 
 var tileCount
