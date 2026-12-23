@@ -164,10 +164,8 @@ reveal setup is applied to recorded objects rather than randomly sampled ones:
 - Large bushes retain the universal tree-hull collider while their sprite offset is derived from the visible alpha bottom, putting each variant's base on the recorded tile center.
 - The sprite identity comes from the chunk record, so revisiting a chunk reveals
   the same vegetation rather than a new random set.
-- Recorded interactables are revealable too; a harvested source is not
-  re-instantiated, so it cannot reappear behind the player.
-- Herb interactables remain revealable so the player can find the persistent
-  plant before opening Clean Cut.
+- Recorded non-herb interactables are revealable too; a harvested source is not re-instantiated, so it cannot reappear behind the player.
+- Persistent herb interactables deliberately do not join the `revealable` group and receive no reveal material. Their art stays fully opaque beside the player so approaching a herb can never make the plant vanish inside the reveal circle; `TestHerbReachability` asserts both group and shader-material exclusion.
 
 ## Files Created
 
