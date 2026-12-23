@@ -3,8 +3,9 @@ extends RefCounted
 ## Authored Bank Robbery herb-trail plan
 ## (Docs/System Design/Iterative/Generated Location Polish.md §5.5, §15 B3.5b).
 ##
-## One shared scene and one shared WFC input set serve three small authored
-## herb-generation definitions. A Lazysprings departure samples the authored
+## One shared scene, one shared WFC input set and one shared herb-generation
+## definition extending Clearwater Grove's production configuration and layout
+## serve all three herb Locations. A Lazysprings departure samples the authored
 ## Overworld anchors without replacement, so the descriptors are deterministic
 ## for a departure seed and never enter the map manifest or Journal.
 
@@ -23,7 +24,7 @@ const ANCHORS := [
 	{ "chunk": Vector2i(8, 18), "tile": Vector2i(32, 6) },
 	{ "chunk": Vector2i(9, 17), "tile": Vector2i(6, 32) },
 ]
-const DEFINITION_IDS := ["BankRobberyHerb1", "BankRobberyHerb2", "BankRobberyHerb3"]
+const DEFINITION_ID := "BankRobberyHerb"
 
 
 static func locationIdForIndex(index: int) -> String:
@@ -52,7 +53,7 @@ static func buildDescriptors(seedValue: int) -> Array:
 		var locationId := locationIdForIndex(index)
 		descriptors.append({
 			"location_id": locationId,
-			"definition_id": DEFINITION_IDS[index],
+			"definition_id": DEFINITION_ID,
 			"input_set_id": INPUT_SET_ID,
 			"session_id": "expedition:%d:%s" % [seedValue, locationId.to_lower().replace(" ", "_")],
 			"anchor_chunk": anchors[index].chunk,
@@ -109,7 +110,15 @@ static func _definitionExists(definitionId: String) -> bool:
 		return false
 	var definition = load(path).new()
 	var variables = definition.get("generationVariables")
-	var valid: bool = variables is Dictionary and variables.has("layout") and str(variables.get("inputSetId", "")) == INPUT_SET_ID and str(variables.get("definitionId", "")) == definitionId
+	var chunkSize = variables.get("chunkSize", null) if variables is Dictionary else null
+	var valid: bool = (
+		variables is Dictionary
+		and chunkSize is Vector2i
+		and chunkSize.x > 0
+		and chunkSize.y > 0
+		and str(variables.get("inputSetId", "")) == INPUT_SET_ID
+		and str(variables.get("definitionId", "")) == definitionId
+	)
 	if definition is Node:
 		definition.free()
 	return valid

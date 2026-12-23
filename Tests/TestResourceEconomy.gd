@@ -7,9 +7,7 @@ extends Node
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const ResourceConversionScript = preload("res://Globals/ResourceConversion.gd")
 const HerbDataScript = preload("res://Data/Herbs/HerbData.gd")
-const BankHerb1 = preload("res://Data/Location Generation/BankRobberyHerb1.gd")
-const BankHerb2 = preload("res://Data/Location Generation/BankRobberyHerb2.gd")
-const BankHerb3 = preload("res://Data/Location Generation/BankRobberyHerb3.gd")
+const BankHerb = preload("res://Data/Location Generation/BankRobberyHerb.gd")
 const PanningScript = preload("res://Minigames/Gold Rush/Panning.gd")
 const PanningScene = preload("res://Minigames/Gold Rush/Panning.tscn")
 
@@ -108,11 +106,18 @@ func _catalogResourceCount() -> int:
 	return count
 
 
-func _herbIdOf(script) -> String:
+func _herbIdsOf(script) -> Array:
 	var holder = script.new()
-	var data: Dictionary = holder.generationVariables
+	var types: Dictionary = holder.chunkGenerationTypes.get("types", {})
+	var additions: Array = []
+	if types.has("forest"):
+		additions = types["forest"].get("addInteractables", [])
 	holder.free()
-	return str(data.get("herbId", ""))
+	var ids := []
+	for entry in additions:
+		if entry is Dictionary:
+			ids.append(str(entry.get("herbId", "")))
+	return ids
 
 
 func _testCatalogAndHerbContent() -> void:
@@ -130,19 +135,25 @@ func _testCatalogAndHerbContent() -> void:
 	_check(catalog.getDefinition("tiny_gold_nugget").get("sprite", "").ends_with("GoldPieceTiny.png"), "Tiny gold nugget uses GoldPieceTiny.png")
 	_check(_catalogResourceCount() == EXPECTED_RESOURCES.size(), "the catalog has exactly the resolved resource set, got %d" % _catalogResourceCount())
 
-	print("\n--- Herb definitions and Bank Robbery assignments ---")
+	print("\n--- Herb definitions and Bank Robbery rarity tiers ---")
 	for herbId in NEW_HERBS:
 		var herb: Dictionary = HerbDataScript.getHerb(herbId)
 		_check(!herb.is_empty(), "herb '%s' is authored" % herbId)
 		_check(!str(herb.get("worldTexture", "")).is_empty() and ResourceLoader.exists(str(herb.get("worldTexture", ""))), "'%s' has a static world texture" % herbId)
 		_check(ResourceLoader.exists(str(herb.get("closeUpTexture", ""))), "'%s' has a close-up texture" % herbId)
 		_check(str(herb.get("worldAnimation", "")).is_empty(), "'%s' requires no animation" % herbId)
+		var rarity := str(herb.get("rarity", ""))
+		_check(HerbDataScript.RARITY_SPAWN_COUNTS.has(rarity), "'%s' has an authored rarity tier" % herbId)
+		var spawnCount: Array = HerbDataScript.getChunkSpawnCount(herbId)
+		_check(spawnCount.size() == 2 and int(spawnCount[0]) > 0 and int(spawnCount[0]) <= int(spawnCount[1]), "'%s' has a positive chunk spawn range" % herbId)
+	_check(str(HerbDataScript.getHerb("bee_balm").get("rarity", "")) == "common", "Bee Balm is common")
+	_check(str(HerbDataScript.getHerb("st_johns_wort").get("rarity", "")) == "uncommon", "St. Johns Wort is uncommon")
+	_check(str(HerbDataScript.getHerb("yarrow").get("rarity", "")) == "rare", "Yarrow is rare")
+	_check(int(HerbDataScript.getChunkSpawnCount("bee_balm")[0]) > int(HerbDataScript.getChunkSpawnCount("st_johns_wort")[0]) and int(HerbDataScript.getChunkSpawnCount("st_johns_wort")[0]) > int(HerbDataScript.getChunkSpawnCount("yarrow")[0]), "rarer herbs have lower chunk spawn counts")
 	_check(str(HerbDataScript.getHerb("golden_alexander").get("worldAnimation", "")) != "", "Golden Alexander keeps its animation")
-	_check(_herbIdOf(BankHerb1) == "bee_balm", "BankRobberyHerb1 picks bee_balm")
-	_check(_herbIdOf(BankHerb2) == "st_johns_wort", "BankRobberyHerb2 picks st_johns_wort")
-	_check(_herbIdOf(BankHerb3) == "yarrow", "BankRobberyHerb3 picks yarrow")
-	for bankHerbScript in [BankHerb1, BankHerb2, BankHerb3]:
-		_check(_herbIdOf(bankHerbScript) != "golden_alexander", "the Bank Robbery trail does not use Golden Alexander")
+	var bankHerbIds: Array = _herbIdsOf(BankHerb)
+	_check(bankHerbIds == NEW_HERBS, "BankRobberyHerb spawns all three trail herbs in generated chunks")
+	_check(!bankHerbIds.has("golden_alexander"), "the Bank Robbery trail does not use Golden Alexander")
 
 	print("\n--- Rose Quartz and gold resource separation ---")
 	var panning = PanningScript.new()

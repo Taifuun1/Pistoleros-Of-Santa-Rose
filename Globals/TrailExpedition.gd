@@ -10,6 +10,7 @@ extends Node
 signal expeditionChanged
 
 const HerbDataScript = preload("res://Data/Herbs/HerbData.gd")
+const LayoutGenerationScript = preload("res://Location/Location Generation/LocationMapLayoutGeneration.gd")
 const HERB_RESULT_KEYS := [
 	"sourceId", "sessionId", "herbId", "questId",
 	"quality", "quantity", "resultSeed",
@@ -646,13 +647,16 @@ func _parseEntries(entries: Array, seedValue: int) -> Dictionary:
 		if authored.is_empty():
 			return { "success": false, "reason": "missing_definition" }
 		var layout: Array = authored.layout
-		if layout.is_empty():
-			return { "success": false, "reason": "missing_definition" }
 		var session = GeneratedLocationSession.create(
 			locationId, str(descriptor.definition_id), str(descriptor.input_set_id), authored.chunkSize)
 		session.instanceId = str(descriptor.session_id)
 		session.sessionSeed = hash([seedValue, locationId, str(descriptor.definition_id)])
 		session.entryChunk = authored.entryChunk
+		if layout.is_empty():
+			layout = LayoutGenerationScript.generateLayoutForDefinition(
+				str(descriptor.definition_id), session.rngFor("layout", Vector2i.ZERO))
+		if layout.is_empty():
+			return { "success": false, "reason": "missing_definition" }
 		session.setLayout(layout)
 		session.currentChunk = session.entryChunk
 		ids.append(locationId)
@@ -691,7 +695,7 @@ static func _normalizedDescriptor(value) -> Dictionary:
 
 
 ## Authored generation data needed to seed one session: chunk dimensions, the
-## small authored layout and the entry chunk. Empty for a missing definition.
+## optional authored layout and the entry chunk. Empty for a missing definition.
 func _definitionData(definitionId: String) -> Dictionary:
 	var path := "res://Data/Location Generation/%s.gd" % definitionId
 	if !ResourceLoader.exists(path):
@@ -700,13 +704,15 @@ func _definitionData(definitionId: String) -> Dictionary:
 	var variables = definition.get("generationVariables")
 	var data := {}
 	if variables is Dictionary:
-		var layout: Array = variables.get("layout", [])
+		var layoutValue = variables.get("layout", [])
+		var layout: Array = layoutValue.duplicate() if layoutValue is Array else []
 		var chunkSize = variables.get("chunkSize", null)
-		if !layout.is_empty() and chunkSize is Vector2i and chunkSize.x > 0 and chunkSize.y > 0:
+		var entryChunk = variables.get("entryChunk", layout[0] if !layout.is_empty() else Vector2i.ZERO)
+		if chunkSize is Vector2i and chunkSize.x > 0 and chunkSize.y > 0 and entryChunk is Vector2i:
 			data = {
 				"chunkSize": chunkSize,
-				"layout": layout.duplicate(),
-				"entryChunk": variables.get("entryChunk", layout[0]),
+				"layout": layout,
+				"entryChunk": entryChunk,
 			}
 	if definition is Node:
 		definition.free()

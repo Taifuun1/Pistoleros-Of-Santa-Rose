@@ -61,7 +61,7 @@ func _run() -> void:
 		definitions[str(descriptor.definition_id)] = true
 		_check(str(descriptor.input_set_id) == "Clearwater Grove", "%s shares the Clearwater Grove input set" % str(descriptor.location_id))
 		_check(str(descriptor.scene_path) == HerbTrailPlan.SCENE_PATH, "%s uses the shared herb scene" % str(descriptor.location_id))
-	_check(ids.size() == 3 and anchors.size() == 3 and definitions.size() == 3, "ids, anchors and definitions are distinct")
+	_check(ids.size() == 3 and anchors.size() == 3 and definitions.size() == 1 and definitions.has(HerbTrailPlan.DEFINITION_ID), "ids and anchors are distinct and all Locations share one herb definition")
 	var duplicate := plan.duplicate(true)
 	duplicate[1].location_id = duplicate[0].location_id
 	_check(!bool(HerbTrailPlan.validateDescriptors(duplicate).get("success", true)), "duplicate Location ids are rejected")
@@ -85,7 +85,8 @@ func _run() -> void:
 		var session = TrailExpedition.getSession(str(descriptor.location_id))
 		_check(session != null, "%s owns a generated session" % str(descriptor.location_id))
 		if session != null:
-			_check(session.layoutChunks.size() == 3, "the session keeps its small authored layout")
+			_check(session.layoutChunks.size() > 3, "the session seeds Clearwater Grove's generated production layout")
+			_check(session.layoutChunks.has(Vector2i(0, 0)) and session.layoutChunks.has(Vector2i(1, 0)) and session.layoutChunks.has(Vector2i(0, 1)), "the seeded production layout keeps the entry, right and bottom chunks")
 			_check(!session.isHarvested("anything"), "a fresh session carries no depletion")
 
 	print("\n--- Dynamic Overworld areas ---")
@@ -198,6 +199,7 @@ func _run() -> void:
 	_check(_arrivalClearanceRule(map), "arrival rejects one-tile pockets and accepts corridors")
 	_check(map.session != null and str(map.session.instanceId) == str(descriptor.session_id), "the map is bound to the expedition session")
 	_check(map.chunkSize == Vector2i(32, 64) and map.session.chunkSize == map.chunkSize, "the expedition herb Location uses 32x64 chunks")
+	_check(map.session.layoutChunks.size() > 3, "the expedition herb Location keeps the generated Clearwater Grove layout")
 	var overview = map.get_node_or_null("LocationOverviewMap")
 	_check(overview != null and map.getOverviewMap() == overview, "the expedition-generated scene binds its overview")
 	_check(overview != null and overview.session == map.session, "the overview reads the expedition session")
@@ -256,8 +258,12 @@ func _run() -> void:
 			_check(!bool(duplicateHarvest.get("success", true)) and str(duplicateHarvest.get("reason", "")) == "already_harvested", "a duplicate harvest is refused")
 			_check(TrailExpedition.getPendingLootTotal(QUEST_ID) == lootAfterCommit, "the duplicate pays nothing")
 		# Depletion survives leaving and revisiting the chunk.
+		var transition = map.get_node_or_null("ChunkTransition")
+		_check(transition is CanvasLayer and is_equal_approx(float(transition.FADE_SECONDS), 0.5), "expedition crossings use the shared half-second chunk fade")
 		_check(map.requestChunkCrossing("right"), "a crossing away from the chunk is accepted")
+		_check(map.getTransitionState() == LocationMapBase.TransitionState.FADING_OUT and map.getPlayer().paused and map.blocksJournal(), "an expedition crossing locks controls in FADING_OUT")
 		await _awaitChunk(map, Vector2i(1, 0))
+		_check(map.getTransitionState() == LocationMapBase.TransitionState.ACTIVE and !map.getPlayer().paused, "the expedition fade sequence restores control after arrival")
 		await _resolve_herb_event(map)
 		_check(map.requestChunkCrossing("left"), "the party returns to the entry chunk")
 		await _awaitChunk(map, Vector2i.ZERO)
@@ -572,8 +578,9 @@ func _awaitSceneKey(sceneKey: String) -> bool:
 ## Every required opening, recorded safe arrival and herb must share one gameplay
 ## component in each generated chunk. This is the production-seed reachability gate.
 func _herbReachabilityReport(map) -> Dictionary:
+	var generated: Array = map.generatedChunks.keys()
 	var errors: Array[String] = Reachability.layoutErrors(
-		map.generatedChunks, map.session.layoutChunks, map.chunkSize)
+		map.generatedChunks, generated, map.chunkSize)
 	return { "valid": errors.is_empty(), "errors": errors }
 
 
@@ -684,7 +691,7 @@ func _awaitReady(map) -> bool:
 func _waitForChunk(map, sessionId: String) -> void:
 	var deadline := Time.get_ticks_msec() + 20000
 	while Time.get_ticks_msec() < deadline:
-		if map.session != null and str(map.session.instanceId) == sessionId and map.generatedChunks.size() >= map.session.layoutChunks.size():
+		if map.session != null and str(map.session.instanceId) == sessionId and map.generatedChunks.size() > 1 and map.isGenerationIdle():
 			return
 		await get_tree().process_frame
 

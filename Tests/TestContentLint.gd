@@ -24,6 +24,7 @@ const PartyScript = preload("res://Globals/Party.gd")
 const PokerTableDataScript = preload("res://Data/Poker/PokerTableData.gd")
 const NewGameCoordinatorScript = preload("res://Globals/NewGameCoordinator.gd")
 const LocationEventPlannerScript = preload("res://Location/Location Generation/LocationEventPlanner.gd")
+const HerbDataScript = preload("res://Data/Herbs/HerbData.gd")
 
 const CUTSCENE_ROOT := "res://Data/Cutscenes"
 const MUSIC_ROOT := "res://Assets/Music"
@@ -115,6 +116,7 @@ func _run() -> void:
 	_testZoneReferences()
 	_testEventOutcomeLintTeeth()
 	_testLocationEventRules()
+	_testHerbDefinitionsUseClearwaterGeneration()
 	_testTrailAndAccessGates()
 	_testMoveGrants()
 	_testMoveConsumers()
@@ -1944,7 +1946,7 @@ func _loadEvents(path: String) -> Dictionary:
 ## Generated-Location event rules and broken fixtures.
 func _testLocationEventRules() -> void:
 	print("\n--- Generated-Location event rules ---")
-	for definitionId in ["ClearwaterGrove", "DonnafolkCave", "WestFieldMines", "BankRobberyHerb1", "BankRobberyHerb2", "BankRobberyHerb3"]:
+	for definitionId in ["ClearwaterGrove", "DonnafolkCave", "WestFieldMines", "BankRobberyHerb"]:
 		var path := "res://Data/Location Generation/%s.gd" % definitionId
 		var definition = load(path).new()
 		var variables = definition.get("generationVariables")
@@ -1968,6 +1970,101 @@ func _testLocationEventRules() -> void:
 	]
 	for broken in brokenRules:
 		_check(!bool(LocationEventPlannerScript.validateRules(broken).get("success", true)), "broken Location event rules fixture is rejected: %s" % str(broken))
+
+
+## The shared Bank Robbery herb definition must inherit Clearwater Grove's
+## production generation configuration and generated layout, expose all three
+## trail herbs with rarity-driven chunk counts, and keep no per-location identity.
+func _testHerbDefinitionsUseClearwaterGeneration() -> void:
+	print("\n--- Herb definition reuses Clearwater Grove generation ---")
+	var definitionId := "BankRobberyHerb"
+	var clearwater = load("res://Data/Location Generation/ClearwaterGrove.gd").new()
+	var definition = load("res://Data/Location Generation/%s.gd" % definitionId).new()
+	var clearwaterVariables: Dictionary = clearwater.get("generationVariables")
+	var clearwaterTypes: Dictionary = clearwater.get("chunkGenerationTypes")
+	var variables: Dictionary = definition.get("generationVariables")
+	var types: Dictionary = definition.get("chunkGenerationTypes")
+	var expectedKeys: Array = clearwaterVariables.keys()
+	expectedKeys.append("ensureInteractableCapacity")
+	expectedKeys.sort()
+	var actualKeys: Array = variables.keys()
+	actualKeys.sort()
+	_check(actualKeys == expectedKeys, "BankRobberyHerb adds only ensureInteractableCapacity to Clearwater Grove generationVariables")
+	_check(!variables.has("layout"), "BankRobberyHerb uses the generated Clearwater Grove layout")
+	_check(!variables.has("herbId"), "BankRobberyHerb spawns the full herb pool rather than one herbId")
+	var overriddenKeys := ["definitionId", "ensureInteractableCapacity"]
+	for key in clearwaterVariables:
+		if overriddenKeys.has(str(key)):
+			continue
+		_check(
+			_configurationValue(variables.get(key)) == _configurationValue(clearwaterVariables[key]),
+			"BankRobberyHerb matches Clearwater Grove generationVariables.%s" % str(key)
+		)
+	_check(str(variables.get("definitionId", "")) == definitionId, "BankRobberyHerb keeps its runtime definitionId")
+	_check(bool(variables.get("ensureInteractableCapacity", false)), "BankRobberyHerb keeps herb interactable capacity")
+	_check(_configurationValue(variables.get("events", {})) == { "chance": 50, "shootoutChance": 25, "directShootoutChance": 0 }, "BankRobberyHerb inherits Clearwater Grove's 50/25/0 event knobs")
+	_check(_configurationValue(types.get("chance", {})) == _configurationValue(clearwaterTypes.get("chance", {})), "BankRobberyHerb matches Clearwater Grove chunk type weights")
+	var expectedHerbs := ["bee_balm", "st_johns_wort", "yarrow"]
+	var expectedRarities := { "bee_balm": "common", "st_johns_wort": "uncommon", "yarrow": "rare" }
+	var expectedCounts := { "bee_balm": [4, 6], "st_johns_wort": [2, 4], "yarrow": [1, 2] }
+	for herbId in expectedHerbs:
+		var herb: Dictionary = HerbDataScript.getHerb(herbId)
+		_check(str(herb.get("rarity", "")) == str(expectedRarities[herbId]), "%s has the %s rarity" % [herbId, str(expectedRarities[herbId])])
+		_check(HerbDataScript.getChunkSpawnCount(herbId) == expectedCounts[herbId], "%s rarity resolves to its chunk spawn count" % herbId)
+	_check(int(expectedCounts["bee_balm"][0]) > int(expectedCounts["st_johns_wort"][0]) and int(expectedCounts["st_johns_wort"][0]) > int(expectedCounts["yarrow"][0]), "rarer herbs spawn fewer plants per chunk")
+	var clearwaterChunkTypes: Dictionary = clearwaterTypes.get("types", {})
+	var herbChunkTypes: Dictionary = types.get("types", {})
+	var clearwaterTypeNames: Array = clearwaterChunkTypes.keys()
+	clearwaterTypeNames.sort()
+	var herbTypeNames: Array = herbChunkTypes.keys()
+	herbTypeNames.sort()
+	_check(herbTypeNames == clearwaterTypeNames, "BankRobberyHerb matches Clearwater Grove chunk generation types")
+	for typeName in clearwaterChunkTypes:
+		var clearwaterType: Dictionary = clearwaterChunkTypes[typeName]
+		var herbType: Dictionary = herbChunkTypes.get(typeName, {})
+		for typeKey in clearwaterType:
+			if str(typeKey) == "addInteractables":
+				continue
+			_check(
+				_configurationValue(herbType.get(typeKey)) == _configurationValue(clearwaterType[typeKey]),
+				"BankRobberyHerb matches Clearwater Grove %s.%s" % [str(typeName), str(typeKey)]
+			)
+		var additions = herbType.get("addInteractables", null)
+		var validHerbTable: bool = additions is Array and (additions as Array).size() == expectedHerbs.size()
+		if validHerbTable:
+			for index in expectedHerbs.size():
+				var herbId := str(expectedHerbs[index])
+				var herb: Dictionary = HerbDataScript.getHerb(herbId)
+				var entry: Dictionary = (additions as Array)[index]
+				validHerbTable = (
+					validHerbTable
+					and str(entry.get("herbId", "")) == herbId
+					and str(entry.get("name", "")) == str(herb.get("displayName", ""))
+					and str(entry.get("type", "")) == "Herbs"
+					and str(entry.get("tileType", "")) == "ground"
+					and _configurationValue(entry.get("count", null)) == HerbDataScript.getChunkSpawnCount(herbId)
+				)
+		_check(validHerbTable, "BankRobberyHerb %s spawns all three trail herbs with their rarity counts" % str(typeName))
+	if definition is Node:
+		definition.free()
+	if clearwater is Node:
+		clearwater.free()
+
+
+func _configurationValue(value):
+	if value is Resource:
+		return value.resource_path
+	if value is Dictionary:
+		var normalized := {}
+		for key in value:
+			normalized[key] = _configurationValue(value[key])
+		return normalized
+	if value is Array:
+		var normalized := []
+		for entry in value:
+			normalized.append(_configurationValue(entry))
+		return normalized
+	return value
 
 
 ## Broken event-outcome fixtures must trip the same audit production uses.
