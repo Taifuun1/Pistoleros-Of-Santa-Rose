@@ -12,16 +12,6 @@ Markdown file for listing issues that pop up.
     - Opening a store doesn't play music, and starts it after closing the store, playing over the next song
 - Main party has incorrect classes, see [Actors](Actors.md)
 - Moving a party member has issues, switching to another move still causes the character to move when using an ability, and using Sharp Shot doesn't allow clicking the enemy target
-- WFC Locations
-    - Edges are not correctly aligned with the camera boundaries
-        - Especially the bottom row edge is way below the boundaries
-    - Entrances
-        - Add a transition to moving from one chunk to another
-            - A short 1 sec fade-in-fade-out, during which the player can't move
-        - The player is moved multiple tiles away from the entrance, seemingly randomly
-        - The entrances need an indicator
-            - Use LocationChunkEntrance animation for each tile that is considered an entrance
-    - Clearwater Grove only generates a couple of adjacent chunks
 - Hide on trail in Shootouts
 - Shootout UI changes height when targeting an actor, because the class text takes a different amount of space
 - Bushes clip in front of the actor in Clearwater Grove, which shows the players feet from below the bush
@@ -34,6 +24,15 @@ Markdown file for listing issues that pop up.
     - Either suggest a fix to the font, or remove all broken characters from the game
 
 ## Fixed
+
+- Fixed — WFC Locations
+    - Camera edges now match the playable footprint: terrain rendering is clipped to playable cells plus bounded WFC forest padding, bottom-border art overhang is included once, and the rendered tree band encloses the Camera2D rectangle on every side without stretching the camera limits
+    - Chunk crossings use the authored `ChunkTransition` 0.5 s fade-out/fade-in; generation waits only behind the opaque frame, control restores only after fade-in, and the player freezes in place during the transition
+    - Recorded, deterministic inward arrival placement replaces border spawning and random fallback, with repeated arrivals and Continue restoring the exact safe tile
+    - Every playable tile in a chunk-to-chunk opening renders the looping `LocationChunkEntrance` indicator, distinct from outward sensors and the explicit Overworld exit
+    - Clearwater Grove traverses multi-hop on demand: the real player crosses three uncached/cached route edges through authored border sensors, and Continue at the farthest chunk restores discovery, position and chunk records
+    - Generated-Location arrivals resolve once to `none`, `event` or a direct `shootout` (format-3 session records, deterministic canonical Zone encounter requests with `location_chunk` source, no Event popup for direct combat, exact returns and no-repeat revisits); see [WFC Location Repair and Events Plan](System%20Design/Iterative/WFC%20Location%20Repair%20and%20Events%20Plan.md)
+    - Proven by `TestWFCCharacterization`, `TestChunkGeometry`, `TestGeneratedLocationFlow`, `TestGeneratedLocationExploration`, `TestGeneratedLocationSession`, `TestLocationOverviewMap`, `TestLocationEventPlanner`, `TestLocationEventFlow`, `TestEncounterFlow`, `TestExpeditionLocations`, `TestLegacyGeneratedLocationSize`, `ClearwaterGroveSceneTest` and the unfiltered `RunAll` gate
 
 - Fixed — The ranch standoff Shootout was not started by its cutscene
     - `TexasFreedomRanch` ended in a `nextLocation` hand-off into an enterable ranch Location, where the fight waited on an icon-only `Ranch Showdown` `QuestEncounterTrigger` with no prompt
