@@ -52,7 +52,7 @@ Duplicate `InteriorTemplatePreview.tscn` alongside your room (interior instance 
 
 ### 5. Validate
 
-- Add your room to `ROOMS` in `Tools/InteriorLayeringFix.gd` with `"mode": "explicit", "explicit": [], "markers": false` to audit without touching it, then run `godot --headless --script res://Tools/InteriorLayeringFix.gd -- --audit` and drive `clipping_samples` to **0**.
+- Add your room to `ROOMS` in `Tools/InteriorLayeringFix.gd` with `"mode": "explicit", "explicit": [], "markers": false` to audit without touching it, then run `godot --headless --script res://Tools/InteriorLayeringFix.gd -- --audit` and drive `clipping_samples` to **0**. The report includes `fixtures` and `sprites` so an empty room cannot masquerade as a pass; `fixture_errors` must also be empty. Both direct `Props/Sprite2D` mounts and `InteriorFixture` groups are checked.
 - Run `Tests/TestVendorNavigation.gd` for vendor rooms (spawn/exit and door round-trips) and `Tests/TestInteriorFixture.gd` for the mount rules.
 - Programmatic saves must carry a `uid="uid://..."` header (Quick Open): `Tools/AssignResourceUids.gd` assigns missing ones. A duplicated scene should get a *new* UID, not the template's.
 - To make the room enterable, register it in `Data/Vendors/VendorCatalog.gd` (`roomScene`) and place its `VendorDoor` in the town scene.

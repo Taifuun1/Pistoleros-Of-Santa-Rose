@@ -26,6 +26,12 @@ const ROOMS := {
 	"res://Location/Vendors/Interiors/Template/InteriorTemplate.tscn": {
 		"mode": "explicit", "delta": 0.0, "explicit": [], "markers": false,
 	},
+	"res://Location/Vendors/Interiors/LazyspringsNewspaper.tscn": {
+		"mode": "explicit", "delta": 0.0, "explicit": [], "markers": false,
+	},
+	"res://Location/Vendors/Interiors/LazyspringsNewspaper2.tscn": {
+		"mode": "explicit", "delta": 0.0, "explicit": [], "markers": false,
+	},
 }
 
 var _images := {}
@@ -156,12 +162,13 @@ func _sprite_pixels(sprite: Sprite2D) -> Dictionary:
 	var pixels := {}
 	var img := _image(sprite.texture.resource_path)
 	var tex_size := Vector2(img.get_size())
-	var scaled := tex_size * sprite.scale
-	var center: Vector2 = sprite.position + sprite.offset * sprite.scale
+	var sprite_scale := sprite.global_scale
+	var scaled := tex_size * sprite_scale
+	var center: Vector2 = sprite.global_position + sprite.offset * sprite_scale
 	var origin := center - scaled * 0.5
 	for wy in range(int(origin.y), int(origin.y + scaled.y)):
 		for wx in range(int(origin.x), int(origin.x + scaled.x)):
-			var local := (Vector2(wx, wy) + Vector2(0.5, 0.5) - origin) / sprite.scale
+			var local := (Vector2(wx, wy) + Vector2(0.5, 0.5) - origin) / sprite_scale
 			if local.x < 0.0 or local.y < 0.0 or local.x >= tex_size.x or local.y >= tex_size.y:
 				continue
 			var ux := int(local.x)
@@ -330,19 +337,44 @@ func _run() -> void:
 			var props := scene.get_node_or_null("Props") as Node2D
 			var total := 0
 			var offenders: Array = []
+			var fixture_errors: Array = []
+			var fixture_count := 0
+			var sprite_count := 0
 			if props != null:
-				for child in props.get_children():
-					if !(child is Sprite2D):
-						continue
-					var sprite := child as Sprite2D
-					var pixels := _sprite_pixels(sprite)
-					var support := _backing(pixels)
-					var support_key: float = support["key"] if !support.is_empty() else sprite.position.y
-					var clips := _clips_player(sprite.position.y, support_key, pixels, _bbox_of(pixels))
-					if clips > 0:
-						total += clips
-						offenders.append("%s(%d, support=%s k=%.0f anchor=%.1f at=%s)" % [sprite.name, clips, str(support.get("cell", "floor")), support_key, sprite.position.y, str(_last_clip_samples)])
-			print("AUDIT ", room_path.get_file(), " clipping_samples=", total, " offenders=", offenders)
+				for anchor in props.get_children():
+					if anchor is InteriorFixture:
+						fixture_count += 1
+						var support_key: float = anchor.position.y
+						var layer := scene.get_node_or_null(anchor.supportLayer) as TileMapLayer
+						var data: TileData = layer.get_cell_tile_data(anchor.supportCell) if layer != null else null
+						if anchor.supportStatus != "ok" or data == null:
+							fixture_errors.append("%s(status=%s support=%s:%s)" % [anchor.name, anchor.supportStatus, anchor.supportLayer, str(anchor.supportCell)])
+						else:
+							support_key = _tile_key(layer, anchor.supportCell)
+							var expected := support_key - (1.0 if anchor.behindSupport else 0.0)
+							if !is_equal_approx(anchor.position.y, expected):
+								fixture_errors.append("%s(anchor=%.2f expected=%.2f)" % [anchor.name, anchor.position.y, expected])
+						for child in anchor.get_children():
+							if !(child is Sprite2D):
+								continue
+							var sprite := child as Sprite2D
+							sprite_count += 1
+							var pixels := _sprite_pixels(sprite)
+							var clips := _clips_player(anchor.global_position.y, support_key, pixels, _bbox_of(pixels))
+							if clips > 0:
+								total += clips
+								offenders.append("%s/%s(%d, support=%s k=%.0f anchor=%.1f at=%s)" % [anchor.name, sprite.name, clips, str(anchor.supportCell), support_key, anchor.global_position.y, str(_last_clip_samples)])
+					elif anchor is Sprite2D:
+						var sprite := anchor as Sprite2D
+						sprite_count += 1
+						var pixels := _sprite_pixels(sprite)
+						var support := _backing(pixels)
+						var support_key: float = support["key"] if !support.is_empty() else sprite.global_position.y
+						var clips := _clips_player(sprite.global_position.y, support_key, pixels, _bbox_of(pixels))
+						if clips > 0:
+							total += clips
+							offenders.append("%s(%d, support=%s k=%.0f anchor=%.1f at=%s)" % [sprite.name, clips, str(support.get("cell", "floor")), support_key, sprite.global_position.y, str(_last_clip_samples)])
+			print("AUDIT ", room_path.get_file(), " fixtures=", fixture_count, " sprites=", sprite_count, " clipping_samples=", total, " fixture_errors=", fixture_errors, " offenders=", offenders)
 			scene.queue_free()
 			await process_frame
 			continue
