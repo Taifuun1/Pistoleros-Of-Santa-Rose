@@ -794,4 +794,4 @@ interactionPrompt = "Talk to Shopkeeper"
 position = Vector2(57, 125)
 
 [node name="ExitMarker" type="Marker2D" parent="." unique_id=1902418337]
-position = Vector2(57, 155)
+position = Vector2(57, 125)

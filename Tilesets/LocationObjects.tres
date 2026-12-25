@@ -43,6 +43,9 @@
 [ext_resource type="Texture2D" uid="uid://bbcwqult81oxa" path="res://Assets/Indoor Objects/OpenBarrel2.png" id="36_665ww"]
 [ext_resource type="Texture2D" uid="uid://ovqvdkg2b1np" path="res://Assets/Indoor Objects/PotatoBarrel.png" id="37_tpe6h"]
 [ext_resource type="Texture2D" uid="uid://c3achgf0y651u" path="res://Assets/Indoor Objects/SarsaparillaBarrel.png" id="38_hfubf"]
+[ext_resource type="Texture2D" uid="uid://bl2hl6enghxh7" path="res://Assets/Indoor Objects/GunRack.png" id="38_swkdi"]
+[ext_resource type="Texture2D" uid="uid://dnclva3sudskt" path="res://Assets/Indoor Objects/GunRackSmall.png" id="39_kl0c2"]
+[ext_resource type="Texture2D" uid="uid://duexwduylul6p" path="res://Assets/Indoor Objects/ClothRack.png" id="40_kl0c2"]
 [ext_resource type="Texture2D" uid="uid://bpokwg730dwhb" path="res://Assets/Indoor Objects/Unused/SarsaparillaBarrel.png" id="42_7ovw8"]
 [ext_resource type="Texture2D" uid="uid://cle240r0lptm4" path="res://Assets/Indoor Objects/Shelf.png" id="43_1pp38"]
 [ext_resource type="Texture2D" uid="uid://83e4wsu813ow" path="res://Assets/Indoor Objects/Shelves.png" id="44_4p3dq"]
@@ -246,23 +249,15 @@ texture_region_size = Vector2i(24, 24)
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_lv8hw"]
 texture = ExtResource("33_v4se4")
-texture_region_size = Vector2i(24, 12)
-1:0/0 = 0
-0:1/0 = 0
-1:1/0 = 0
-0:2/0 = 0
-1:2/0 = 0
-0:3/0 = 0
+texture_region_size = Vector2i(48, 48)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, 24)
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_3vm5y"]
 texture = ExtResource("34_6wofd")
-texture_region_size = Vector2i(24, 12)
-1:0/0 = 0
-0:1/0 = 0
-1:1/0 = 0
-0:2/0 = 0
-1:2/0 = 0
-0:3/0 = 0
+texture_region_size = Vector2i(48, 48)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, 24)
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_b6whm"]
 texture = ExtResource("5_d0bnb")
@@ -281,6 +276,25 @@ texture = ExtResource("37_tpe6h")
 texture_region_size = Vector2i(24, 12)
 0:0/0 = 0
 0:1/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_mvydu"]
+texture = ExtResource("38_swkdi")
+texture_region_size = Vector2i(24, 24)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, 12)
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_swkdi"]
+texture = ExtResource("39_kl0c2")
+texture_region_size = Vector2i(12, 12)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(6, 0)
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_rs5ex"]
+texture = ExtResource("40_kl0c2")
+texture_region_size = Vector2i(24, 48)
+0:0/0 = 0
+0:0/0/texture_origin = Vector2i(0, 24)
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(0, -12, -12, -6, 0, 0, 12, -6)
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_dxgrv"]
 texture = ExtResource("38_hfubf")
@@ -510,3 +524,6 @@ sources/65 = SubResource("TileSetAtlasSource_1fona")
 sources/0 = SubResource("TileSetAtlasSource_hkv3m")
 sources/66 = SubResource("TileSetAtlasSource_a6v53")
 sources/56 = SubResource("TileSetAtlasSource_hfubf")
+sources/42 = SubResource("TileSetAtlasSource_mvydu")
+sources/43 = SubResource("TileSetAtlasSource_swkdi")
+sources/44 = SubResource("TileSetAtlasSource_rs5ex")
