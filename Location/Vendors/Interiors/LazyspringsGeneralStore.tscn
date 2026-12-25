@@ -459,52 +459,52 @@ texture = ExtResource("10_nvyy2")
 offset = Vector2(0, -36)
 
 [node name="Sprite2D70" type="Sprite2D" parent="Props" unique_id=1187804804]
-position = Vector2(4, 72)
+position = Vector2(4, 13)
 texture = ExtResource("10_nvyy2")
-offset = Vector2(0, -36)
+offset = Vector2(0, 23)
 
 [node name="Sprite2D71" type="Sprite2D" parent="Props" unique_id=1736650873]
-position = Vector2(13, 69)
+position = Vector2(13, 25)
 texture = ExtResource("10_nvyy2")
-offset = Vector2(0, -36)
+offset = Vector2(0, 8)
 
 [node name="Sprite2D72" type="Sprite2D" parent="Props" unique_id=219720719]
-position = Vector2(2, 77)
+position = Vector2(2, 49)
 texture = ExtResource("10_nvyy2")
-offset = Vector2(0, -36)
+offset = Vector2(0, -8)
 
 [node name="Sprite2D73" type="Sprite2D" parent="Props" unique_id=1024296463]
-position = Vector2(60, 33)
+position = Vector2(60, 13)
 texture = ExtResource("11_7l54y")
-offset = Vector2(0, -36)
+offset = Vector2(0, -16)
 
 [node name="Sprite2D74" type="Sprite2D" parent="Props" unique_id=916779294]
-position = Vector2(69, 37)
+position = Vector2(69, 19)
 texture = ExtResource("11_7l54y")
-offset = Vector2(0, -36)
+offset = Vector2(0, -18)
 
 [node name="Sprite2D75" type="Sprite2D" parent="Props" unique_id=1697173773]
-position = Vector2(74, 41)
+position = Vector2(74, 19)
 texture = ExtResource("11_7l54y")
-offset = Vector2(0, -36)
+offset = Vector2(0, -14)
 
 [node name="Sprite2D76" type="Sprite2D" parent="Props" unique_id=1295659687]
-position = Vector2(3, 41)
+position = Vector2(3, 37)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("5_t0t8x")
-offset = Vector2(0, -64)
+offset = Vector2(0, -56)
 
 [node name="Sprite2D77" type="Sprite2D" parent="Props" unique_id=1580434967]
-position = Vector2(0, 42)
+position = Vector2(0, 37)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("5_t0t8x")
-offset = Vector2(0, -64)
+offset = Vector2(0, -54)
 
 [node name="Sprite2D78" type="Sprite2D" parent="Props" unique_id=1904101926]
-position = Vector2(-2, 45)
+position = Vector2(-2, 37)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("12_n4aeu")
-offset = Vector2(0, -64)
+offset = Vector2(0, -48)
 
 [node name="Sprite2D79" type="Sprite2D" parent="Props" unique_id=295134407]
 position = Vector2(14, 35)
@@ -513,28 +513,28 @@ texture = ExtResource("12_n4aeu")
 offset = Vector2(0, -64)
 
 [node name="Sprite2D80" type="Sprite2D" parent="Props" unique_id=1034096157]
-position = Vector2(11, 37)
+position = Vector2(11, 31)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("13_bw1dr")
-offset = Vector2(0, -64)
+offset = Vector2(0, -52)
 
 [node name="Sprite2D81" type="Sprite2D" parent="Props" unique_id=164771760]
-position = Vector2(8, 39)
+position = Vector2(8, 31)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("13_bw1dr")
-offset = Vector2(0, -64)
+offset = Vector2(0, -48)
 
 [node name="Sprite2D82" type="Sprite2D" parent="Props" unique_id=219681498]
-position = Vector2(26, 40)
+position = Vector2(26, 25)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("14_356bh")
-offset = Vector2(0, -64)
+offset = Vector2(0, -34)
 
 [node name="Sprite2D83" type="Sprite2D" parent="Props" unique_id=943454092]
-position = Vector2(0, 53)
+position = Vector2(0, 37)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("15_x5kqu")
-offset = Vector2(0, -64)
+offset = Vector2(0, -32)
 
 [node name="Sprite2D84" type="Sprite2D" parent="Props" unique_id=1806437776]
 position = Vector2(86, 42)
@@ -543,10 +543,10 @@ texture = ExtResource("16_se6pd")
 offset = Vector2(0, -64)
 
 [node name="Sprite2D85" type="Sprite2D" parent="Props" unique_id=1025390091]
-position = Vector2(96, 113)
+position = Vector2(96, 115)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("17_syw0m")
-offset = Vector2(0, -32)
+offset = Vector2(0, -36)
 
 [node name="Sprite2D86" type="Sprite2D" parent="Props" unique_id=1062223970]
 position = Vector2(94, 114)
@@ -646,10 +646,10 @@ offset = Vector2(0, -32)
 flip_h = true
 
 [node name="Sprite2D101" type="Sprite2D" parent="Props" unique_id=95896242]
-position = Vector2(119, 101)
+position = Vector2(119, 103)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("19_1fjfi")
-offset = Vector2(0, -32)
+offset = Vector2(0, -36)
 
 [node name="Sprite2D102" type="Sprite2D" parent="Props" unique_id=962437462]
 position = Vector2(117, 102)
@@ -694,10 +694,10 @@ texture = ExtResource("19_1fjfi")
 offset = Vector2(0, -32)
 
 [node name="Sprite2D109" type="Sprite2D" parent="Props" unique_id=1631726311]
-position = Vector2(131, 95)
+position = Vector2(131, 97)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("20_jxw6m")
-offset = Vector2(0, -32)
+offset = Vector2(0, -36)
 flip_h = true
 
 [node name="Sprite2D110" type="Sprite2D" parent="Props" unique_id=925002156]
@@ -736,16 +736,16 @@ offset = Vector2(0, -32)
 flip_h = true
 
 [node name="Sprite2D115" type="Sprite2D" parent="Props" unique_id=2000629107]
-position = Vector2(142, 88)
+position = Vector2(142, 91)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("21_ehvj6")
-offset = Vector2(0, -32)
+offset = Vector2(0, -38)
 
 [node name="Sprite2D116" type="Sprite2D" parent="Props" unique_id=1528069408]
-position = Vector2(140, 89)
+position = Vector2(140, 91)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("21_ehvj6")
-offset = Vector2(0, -32)
+offset = Vector2(0, -36)
 
 [node name="Sprite2D117" type="Sprite2D" parent="Props" unique_id=241608109]
 position = Vector2(138, 90)
@@ -791,7 +791,7 @@ iconTexture = ExtResource("4_7rw3w")
 interactionPrompt = "Talk to Shopkeeper"
 
 [node name="PlayerSpawn" type="Marker2D" parent="." unique_id=571744071]
-position = Vector2(57, 125)
+position = Vector2(72, 108)
 
 [node name="ExitMarker" type="Marker2D" parent="." unique_id=1902418337]
 position = Vector2(57, 125)

@@ -68,3 +68,23 @@ and rack clothes (mounted one pixel behind their own rack).
   preservation, invalid supports, and the lab integration.
 - `Tools/AssignResourceUids.gd` assigns missing resource UIDs so new scenes show
   up in Quick Open.
+
+## Applying the audit to existing rooms
+
+`Tools/InteriorLayeringFix.gd` audits the Lazysprings vendor interiors and, with
+`--write`, applies the fixes surgically (only `position.y` / `offset.y` change,
+each property's own X is preserved):
+
+```bash
+godot --headless --script res://Tools/InteriorLayeringFix.gd -- --audit
+godot --headless --script res://Tools/InteriorLayeringFix.gd            # plan
+godot --headless --script res://Tools/InteriorLayeringFix.gd -- --write # apply
+```
+
+`--audit` reports props that draw over the player at walkable positions while
+their support tile sorts behind the player. The fixer anchors those props, plus
+props whose art is hidden by a tile in front of them, to the front-most tile art
+they overlap (`+1` in the general store, which already used `display key + 1`).
+`PlayerSpawn` is moved to the closest walkable floor cell that is clear of the
+exit and vendor activation diamonds (24x12, plus the player's radius) when it
+started inside one. No other nodes, properties or files are touched.

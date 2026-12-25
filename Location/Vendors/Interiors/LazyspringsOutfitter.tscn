@@ -189,21 +189,21 @@ offset = Vector2(0, -24)
 flip_h = true
 
 [node name="Sprite2D34" type="Sprite2D" parent="Props" unique_id=417635236]
-position = Vector2(209.5, 10)
+position = Vector2(209.5, -6)
 texture = ExtResource("7_mw7kp")
-offset = Vector2(0, -47)
+offset = Vector2(0, -31)
 flip_h = true
 
 [node name="Sprite2D21" type="Sprite2D" parent="Props" unique_id=13226190]
-position = Vector2(66.5, 25)
+position = Vector2(66.5, 0)
 texture = ExtResource("7_mw7kp")
-offset = Vector2(0, -58)
+offset = Vector2(0, -33)
 flip_h = true
 
 [node name="Sprite2D20" type="Sprite2D" parent="Props" unique_id=1621709059]
-position = Vector2(102.5, 36)
+position = Vector2(102.5, 18)
 texture = ExtResource("7_mw7kp")
-offset = Vector2(0, -47)
+offset = Vector2(0, -29)
 flip_h = true
 
 [node name="VendorActor" parent="." unique_id=1777099514 instance=ExtResource("4_vendor")]
@@ -216,7 +216,7 @@ iconTexture = ExtResource("4_uwpn5")
 interactionPrompt = "Talk to the Outfitter"
 
 [node name="PlayerSpawn" type="Marker2D" parent="." unique_id=679180825]
-position = Vector2(83, 6)
+position = Vector2(108, -6)
 
 [node name="ExitMarker" type="Marker2D" parent="." unique_id=1980559102]
 position = Vector2(83, 6)

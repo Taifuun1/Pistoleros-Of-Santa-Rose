@@ -146,6 +146,14 @@ Markdown file for listing issues that pop up.
     - Each pack keeps its exact art placement but its node origin (Y-sort key) now sits just after the `StoreDisplay` tiles it rests on (`display key + 1`, with `Sprite2D.offset` compensating), so the packs still draw above the displays while a player standing in front of them is drawn on top
     - The object tiles' `y_sort_origin` values are unchanged: they stay tuned so the player does not clip into counters, walls and shelves
     - Verified by rendering: no display pixel covers a pack, and no pack pixel covers a player standing in front of the display row
+- Fixed — Vendor interior props clipped over the player and room spawns sat on the exit
+    - General store: 13 props (sacks, salt, cigarette packs, coffee/cooking pots, glue, secateurs, closed pot) and 5 packs hidden by their own display tile now anchor to the front-most tile art they overlap (`display key + 1`), so they draw over the shelf but behind a player standing in front of it
+    - Gunstore: the flipped half-scale rifle on the right wall and six other wall/shelf-mounted props now anchor to their wall or shelf key instead of an arbitrary art-centred position
+    - Outfitter: the three `WoodPolePart` sprites now anchor to their cloth-rack key instead of `art centre + 47`
+    - General store, gunstore and outfitter `PlayerSpawn` markers no longer coincide with `ExitMarker`; each spawn is the closest walkable floor cell clear of the exit and vendor activation diamonds (24x12 plus the player radius)
+    - `Tools/InteriorLayeringFix.gd` audits these rooms (`--audit`), plans the same edits (default) and applies them (`--write`), preserving every sprite's art position and every other property; the audit reports zero clipping samples in all three rooms and `TestVendorNavigation` passes all 109 checks
+
+
 
 - Fixed — Quest text appeared in the world at cutscene and quest triggers
     - Tutorial cutscene triggers are now silent when their beat is not live: the timed prerequisite hint, `LocationInteractionDirector.showHint()` and `Cutscene.prerequisiteText()` were removed, so the Journal owns objective text
