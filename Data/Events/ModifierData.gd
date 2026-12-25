@@ -7,28 +7,34 @@ extends RefCounted
 const CombatStatRegistryScript = preload("res://Globals/CombatStatRegistry.gd")
 
 const DEFINITIONS := {
-	"steady_hands": {
+	"steady_hands":
+	{
 		"display_name": "Steady Hands",
 		"description": "+1 revolver damage.",
 		"replaces": "",
-		"modifiers": [
-			{ "stat": "damage.lead.revolver", "amount": 1 },
+		"modifiers":
+		[
+			{"stat": "damage.lead.revolver", "amount": 1},
 		],
 	},
-	"shaken": {
+	"shaken":
+	{
 		"display_name": "Shaken",
 		"description": "-2 High Tailin'.",
 		"replaces": "",
-		"modifiers": [
-			{ "stat": "highTailin", "amount": -2 },
+		"modifiers":
+		[
+			{"stat": "highTailin", "amount": -2},
 		],
 	},
-	"shaken_less": {
+	"shaken_less":
+	{
 		"display_name": "Steadied",
 		"description": "-1 High Tailin' instead of -2.",
 		"replaces": "shaken",
-		"modifiers": [
-			{ "stat": "highTailin", "amount": -1 },
+		"modifiers":
+		[
+			{"stat": "highTailin", "amount": -1},
 		],
 	},
 }
@@ -61,11 +67,21 @@ static func validateAll() -> Array[String]:
 		var replaces := str((definition as Dictionary).get("replaces", ""))
 		if replaces != "":
 			if replaces == modifierId or !DEFINITIONS.has(replaces):
-				errors.append("modifier '%s': replaces references unknown modifier '%s'" % [modifierId, replaces])
+				errors.append(
+					(
+						"modifier '%s': replaces references unknown modifier '%s'"
+						% [modifierId, replaces]
+					)
+				)
 			else:
 				var target = DEFINITIONS[replaces]
 				if target is Dictionary and str((target as Dictionary).get("replaces", "")) != "":
-					errors.append("modifier '%s': replacement target '%s' cannot itself be a replacement" % [modifierId, replaces])
+					errors.append(
+						(
+							"modifier '%s': replacement target '%s' cannot itself be a replacement"
+							% [modifierId, replaces]
+						)
+					)
 	return errors
 
 
@@ -77,9 +93,15 @@ static func validateDefinition(modifierId: String, definition: Dictionary) -> Ar
 	for keyValue in definition:
 		if !allowed.has(str(keyValue)):
 			errors.append("unknown key '%s'" % str(keyValue))
-	if typeof(definition.get("display_name", null)) != TYPE_STRING or str(definition.get("display_name", "")).strip_edges() == "":
+	if (
+		typeof(definition.get("display_name", null)) != TYPE_STRING
+		or str(definition.get("display_name", "")).strip_edges() == ""
+	):
 		errors.append("display_name must be a non-empty String")
-	if typeof(definition.get("description", null)) != TYPE_STRING or str(definition.get("description", "")).strip_edges() == "":
+	if (
+		typeof(definition.get("description", null)) != TYPE_STRING
+		or str(definition.get("description", "")).strip_edges() == ""
+	):
 		errors.append("description must be a non-empty String")
 	if typeof(definition.get("replaces", null)) != TYPE_STRING:
 		errors.append("replaces must be a String")
@@ -114,10 +136,15 @@ static func validateDefinition(modifierId: String, definition: Dictionary) -> Ar
 			var target = DEFINITIONS[replaces]
 			if target is Dictionary:
 				if str((target as Dictionary).get("replaces", "")) != "":
-					errors.append("replacement target '%s' cannot itself be a replacement" % replaces)
+					errors.append(
+						"replacement target '%s' cannot itself be a replacement" % replaces
+					)
 				var hasNegative := false
 				for targetEntry in (target as Dictionary).get("modifiers", []):
-					if targetEntry is Dictionary and int((targetEntry as Dictionary).get("amount", 0)) < 0:
+					if (
+						targetEntry is Dictionary
+						and int((targetEntry as Dictionary).get("amount", 0)) < 0
+					):
 						hasNegative = true
 				if !hasNegative:
 					errors.append("replacement target '%s' must be a negative modifier" % replaces)

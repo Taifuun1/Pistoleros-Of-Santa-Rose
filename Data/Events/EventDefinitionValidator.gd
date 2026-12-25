@@ -52,7 +52,16 @@ func validatePool(events: Dictionary, zoneCatalog = null) -> Array[String]:
 	return errors
 
 
-func _walkStep(steps: Dictionary, stepId: String, depth: int, visited: Dictionary, visiting: Dictionary, reachable: Dictionary, zoneCatalog, errors: Array[String]) -> void:
+func _walkStep(
+	steps: Dictionary,
+	stepId: String,
+	depth: int,
+	visited: Dictionary,
+	visiting: Dictionary,
+	reachable: Dictionary,
+	zoneCatalog,
+	errors: Array[String]
+) -> void:
 	reachable[stepId] = true
 	if depth > MAX_CHOICES:
 		errors.append("step '%s' exceeds %d choices" % [stepId, MAX_CHOICES])
@@ -88,12 +97,36 @@ func _walkStep(steps: Dictionary, stepId: String, depth: int, visited: Dictionar
 	var usedIds := {}
 	var resolver = EventOutcomeResolver.new()
 	for choice in choices:
-		_validateChoice(choice, stepId, usedIds, depth, steps, visiting, reachable, visited, zoneCatalog, resolver, errors)
+		_validateChoice(
+			choice,
+			stepId,
+			usedIds,
+			depth,
+			steps,
+			visiting,
+			reachable,
+			visited,
+			zoneCatalog,
+			resolver,
+			errors
+		)
 	visiting.erase(stepId)
 	visited[stepId] = true
 
 
-func _validateChoice(choiceValue, stepId: String, usedIds: Dictionary, depth: int, steps: Dictionary, visiting: Dictionary, reachable: Dictionary, visited: Dictionary, zoneCatalog, resolver, errors: Array[String]) -> void:
+func _validateChoice(
+	choiceValue,
+	stepId: String,
+	usedIds: Dictionary,
+	depth: int,
+	steps: Dictionary,
+	visiting: Dictionary,
+	reachable: Dictionary,
+	visited: Dictionary,
+	zoneCatalog,
+	resolver,
+	errors: Array[String]
+) -> void:
 	if !(choiceValue is Dictionary):
 		errors.append("step '%s' has a non-Dictionary choice" % stepId)
 		return
@@ -110,27 +143,45 @@ func _validateChoice(choiceValue, stepId: String, usedIds: Dictionary, depth: in
 	var hasNext := choice.has("next_step")
 	var hasOutcome := choice.has("outcome")
 	if hasNext == hasOutcome:
-		errors.append("step '%s' choice '%s' needs exactly one next_step or outcome" % [stepId, choiceId])
+		errors.append(
+			"step '%s' choice '%s' needs exactly one next_step or outcome" % [stepId, choiceId]
+		)
 		return
 	if hasNext:
 		if depth >= MAX_CHOICES:
 			errors.append("step '%s' choice '%s' exceeds the choice limit" % [stepId, choiceId])
 		if choice.has("result_text"):
-			errors.append("step '%s' choice '%s' next_step cannot carry result_text" % [stepId, choiceId])
+			errors.append(
+				"step '%s' choice '%s' next_step cannot carry result_text" % [stepId, choiceId]
+			)
 		var nextStep := str(choice.get("next_step", ""))
 		if !steps.has(nextStep):
-			errors.append("step '%s' choice '%s' next_step '%s' does not resolve" % [stepId, choiceId, nextStep])
+			errors.append(
+				(
+					"step '%s' choice '%s' next_step '%s' does not resolve"
+					% [stepId, choiceId, nextStep]
+				)
+			)
 		else:
 			_walkStep(steps, nextStep, depth + 1, visited, visiting, reachable, zoneCatalog, errors)
 		return
 	if str(choice.get("result_text", "")).strip_edges() == "":
 		errors.append("step '%s' choice '%s' result_text is empty" % [stepId, choiceId])
-	var validation: Dictionary = resolver.canResolve({ "outcome": choice.get("outcome", null) }, zoneCatalog)
+	var validation: Dictionary = resolver.canResolve(
+		{"outcome": choice.get("outcome", null)}, zoneCatalog
+	)
 	if !bool(validation.get("success", false)):
-		errors.append("step '%s' choice '%s' outcome is unavailable: %s" % [stepId, choiceId, str(validation.get("reason", "invalid_outcome"))])
+		errors.append(
+			(
+				"step '%s' choice '%s' outcome is unavailable: %s"
+				% [stepId, choiceId, str(validation.get("reason", "invalid_outcome"))]
+			)
+		)
 
 
-func _unknownKeys(value: Dictionary, allowed: Array, context: String, errors: Array[String]) -> void:
+func _unknownKeys(
+	value: Dictionary, allowed: Array, context: String, errors: Array[String]
+) -> void:
 	for keyValue in value:
 		if !allowed.has(str(keyValue)):
 			errors.append("%s has unknown key '%s'" % [context, str(keyValue)])

@@ -11,13 +11,16 @@ const OVERWORLD_ZONE_FILES: Dictionary = {
 	"wild_west": "res://Data/Events/Overworld/WildWestEvents.gd",
 }
 const SURFACE_FILES := {
-	"overworld": {
+	"overworld":
+	{
 		"generic": OVERWORLD_GENERIC_FILE,
 		"zones": OVERWORLD_ZONE_FILES,
 	},
-	"location": {
+	"location":
+	{
 		"generic": "res://Data/Events/Locations/GenericLocationEvents.gd",
-		"zones": {
+		"zones":
+		{
 			"kipley_wilds": "res://Data/Events/Locations/ForestLocationEvents.gd",
 			"cassidy_hills": "res://Data/Events/Locations/HillLocationEvents.gd",
 			"oakley_peak": "res://Data/Events/Locations/MountainLocationEvents.gd",
@@ -63,7 +66,10 @@ func getPool(surface: String, zoneId: String) -> Dictionary:
 					return {}
 				rawPool[str(titleValue)] = zoneEvents[titleValue]
 	var canonical: Dictionary = rawPool
-	if !_validator.validatePool(canonical, _zoneCatalog).is_empty() or !_canonicalPoolValid(rawPool):
+	if (
+		!_validator.validatePool(canonical, _zoneCatalog).is_empty()
+		or !_canonicalPoolValid(rawPool)
+	):
 		canonical = {}
 	_poolCache[cacheKey] = canonical.duplicate(true)
 	return canonical
@@ -107,7 +113,9 @@ func validateAll(zoneCatalog = null) -> Array[String]:
 			errors.append("missing generic event file '%s'" % genericFile)
 		if !genericRaw.is_empty():
 			if !_canonicalPoolValid(genericRaw):
-				errors.append("%s: generic event ids are empty, mismatched or duplicated" % genericFile)
+				errors.append(
+					"%s: generic event ids are empty, mismatched or duplicated" % genericFile
+				)
 			for error in _validator.validatePool(genericRaw, catalog):
 				errors.append("%s: %s" % [genericFile, error])
 		var zoneFiles: Dictionary = config.get("zones", {})
@@ -122,7 +130,9 @@ func validateAll(zoneCatalog = null) -> Array[String]:
 			var zoneRaw := _loadRawEvents(zoneFile)
 			for eventIdValue in zoneRaw:
 				if genericRaw.has(eventIdValue):
-					errors.append("%s: event '%s' shadows a generic event id" % [zoneFile, str(eventIdValue)])
+					errors.append(
+						"%s: event '%s' shadows a generic event id" % [zoneFile, str(eventIdValue)]
+					)
 			var combined := genericRaw.duplicate(true)
 			for eventIdValue in zoneRaw:
 				if !combined.has(eventIdValue):
