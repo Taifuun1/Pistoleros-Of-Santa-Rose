@@ -10,6 +10,7 @@ const SceneManagerScene := preload("res://Nodes/Scene Manager/SceneManager.tscn"
 const DirectorScene := preload("res://Nodes/Interaction/LocationInteractionDirector.tscn")
 const InteractableScript := preload("res://Nodes/Interaction/LocationInteractable.gd")
 const PlayerScript := preload("res://Actors/Location/PlayerLocationActor.gd")
+const VendorActorScene := preload("res://Location/Entities/Vendor/VendorActor.tscn")
 
 var failures := 0
 var sceneManager: Node
@@ -34,12 +35,49 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	await _testVendorActorFlipAndOffset()
 	await _testClosestTargetOnly()
 	await _testPregeneratedFlow()
 	await _testGenericFlow()
 	await _testTownContent()
 	await _testAllVendorRooms()
 	await _testSafeFailures()
+
+
+## The vendor mirrors its played animation and placeholder through the exported
+## flip, keeps the flip across animation rebuilds, and moves its activation
+## shape when the offset changes.
+func _testVendorActorFlipAndOffset() -> void:
+	print("--- Vendor actor flip and activation offset ---")
+	var host := Node2D.new()
+	add_child(host)
+	var actor = VendorActorScene.instantiate()
+	actor.animationId = "GunstoreShopkeeper"
+	actor.flipSprite = true
+	actor.interactionOffset = Vector2(-24, 12)
+	host.add_child(actor)
+	await get_tree().process_frame
+	var placeholder := actor.get_node_or_null("Sprite2D") as Sprite2D
+	var animation = actor.get_node_or_null("Animation")
+	var sprite := animation.get_node_or_null("AnimationSprite") as AnimatedSprite2D if animation != null else null
+	_check(animation != null and sprite != null and sprite.flip_h, "flipSprite mirrors the played vendor animation")
+	_check(placeholder != null and placeholder.flip_h, "flipSprite mirrors the placeholder sprite")
+	_check(animation != null and animation.get_node("AnimationPlayer").is_playing(), "the flipped vendor still plays its idle")
+	var originalAnimation = animation
+	actor.flipSprite = false
+	_check(sprite != null and !sprite.flip_h and actor.get_node_or_null("Animation") == originalAnimation, "toggling the flip updates the sprite without rebuilding the animation")
+	actor.flipSprite = true
+	actor.animationId = "GeneralStoreShopkeeper"
+	var rebuilt = actor.get_node_or_null("Animation")
+	var rebuiltSprite := rebuilt.get_node_or_null("AnimationSprite") as AnimatedSprite2D if rebuilt != null else null
+	_check(rebuilt != originalAnimation and rebuiltSprite != null and rebuiltSprite.flip_h, "the flip survives an animation rebuild")
+	var shape := actor.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	_check(shape != null and shape.position == Vector2(-24, 12), "an interaction-offset change moves the activation shape")
+	actor.animationId = ""
+	_check(placeholder != null and placeholder.visible and placeholder.flip_h, "the placeholder-only vendor keeps the flip")
+	_check(actor.get_node_or_null("Animation") == null, "an empty animation id keeps only the placeholder")
+	host.queue_free()
+	await get_tree().process_frame
 
 
 func _testAllVendorRooms() -> void:
@@ -116,7 +154,8 @@ func _testClosestTargetOnly() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_check(director.getBestTarget() == near, "closest overlapping target wins")
-	_check(director.promptLabel.visible and director.promptLabel.text == "Near", "prompt shows the closest target")
+	var icon: Node2D = director.iconAnchor
+	_check(icon != null and icon.visible and icon.global_position.x == player.global_position.x and icon.global_position.y < player.global_position.y, "the interact icon floats above the player for the closest target")
 	director._unhandled_input(_actionEvent("INTERACT"))
 	_check(nearCount[0] == 1 and farCount[0] == 0, "INTERACT activates only the closest target")
 
@@ -125,6 +164,7 @@ func _testClosestTargetOnly() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_check(director.getBestTarget() == far, "selection follows the player's nearest target")
+	_check(icon != null and icon.global_position.x == player.global_position.x and icon.global_position.y < player.global_position.y, "the interact icon follows the player")
 	director._unhandled_input(_actionEvent("INTERACT"))
 	_check(nearCount[0] == 1 and farCount[0] == 1, "the other target activates after the move")
 	host.queue_free()
@@ -149,7 +189,7 @@ func _testPregeneratedFlow() -> void:
 	player.global_position = returnTarget
 	await _physicsFrames(6)
 	_check(director.getBestTarget() == door, "door is the closest interaction target")
-	_check(director.promptLabel.visible and director.promptLabel.text == "Enter General Store", "door prompt names the action")
+	_check(director.iconAnchor.visible and director.iconAnchor.global_position.x == player.global_position.x and director.iconAnchor.global_position.y < player.global_position.y, "the vendor door floats the interact icon above the player")
 	director._unhandled_input(_actionEvent("INTERACT"))
 	await sceneManager.scene_changed
 	_check(sceneManager.currentSceneKey == "vendor_room", "door interaction enters the vendor room")
@@ -404,6 +444,7 @@ func _checkVendorActorPresentation(actor: Node) -> void:
 	var sprite := animation.get_node_or_null("AnimationSprite") as AnimatedSprite2D
 	var player := animation.get_node_or_null("AnimationPlayer") as AnimationPlayer
 	_check(sprite != null and player != null and player.is_playing() and player.current_animation == sprite.animation, "the vendor idle loops through the shared animation runtime")
+	_check(sprite != null and sprite.flip_h == actor.flipSprite, "the vendor animation honours the exported sprite flip")
 
 
 ## Asserts a spawn is outside the target's activation shape, so a spawn there

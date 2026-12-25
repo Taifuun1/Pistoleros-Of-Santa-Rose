@@ -115,7 +115,7 @@ func _testProductionEntryAndReturn() -> void:
 	var director = saloon.get_node_or_null("InteractionDirector")
 	_check(director != null and director.getBestTarget() == table, "the Poker table is the closest interaction target")
 	if director != null:
-		_check(director.promptLabel.visible and director.promptLabel.text == "Play Poker", "the Poker table shows its interaction prompt")
+		_check(director.iconAnchor.visible and director.iconAnchor.global_position.x == player.global_position.x and director.iconAnchor.global_position.y < player.global_position.y, "the Poker table floats the interact icon above the player")
 		director._unhandled_input(_actionEvent("INTERACT"))
 	_check(await _awaitSceneKey("poker"), "using the table opens the production Poker scene")
 	var poker = sceneManager.get_current_scene()

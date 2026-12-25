@@ -1,3 +1,4 @@
+@tool
 extends "res://Nodes/Interaction/LocationInteractable.gd"
 
 ## Interactive vendor character (Docs/System Design/Iterative/Location Vendors
@@ -15,6 +16,13 @@ const AnimationServiceScript = preload("res://Globals/ActorAnimationService.gd")
 	set(value):
 		animationId = value
 		_applyAnimation()
+## Mirrors the vendor's sprite horizontally so a shopkeeper authored facing one
+## way can face the other direction in a room.
+## param: bool
+@export var flipSprite := false:
+	set(value):
+		flipSprite = value
+		_applyFlip()
 ## Offset from the vendor to the activation tile. The vendor stands behind a
 ## counter, so the player talks to them over it: (24, 12) is two iso tiles toward
 ## the bottom-right and (-24, 12) mirrors that to the bottom-left.
@@ -31,6 +39,10 @@ const AnimationServiceScript = preload("res://Globals/ActorAnimationService.gd")
 
 
 func _ready() -> void:
+	if Engine.is_editor_hint():
+		_applyFlip()
+		_applyInteractionOffset()
+		return
 	super()
 	_applyIcon()
 	_applyAnimation()
@@ -46,7 +58,7 @@ func activate() -> void:
 
 
 func _applyIcon() -> void:
-	if iconTexture == null:
+	if Engine.is_editor_hint() or iconTexture == null:
 		return
 	var floating = get_node_or_null("FloatingIcon")
 	if floating != null:
@@ -57,7 +69,7 @@ func _applyIcon() -> void:
 ## placeholder sprite. Re-applying frees the previous runtime so an inspector
 ## change never stacks two sprites.
 func _applyAnimation() -> void:
-	if !is_inside_tree():
+	if Engine.is_editor_hint() or !is_inside_tree():
 		return
 	var placeholder = get_node_or_null("Sprite2D")
 	var previous = get_node_or_null("Animation")
@@ -66,10 +78,12 @@ func _applyAnimation() -> void:
 	if animationId == "":
 		if placeholder != null:
 			placeholder.visible = true
+		_applyFlip()
 		return
 	var service = AnimationServiceScript.new()
 	var animation = service.forActor("NPCs", animationId)
 	if animation == null:
+		_applyFlip()
 		return
 	if placeholder != null:
 		placeholder.visible = false
@@ -80,6 +94,16 @@ func _applyAnimation() -> void:
 	move_child(animation, 0)
 	animation.initAnimations(idle)
 	animation.playAnimation(idle)
+	_applyFlip()
+
+
+func _applyFlip() -> void:
+	var placeholder = get_node_or_null("Sprite2D")
+	if placeholder is Sprite2D:
+		(placeholder as Sprite2D).flip_h = flipSprite
+	var sprite = get_node_or_null("Animation/AnimationSprite")
+	if sprite is AnimatedSprite2D:
+		(sprite as AnimatedSprite2D).flip_h = flipSprite
 
 
 func _applyInteractionOffset() -> void:

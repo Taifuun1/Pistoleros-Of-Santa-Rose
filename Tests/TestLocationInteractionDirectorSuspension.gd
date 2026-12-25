@@ -40,19 +40,36 @@ func _run() -> void:
 
 	await _physicsFrames(5)
 	_check(director.getBestTarget() == target, "the director selects the nearby target")
-	_check(director.promptLabel.visible and director.promptLabel.text == "Near", "the prompt names the selected target")
+	var icon: Node2D = director.iconAnchor
+	_check(icon != null and icon.visible, "a selected target shows the interact icon")
+	_check(icon != null and icon.global_position.x == player.global_position.x and icon.global_position.y < player.global_position.y, "the interact icon floats above the player")
+	var floating = icon.get_node_or_null("InteractIcon") if icon != null else null
+	_check(floating != null and floating.icon != null and floating.icon.resource_path.ends_with("Assets/Icons/Interact.png"), "the interact icon uses Assets/Icons/Interact.png")
+	var bobMoved := false
+	var deadline := Time.get_ticks_msec() + 1200
+	while floating != null and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+		if absf(floating.position.y) > 0.05:
+			bobMoved = true
+			break
+	_check(bobMoved, "the interact icon bobs up and down")
+
+	var iconOffset: Vector2 = icon.global_position - player.global_position
+	player.global_position = Vector2(18, 4)
+	await _physicsFrames(2)
+	_check(icon != null and (icon.global_position - player.global_position).is_equal_approx(iconOffset), "the interact icon follows the player")
 
 	director.setSuspended(true)
 	await _physicsFrames(3)
 	_check(director.getBestTarget() == null, "suspension clears the current target")
-	_check(!director.promptLabel.visible, "suspension hides the prompt")
+	_check(icon != null and !icon.visible, "suspension hides the interact icon")
 	director._unhandled_input(_actionEvent("INTERACT"))
 	_check(count[0] == 0, "suspended INTERACT activates nothing")
 
 	director.setSuspended(false)
 	await _physicsFrames(3)
 	_check(director.getBestTarget() == target, "resuming selects a fresh target")
-	_check(director.promptLabel.visible and director.promptLabel.text == "Near", "resuming restores the prompt")
+	_check(icon != null and icon.visible, "resuming restores the interact icon")
 	director._unhandled_input(_actionEvent("INTERACT"))
 	_check(count[0] == 1, "INTERACT works again after resume")
 	host.queue_free()

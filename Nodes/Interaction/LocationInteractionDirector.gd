@@ -1,15 +1,17 @@
 extends Node
 
 ## One interaction director per Location/vendor room (Docs/System Design/
-## Location Vendors Implementation.md). It selects the closest
-## eligible proximity target and activates only that target on INTERACT. A
-## target with an empty interactionPrompt stays interactive without a
-## world-space label.
+## Location Vendors Implementation.md). It selects the closest eligible
+## proximity target, activates only that target on INTERACT and floats the
+## interact icon above the player while a target is selected.
 
 signal targetChanged(target)
 signal activated(target)
 
-@onready var promptLabel: Label = get_node_or_null("Prompt")
+## Offset from the player origin to the interact icon anchor.
+const ICON_OFFSET := Vector2(0, -46)
+
+@onready var iconAnchor: Node2D = get_node_or_null("IconAnchor")
 
 var currentTarget: Node = null
 ## While suspended the director neither selects nor activates world targets.
@@ -18,7 +20,7 @@ var suspended := false
 
 func _ready() -> void:
 	add_to_group("location_interaction_director")
-	_updatePrompt()
+	_updateInteractIcon()
 
 
 func _physics_process(_delta: float) -> void:
@@ -27,10 +29,10 @@ func _physics_process(_delta: float) -> void:
 		return
 	var best = _findBestTarget()
 	if best == currentTarget:
-		_updatePrompt()
+		_updateInteractIcon()
 		return
 	currentTarget = best
-	_updatePrompt()
+	_updateInteractIcon()
 	targetChanged.emit(currentTarget)
 
 
@@ -52,7 +54,7 @@ func _clearTarget() -> void:
 	if currentTarget == null:
 		return
 	currentTarget = null
-	_updatePrompt()
+	_updateInteractIcon()
 	targetChanged.emit(null)
 
 
@@ -87,17 +89,21 @@ func _unhandled_input(event: InputEvent) -> void:
 	activated.emit(target)
 
 
-func _updatePrompt() -> void:
-	if promptLabel == null:
+func _updateInteractIcon() -> void:
+	if iconAnchor == null:
 		return
-	var prompt := ""
-	if currentTarget != null:
-		prompt = str(currentTarget.interactionPrompt).strip_edges()
-	if prompt.is_empty():
-		promptLabel.visible = false
+	var player := _currentPlayer()
+	if currentTarget == null or player == null:
+		iconAnchor.visible = false
 		return
-	promptLabel.visible = true
-	promptLabel.text = prompt
-	# The label hugs its text, so center it on the target with the text width.
-	var textWidth := promptLabel.get_minimum_size().x
-	promptLabel.global_position = currentTarget.global_position + Vector2(-textWidth * 0.5, -46.0)
+	iconAnchor.visible = true
+	iconAnchor.global_position = player.global_position + ICON_OFFSET
+
+
+func _currentPlayer() -> Node2D:
+	if currentTarget == null or !is_instance_valid(currentTarget):
+		return null
+	var player = currentTarget.playerActor
+	if player is Node2D and is_instance_valid(player):
+		return player as Node2D
+	return null

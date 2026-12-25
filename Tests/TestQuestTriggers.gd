@@ -8,7 +8,7 @@ const QuestObjectiveDefinitionScript = preload("res://Data/Quests/QuestObjective
 const QuestDefinitionScript = preload("res://Data/Quests/QuestDefinition.gd")
 const QuestCatalogScript = preload("res://Data/Quests/QuestCatalog.gd")
 const SceneManagerScript = preload("res://Nodes/Scene Manager/SceneManager.gd")
-const LocationInteractionDirectorScript = preload("res://Nodes/Interaction/LocationInteractionDirector.gd")
+const LocationInteractionDirectorScene = preload("res://Nodes/Interaction/LocationInteractionDirector.tscn")
 const QuestEncounterTriggerScene = preload("res://Location/Entities/Quest/QuestEncounterTrigger.tscn")
 
 const PRODUCTION_CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
@@ -339,8 +339,9 @@ func testCutsceneAndExitGating(productionCatalog: QuestCatalog) -> void:
 	gatedLocation.playCutscene(null, "Littlehill Grove")
 	check(!gatedLocation.playCutsceneNext, "a cutscene whose completion cannot apply stays inert")
 	check(!bool(Cutscene.playedCutscenes["Littlehill Grove"]), "an inert trigger does not consume the cutscene")
-	var prompt = gatedLocation.get_node_or_null("Interaction/LocationInteractionDirector/Prompt")
-	check(prompt == null or (!prompt.visible and str(prompt.text).is_empty()), "an inert cutscene trigger shows no world-space quest label")
+	var director = gatedLocation.get_node_or_null("Interaction/LocationInteractionDirector")
+	check(director != null and director.get_node_or_null("Prompt") == null, "an inert cutscene trigger shows no world-space quest label")
+	check(director != null and director.iconAnchor != null and !director.iconAnchor.visible, "an unselected director keeps the interact icon hidden")
 	var gatedExit = gatedLocation.get_node_or_null("Exits/Overworld/Exit")
 	check(gatedExit != null and !gatedExit.isUnlocked(), "the Overworld exit stays locked before the final cutscene")
 	gatedExit.playerNearby = true
@@ -413,25 +414,31 @@ func testNarrativeTransaction(productionCatalog: QuestCatalog) -> void:
 	Quests.resetForNewGame()
 
 
-## A target can stay interactive with no world-space label. The quest encounter
-## trigger opts out with an empty interactionPrompt.
+## A selected target shows the shared interact icon above the player instead of
+## world-space prompt text, including targets with an empty interactionPrompt.
 func testSilentPromptLabel() -> void:
-	print("\n--- Silent prompt label ---")
-	var director = LocationInteractionDirectorScript.new()
-	var label := Label.new()
-	label.name = "Prompt"
-	director.add_child(label)
-	director.promptLabel = label
-	add_child(director)
+	print("\n--- Interact icon replaces the world-space prompt ---")
+	var host := Node2D.new()
+	add_child(host)
+	var director = LocationInteractionDirectorScene.instantiate()
+	host.add_child(director)
+	var player := Node2D.new()
+	player.add_to_group("location_player")
+	host.add_child(player)
 	var trigger = QuestEncounterTriggerScene.instantiate()
 	director.add_child(trigger)
 	director.currentTarget = trigger
-	director._updatePrompt()
-	check(!label.visible, "a target with an empty prompt shows no world-space label")
+	trigger.playerActor = player
+	director._updateInteractIcon()
+	var icon = director.get_node_or_null("IconAnchor")
+	check(str(trigger.interactionPrompt).is_empty(), "the quest encounter trigger keeps its empty interactionPrompt")
+	check(director.get_node_or_null("Prompt") == null, "the director has no world-space prompt label")
+	check(icon != null and icon.visible and icon.global_position.x == player.global_position.x and icon.global_position.y < player.global_position.y, "a selected target floats the interact icon above the player")
 	trigger.interactionPrompt = "Clear the approach"
-	director._updatePrompt()
-	check(label.visible and label.text == "Clear the approach", "a named prompt still renders")
+	director._updateInteractIcon()
+	check(icon != null and icon.visible, "a named prompt uses the same interact icon")
 	director.queue_free()
+	host.queue_free()
 	await get_tree().process_frame
 
 

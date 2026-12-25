@@ -7,8 +7,8 @@ extends Area2D
 
 signal activated(target)
 
-## Shown above the target while it is the closest interactable. An empty prompt
-## keeps the target interactive without a world-space label.
+## Authored interaction description. The shared director floats the interact
+## icon above the player instead of rendering this text in the world.
 @export var interactionPrompt := "Interact"
 
 @export var enabled := true
