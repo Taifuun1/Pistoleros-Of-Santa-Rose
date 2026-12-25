@@ -3,6 +3,8 @@ extends Node
 ## Scene-run validation for atomic event transactions and reward refusal.
 
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
+const ResolverScript = preload("res://Events/EventOutcomeResolver.gd")
+const CAMP_LOOT_TABLE := "res://Data/Shootout/LootTables/KipleyWildsOutlawCamp.gd"
 
 var failures := 0
 var inventorySignals := 0
@@ -13,6 +15,7 @@ func _ready() -> void:
 	Party.inventoryChanged.connect(func(): inventorySignals += 1)
 	Party.moneyChanged.connect(func(): moneySignals += 1)
 	_testFittingAtomicLoot()
+	_testLootTableTransaction()
 	_testOffTrailAndManagementRefusal()
 	_testCapacityRefusalAndMoneyOnly()
 	_testResourceLossAcrossStacks()
@@ -32,9 +35,50 @@ func _testFittingAtomicLoot() -> void:
 	var beforeCash: int = inventorySignals
 	var beforeMoneySignals: int = moneySignals
 	var result: Dictionary = Party.applyEventTransaction(_lootTransaction(11, 1))
-	_check(result.success and Party.money == 36 and Party.inventory.size() == 1, "money and item commit together")
-	_check(inventorySignals == beforeCash + 1 and moneySignals == beforeMoneySignals + 1, "both affected signals emit once")
-	_check(Party.inventory.size() == 1 and Party.inventory[0].definitionId == "paregoric" and Party.inventory[0].quantity == 1, "the complete stackable lands in inventory")
+	_check(
+		result.success and Party.money == 36 and Party.inventory.size() == 1,
+		"money and item commit together"
+	)
+	_check(
+		inventorySignals == beforeCash + 1 and moneySignals == beforeMoneySignals + 1,
+		"both affected signals emit once"
+	)
+	_check(
+		(
+			Party.inventory.size() == 1
+			and Party.inventory[0].definitionId == "paregoric"
+			and Party.inventory[0].quantity == 1
+		),
+		"the complete stackable lands in inventory"
+	)
+
+
+func _testLootTableTransaction() -> void:
+	print("--- Table-backed event loot transaction ---")
+	_reset()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 66421
+	var resolver = ResolverScript.new()
+	var prepared: Dictionary = resolver.prepare(
+		{"outcome": {"kind": "loot", "table": CAMP_LOOT_TABLE}},
+		{"rng": rng, "zoneId": "kipley_wilds", "party": Party}
+	)
+	_check(bool(prepared.success), "the camp loot table prepares an event transaction")
+	if !bool(prepared.success):
+		return
+	var result: Dictionary = Party.applyEventTransaction(prepared.transaction)
+	_check(
+		bool(result.success) and Party.money == 25 + int(prepared.transaction.money),
+		"the rolled table money commits exactly once"
+	)
+	_check(
+		(
+			Party.inventory.size() == 2
+			and str(Party.inventory[0].get("itemType", "")) == "weapon"
+			and str(Party.inventory[1].get("itemType", "")) == "weapon"
+		),
+		"both generated weapons enter inventory through the atomic event transaction"
+	)
 
 
 func _testOffTrailAndManagementRefusal() -> void:
@@ -45,12 +89,22 @@ func _testOffTrailAndManagementRefusal() -> void:
 	var signalsBefore := [inventorySignals, moneySignals]
 	var result: Dictionary = Party.applyEventTransaction(_lootTransaction(11, 1))
 	_check(!result.success and result.reason == "off_trail", "Off-Trail transactions are refused")
-	_check(Party.exportState() == before and inventorySignals == signalsBefore[0] and moneySignals == signalsBefore[1], "Off-Trail refusal mutates and signals nothing")
+	_check(
+		(
+			Party.exportState() == before
+			and inventorySignals == signalsBefore[0]
+			and moneySignals == signalsBefore[1]
+		),
+		"Off-Trail refusal mutates and signals nothing"
+	)
 
 	_reset()
 	Party.setInventoryManagementAllowed(false)
 	var blocked: Dictionary = Party.applyEventTransaction(_lootTransaction(11, 1))
-	_check(!blocked.success and blocked.reason == "management_unavailable", "blocked inventory scenes refuse event transactions")
+	_check(
+		!blocked.success and blocked.reason == "management_unavailable",
+		"blocked inventory scenes refuse event transactions"
+	)
 	_check(Party.money == 25 and Party.inventory.is_empty(), "management refusal changes nothing")
 
 
@@ -61,35 +115,80 @@ func _testCapacityRefusalAndMoneyOnly() -> void:
 	var before: Dictionary = Party.exportState()
 	var signalsBefore := [inventorySignals, moneySignals]
 	var refused: Dictionary = Party.applyEventTransaction(_lootTransaction(11, 1))
-	_check(!refused.success and refused.reason == "insufficient_capacity", "a fitting item check rejects the whole bundle")
-	_check(Party.exportState() == before and inventorySignals == signalsBefore[0] and moneySignals == signalsBefore[1], "capacity refusal preserves inventory, money, ids and signals")
+	_check(
+		!refused.success and refused.reason == "insufficient_capacity",
+		"a fitting item check rejects the whole bundle"
+	)
+	_check(
+		(
+			Party.exportState() == before
+			and inventorySignals == signalsBefore[0]
+			and moneySignals == signalsBefore[1]
+		),
+		"capacity refusal preserves inventory, money, ids and signals"
+	)
 	_check(int(refused.money) == 0, "a refused reward credits no money")
 
-	var moneyOnly: Dictionary = Party.applyEventTransaction({
-		"money": 11, "items": [], "consume_resources": [], "modifiers": [],
-	})
-	_check(moneyOnly.success and Party.money == 36 and Party.inventory.size() == 24, "money-only rewards still fit a full inventory")
+	var moneyOnly: Dictionary = (
+		Party
+		. applyEventTransaction(
+			{
+				"money": 11,
+				"items": [],
+				"consume_resources": [],
+				"modifiers": [],
+			}
+		)
+	)
+	_check(
+		moneyOnly.success and Party.money == 36 and Party.inventory.size() == 24,
+		"money-only rewards still fit a full inventory"
+	)
 
 
 func _testResourceLossAcrossStacks() -> void:
 	print("\n--- Resource loss across split stacks ---")
 	_reset()
 	_addResources("pelt", 5)
-	_check(Party.getResourceQuantity("pelt") == 5 and Party.inventory.size() == 2, "five pelts occupy two stacks")
-	var loss: Dictionary = Party.applyEventTransaction({
-		"money": 0, "items": [],
-		"consume_resources": [{ "definition_id": "pelt", "quantity": 3 }],
-		"modifiers": [],
-	})
-	_check(loss.success and Party.getResourceQuantity("pelt") == 2, "resource loss removes the exact quantity across stacks")
-	_check((loss.consumed as Array).size() == 1 and int(loss.consumed[0].quantity) == 3, "the result reports the consumed aggregate")
+	_check(
+		Party.getResourceQuantity("pelt") == 5 and Party.inventory.size() == 2,
+		"five pelts occupy two stacks"
+	)
+	var loss: Dictionary = (
+		Party
+		. applyEventTransaction(
+			{
+				"money": 0,
+				"items": [],
+				"consume_resources": [{"definition_id": "pelt", "quantity": 3}],
+				"modifiers": [],
+			}
+		)
+	)
+	_check(
+		loss.success and Party.getResourceQuantity("pelt") == 2,
+		"resource loss removes the exact quantity across stacks"
+	)
+	_check(
+		(loss.consumed as Array).size() == 1 and int(loss.consumed[0].quantity) == 3,
+		"the result reports the consumed aggregate"
+	)
 	var before: Dictionary = Party.exportState()
-	var insufficient: Dictionary = Party.applyEventTransaction({
-		"money": 0, "items": [],
-		"consume_resources": [{ "definition_id": "pelt", "quantity": 3 }],
-		"modifiers": [],
-	})
-	_check(!insufficient.success and insufficient.reason == "insufficient_resources", "insufficient resources reject the whole loss")
+	var insufficient: Dictionary = (
+		Party
+		. applyEventTransaction(
+			{
+				"money": 0,
+				"items": [],
+				"consume_resources": [{"definition_id": "pelt", "quantity": 3}],
+				"modifiers": [],
+			}
+		)
+	)
+	_check(
+		!insufficient.success and insufficient.reason == "insufficient_resources",
+		"insufficient resources reject the whole loss"
+	)
 	_check(Party.exportState() == before, "failed resource loss changes no stack")
 
 
@@ -101,12 +200,21 @@ func _testCostAndGainInOneTransaction() -> void:
 	var pelt = catalog.makeStackable("pelt", 1)
 	pelt["instanceId"] = "full_pelt"
 	Party.inventory[23] = pelt
-	var result: Dictionary = Party.applyEventTransaction({
-		"money": 0, "items": [catalog.makeStackable("paregoric", 1)],
-		"consume_resources": [{ "definition_id": "pelt", "quantity": 1 }],
-		"modifiers": [],
-	})
-	_check(result.success and Party.inventory.size() == 24, "consuming a whole stack frees capacity for the gained item in one commit")
+	var result: Dictionary = (
+		Party
+		. applyEventTransaction(
+			{
+				"money": 0,
+				"items": [catalog.makeStackable("paregoric", 1)],
+				"consume_resources": [{"definition_id": "pelt", "quantity": 1}],
+				"modifiers": [],
+			}
+		)
+	)
+	_check(
+		result.success and Party.inventory.size() == 24,
+		"consuming a whole stack frees capacity for the gained item in one commit"
+	)
 	_check(Party.getResourceQuantity("pelt") == 0, "the consumed resource is removed")
 	var itemFound := false
 	for entry in Party.inventory:
@@ -122,12 +230,22 @@ func _testMalformedTransactions() -> void:
 	_reset()
 	var cases := [
 		{},
-		{ "money": -1, "items": [], "consume_resources": [], "modifiers": [] },
-		{ "money": 0, "items": [], "consume_resources": [], "modifiers": [] },
-		{ "money": 1, "items": [], "consume_resources": [], "modifiers": [{}] },
-		{ "money": 1, "items": [], "consume_resources": [], "modifiers": [], "extra": true },
-		{ "money": 0, "items": [{ "definitionId": "missing" }], "consume_resources": [], "modifiers": [] },
-		{ "money": 0, "items": [], "consume_resources": [{ "definition_id": "paregoric", "quantity": 1 }], "modifiers": [] },
+		{"money": -1, "items": [], "consume_resources": [], "modifiers": []},
+		{"money": 0, "items": [], "consume_resources": [], "modifiers": []},
+		{"money": 1, "items": [], "consume_resources": [], "modifiers": [{}]},
+		{"money": 1, "items": [], "consume_resources": [], "modifiers": [], "extra": true},
+		{
+			"money": 0,
+			"items": [{"definitionId": "missing"}],
+			"consume_resources": [],
+			"modifiers": []
+		},
+		{
+			"money": 0,
+			"items": [],
+			"consume_resources": [{"definition_id": "paregoric", "quantity": 1}],
+			"modifiers": []
+		},
 	]
 	var before: Dictionary = Party.exportState()
 	for index in cases.size():
@@ -154,7 +272,7 @@ func _lootTransaction(money: int, paregoricCount: int) -> Dictionary:
 		items.append(catalog.makeStackable("paregoric", paregoricCount))
 	if catalog is Node:
 		catalog.free()
-	return { "money": money, "items": items, "consume_resources": [], "modifiers": [] }
+	return {"money": money, "items": items, "consume_resources": [], "modifiers": []}
 
 
 func _addResources(definitionId: String, quantity: int) -> void:
@@ -169,12 +287,18 @@ func _addResources(definitionId: String, quantity: int) -> void:
 func _fillInventory() -> void:
 	Party.inventory = []
 	for index in 24:
-		Party.inventory.append({
-			"instanceId": "filler_%d" % index,
-			"definitionId": "frontier_cache_map",
-			"itemType": "map",
-			"quantity": 1,
-		})
+		(
+			Party
+			. inventory
+			. append(
+				{
+					"instanceId": "filler_%d" % index,
+					"definitionId": "frontier_cache_map",
+					"itemType": "map",
+					"quantity": 1,
+				}
+			)
+		)
 
 
 func _cleanup() -> void:

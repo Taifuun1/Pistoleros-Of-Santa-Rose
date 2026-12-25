@@ -35,7 +35,7 @@ func _ready() -> void:
 
 func start(request: Dictionary) -> Dictionary:
 	if session.isActive():
-		return { "success": false, "reason": "session_active", "view": session.getView() }
+		return {"success": false, "reason": "session_active", "view": session.getView()}
 	_runtime_context = {}
 	if request.get("runtime_context", null) is Dictionary:
 		_runtime_context = request.runtime_context
@@ -80,25 +80,34 @@ func getState() -> String:
 func validate_choice(choice: Dictionary, selectMemberTarget := false) -> Dictionary:
 	var context := _outcomeContext()
 	context["select_member"] = selectMemberTarget
+	context["select_outcome"] = selectMemberTarget
 	return eventOutcomeResolver.prepare(choice, context)
 
 
-func resolve_event_direct(eventName: String, choice: Dictionary, overrides: Dictionary = {}) -> Dictionary:
+func resolve_event_direct(
+	eventName: String, choice: Dictionary, overrides: Dictionary = {}
+) -> Dictionary:
 	var context := _outcomeContext()
 	for keyValue in overrides:
 		context[keyValue] = overrides[keyValue]
 	return eventOutcomeResolver.resolve(eventName, {}, choice, context)
 
 
-func commit_outcome(_eventId: String, title: String, _definition: Dictionary, choice: Dictionary, prepared: Dictionary) -> Dictionary:
+func commit_outcome(
+	_eventId: String,
+	title: String,
+	_definition: Dictionary,
+	choice: Dictionary,
+	prepared: Dictionary
+) -> Dictionary:
 	var kind := str(prepared.get("kind", ""))
 	if kind == "loot" or kind == "resource_loss" or kind == "modifier" or kind == "trade":
 		var party = _serviceNode("Party")
 		if party == null or !party.has_method("applyEventTransaction"):
-			return { "success": false, "reason": "party_unavailable", "kind": kind }
+			return {"success": false, "reason": "party_unavailable", "kind": kind}
 		var transaction = prepared.get("transaction", null)
 		if !(transaction is Dictionary):
-			return { "success": false, "reason": "invalid_transaction", "kind": kind }
+			return {"success": false, "reason": "invalid_transaction", "kind": kind}
 		var applied: Dictionary = party.applyEventTransaction(transaction)
 		if !bool(applied.get("success", false)):
 			applied["kind"] = kind
@@ -163,7 +172,7 @@ func _outcomeContext() -> Dictionary:
 	return {
 		"zoneId": zoneId,
 		"zoneCatalog": zoneCatalog,
-		"origin": runtime.get("origin", { "sceneKey": "overworld" }),
+		"origin": runtime.get("origin", {"sceneKey": "overworld"}),
 		"trailState": Locations.exportState(),
 		"progression": runtime.get("progression", {}),
 		"rng": localRng,
@@ -188,7 +197,7 @@ func _launch_encounter(request) -> bool:
 func _change_event_scene(scene: Dictionary) -> Dictionary:
 	var manager := _sceneManagerNode()
 	if manager == null or !manager.has_method("change_scene"):
-		return { "success": false, "reason": "scene_unavailable" }
+		return {"success": false, "reason": "scene_unavailable"}
 	var sceneKey := str(scene.get("sceneKey", ""))
 	if sceneKey == "pregenerated_location":
 		var locationId := str(scene.get("location", "")).strip_edges()
@@ -196,17 +205,23 @@ func _change_event_scene(scene: Dictionary) -> Dictionary:
 			Locations.enterTown(locationId)
 		else:
 			Locations.enterNonTownLocation(locationId)
-		manager.change_scene("pregenerated_location", {
-			"location": locationId,
-			"playerPosition": scene.get("playerPosition", Vector2i.ZERO),
-		})
-		return { "success": true, "reason": "" }
+		(
+			manager
+			. change_scene(
+				"pregenerated_location",
+				{
+					"location": locationId,
+					"playerPosition": scene.get("playerPosition", Vector2i.ZERO),
+				}
+			)
+		)
+		return {"success": true, "reason": ""}
 	if sceneKey == "overworld":
 		if scene.has("chunk") and scene.has("tile"):
 			Overworld.setSpawn(scene.chunk, scene.tile)
 		manager.change_scene("overworld")
-		return { "success": true, "reason": "" }
-	return { "success": false, "reason": "unsupported_scene" }
+		return {"success": true, "reason": ""}
+	return {"success": false, "reason": "unsupported_scene"}
 
 
 func _sceneManagerNode() -> Node:

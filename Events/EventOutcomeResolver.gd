@@ -10,7 +10,21 @@ const EncounterPoolDataScript = preload("res://Data/Shootout/EncounterPoolData.g
 const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const ModifierDataScript = preload("res://Data/Events/ModifierData.gd")
-const SUPPORTED_KINDS := ["none", "text", "encounter", "loot", "resource_loss", "modifier", "trade", "injury", "recover", "quest", "scene"]
+const ItemGenerationScript = preload("res://Globals/ItemGeneration.gd")
+const SUPPORTED_KINDS := [
+	"none",
+	"text",
+	"random",
+	"encounter",
+	"loot",
+	"resource_loss",
+	"modifier",
+	"trade",
+	"injury",
+	"recover",
+	"quest",
+	"scene"
+]
 const LOOT_ITEM_KINDS := ["item", "resource"]
 const MODIFIER_SCOPES := ["member", "party"]
 const QUEST_ACTIONS := ["start", "complete_objective"]
@@ -26,6 +40,8 @@ func canResolve(choice: Dictionary, zoneCatalog = null) -> Dictionary:
 	if !SUPPORTED_KINDS.has(kind):
 		return _failure("unsupported_outcome")
 	match kind:
+		"random":
+			return _validateRandomOutcome(outcome, zoneCatalog)
 		"encounter":
 			return _validateEncounterOutcome(outcome, zoneCatalog)
 		"loot":
@@ -43,11 +59,46 @@ func canResolve(choice: Dictionary, zoneCatalog = null) -> Dictionary:
 		"none", "text":
 			if !_hasOnlyOutcomeKeys(outcome, ["kind"]):
 				return _failure("invalid_outcome")
-	return { "success": true, "reason": "", "kind": kind, "outcome": outcome }
+	return {"success": true, "reason": "", "kind": kind, "outcome": outcome}
+
+
+func _validateRandomOutcome(outcome: Dictionary, zoneCatalog = null) -> Dictionary:
+	if !_hasOnlyOutcomeKeys(outcome, ["kind", "outcomes"]):
+		return _failure("invalid_outcome")
+	var branches = outcome.get("outcomes", null)
+	if !(branches is Array) or (branches as Array).size() < 2:
+		return _failure("invalid_outcome")
+	var branchIds := {}
+	for branchValue in branches:
+		if !(branchValue is Dictionary):
+			return _failure("invalid_outcome")
+		var branch: Dictionary = branchValue
+		if !_hasOnlyOutcomeKeys(branch, ["id", "weight", "result_text", "outcome"]):
+			return _failure("invalid_outcome")
+		var branchId := str(branch.get("id", "")).strip_edges()
+		if (
+			branch.has("id")
+			and (branchId == "" or !branchId.is_valid_identifier() or branchIds.has(branchId))
+		):
+			return _failure("invalid_outcome")
+		branchIds[branchId] = true
+		if typeof(branch.get("weight", null)) != TYPE_INT or int(branch.weight) <= 0:
+			return _failure("invalid_outcome")
+		if branch.has("result_text") and str(branch.result_text).strip_edges() == "":
+			return _failure("invalid_outcome")
+		var nested = branch.get("outcome", null)
+		if !(nested is Dictionary) or str((nested as Dictionary).get("kind", "")) == "random":
+			return _failure("invalid_outcome")
+		var validation := canResolve({"outcome": nested}, zoneCatalog)
+		if !bool(validation.get("success", false)):
+			return validation
+	return {"success": true, "reason": "", "kind": "random", "outcome": outcome}
 
 
 func _validateEncounterOutcome(outcome: Dictionary, zoneCatalog = null) -> Dictionary:
-	if !_hasOnlyOutcomeKeys(outcome, ["kind", "encounter", "poolZone", "zone", "zoneId", "sourceId", "seed"]):
+	if !_hasOnlyOutcomeKeys(
+		outcome, ["kind", "encounter", "poolZone", "zone", "zoneId", "sourceId", "seed"]
+	):
 		return _failure("invalid_outcome")
 	var encounterPath := str(outcome.get("encounter", "")).strip_edges()
 	var poolZone := str(outcome.get("poolZone", outcome.get("zone", ""))).strip_edges()
@@ -61,10 +112,18 @@ func _validateEncounterOutcome(outcome: Dictionary, zoneCatalog = null) -> Dicti
 			zoneCatalog = ZoneCatalogScript.new()
 		if !zoneCatalog.hasZone(poolZone):
 			return _failure("invalid_zone")
-	return { "success": true, "reason": "", "kind": "encounter", "outcome": outcome }
+	return {"success": true, "reason": "", "kind": "encounter", "outcome": outcome}
 
 
 func _validateLootOutcome(outcome: Dictionary) -> Dictionary:
+	if outcome.has("table"):
+		if !_hasOnlyOutcomeKeys(outcome, ["kind", "table"]):
+			return _failure("invalid_outcome")
+		return (
+			{"success": true, "reason": "", "kind": "loot", "outcome": outcome}
+			if !_lootTable(str(outcome.table)).is_empty()
+			else _failure("invalid_outcome")
+		)
 	if !_hasOnlyOutcomeKeys(outcome, ["kind", "money", "items"]):
 		return _failure("invalid_outcome")
 	var money = outcome.get("money", 0)
@@ -97,7 +156,23 @@ func _validateLootOutcome(outcome: Dictionary) -> Dictionary:
 			return _failure("invalid_outcome")
 		if entryKind == "item" and !["consumable", "map"].has(itemType):
 			return _failure("invalid_outcome")
-	return { "success": true, "reason": "", "kind": "loot", "outcome": outcome }
+	return {"success": true, "reason": "", "kind": "loot", "outcome": outcome}
+
+
+func _lootTable(path: String) -> Dictionary:
+	if !path.begins_with("res://") or !ResourceLoader.exists(path):
+		return {}
+	var script = load(path)
+	if script == null:
+		return {}
+	var holder = script.new()
+	if holder == null or !("data" in holder) or !(holder.data is Dictionary):
+		if holder != null:
+			holder.free()
+		return {}
+	var table: Dictionary = holder.data.duplicate(true)
+	holder.free()
+	return table
 
 
 func _validateResourceLossOutcome(outcome: Dictionary) -> Dictionary:
@@ -120,7 +195,7 @@ func _validateResourceLossOutcome(outcome: Dictionary) -> Dictionary:
 		var definition = catalog.getDefinition(definitionId)
 		if definition.is_empty() or str(definition.get("itemType", "")) != "resources":
 			return _failure("invalid_outcome")
-	return { "success": true, "reason": "", "kind": "resource_loss", "outcome": outcome }
+	return {"success": true, "reason": "", "kind": "resource_loss", "outcome": outcome}
 
 
 func _validateModifierOutcome(outcome: Dictionary, kind: String) -> Dictionary:
@@ -149,7 +224,7 @@ func _validateModifierOutcome(outcome: Dictionary, kind: String) -> Dictionary:
 		return _failure("invalid_outcome")
 	if kind == "trade" and !_validResourceEntries(outcome.get("resources", null)):
 		return _failure("invalid_outcome")
-	return { "success": true, "reason": "", "kind": kind, "outcome": outcome }
+	return {"success": true, "reason": "", "kind": kind, "outcome": outcome}
 
 
 func _validResourceEntries(resourcesValue) -> bool:
@@ -178,9 +253,15 @@ func _validateInjuryOutcome(outcome: Dictionary, kind: String) -> Dictionary:
 	var amount = outcome.get("amount", null)
 	if typeof(amount) != TYPE_INT or int(amount) <= 0:
 		return _failure("invalid_outcome")
-	if outcome.has("member") and (typeof(outcome.get("member", null)) != TYPE_STRING or str(outcome.get("member", "")).strip_edges() == ""):
+	if (
+		outcome.has("member")
+		and (
+			typeof(outcome.get("member", null)) != TYPE_STRING
+			or str(outcome.get("member", "")).strip_edges() == ""
+		)
+	):
 		return _failure("invalid_outcome")
-	return { "success": true, "reason": "", "kind": kind, "outcome": outcome }
+	return {"success": true, "reason": "", "kind": kind, "outcome": outcome}
 
 
 func _validateQuestOutcome(outcome: Dictionary) -> Dictionary:
@@ -197,11 +278,13 @@ func _validateQuestOutcome(outcome: Dictionary) -> Dictionary:
 		return _failure("invalid_outcome")
 	if action == "start" and objectiveId != "":
 		return _failure("invalid_outcome")
-	return { "success": true, "reason": "", "kind": "quest", "outcome": outcome }
+	return {"success": true, "reason": "", "kind": "quest", "outcome": outcome}
 
 
 func _validateSceneOutcome(outcome: Dictionary) -> Dictionary:
-	if !_hasOnlyOutcomeKeys(outcome, ["kind", "sceneKey", "location", "isTown", "playerPosition", "chunk", "tile"]):
+	if !_hasOnlyOutcomeKeys(
+		outcome, ["kind", "sceneKey", "location", "isTown", "playerPosition", "chunk", "tile"]
+	):
 		return _failure("invalid_outcome")
 	var sceneKey := str(outcome.get("sceneKey", "")).strip_edges()
 	if !SCENE_KEYS.has(sceneKey):
@@ -215,9 +298,15 @@ func _validateSceneOutcome(outcome: Dictionary) -> Dictionary:
 	else:
 		if outcome.has("chunk") != outcome.has("tile"):
 			return _failure("invalid_outcome")
-		if outcome.has("chunk") and (typeof(outcome.get("chunk")) != TYPE_VECTOR2I or typeof(outcome.get("tile")) != TYPE_VECTOR2I):
+		if (
+			outcome.has("chunk")
+			and (
+				typeof(outcome.get("chunk")) != TYPE_VECTOR2I
+				or typeof(outcome.get("tile")) != TYPE_VECTOR2I
+			)
+		):
 			return _failure("invalid_outcome")
-	return { "success": true, "reason": "", "kind": "scene", "outcome": outcome }
+	return {"success": true, "reason": "", "kind": "scene", "outcome": outcome}
 
 
 func _hasOnlyOutcomeKeys(value: Dictionary, allowed: Array) -> bool:
@@ -229,7 +318,9 @@ func _hasOnlyOutcomeKeys(value: Dictionary, allowed: Array) -> bool:
 
 ## Validates and executes one choice. `context` supplies the current canonical
 ## zone, origin, Trail state, RNG, and an injected `launchEncounter` Callable.
-func resolve(eventName: String, _eventData: Dictionary, choice: Dictionary, context: Dictionary = {}) -> Dictionary:
+func resolve(
+	eventName: String, _eventData: Dictionary, choice: Dictionary, context: Dictionary = {}
+) -> Dictionary:
 	var zoneCatalog = context.get("zoneCatalog", null)
 	var validation := canResolve(choice, zoneCatalog)
 	if !validation.success:
@@ -245,6 +336,8 @@ func resolve(eventName: String, _eventData: Dictionary, choice: Dictionary, cont
 				"request": {},
 				"launched": false,
 			}
+		"random":
+			return _resolveRandom(eventName, _eventData, choice, outcome, context)
 		"encounter":
 			return _resolveEncounter(eventName, outcome, context)
 		"loot":
@@ -271,19 +364,21 @@ func prepare(choice: Dictionary, context: Dictionary = {}) -> Dictionary:
 		return validation
 	var result: Dictionary = validation.duplicate(true)
 	var outcome: Dictionary = validation.outcome
+	if str(validation.kind) == "random":
+		return _prepareRandom(choice, result, context)
 	match str(validation.kind):
 		"loot":
-			var catalog = ItemCatalogScript.new()
-			var items := []
-			for entryValue in outcome.get("items", []):
-				var entry: Dictionary = entryValue
-				var item = catalog.makeStackable(str(entry.definition_id), int(entry.quantity))
-				if item.is_empty():
-					return _failure("invalid_outcome", "loot")
-				items.append(item)
+			var reward := _lootReward(outcome, context)
+			if !bool(reward.get("success", false)):
+				return reward
+			result["outcome"] = {
+				"kind": "loot",
+				"money": int(reward.money),
+				"items": (reward.items as Array).duplicate(true)
+			}
 			result["transaction"] = {
-				"money": int(outcome.get("money", 0)),
-				"items": items,
+				"money": int(reward.money),
+				"items": (reward.items as Array).duplicate(true),
 				"consume_resources": [],
 				"modifiers": [],
 			}
@@ -294,7 +389,7 @@ func prepare(choice: Dictionary, context: Dictionary = {}) -> Dictionary:
 				var entry: Dictionary = entryValue
 				var definitionId := str(entry.definition_id)
 				var quantity := int(entry.quantity)
-				resources.append({ "definition_id": definitionId, "quantity": quantity })
+				resources.append({"definition_id": definitionId, "quantity": quantity})
 				required[definitionId] = int(required.get(definitionId, 0)) + quantity
 			var party = context.get("party", null)
 			if party == null or !party.has_method("getResourceQuantity"):
@@ -309,7 +404,9 @@ func prepare(choice: Dictionary, context: Dictionary = {}) -> Dictionary:
 				"modifiers": [],
 			}
 		"modifier", "trade":
-			var modifierPrepared: Dictionary = _modifierTransaction(outcome, str(validation.kind), context)
+			var modifierPrepared: Dictionary = _modifierTransaction(
+				outcome, str(validation.kind), context
+			)
 			if !bool(modifierPrepared.get("success", false)):
 				return modifierPrepared
 			if modifierPrepared.has("transaction"):
@@ -319,9 +416,98 @@ func prepare(choice: Dictionary, context: Dictionary = {}) -> Dictionary:
 	return result
 
 
+func _prepareRandom(choice: Dictionary, validation: Dictionary, context: Dictionary) -> Dictionary:
+	if !bool(context.get("select_outcome", true)):
+		return validation
+	var selected := _selectRandomBranch(validation.outcome, context)
+	if !bool(selected.get("success", false)):
+		return selected
+	var branch: Dictionary = selected.branch
+	var resolvedChoice := choice.duplicate(true)
+	resolvedChoice["outcome"] = (branch.outcome as Dictionary).duplicate(true)
+	if branch.has("result_text"):
+		resolvedChoice["result_text"] = str(branch.result_text)
+	var prepared := prepare(resolvedChoice, context)
+	if bool(prepared.get("success", false)):
+		prepared["choice"] = resolvedChoice
+		prepared["random_index"] = int(selected.index)
+		prepared["random_outcome_id"] = str(branch.get("id", ""))
+	return prepared
+
+
+func _selectRandomBranch(outcome: Dictionary, context: Dictionary) -> Dictionary:
+	var rng = context.get("rng", null)
+	if !(rng is RandomNumberGenerator):
+		return _failure("invalid_rng", "random")
+	var total := 0
+	for branchValue in outcome.get("outcomes", []):
+		total += int((branchValue as Dictionary).weight)
+	var pick := (rng as RandomNumberGenerator).randi_range(0, total - 1)
+	for index in (outcome.outcomes as Array).size():
+		var branch: Dictionary = outcome.outcomes[index]
+		pick -= int(branch.weight)
+		if pick < 0:
+			return {"success": true, "reason": "", "index": index, "branch": branch}
+	return _failure("invalid_outcome", "random")
+
+
+func _resolveRandom(
+	eventName: String,
+	eventData: Dictionary,
+	choice: Dictionary,
+	outcome: Dictionary,
+	context: Dictionary
+) -> Dictionary:
+	var selected := _selectRandomBranch(outcome, context)
+	if !bool(selected.get("success", false)):
+		return selected
+	var branch: Dictionary = selected.branch
+	var resolvedChoice := choice.duplicate(true)
+	resolvedChoice["outcome"] = (branch.outcome as Dictionary).duplicate(true)
+	if branch.has("result_text"):
+		resolvedChoice["result_text"] = str(branch.result_text)
+	var resolved := resolve(eventName, eventData, resolvedChoice, context)
+	resolved["random_index"] = int(selected.index)
+	resolved["random_outcome_id"] = str(branch.get("id", ""))
+	return resolved
+
+
+func _lootReward(outcome: Dictionary, context: Dictionary) -> Dictionary:
+	if outcome.has("table"):
+		var table := _lootTable(str(outcome.table))
+		if table.is_empty():
+			return _failure("invalid_outcome", "loot")
+		var generator = context.get("itemGenerator", null)
+		var ownsGenerator := false
+		if generator == null:
+			generator = ItemGenerationScript.new()
+			ownsGenerator = true
+		var reward: Dictionary = generator.generateLoot(
+			table, {}, context.get("rng", null), str(context.get("zoneId", ""))
+		)
+		if ownsGenerator:
+			generator.free()
+		reward["success"] = true
+		reward["reason"] = ""
+		return reward
+	var catalog = ItemCatalogScript.new()
+	var items := []
+	for entryValue in outcome.get("items", []):
+		var entry: Dictionary = entryValue
+		var item = catalog.makeStackable(str(entry.definition_id), int(entry.quantity))
+		if item.is_empty():
+			return _failure("invalid_outcome", "loot")
+		items.append(item)
+	return {"success": true, "reason": "", "money": int(outcome.get("money", 0)), "items": items}
+
+
 func _modifierTransaction(outcome: Dictionary, kind: String, context: Dictionary) -> Dictionary:
 	var party = context.get("party", null)
-	if party == null or !party.has_method("getEventModifierSnapshot") or !party.has_method("getResourceQuantity"):
+	if (
+		party == null
+		or !party.has_method("getEventModifierSnapshot")
+		or !party.has_method("getResourceQuantity")
+	):
 		return _failure("party_unavailable", kind)
 	var resources := []
 	var required := {}
@@ -330,7 +516,7 @@ func _modifierTransaction(outcome: Dictionary, kind: String, context: Dictionary
 			var entry: Dictionary = entryValue
 			var definitionId := str(entry.definition_id)
 			var quantity := int(entry.quantity)
-			resources.append({ "definition_id": definitionId, "quantity": quantity })
+			resources.append({"definition_id": definitionId, "quantity": quantity})
 			required[definitionId] = int(required.get(definitionId, 0)) + quantity
 		for definitionId in required:
 			if int(party.getResourceQuantity(str(definitionId))) < int(required[definitionId]):
@@ -355,7 +541,10 @@ func _modifierTransaction(outcome: Dictionary, kind: String, context: Dictionary
 					if !(activeValue is Dictionary):
 						continue
 					var active: Dictionary = activeValue
-					if str(active.get("definition_id", "")) != replaces or str(active.get("scope", "")) != "member":
+					if (
+						str(active.get("definition_id", "")) != replaces
+						or str(active.get("scope", "")) != "member"
+					):
 						continue
 					var activeMember := str(active.get("member", ""))
 					if candidates.has(activeMember) and !eligible.has(activeMember):
@@ -364,10 +553,14 @@ func _modifierTransaction(outcome: Dictionary, kind: String, context: Dictionary
 			if candidates.is_empty():
 				return _failure("modifier_not_active" if replaces != "" else "unknown_member", kind)
 			if !bool(context.get("select_member", true)):
-				return { "success": true, "reason": "", "kind": kind, "pending_member": true }
+				return {"success": true, "reason": "", "kind": kind, "pending_member": true}
 			var selectionRng = context.get("rng", null)
 			if selectionRng is RandomNumberGenerator:
-				member = str(candidates[(selectionRng as RandomNumberGenerator).randi_range(0, candidates.size() - 1)])
+				member = str(
+					candidates[(selectionRng as RandomNumberGenerator).randi_range(
+						0, candidates.size() - 1
+					)]
+				)
 			else:
 				member = str(candidates[0])
 		resolvedOutcome["member"] = member
@@ -392,15 +585,18 @@ func _modifierTransaction(outcome: Dictionary, kind: String, context: Dictionary
 		"money": 0,
 		"items": [],
 		"consume_resources": resources,
-		"modifiers": [{
-			"definition_id": modifierId,
-			"scope": scope,
-			"member": member,
-			"remaining_shootouts": int(outcome.get("shootouts", 0)),
-			"source_id": str(context.get("source_id", "")),
-		}],
+		"modifiers":
+		[
+			{
+				"definition_id": modifierId,
+				"scope": scope,
+				"member": member,
+				"remaining_shootouts": int(outcome.get("shootouts", 0)),
+				"source_id": str(context.get("source_id", "")),
+			}
+		],
 	}
-	return { "success": true, "reason": "", "transaction": transaction, "outcome": resolvedOutcome }
+	return {"success": true, "reason": "", "transaction": transaction, "outcome": resolvedOutcome}
 
 
 func _resolveModifierOutcome(outcome: Dictionary, kind: String, context: Dictionary) -> Dictionary:
@@ -425,15 +621,27 @@ func _resolveModifierOutcome(outcome: Dictionary, kind: String, context: Diction
 
 func _resolveResourceLoss(outcome: Dictionary, context: Dictionary) -> Dictionary:
 	var locations = context.get("locations", null)
-	if locations != null and locations.has_method("canGrantLoot") and !bool(locations.canGrantLoot()):
+	if (
+		locations != null
+		and locations.has_method("canGrantLoot")
+		and !bool(locations.canGrantLoot())
+	):
 		return _failure("off_trail", "resource_loss")
 	var party = context.get("party", null)
 	if party == null or !party.has_method("applyEventTransaction"):
 		return _failure("party_unavailable", "resource_loss")
 	var resources: Array = outcome.get("resources", []).duplicate(true)
-	var applied: Dictionary = party.applyEventTransaction({
-		"money": 0, "items": [], "consume_resources": resources, "modifiers": [],
-	})
+	var applied: Dictionary = (
+		party
+		. applyEventTransaction(
+			{
+				"money": 0,
+				"items": [],
+				"consume_resources": resources,
+				"modifiers": [],
+			}
+		)
+	)
 	if !bool(applied.get("success", false)):
 		return _failure(str(applied.get("reason", "resource_loss_failed")), "resource_loss")
 	return {
@@ -453,24 +661,29 @@ func _resolveLoot(outcome: Dictionary, context: Dictionary) -> Dictionary:
 		onTrail = bool(locations.canGrantLoot())
 	else:
 		var trailState = context.get("trailState", null)
-		onTrail = trailState is Dictionary and bool((trailState as Dictionary).get("onTrail", false))
+		onTrail = (
+			trailState is Dictionary and bool((trailState as Dictionary).get("onTrail", false))
+		)
 	if !onTrail:
 		return _failure("off_trail", "loot")
 	var party = context.get("party", null)
 	if party == null or !party.has_method("applyEventTransaction"):
 		return _failure("party_unavailable", "loot")
-	var catalog = ItemCatalogScript.new()
-	var items := []
-	for entryValue in outcome.get("items", []):
-		var entry: Dictionary = entryValue
-		var item = catalog.makeStackable(str(entry.definition_id).strip_edges(), int(entry.quantity))
-		if item.is_empty():
-			return _failure("invalid_outcome", "loot")
-		items.append(item)
-	var money := int(outcome.get("money", 0))
-	var applied: Dictionary = party.applyEventTransaction({
-		"money": money, "items": items, "consume_resources": [], "modifiers": [],
-	})
+	var reward := _lootReward(outcome, context)
+	if !bool(reward.get("success", false)):
+		return reward
+	var money := int(reward.get("money", 0))
+	var applied: Dictionary = (
+		party
+		. applyEventTransaction(
+			{
+				"money": money,
+				"items": (reward.get("items", []) as Array).duplicate(true),
+				"consume_resources": [],
+				"modifiers": [],
+			}
+		)
+	)
 	if !bool(applied.get("success", false)):
 		return _failure(str(applied.get("reason", "loot_failed")), "loot")
 	return {
@@ -490,7 +703,9 @@ func _resolveInjury(outcome: Dictionary, context: Dictionary) -> Dictionary:
 	var party = context.get("party", null)
 	if party == null or !party.has_method("applyInjury"):
 		return _failure("party_unavailable", "injury")
-	var partyResult = party.applyInjury(int(outcome.get("amount", 0)), str(outcome.get("member", "")).strip_edges())
+	var partyResult = party.applyInjury(
+		int(outcome.get("amount", 0)), str(outcome.get("member", "")).strip_edges()
+	)
 	if partyResult is Dictionary and !bool(partyResult.get("success", true)):
 		return _failure(str(partyResult.get("reason", "injury_failed")), "injury")
 	return {
@@ -508,7 +723,9 @@ func _resolveRecover(outcome: Dictionary, context: Dictionary) -> Dictionary:
 	var party = context.get("party", null)
 	if party == null or !party.has_method("reduceInjury"):
 		return _failure("party_unavailable", "recover")
-	var partyResult = party.reduceInjury(int(outcome.get("amount", 0)), str(outcome.get("member", "")).strip_edges())
+	var partyResult = party.reduceInjury(
+		int(outcome.get("amount", 0)), str(outcome.get("member", "")).strip_edges()
+	)
 	if partyResult is Dictionary and !bool(partyResult.get("success", true)):
 		return _failure(str(partyResult.get("reason", "recover_failed")), "recover")
 	return {
@@ -533,9 +750,14 @@ func _resolveQuest(outcome: Dictionary, context: Dictionary) -> Dictionary:
 	if action == "start":
 		succeeded = quests.has_method("startQuest") and bool(quests.startQuest(questId))
 	else:
-		succeeded = quests.has_method("completeObjective") and bool(quests.completeObjective(questId, objectiveId))
+		succeeded = (
+			quests.has_method("completeObjective")
+			and bool(quests.completeObjective(questId, objectiveId))
+		)
 	if !succeeded:
-		return _failure("quest_unavailable" if action == "start" else "objective_unavailable", "quest")
+		return _failure(
+			"quest_unavailable" if action == "start" else "objective_unavailable", "quest"
+		)
 	return {
 		"success": true,
 		"reason": "",
@@ -570,9 +792,17 @@ func _resolveScene(outcome: Dictionary, context: Dictionary) -> Dictionary:
 	if !changeScene.is_valid():
 		return _failure("scene_unavailable", "scene")
 	var changed = changeScene.call(scene)
-	var success := bool(changed) if changed is bool else (changed is Dictionary and bool(changed.get("success", false)))
+	var success := (
+		bool(changed)
+		if changed is bool
+		else (changed is Dictionary and bool(changed.get("success", false)))
+	)
 	if !success:
-		var reason := str((changed as Dictionary).get("reason", "scene_failed")) if changed is Dictionary else "scene_failed"
+		var reason := (
+			str((changed as Dictionary).get("reason", "scene_failed"))
+			if changed is Dictionary
+			else "scene_failed"
+		)
 		return _failure(reason, "scene")
 	return {
 		"success": true,
@@ -604,7 +834,9 @@ func _resolveEncounter(eventName: String, outcome: Dictionary, context: Dictiona
 		if pools == null:
 			pools = EncounterPoolDataScript.new()
 			pools.loadProductionPools()
-		var selected: Dictionary = pools.selectEncounter(poolZone, rng, context.get("zoneCatalog", null))
+		var selected: Dictionary = pools.selectEncounter(
+			poolZone, rng, context.get("zoneCatalog", null)
+		)
 		if !selected.success:
 			return _failure(str(selected.reason))
 		encounterPath = str(selected.encounterPath)
@@ -622,17 +854,26 @@ func _resolveEncounter(eventName: String, outcome: Dictionary, context: Dictiona
 		var choiceId := str(context.get("choice_id", ""))
 		if sourcePrefix != "" and choiceId != "":
 			sourceId = "%s:%s" % [sourceId, choiceId]
-	var encounterSource := "location_event" if str(context.get("surface", "")) == "location" else "overworld_event"
-	var request = EncounterRequestScript.make({
-		"encounterPath": encounterPath,
-		"zoneId": zoneId,
-		"source": encounterSource,
-		"sourceId": sourceId,
-		"origin": context.get("origin", {}),
-		"progression": context.get("progression", {}),
-		"trailState": context.get("trailState", {}),
-		"seed": int(outcome.get("seed", -1)),
-	}, context.get("zoneCatalog", null), context.get("locations", null))
+	var encounterSource := (
+		"location_event" if str(context.get("surface", "")) == "location" else "overworld_event"
+	)
+	var request = (
+		EncounterRequestScript
+		. make(
+			{
+				"encounterPath": encounterPath,
+				"zoneId": zoneId,
+				"source": encounterSource,
+				"sourceId": sourceId,
+				"origin": context.get("origin", {}),
+				"progression": context.get("progression", {}),
+				"trailState": context.get("trailState", {}),
+				"seed": int(outcome.get("seed", -1)),
+			},
+			context.get("zoneCatalog", null),
+			context.get("locations", null)
+		)
+	)
 	if !request.isValid():
 		return _failure(request.reason())
 	var launched := bool(launch.call(request))

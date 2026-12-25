@@ -39,7 +39,7 @@ func start(request: Dictionary) -> Dictionary:
 	var eventId := str(request.get("event_id", definition.get("id", "")))
 	var errors: Array[String] = _definitionValidator.validateEvent(eventId, definition)
 	if !errors.is_empty():
-		return { "success": false, "reason": "invalid_definition", "errors": errors }
+		return {"success": false, "reason": "invalid_definition", "errors": errors}
 	var startStep := str(definition.get("start_step", ""))
 	_definition = definition
 	_request = request.duplicate(true)
@@ -53,7 +53,7 @@ func start(request: Dictionary) -> Dictionary:
 	_state = CHOOSING
 	var view := getView()
 	opened.emit(view)
-	return { "success": true, "reason": "", "view": view }
+	return {"success": true, "reason": "", "view": view}
 
 
 func choose(choiceId: String) -> Dictionary:
@@ -79,14 +79,14 @@ func choose(choiceId: String) -> Dictionary:
 			_stepNumber += 1
 			var nextView := getView()
 			view_changed.emit(nextView)
-			return { "success": true, "reason": "", "view": nextView }
-		_resultChoice = choice.duplicate(true)
+			return {"success": true, "reason": "", "view": nextView}
+		_resultChoice = (validation.get("choice", choice) as Dictionary).duplicate(true)
 		_prepared = validation.duplicate(true)
 		_refusalReason = ""
 		_state = RESULT_HELD
 		var resultView := getView()
 		view_changed.emit(resultView)
-		return { "success": true, "reason": "", "view": resultView }
+		return {"success": true, "reason": "", "view": resultView}
 	return _failure("unknown_choice")
 
 
@@ -99,10 +99,16 @@ func acknowledge() -> Dictionary:
 	var resolution = commitHandler.call(_eventId, _title, _definition, _resultChoice, _prepared)
 	if !(resolution is Dictionary) or !bool((resolution as Dictionary).get("success", false)):
 		_state = RESULT_HELD
-		_refusalReason = str((resolution as Dictionary).get("reason", "commit_failed")) if resolution is Dictionary else "commit_failed"
+		_refusalReason = (
+			str((resolution as Dictionary).get("reason", "commit_failed"))
+			if resolution is Dictionary
+			else "commit_failed"
+		)
 		var refusedView := getView()
 		result_refused.emit(refusedView)
-		return { "success": false, "reason": _refusalReason, "resolution": "none", "view": refusedView }
+		return {
+			"success": false, "reason": _refusalReason, "resolution": "none", "view": refusedView
+		}
 	var commit: Dictionary = resolution
 	var launched := bool(commit.get("launched", false))
 	var outcome := {
@@ -119,7 +125,11 @@ func acknowledge() -> Dictionary:
 
 
 func abandonReward() -> Dictionary:
-	if _state != RESULT_HELD or _refusalReason != "insufficient_capacity" or str(_prepared.get("kind", "")) != "loot":
+	if (
+		_state != RESULT_HELD
+		or _refusalReason != "insufficient_capacity"
+		or str(_prepared.get("kind", "")) != "loot"
+	):
 		return _failure("invalid_state")
 	var outcome := {
 		"success": true,
@@ -168,12 +178,17 @@ func getView() -> Dictionary:
 				continue
 			var choice: Dictionary = choiceValue
 			var validation := _validateChoice(choice)
-			choices.append({
-				"id": str(choice.get("id", "")),
-				"label": str(choice.get("label", "")),
-				"available": bool(validation.get("success", false)),
-				"reason": str(validation.get("reason", "")),
-			})
+			(
+				choices
+				. append(
+					{
+						"id": str(choice.get("id", "")),
+						"label": str(choice.get("label", "")),
+						"available": bool(validation.get("success", false)),
+						"reason": str(validation.get("reason", "")),
+					}
+				)
+			)
 	var summary := []
 	if _state == RESULT_HELD or _state == COMMITTING:
 		summary = _summarize(_prepared.get("outcome", _resultChoice.get("outcome", {})))
@@ -193,8 +208,18 @@ func getView() -> Dictionary:
 		"result_text": str(_resultChoice.get("result_text", "")) if _state != CHOOSING else "",
 		"outcome_summary": summary,
 		"can_continue": _state == RESULT_HELD,
-		"can_manage_inventory": _state == RESULT_HELD and _refusalReason == "insufficient_capacity" and str(_prepared.get("kind", "")) == "loot",
-		"can_abandon_reward": _state == RESULT_HELD and _refusalReason == "insufficient_capacity" and str(_prepared.get("kind", "")) == "loot",
+		"can_manage_inventory":
+		(
+			_state == RESULT_HELD
+			and _refusalReason == "insufficient_capacity"
+			and str(_prepared.get("kind", "")) == "loot"
+		),
+		"can_abandon_reward":
+		(
+			_state == RESULT_HELD
+			and _refusalReason == "insufficient_capacity"
+			and str(_prepared.get("kind", "")) == "loot"
+		),
 		"refusal_reason": _refusalReason,
 	}
 
@@ -226,10 +251,10 @@ func getSurface() -> String:
 func _validateChoice(choice: Dictionary, selectMemberTarget := false) -> Dictionary:
 	if choice.has("next_step"):
 		if _stepNumber >= EventDefinitionValidator.MAX_CHOICES:
-			return { "success": false, "reason": "choice_limit" }
+			return {"success": false, "reason": "choice_limit"}
 		if !_steps().has(str(choice.next_step)):
-			return { "success": false, "reason": "invalid_step" }
-		return { "success": true, "reason": "", "kind": "navigation" }
+			return {"success": false, "reason": "invalid_step"}
+		return {"success": true, "reason": "", "kind": "navigation"}
 	if choiceValidator.is_valid():
 		if choiceValidator.get_argument_count() >= 2:
 			return choiceValidator.call(choice, selectMemberTarget)
@@ -278,7 +303,15 @@ func _summarize(outcomeValue) -> Array[String]:
 					lostCount += int((entryValue as Dictionary).get("quantity", 0))
 			lines.append("Lose %d resource(s)." % lostCount)
 		"modifier":
-			lines.append("Gain %s for %d completed Shootout(s)." % [ModifierDataScript.displayName(str(outcome.get("modifier_id", ""))), int(outcome.get("shootouts", 0))])
+			lines.append(
+				(
+					"Gain %s for %d completed Shootout(s)."
+					% [
+						ModifierDataScript.displayName(str(outcome.get("modifier_id", ""))),
+						int(outcome.get("shootouts", 0))
+					]
+				)
+			)
 			if str(outcome.get("scope", "")) == "member" and str(outcome.get("member", "")) != "":
 				lines.append("Target: %s." % str(outcome.get("member", "")))
 		"trade":
@@ -287,7 +320,15 @@ func _summarize(outcomeValue) -> Array[String]:
 				if entryValue is Dictionary:
 					tradedCount += int((entryValue as Dictionary).get("quantity", 0))
 			lines.append("Lose %d resource(s)." % tradedCount)
-			lines.append("Gain %s for %d completed Shootout(s)." % [ModifierDataScript.displayName(str(outcome.get("modifier_id", ""))), int(outcome.get("shootouts", 0))])
+			lines.append(
+				(
+					"Gain %s for %d completed Shootout(s)."
+					% [
+						ModifierDataScript.displayName(str(outcome.get("modifier_id", ""))),
+						int(outcome.get("shootouts", 0))
+					]
+				)
+			)
 			if str(outcome.get("scope", "")) == "member" and str(outcome.get("member", "")) != "":
 				lines.append("Target: %s." % str(outcome.get("member", "")))
 		"encounter":
@@ -306,4 +347,4 @@ func _summarize(outcomeValue) -> Array[String]:
 
 
 func _failure(reason: String) -> Dictionary:
-	return { "success": false, "reason": reason, "resolution": "invalid_state", "view": getView() }
+	return {"success": false, "reason": reason, "resolution": "invalid_state", "view": getView()}

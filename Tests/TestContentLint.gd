@@ -85,7 +85,7 @@ const PRODUCTION_ROOTS := [
 
 const CHUNK_DIR := "res://Overworld/Overworld Chunks"
 const GENERIC_EVENT_FILE := "res://Data/Events/Overworld/GenericEvents.gd"
-const SUPPORTED_OUTCOME_KINDS := ["none", "text", "encounter", "loot", "resource_loss", "modifier", "trade", "injury", "recover", "quest", "scene"]
+const SUPPORTED_OUTCOME_KINDS := ["none", "text", "random", "encounter", "loot", "resource_loss", "modifier", "trade", "injury", "recover", "quest", "scene"]
 const REWARD_CALL_TOKENS := ["generateLoot(", ".applyLoot("]
 const TRAIL_GATE_TOKENS := ["canGrantLoot", "onTrail", "trailState", "applyAttrition"]
 const MOVE_EFFECT_OPS := ["apply_effect", "cleanse_effect", "modify_cylinder", "disrupt_position"]
@@ -2075,6 +2075,14 @@ func _testEventOutcomeLintTeeth() -> void:
 	var questCatalog = load(QuestCatalogPath) if ResourceLoader.exists(QuestCatalogPath) else null
 	var mapData = load(MAP_MANIFEST_PATH) if ResourceLoader.exists(MAP_MANIFEST_PATH) else null
 	_check(_eventOutcomeErrors({ "kind": "none" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a valid flavor outcome passes the audit")
+	_check(_eventOutcomeErrors({ "kind": "random", "outcomes": [
+		{ "id": "one", "weight": 1, "outcome": { "kind": "none" } },
+		{ "id": "two", "weight": 2, "outcome": { "kind": "text" } },
+		{ "id": "three", "weight": 1, "outcome": { "kind": "loot", "money": 1 } },
+	] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "three weighted random branches pass the audit")
+	_check(!_eventOutcomeErrors({ "kind": "random", "outcomes": [{ "weight": 0, "outcome": { "kind": "none" } }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "invalid random branches are rejected")
+	_check(_eventOutcomeErrors({ "kind": "loot", "table": "res://Data/Shootout/LootTables/KipleyWildsOutlawCamp.gd" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a table-backed event loot outcome passes the audit")
+	_check(!_eventOutcomeErrors({ "kind": "loot", "table": "res://Data/Shootout/LootTables/Missing.gd" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a missing event loot table is rejected")
 	_check(_eventOutcomeErrors(null, zoneCatalog, itemCatalog, questCatalog, mapData).has("missing outcome"), "a missing outcome is rejected")
 	_check(!_eventOutcomeErrors({ "kind": "teleport" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unsupported outcome kind is rejected")
 	_check(!_eventOutcomeErrors({ "kind": "loot", "items": [{ "kind": "item", "definition_id": "missing_item", "quantity": 1 }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unknown loot item is rejected")
@@ -2150,8 +2158,9 @@ func _eventOutcomeErrors(outcomeValue, zoneCatalog, itemCatalog, questCatalog, m
 	var allowedByKind := {
 		"none": ["kind"],
 		"text": ["kind"],
+		"random": ["kind", "outcomes"],
 		"encounter": ["kind", "encounter", "poolZone", "zone", "zoneId", "sourceId", "seed"],
-		"loot": ["kind", "money", "items"],
+		"loot": ["kind", "money", "items", "table"],
 		"resource_loss": ["kind", "resources"],
 		"modifier": ["kind", "modifier_id", "scope", "member", "shootouts"],
 		"trade": ["kind", "resources", "modifier_id", "scope", "member", "shootouts"],
@@ -2163,7 +2172,41 @@ func _eventOutcomeErrors(outcomeValue, zoneCatalog, itemCatalog, questCatalog, m
 	for keyValue in outcome:
 		if !(allowedByKind[kind] as Array).has(str(keyValue)):
 			errors.append("outcome kind '%s' has unknown key '%s'" % [kind, str(keyValue)])
+	if kind == "loot" and outcome.has("table"):
+		if outcome.size() != 2:
+			errors.append("table loot cannot mix table, money or items")
+		var tablePath := str(outcome.table)
+		if !tablePath.begins_with("res://") or !ResourceLoader.exists(tablePath):
+			errors.append("loot table '%s' does not exist" % tablePath)
+		return errors
 	match kind:
+		"random":
+			var branches = outcome.get("outcomes", null)
+			if !(branches is Array) or (branches as Array).size() < 2:
+				errors.append("random requires at least two outcomes")
+				branches = []
+			var branchIds := {}
+			for branchValue in branches:
+				if !(branchValue is Dictionary):
+					errors.append("random branch must be a Dictionary")
+					continue
+				var branch: Dictionary = branchValue
+				for keyValue in branch:
+					if !["id", "weight", "result_text", "outcome"].has(str(keyValue)):
+						errors.append("random branch has unknown key '%s'" % str(keyValue))
+				var branchId := str(branch.get("id", ""))
+				if branch.has("id") and (branchId == "" or !branchId.is_valid_identifier() or branchIds.has(branchId)):
+					errors.append("random branch id '%s' is empty, invalid or duplicated" % branchId)
+				branchIds[branchId] = true
+				if typeof(branch.get("weight", null)) != TYPE_INT or int(branch.weight) <= 0:
+					errors.append("random branch weight must be a positive integer")
+				if branch.has("result_text") and str(branch.result_text).strip_edges() == "":
+					errors.append("random branch result_text must not be empty")
+				var nested = branch.get("outcome", null)
+				if nested is Dictionary and str((nested as Dictionary).get("kind", "")) == "random":
+					errors.append("random branches cannot nest random outcomes")
+				else:
+					errors.append_array(_eventOutcomeErrors(nested, zoneCatalog, itemCatalog, questCatalog, mapData))
 		"encounter":
 			var encounterPath := str(outcome.get("encounter", ""))
 			var poolZone := str(outcome.get("poolZone", outcome.get("zone", "")))

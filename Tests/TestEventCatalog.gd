@@ -6,6 +6,7 @@ extends SceneTree
 const ValidatorScript = preload("res://Data/Events/EventDefinitionValidator.gd")
 const CatalogScript = preload("res://Data/Events/EventCatalog.gd")
 const ModifierDataScript = preload("res://Data/Events/ModifierData.gd")
+const ResolverScript = preload("res://Events/EventOutcomeResolver.gd")
 const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
 
 var failures := 0
@@ -18,6 +19,7 @@ func _init() -> void:
 func _run() -> void:
 	_testProductionCatalog()
 	_testProductionCoverage()
+	_testRandomOutcomes()
 	_testNoLegacySchema()
 	_testGraphValidation()
 	_testGraphEdgeCases()
@@ -40,12 +42,35 @@ func _testProductionCatalog() -> void:
 	_check(wild_pool.has("canyon_cache_raiders"), "Zone-specific canonical ids are preserved")
 	var definition: Dictionary = wild_pool.get("rattlesnake", {})
 	_check(str(definition.get("title", "")) == "Rattlesnake", "the display title is retained")
-	_check(definition.has("steps") and definition.steps.has("start") and definition.id == "rattlesnake", "canonical content authors explicit steps directly")
-	_check(catalog.getEvent("overworld", "wild_west", "rattlesnake").title == "Rattlesnake", "getEvent resolves by canonical id")
-	_check(catalog.getEventByTitle("overworld", "wild_west", "Rattlesnake").id == "rattlesnake", "title lookup resolves the same definition")
-	_check(catalog.getTitlePool("overworld", "wild_west").has("Rattlesnake"), "the compatibility title pool exposes the same entry")
+	_check(
+		(
+			definition.has("steps")
+			and definition.steps.has("start")
+			and definition.id == "rattlesnake"
+		),
+		"canonical content authors explicit steps directly"
+	)
+	_check(
+		catalog.getEvent("overworld", "wild_west", "rattlesnake").title == "Rattlesnake",
+		"getEvent resolves by canonical id"
+	)
+	_check(
+		catalog.getEventByTitle("overworld", "wild_west", "Rattlesnake").id == "rattlesnake",
+		"title lookup resolves the same definition"
+	)
+	_check(
+		catalog.getTitlePool("overworld", "wild_west").has("Rattlesnake"),
+		"the compatibility title pool exposes the same entry"
+	)
 	var location_pool: Dictionary = catalog.getPool("location", "wild_west")
-	_check(!location_pool.is_empty() and location_pool.has("canyon_waylayers") and location_pool.has("quiet_spring"), "Location catalog authors its own generic and Zone pool")
+	_check(
+		(
+			!location_pool.is_empty()
+			and location_pool.has("canyon_waylayers")
+			and location_pool.has("quiet_spring")
+		),
+		"Location catalog authors its own generic and Zone pool"
+	)
 	_check(!location_pool.has("rattlesnake"), "Location catalog never borrows an Overworld event")
 
 
@@ -65,7 +90,14 @@ func _testProductionCoverage() -> void:
 			for eventIdValue in pool:
 				var eventId := str(eventIdValue)
 				var definition: Dictionary = pool[eventIdValue]
-				_check(definition.get("id", "") == eventId and definition.has("steps") and !definition.has("choices"), "production event '%s' is canonical %s content" % [eventId, surface])
+				_check(
+					(
+						definition.get("id", "") == eventId
+						and definition.has("steps")
+						and !definition.has("choices")
+					),
+					"production event '%s' is canonical %s content" % [eventId, surface]
+				)
 				if _max_depth(definition) >= 3:
 					has_three_step = true
 				for stepIdValue in definition.get("steps", {}):
@@ -75,7 +107,15 @@ func _testProductionCoverage() -> void:
 							continue
 						var outcome: Dictionary = choice.outcome
 						var kind := str(outcome.get("kind", ""))
-						outcomes.append({ "surface": surface, "zone": zoneId, "event_id": eventId, "kind": kind, "outcome": outcome })
+						outcomes.append(
+							{
+								"surface": surface,
+								"zone": zoneId,
+								"event_id": eventId,
+								"kind": kind,
+								"outcome": outcome
+							}
+						)
 						if kind == "encounter" and str(outcome.get("poolZone", "")) == zoneId:
 							zone_has_encounter = true
 							encounter_surfaces[surface] = true
@@ -83,9 +123,18 @@ func _testProductionCoverage() -> void:
 				encounter_zones["%s:%s" % [surface, zoneId]] = true
 	_check(has_three_step, "production content includes a three-step event")
 	for surface in ["overworld", "location"]:
-		_check(encounter_surfaces.has(surface), "%s content includes a Shootout representative" % surface)
+		_check(
+			encounter_surfaces.has(surface),
+			"%s content includes a Shootout representative" % surface
+		)
 		for zoneId in zone_catalog.zoneIds():
-			_check(encounter_zones.has("%s:%s" % [surface, zoneId]), "%s Zone '%s' has a Shootout representative through its canonical pool" % [surface, zoneId])
+			_check(
+				encounter_zones.has("%s:%s" % [surface, zoneId]),
+				(
+					"%s Zone '%s' has a Shootout representative through its canonical pool"
+					% [surface, zoneId]
+				)
+			)
 
 	var resource_gain := false
 	var resource_loss := false
@@ -101,16 +150,25 @@ func _testProductionCoverage() -> void:
 		var kind := str(entry.kind)
 		if kind == "loot":
 			for itemValue in outcome.get("items", []):
-				if itemValue is Dictionary and str((itemValue as Dictionary).get("kind", "")) == "resource" and int((itemValue as Dictionary).get("quantity", 0)) > 0:
+				if (
+					itemValue is Dictionary
+					and str((itemValue as Dictionary).get("kind", "")) == "resource"
+					and int((itemValue as Dictionary).get("quantity", 0)) > 0
+				):
 					resource_gain = true
 		elif kind == "resource_loss":
 			resource_loss = true
 		elif kind == "modifier" or kind == "trade":
-			var definition: Dictionary = ModifierDataScript.getDefinition(str(outcome.get("modifier_id", "")))
+			var definition: Dictionary = ModifierDataScript.getDefinition(
+				str(outcome.get("modifier_id", ""))
+			)
 			var positive := true
 			var has_amount := false
 			for modifier in definition.get("modifiers", []):
-				if modifier is Dictionary and typeof((modifier as Dictionary).get("amount", null)) == TYPE_INT:
+				if (
+					modifier is Dictionary
+					and typeof((modifier as Dictionary).get("amount", null)) == TYPE_INT
+				):
 					has_amount = true
 					if int((modifier as Dictionary).amount) < 0:
 						positive = false
@@ -132,34 +190,165 @@ func _testProductionCoverage() -> void:
 			flavor = true
 	_check(resource_gain, "production loot grants a resource stack")
 	_check(resource_loss, "production content includes a resource-loss outcome")
-	_check(positive_member and negative_member and positive_party and negative_party, "production content covers positive and negative member/Party modifiers")
+	_check(
+		positive_member and negative_member and positive_party and negative_party,
+		"production content covers positive and negative member/Party modifiers"
+	)
 	_check(positive_trade, "production content includes a positive resource trade")
 	_check(mitigation, "production content includes a mitigation trade")
 	_check(flavor, "production content includes flavor-only outcomes")
 	var fixed_member_target := false
 	for entry in outcomes:
 		var outcome: Dictionary = entry.outcome
-		if str(entry.kind) in ["modifier", "trade"] and str(outcome.get("scope", "")) == "member" and outcome.has("member"):
+		if (
+			str(entry.kind) in ["modifier", "trade"]
+			and str(outcome.get("scope", "")) == "member"
+			and outcome.has("member")
+		):
 			fixed_member_target = true
-	_check(!fixed_member_target, "production member-scope outcomes select a random active Party member")
+	_check(
+		!fixed_member_target, "production member-scope outcomes select a random active Party member"
+	)
+
+
+func _testRandomOutcomes() -> void:
+	print("\n--- Weighted random outcomes and production strongbox ---")
+	var resolver = ResolverScript.new()
+	var choice := {
+		"id": "roll",
+		"label": "Roll",
+		"result_text": "Fallback",
+		"outcome":
+		{
+			"kind": "random",
+			"outcomes":
+			[
+				{"id": "first", "weight": 1, "result_text": "First", "outcome": {"kind": "none"}},
+				{"id": "second", "weight": 2, "result_text": "Second", "outcome": {"kind": "text"}},
+				{"id": "third", "weight": 1, "outcome": {"kind": "none"}},
+			],
+		},
+	}
+	_check(bool(resolver.canResolve(choice).success), "three weighted outcome branches validate")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91827
+	var seen := {}
+	var resolvedKinds := {}
+	for _index in 40:
+		var prepared: Dictionary = resolver.prepare(choice, {"rng": rng})
+		seen[str(prepared.get("random_outcome_id", ""))] = true
+		resolvedKinds[str(prepared.get("kind", ""))] = true
+	_check(
+		seen.size() == 3 and resolvedKinds.has("none") and resolvedKinds.has("text"),
+		"selection covers every branch and resolves its concrete kind"
+	)
+	var missing: Dictionary = resolver.prepare({"outcome": {"kind": "random", "outcomes": []}})
+	_check(!bool(missing.success), "an empty random outcome list is rejected")
+	var single := choice.duplicate(true)
+	single.outcome.outcomes = [single.outcome.outcomes[0]]
+	_check(!bool(resolver.canResolve(single).success), "a single random branch is rejected")
+	var badWeight := choice.duplicate(true)
+	badWeight.outcome.outcomes[0].weight = 0
+	_check(
+		!bool(resolver.canResolve(badWeight).success), "a non-positive branch weight is rejected"
+	)
+	var nested := choice.duplicate(true)
+	nested.outcome.outcomes[0].outcome = {"kind": "random", "outcomes": []}
+	_check(!bool(resolver.canResolve(nested).success), "nested random outcomes are rejected")
+
+	var catalog = CatalogScript.new()
+	var camp: Dictionary = catalog.getEvent("overworld", "kipley_wilds", "forest_outlaw_camp")
+	var attackOutcome := {}
+	var sneakOutcome := {}
+	for stepValue in camp.get("steps", {}).values():
+		for campChoice in (stepValue as Dictionary).get("choices", []):
+			if str(campChoice.id) == "attack_outlaws":
+				attackOutcome = campChoice.outcome
+			elif str(campChoice.id) == "sneak_attack_outlaws":
+				sneakOutcome = campChoice.outcome
+	_check(
+		(
+			str(sneakOutcome.get("kind", "")) == "random"
+			and (sneakOutcome.get("outcomes", []) as Array).size() == 2
+		),
+		"sneak attack is the first production random outcome"
+	)
+	var strongbox := {}
+	var discovered := {}
+	for branchValue in sneakOutcome.get("outcomes", []):
+		var branch: Dictionary = branchValue
+		if str(branch.get("id", "")) == "strongbox":
+			strongbox = branch
+		elif str(branch.get("id", "")) == "discovered":
+			discovered = branch
+	_check(
+		(
+			!strongbox.is_empty()
+			and !discovered.is_empty()
+			and int(strongbox.weight) == int(discovered.weight)
+		),
+		"strongbox and discovery have equal 50/50 weights"
+	)
+	_check(
+		discovered.get("outcome", {}) == attackOutcome,
+		"discovery launches the exact attack_outlaws encounter"
+	)
+	_check(
+		(
+			str((strongbox.get("outcome", {}) as Dictionary).get("table", ""))
+			== "res://Data/Shootout/LootTables/KipleyWildsOutlawCamp.gd"
+		),
+		"strongbox success uses the camp loot table"
+	)
+	var reward: Dictionary = resolver.prepare(
+		{"outcome": strongbox.outcome}, {"rng": rng, "zoneId": "kipley_wilds"}
+	)
+	_check(
+		(
+			bool(reward.success)
+			and int(reward.transaction.money) >= 18
+			and int(reward.transaction.money) <= 28
+		),
+		"strongbox preparation rolls its guaranteed money"
+	)
+	var items: Array = reward.transaction.items
+	var weaponCount := 0
+	for item in items:
+		if item is Dictionary and str(item.get("itemType", "")) == "weapon":
+			weaponCount += 1
+	_check(
+		items.size() == 2 and weaponCount == 2,
+		"strongbox preparation generates exactly two random weapons"
+	)
 
 
 func _testNoLegacySchema() -> void:
 	print("\n--- Legacy authoring path removed ---")
-	_check(!ResourceLoader.exists("res://Data/Events/EventLegacyAdapter.gd"), "the temporary legacy event adapter is removed")
+	_check(
+		!ResourceLoader.exists("res://Data/Events/EventLegacyAdapter.gd"),
+		"the temporary legacy event adapter is removed"
+	)
 	var catalog_source := FileAccess.get_file_as_string("res://Data/Events/EventCatalog.gd")
-	_check(!catalog_source.contains("EventLegacyAdapter"), "EventCatalog has no legacy conversion path")
+	_check(
+		!catalog_source.contains("EventLegacyAdapter"), "EventCatalog has no legacy conversion path"
+	)
 	var validator = ValidatorScript.new()
 	var flat := {
 		"text": "Flat legacy body.",
 		"image_type": "item",
-		"choices": [
-			{ "label": "One", "result": "one", "outcome": { "kind": "none" } },
-			{ "label": "Two", "result": "two", "outcome": { "kind": "none" } },
+		"choices":
+		[
+			{"label": "One", "result": "one", "outcome": {"kind": "none"}},
+			{"label": "Two", "result": "two", "outcome": {"kind": "none"}},
 		],
 	}
-	var errors: Array[String] = validator.validateEvent("flat_legacy", flat, ZoneCatalogScript.new())
-	_check(!errors.is_empty(), "flat result-only content is rejected by the canonical validator: %s" % [errors])
+	var errors: Array[String] = validator.validateEvent(
+		"flat_legacy", flat, ZoneCatalogScript.new()
+	)
+	_check(
+		!errors.is_empty(),
+		"flat result-only content is rejected by the canonical validator: %s" % [errors]
+	)
 	var catalog = CatalogScript.new()
 	var sources: Dictionary = catalog.SURFACE_FILES
 	var files := []
@@ -178,38 +367,86 @@ func _testNoLegacySchema() -> void:
 			holder.free()
 		for eventIdValue in events:
 			var eventData: Dictionary = events[eventIdValue]
-			_check(!eventData.has("choices") and eventData.get("id", "") == str(eventIdValue), "authored file event '%s' in %s uses canonical steps" % [str(eventIdValue), path.get_file()])
+			_check(
+				!eventData.has("choices") and eventData.get("id", "") == str(eventIdValue),
+				(
+					"authored file event '%s' in %s uses canonical steps"
+					% [str(eventIdValue), path.get_file()]
+				)
+			)
 
 
 func _testGraphValidation() -> void:
 	print("\n--- Event graph validation ---")
 	var validator = ValidatorScript.new()
 	var zoneCatalog = ZoneCatalogScript.new()
-	_check(validator.validateEvent("one", _terminalEvent(["a", "b"], "one"), zoneCatalog).is_empty(), "a one-step event validates")
-	_check(validator.validateEvent("two", _chainedEvent(2, "two"), zoneCatalog).is_empty(), "a two-step event validates")
-	_check(validator.validateEvent("three", _chainedEvent(3, "three"), zoneCatalog).is_empty(), "a three-step event validates")
+	_check(
+		validator.validateEvent("one", _terminalEvent(["a", "b"], "one"), zoneCatalog).is_empty(),
+		"a one-step event validates"
+	)
+	_check(
+		validator.validateEvent("two", _chainedEvent(2, "two"), zoneCatalog).is_empty(),
+		"a two-step event validates"
+	)
+	_check(
+		validator.validateEvent("three", _chainedEvent(3, "three"), zoneCatalog).is_empty(),
+		"a three-step event validates"
+	)
 	var four = _chainedEvent(4, "four")
-	_check(containsText(validator.validateEvent("four", four, zoneCatalog), "exceeds the choice limit"), "a fourth choice is rejected")
+	_check(
+		containsText(
+			validator.validateEvent("four", four, zoneCatalog), "exceeds the choice limit"
+		),
+		"a fourth choice is rejected"
+	)
 	var tooFew = _terminalEvent(["only"], "few")
-	_check(containsText(validator.validateEvent("few", tooFew, zoneCatalog), "too few choices"), "one initial choice is insufficient")
+	_check(
+		containsText(validator.validateEvent("few", tooFew, zoneCatalog), "too few choices"),
+		"one initial choice is insufficient"
+	)
 	var cycle := _chainedEvent(2, "cycle")
-	cycle.steps.step_2.choices[0] = { "id": "loop", "label": "Loop", "next_step": "step_1" }
-	_check(containsText(validator.validateEvent("cycle", cycle, zoneCatalog), "forms a cycle"), "a cycle cannot bypass the depth limit")
+	cycle.steps.step_2.choices[0] = {"id": "loop", "label": "Loop", "next_step": "step_1"}
+	_check(
+		containsText(validator.validateEvent("cycle", cycle, zoneCatalog), "forms a cycle"),
+		"a cycle cannot bypass the depth limit"
+	)
 	var orphan := _terminalEvent(["a", "b"], "orphan")
-	orphan.steps["unused"] = { "text": "Never reached", "choices": [{ "id": "x", "label": "X", "result_text": "X", "outcome": { "kind": "none" } }] }
-	_check(containsText(validator.validateEvent("orphan", orphan, zoneCatalog), "unreachable"), "unreachable steps are rejected")
+	orphan.steps["unused"] = {
+		"text": "Never reached",
+		"choices": [{"id": "x", "label": "X", "result_text": "X", "outcome": {"kind": "none"}}]
+	}
+	_check(
+		containsText(validator.validateEvent("orphan", orphan, zoneCatalog), "unreachable"),
+		"unreachable steps are rejected"
+	)
 	var both := _terminalEvent(["a", "b"], "both")
 	both.steps.start.choices[0]["next_step"] = "start"
-	_check(containsText(validator.validateEvent("both", both, zoneCatalog), "exactly one"), "a choice cannot carry both navigation and outcome")
+	_check(
+		containsText(validator.validateEvent("both", both, zoneCatalog), "exactly one"),
+		"a choice cannot carry both navigation and outcome"
+	)
 	var missingText := _terminalEvent(["a", "b"], "text")
 	missingText.steps.start.choices[0].erase("result_text")
-	_check(containsText(validator.validateEvent("text", missingText, zoneCatalog), "result_text is empty"), "terminal result text is required")
+	_check(
+		containsText(
+			validator.validateEvent("text", missingText, zoneCatalog), "result_text is empty"
+		),
+		"terminal result text is required"
+	)
 	var badOutcome := _terminalEvent(["a", "b"], "outcome")
-	badOutcome.steps.start.choices[0].outcome = { "kind": "teleport" }
-	_check(containsText(validator.validateEvent("outcome", badOutcome, zoneCatalog), "outcome is unavailable"), "unsupported outcomes fail validation")
+	badOutcome.steps.start.choices[0].outcome = {"kind": "teleport"}
+	_check(
+		containsText(
+			validator.validateEvent("outcome", badOutcome, zoneCatalog), "outcome is unavailable"
+		),
+		"unsupported outcomes fail validation"
+	)
 	var badWeight := _terminalEvent(["a", "b"], "weight")
 	badWeight.weight = 0
-	_check(containsText(validator.validateEvent("weight", badWeight, zoneCatalog), "positive integer"), "non-positive weight is rejected")
+	_check(
+		containsText(validator.validateEvent("weight", badWeight, zoneCatalog), "positive integer"),
+		"non-positive weight is rejected"
+	)
 
 
 func _testGraphEdgeCases() -> void:
@@ -217,13 +454,29 @@ func _testGraphEdgeCases() -> void:
 	var validator = ValidatorScript.new()
 	var badId := _terminalEvent(["a", "b"])
 	badId.id = "different"
-	_check(containsText(validator.validateEvent("terminal", badId, ZoneCatalogScript.new()), "does not match id"), "definition id must match its catalog key")
+	_check(
+		containsText(
+			validator.validateEvent("terminal", badId, ZoneCatalogScript.new()), "does not match id"
+		),
+		"definition id must match its catalog key"
+	)
 	var badChoice := _terminalEvent(["a", "b"])
 	badChoice.steps.start.choices[0].id = "not valid"
-	_check(containsText(validator.validateEvent("terminal", badChoice, ZoneCatalogScript.new()), "valid id"), "choice ids must be identifiers")
+	_check(
+		containsText(
+			validator.validateEvent("terminal", badChoice, ZoneCatalogScript.new()), "valid id"
+		),
+		"choice ids must be identifiers"
+	)
 	var duplicate := _terminalEvent(["a", "b"])
 	duplicate.steps.start.choices[1].id = "a"
-	_check(containsText(validator.validateEvent("terminal", duplicate, ZoneCatalogScript.new()), "duplicate choice id"), "choice ids must be unique")
+	_check(
+		containsText(
+			validator.validateEvent("terminal", duplicate, ZoneCatalogScript.new()),
+			"duplicate choice id"
+		),
+		"choice ids must be unique"
+	)
 
 
 func _testPoolIsolationAndCopies() -> void:
@@ -231,10 +484,19 @@ func _testPoolIsolationAndCopies() -> void:
 	var catalog = CatalogScript.new()
 	var wild: Dictionary = catalog.getPool("overworld", "wild_west")
 	var kipley: Dictionary = catalog.getPool("overworld", "kipley_wilds")
-	_check(wild.has("canyon_cache_raiders") and !kipley.has("canyon_cache_raiders"), "wild_west content does not leak into Kipley")
-	_check(kipley.has("bear_encounter") and !wild.has("bear_encounter"), "Kipley content does not leak into wild_west")
+	_check(
+		wild.has("canyon_cache_raiders") and !kipley.has("canyon_cache_raiders"),
+		"wild_west content does not leak into Kipley"
+	)
+	_check(
+		kipley.has("forest_outlaw_camp") and !wild.has("forest_outlaw_camp"),
+		"Kipley content does not leak into wild_west"
+	)
 	wild["rattlesnake"].title = "Mutated"
-	_check(catalog.getEvent("overworld", "wild_west", "rattlesnake").title == "Rattlesnake", "pool callers receive deep copies")
+	_check(
+		catalog.getEvent("overworld", "wild_west", "rattlesnake").title == "Rattlesnake",
+		"pool callers receive deep copies"
+	)
 
 
 func _max_depth(definition: Dictionary) -> int:
@@ -259,26 +521,52 @@ func _depth_from(steps: Dictionary, stepId: String, depth: int) -> int:
 func _terminalEvent(choiceIds: Array, eventId := "terminal") -> Dictionary:
 	var choices := []
 	for index in choiceIds.size():
-		choices.append({ "id": str(choiceIds[index]), "label": "Choice", "result_text": "Result", "outcome": { "kind": "none" } })
+		choices.append(
+			{
+				"id": str(choiceIds[index]),
+				"label": "Choice",
+				"result_text": "Result",
+				"outcome": {"kind": "none"}
+			}
+		)
 	return {
-		"id": eventId, "title": "Terminal", "weight": 1, "start_step": "start",
-		"steps": { "start": { "text": "Body", "image_type": "item", "music": "", "choices": choices } },
+		"id": eventId,
+		"title": "Terminal",
+		"weight": 1,
+		"start_step": "start",
+		"steps": {"start": {"text": "Body", "image_type": "item", "music": "", "choices": choices}},
 	}
 
 
 func _chainedEvent(count: int, eventId := "chain") -> Dictionary:
-	var event := { "id": eventId, "title": "Chain", "weight": 1, "start_step": "step_1", "steps": {} }
+	var event := {"id": eventId, "title": "Chain", "weight": 1, "start_step": "step_1", "steps": {}}
 	for index in range(1, count):
 		event.steps["step_%d" % index] = {
-			"text": "Body", "image_type": "item", "choices": [
-				{ "id": "continue", "label": "Continue", "next_step": "step_%d" % (index + 1) },
-				{ "id": "stop", "label": "Stop", "result_text": "Stopped", "outcome": { "kind": "none" } },
+			"text": "Body",
+			"image_type": "item",
+			"choices":
+			[
+				{"id": "continue", "label": "Continue", "next_step": "step_%d" % (index + 1)},
+				{
+					"id": "stop",
+					"label": "Stop",
+					"result_text": "Stopped",
+					"outcome": {"kind": "none"}
+				},
 			],
 		}
 	event.steps["step_%d" % count] = {
-		"text": "Body", "image_type": "item", "choices": [
-			{ "id": "finish", "label": "Finish", "result_text": "Finished", "outcome": { "kind": "none" } },
-			{ "id": "wait", "label": "Wait", "result_text": "Waited", "outcome": { "kind": "none" } },
+		"text": "Body",
+		"image_type": "item",
+		"choices":
+		[
+			{
+				"id": "finish",
+				"label": "Finish",
+				"result_text": "Finished",
+				"outcome": {"kind": "none"}
+			},
+			{"id": "wait", "label": "Wait", "result_text": "Waited", "outcome": {"kind": "none"}},
 		],
 	}
 	return event

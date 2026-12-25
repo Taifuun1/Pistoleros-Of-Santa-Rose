@@ -13,26 +13,27 @@ var events = {
 				[
 					{
 						"id": "search_cabin",
-						"label": "Search inside",
-						"outcome":
-						{
-							"items": [{"definition_id": "laudanum", "kind": "item", "quantity": 1}],
-							"kind": "loot",
-							"money": 6
-						},
-						"result_text": "Search inside"
+						"label": "Search inside the cabin",
+						"outcome": {"kind": "loot", "money": 6},
+						"result_text":
+						"You search inside the cabin. You find some cash inside the kitchen cabins."
 					},
 					{
-						"id": "camp_cabin",
-						"label": "Make camp here for the night",
-						"outcome": {"amount": 3, "kind": "recover"},
-						"result_text": "Make camp here for the night"
+						"id": "search_cabin_outside",
+						"label": "Search outside the cabin",
+						"outcome":
+						{
+							"items": [{"definition_id": "laudanum", "kind": "item", "quantity": 3}],
+							"kind": "loot",
+						},
+						"result_text":
+						"You search outside the cabin. There's some herbs growing in the backyard."
 					},
 					{
 						"id": "ignore_cabin",
-						"label": "Keep moving",
+						"label": "Ignore the cabin",
 						"outcome": {"kind": "none"},
-						"result_text": "Keep moving"
+						"result_text": "You ignore the cabin."
 					}
 				],
 				"image_type": "item",
@@ -40,12 +41,12 @@ var events = {
 				"A small log cabin sits in a clearing, door hanging open. Moss covers the roof and the windows are dark. It looks like no one has been here in years."
 			}
 		},
-		"title": "Abandoned Cabin",
+		"title": "Abandoned cabin",
 		"weight": 1
 	},
-	"bear_encounter":
+	"forest_outlaw_camp":
 	{
-		"id": "bear_encounter",
+		"id": "forest_outlaw_camp",
 		"start_step": "start",
 		"steps":
 		{
@@ -54,30 +55,65 @@ var events = {
 				"choices":
 				[
 					{
-						"id": "retreat_bear",
-						"label": "Back away slowly",
-						"outcome": {"kind": "none"},
-						"result_text": "Back away slowly"
+						"id": "attack_outlaws",
+						"label": "Attack the outlaws",
+						"outcome":
+						{
+							"kind": "encounter",
+							"encounter": "res://Data/Shootout/Encounters/KipleyWildsOutlaw.gd",
+							"zoneId": "kipley_wilds"
+						},
+						"result_text": "You pull your six-shooters out, and run in guns a' blazin."
 					},
 					{
-						"id": "scare_bear",
-						"label": "Make noise to scare it off",
-						"outcome": {"kind": "none"},
-						"result_text": "Make noise to scare it off"
+						"id": "sneak_attack_outlaws",
+						"label": "Sneak attack the outlaws",
+						"outcome":
+						{
+							"kind": "random",
+							"outcomes":
+							[
+								{
+									"id": "strongbox",
+									"weight": 1,
+									"result_text":
+									"Aiyana sneaks in to drag the strongbox away unnoticed. Inside are some valuables and two weapons.",
+									"outcome":
+									{
+										"kind": "loot",
+										"table":
+										"res://Data/Shootout/LootTables/KipleyWildsOutlawCamp.gd"
+									}
+								},
+								{
+									"id": "discovered",
+									"weight": 1,
+									"result_text":
+									"The outlaws spot Aiyana as she reaches the strongbox. You have to fight!",
+									"outcome":
+									{
+										"kind": "encounter",
+										"encounter":
+										"res://Data/Shootout/Encounters/KipleyWildsOutlaw.gd",
+										"zoneId": "kipley_wilds"
+									}
+								}
+							]
+						},
+						"result_text": "Aiyana moves toward the strongbox."
 					},
 					{
-						"id": "draw_on_bear",
-						"label": "Draw your weapon",
-						"outcome": {"kind": "encounter", "poolZone": "kipley_wilds"},
-						"result_text": "Draw your weapon"
+						"id": "back_off",
+						"label": "Back off",
+						"outcome": {"kind": "none"},
+						"result_text": "You decide to back off from the camp."
 					}
 				],
-				"image_type": "animal",
 				"text":
-				"A large black bear blocks the trail ahead, standing on its hind legs and sniffing the air. It hasn't charged yet, but it's watching you intently."
+				"You come across a camp of outlaws in the woods. As the party approaches from the bushes, Aiyana points out a strongbox resting in the middle of the camp."
 			}
 		},
-		"title": "Bear Encounter",
+		"title": "Forest outlaw camp",
 		"weight": 1
 	},
 	"fallen_tree":
@@ -114,7 +150,7 @@ var events = {
 				"A massive old pine has fallen across the trail, completely blocking the path. It's too big to jump and too long to easily go around in the dense undergrowth."
 			}
 		},
-		"title": "Fallen Tree",
+		"title": "Fallen tree",
 		"weight": 1
 	},
 	"hidden_trapper":
