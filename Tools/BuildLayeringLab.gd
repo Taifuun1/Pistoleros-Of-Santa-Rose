@@ -14,6 +14,7 @@ const OUT := "res://Location/Vendors/Interiors/LayeringLab/LayeringLab.tscn"
 const PLAYER := "res://Actors/Location/PlayerLocationActor.tscn"
 const VENDOR := "res://Location/Entities/Vendor/VendorActor.tscn"
 const OVERLAY := "res://Location/Vendors/Interiors/LayeringLab/LayeringLabOverlay.gd"
+const FIXTURE_SCRIPT := "res://Location/Entities/Interior/InteriorFixture.gd"
 const EQUIP := "res://Assets/Equipment/"
 const ICONS := "res://Assets/Icons/"
 const WEAP := "res://Assets/Weapons/"
@@ -193,13 +194,14 @@ func _backing(pixels: Dictionary) -> Dictionary:
 	return best
 
 
-func _anchor_at(label: String, x: float, key: float, layer_name: String, cell: Vector2i, behind: bool, entries: Array) -> void:
-	var anchor := Node2D.new()
+func _anchor_at(label: String, x: float, key: float, layer_name: String, cell: Vector2i, behind: bool, entries: Array, auto := false) -> void:
+	var anchor: Node2D = load(FIXTURE_SCRIPT).new()
 	anchor.name = label
 	anchor.position = Vector2(x, key - (1.0 if behind else 0.0))
-	anchor.set_meta("supportLayer", layer_name)
-	anchor.set_meta("supportCell", cell)
-	anchor.set_meta("behindSupport", behind)
+	anchor.set("supportLayer", layer_name)
+	anchor.set("supportCell", cell)
+	anchor.set("behindSupport", behind)
+	anchor.set("autoSupport", auto)
 	_props.add_child(anchor)
 	_own(anchor)
 	for entry in entries:
@@ -211,7 +213,8 @@ func _anchor_at(label: String, x: float, key: float, layer_name: String, cell: V
 		sprite.flip_h = entry[3] if entry.size() > 3 else false
 		anchor.add_child(sprite)
 		_own(sprite)
-	print("FIXTURE ", label, " support=", layer_name, " ", cell, " key=", anchor.position.y, " props=", entries.size())
+	anchor.applySupport()
+	print("FIXTURE ", label, " support=", anchor.get_meta("supportLayer"), " ", anchor.get_meta("supportCell"), " key=", anchor.position.y, " props=", entries.size(), " status=", anchor.get("supportStatus"))
 
 
 func _mount_auto(label: String, entries: Array, behind := false) -> void:
@@ -219,7 +222,7 @@ func _mount_auto(label: String, entries: Array, behind := false) -> void:
 	if backing.is_empty():
 		push_error("no backing tile found for " + label)
 		return
-	_anchor_at(label, (backing["center"] as Vector2).x, backing["key"], backing["layer"], backing["cell"], behind, entries)
+	_anchor_at(label, (backing["center"] as Vector2).x, backing["key"], backing["layer"], backing["cell"], behind, entries, true)
 
 
 func _mount_floor_prop(label: String, texture_path: String, scale_factor: float, preferred: Vector2) -> void:

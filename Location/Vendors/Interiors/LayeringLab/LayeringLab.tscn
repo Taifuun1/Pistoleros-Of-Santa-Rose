@@ -1,423 +1,482 @@
 [gd_scene format=4 uid="uid://ry2l5mdsbxsj"]
 
-[ext_resource type="TileSet" path="res://Tilesets/LocationTileset.tres" id="1_75qs1"]
-[ext_resource type="TileSet" path="res://Tilesets/LocationObjects.tres" id="2_tlvii"]
-[ext_resource type="Texture2D" path="res://Assets/Equipment/BootsDarkPurple.png" id="3_vqk8k"]
-[ext_resource type="Texture2D" path="res://Assets/Icons/BootsIconGrey.png" id="4_wrglp"]
-[ext_resource type="Texture2D" path="res://Assets/Equipment/BootsSpursBrown.png" id="5_i6myf"]
-[ext_resource type="Texture2D" path="res://Assets/Equipment/BootsSpursBlue.png" id="6_jlenc"]
-[ext_resource type="Texture2D" path="res://Assets/Equipment/JacketShortBlue.png" id="7_3ktoi"]
-[ext_resource type="Texture2D" path="res://Assets/Icons/JacketIcon.png" id="8_wo4x2"]
-[ext_resource type="Texture2D" path="res://Assets/Icons/JacketIconGrey.png" id="9_c8axp"]
-[ext_resource type="Texture2D" path="res://Assets/Equipment/JacketShortGreen.png" id="10_dwdmh"]
-[ext_resource type="Texture2D" path="res://Assets/Indoor Objects/WoodPolePart.png" id="11_q6nwx"]
-[ext_resource type="Texture2D" path="res://Assets/Weapons/WinchesterRifle.png" id="12_q3w8h"]
-[ext_resource type="Texture2D" path="res://Assets/Weapons/Winchester69Rifle.png" id="13_t2ode"]
-[ext_resource type="Texture2D" path="res://Assets/Weapons/Colt1851NavyRevolver.png" id="14_ydqtb"]
-[ext_resource type="Texture2D" path="res://Assets/Weapons/ColtNavyWhiteHandleRevolver.png" id="15_s8e1p"]
-[ext_resource type="Texture2D" path="res://Assets/Weapons/LeMatRevolver.png" id="16_i5nxq"]
-[ext_resource type="Texture2D" path="res://Assets/Weapons/SingleActionRevolver.png" id="17_oi06h"]
-[ext_resource type="Texture2D" path="res://Assets/Supplies/FewCartridge.png" id="18_lm040"]
-[ext_resource type="Texture2D" path="res://Assets/Tools/Matchbox.png" id="19_e1fi3"]
-[ext_resource type="Texture2D" path="res://Assets/Supplies/ChurchGoersCigaretters.png" id="20_5nt3u"]
-[ext_resource type="Texture2D" path="res://Assets/Weapons/Pepper-boxRevolver.png" id="21_7umpi"]
-[ext_resource type="Texture2D" path="res://Assets/Tools/CoffeePot.png" id="22_c6xqo"]
-[ext_resource type="Texture2D" path="res://Assets/Tools/CookingPot.png" id="23_swr2l"]
-[ext_resource type="Texture2D" path="res://Assets/Tools/Glue.png" id="24_d7lxg"]
-[ext_resource type="Texture2D" path="res://Assets/Tools/Secateurs.png" id="25_wm2ar"]
-[ext_resource type="Texture2D" path="res://Assets/Supplies/SackOfBarley.png" id="26_tiltn"]
-[ext_resource type="Texture2D" path="res://Assets/Supplies/SackOfSalt.png" id="27_trit0"]
-[ext_resource type="PackedScene" path="res://Location/Entities/Vendor/VendorActor.tscn" id="28_ud2xe"]
-[ext_resource type="Script" path="res://Location/Entities/Vendor/VendorActor.gd" id="29_hxfp0"]
-[ext_resource type="PackedScene" path="res://Actors/Location/PlayerLocationActor.tscn" id="30_25nyw"]
-[ext_resource type="Script" path="res://Actors/Location/PlayerLocationActor.gd" id="31_kf7fk"]
-[ext_resource type="Script" path="res://Location/Vendors/Interiors/LayeringLab/LayeringLabOverlay.gd" id="32_yosau"]
+[ext_resource type="TileSet" path="res://Tilesets/LocationTileset.tres" id="1_tlvii"]
+[ext_resource type="TileSet" path="res://Tilesets/LocationObjects.tres" id="2_vqk8k"]
+[ext_resource type="Script" path="res://Location/Entities/Interior/InteriorFixture.gd" id="3_wrglp"]
+[ext_resource type="Texture2D" path="res://Assets/Equipment/BootsDarkPurple.png" id="4_i6myf"]
+[ext_resource type="Texture2D" path="res://Assets/Icons/BootsIconGrey.png" id="5_jlenc"]
+[ext_resource type="Texture2D" path="res://Assets/Equipment/BootsSpursBrown.png" id="6_3ktoi"]
+[ext_resource type="Texture2D" path="res://Assets/Equipment/BootsSpursBlue.png" id="7_wo4x2"]
+[ext_resource type="Texture2D" path="res://Assets/Equipment/JacketShortBlue.png" id="8_c8axp"]
+[ext_resource type="Texture2D" path="res://Assets/Icons/JacketIcon.png" id="9_dwdmh"]
+[ext_resource type="Texture2D" path="res://Assets/Icons/JacketIconGrey.png" id="10_q6nwx"]
+[ext_resource type="Texture2D" path="res://Assets/Equipment/JacketShortGreen.png" id="11_q3w8h"]
+[ext_resource type="Texture2D" path="res://Assets/Indoor Objects/WoodPolePart.png" id="12_t2ode"]
+[ext_resource type="Texture2D" path="res://Assets/Weapons/WinchesterRifle.png" id="13_ydqtb"]
+[ext_resource type="Texture2D" path="res://Assets/Weapons/Winchester69Rifle.png" id="14_s8e1p"]
+[ext_resource type="Texture2D" path="res://Assets/Weapons/Colt1851NavyRevolver.png" id="15_i5nxq"]
+[ext_resource type="Texture2D" path="res://Assets/Weapons/ColtNavyWhiteHandleRevolver.png" id="16_oi06h"]
+[ext_resource type="Texture2D" path="res://Assets/Weapons/LeMatRevolver.png" id="17_lm040"]
+[ext_resource type="Texture2D" path="res://Assets/Weapons/SingleActionRevolver.png" id="18_e1fi3"]
+[ext_resource type="Texture2D" path="res://Assets/Supplies/FewCartridge.png" id="19_5nt3u"]
+[ext_resource type="Texture2D" path="res://Assets/Tools/Matchbox.png" id="20_7umpi"]
+[ext_resource type="Texture2D" path="res://Assets/Supplies/ChurchGoersCigaretters.png" id="21_c6xqo"]
+[ext_resource type="Texture2D" path="res://Assets/Weapons/Pepper-boxRevolver.png" id="22_swr2l"]
+[ext_resource type="Texture2D" path="res://Assets/Tools/CoffeePot.png" id="23_d7lxg"]
+[ext_resource type="Texture2D" path="res://Assets/Tools/CookingPot.png" id="24_wm2ar"]
+[ext_resource type="Texture2D" path="res://Assets/Tools/Glue.png" id="25_tiltn"]
+[ext_resource type="Texture2D" path="res://Assets/Tools/Secateurs.png" id="26_trit0"]
+[ext_resource type="Texture2D" path="res://Assets/Supplies/SackOfBarley.png" id="27_ud2xe"]
+[ext_resource type="Texture2D" path="res://Assets/Supplies/SackOfSalt.png" id="28_hxfp0"]
+[ext_resource type="PackedScene" path="res://Location/Entities/Vendor/VendorActor.tscn" id="29_25nyw"]
+[ext_resource type="Script" path="res://Location/Entities/Vendor/VendorActor.gd" id="30_kf7fk"]
+[ext_resource type="PackedScene" path="res://Actors/Location/PlayerLocationActor.tscn" id="31_yosau"]
+[ext_resource type="Script" path="res://Actors/Location/PlayerLocationActor.gd" id="32_26ota"]
+[ext_resource type="Script" path="res://Location/Vendors/Interiors/LayeringLab/LayeringLabOverlay.gd" id="33_nl42i"]
 
-[node name="LayeringLab" type="Node2D" unique_id=1795616581]
+[node name="LayeringLab" type="Node2D" unique_id=329383917]
 y_sort_enabled = true
 
-[node name="TileMapLayer" type="TileMapLayer" parent="." unique_id=1999277904]
+[node name="TileMapLayer" type="TileMapLayer" parent="." unique_id=1703808865]
 z_index = -1
 y_sort_enabled = true
 tile_map_data = PackedByteArray("AAAAAP3/AgAEAAAAAAABAPz/AgAEAAAAAAABAPv/AgAEAAAAAAACAPr/AgAEAAAAAAACAPn/AgAEAAAAAAADAPj/AgAEAAAAAAADAPf/AgAEAAAAAAABAP7/AgAEAAAAAAABAP//AgAEAAAAAAACAAAAAgAEAAAAAAADAAIAAgAEAAAAAAACAAEAAgAEAAAAAAADAAMAAgAEAAAAAAAEAAQAAgAEAAAAAAAEAAMAAgAEAAAAAAAFAAIAAgAEAAAAAAAFAAEAAgAEAAAAAAAGAAAAAgAEAAAAAAAGAP//AgAEAAAAAAAHAP7/AgAEAAAAAAAGAP3/AgAEAAAAAAAGAPz/AgAEAAAAAAAGAPv/AgAEAAAAAAAGAPr/AgAEAAAAAAAFAPn/AgAEAAAAAAAFAPj/AgAEAAAAAAAEAPf/AgAEAAAAAAAEAPb/AgAEAAAAAAAHAP3/AgAEAAAAAAAHAPz/AgAEAAAAAAAFAPv/AgAEAAAAAAAFAPz/AgAEAAAAAAAEAPv/AgAEAAAAAAADAPv/AgAEAAAAAAADAPr/AgAEAAAAAAADAPn/AgAEAAAAAAAEAPj/AgAEAAAAAAACAPv/AgAEAAAAAAACAPz/AgAEAAAAAAABAP3/AgAEAAAAAAAEAAIAAgAEAAAAAAAEAAEAAgAEAAAAAAAEAAAAAgAEAAAAAAAEAP//AgAEAAAAAAAEAP7/AgAEAAAAAAADAP3/AgAEAAAAAAACAP3/AgAEAAAAAAACAP7/AgAEAAAAAAACAP//AgAEAAAAAAADAAAAAgAEAAAAAAADAP//AgAEAAAAAAADAP7/AgAEAAAAAAADAPz/AgAEAAAAAAADAAEAAgAEAAAAAAAFAAAAAgAEAAAAAAAFAP//AgAEAAAAAAAGAP7/AgAEAAAAAAAFAP7/AgAEAAAAAAAEAP3/AgAEAAAAAAAFAP3/AgAEAAAAAAAEAPz/AgAEAAAAAAAEAPr/AgAEAAAAAAAFAPr/AgAEAAAAAAAEAPn/AgAEAAAAAAA=")
-tile_set = ExtResource("1_75qs1")
+tile_set = ExtResource("1_tlvii")
 
-[node name="TileMapLayer2" type="TileMapLayer" parent="." unique_id=1888766642]
+[node name="TileMapLayer2" type="TileMapLayer" parent="." unique_id=154525364]
 y_sort_enabled = true
 tile_map_data = PackedByteArray("AAACAAEAOAACAAAAAAACAAAAQgACAAAAAAABAP//GgAAAAAAAAABAP7/QgACAAAAAAAAAP3/QgACAAAAAAAIAP7/QgABAAAAAAAHAP//QgABAAAAAAAHAAAAQgABAAAAAAAGAAEAQgABAAAAAAAGAAIAQgABAAAAAAAFAAMAQgABAAAAAAAFAAQAQgABAAAAAAAEAAQAQgACAAAAAAADAAMAQgACAAAAAAADAAIAQgAIAAAAAAAEAAUAQgAEAAAAAAAEAPn/HwAAAAAAAAAFAPr/IAAAAAAAAAAEAPj/HwAAAAAAABAFAPv/IAAAAAAAAAAGAPz/HwAAAAAAAAAHAPz/IAAAAAAAAAAGAP3/HgAAAAAAAAAAAPz/QgACAAAAAAACAPb/QgABAAEAAAABAPf/QgABAAEAAAADAPP/QgABAAEAAAADAPT/QgABAAEAAAACAPX/QgABAAEAAAABAPj/QgABAAEAAAAAAPn/QgABAAEAAAAAAPr/QgABAAAAAAD///v/QgAGAAAAAAAEAPP/QgACAAEAAAAFAPT/QgACAAEAAAAFAPX/QgACAAEAAAAGAPb/QgACAAEAAAAGAPf/QgACAAEAAAAHAPj/QgACAAEAAAAHAPn/QgACAAEAAAAIAPr/QgACAAEAAAAIAPv/QgACAAAAAAAIAP3/QgABAAAAAAAJAPz/QgAFAAAAAAACAPr/MwAAAAAAAAABAPv/MwAAAAAAAAACAPn/MwAAAAAAAAAEAPX/KwAAAAAAAAAFAPb/KwAAAAAAAAAEAAAADwAAAAAAAAA=")
-tile_set = ExtResource("2_tlvii")
+tile_set = ExtResource("2_vqk8k")
 
-[node name="TileMapLayer3" type="TileMapLayer" parent="." unique_id=67351295]
+[node name="TileMapLayer3" type="TileMapLayer" parent="." unique_id=1927376889]
 y_sort_enabled = true
 tile_map_data = PackedByteArray("AAAJAPz/QgAFAAAAAAAEAPX/MAAAAAAAABAEAPT/MAAAAAAAABAHAPv/MAAAAAAAABAIAPz/MAAAAAAAABAFAPf/KgAAAAAAAAAGAPn/KgAAAAAAAAACAPX/KwAAAAAAABAEAPP/KwAAAAAAAAAFAPT/KwAAAAAAAAADAPT/KwAAAAAAABADAPP/KwAAAAAAABACAP//LAAAAAAAAAAEAAEALAAAAAAAAAAEAAIALAAAAAAAAAA=")
-tile_set = ExtResource("2_tlvii")
+tile_set = ExtResource("2_vqk8k")
 
-[node name="Props" type="Node2D" parent="." unique_id=657046576]
+[node name="Props" type="Node2D" parent="." unique_id=863332927]
 y_sort_enabled = true
 
-[node name="BootsShelfLeft" type="Node2D" parent="Props" unique_id=231796425]
+[node name="BootsShelfLeft" type="Node2D" parent="Props" unique_id=1689175348]
 position = Vector2(48, -18)
+script = ExtResource("3_wrglp")
+supportCell = Vector2i(1, -5)
 metadata/supportLayer = "TileMapLayer2"
 metadata/supportCell = Vector2i(1, -5)
 metadata/behindSupport = false
 
-[node name="@Sprite2D@4" type="Sprite2D" parent="Props/BootsShelfLeft" unique_id=903596354]
+[node name="@Sprite2D@4" type="Sprite2D" parent="Props/BootsShelfLeft" unique_id=933678403]
 position = Vector2(-6, -15)
-texture = ExtResource("3_vqk8k")
+texture = ExtResource("4_i6myf")
 
-[node name="@Sprite2D@5" type="Sprite2D" parent="Props/BootsShelfLeft" unique_id=279170781]
+[node name="@Sprite2D@5" type="Sprite2D" parent="Props/BootsShelfLeft" unique_id=519610632]
 position = Vector2(-1, -16)
-texture = ExtResource("4_wrglp")
+texture = ExtResource("5_jlenc")
 
-[node name="@Sprite2D@6" type="Sprite2D" parent="Props/BootsShelfLeft" unique_id=272387573]
+[node name="@Sprite2D@6" type="Sprite2D" parent="Props/BootsShelfLeft" unique_id=1405435978]
 position = Vector2(2, -13)
-texture = ExtResource("5_i6myf")
+texture = ExtResource("6_3ktoi")
 
-[node name="@Sprite2D@7" type="Sprite2D" parent="Props/BootsShelfLeft" unique_id=1134869965]
+[node name="@Sprite2D@7" type="Sprite2D" parent="Props/BootsShelfLeft" unique_id=1177298797]
 position = Vector2(-1, -10)
-texture = ExtResource("3_vqk8k")
+texture = ExtResource("4_i6myf")
 
-[node name="BootsShelfMid" type="Node2D" parent="Props" unique_id=1699056232]
+[node name="BootsShelfMid" type="Node2D" parent="Props" unique_id=365646429]
 position = Vector2(60, -24)
+script = ExtResource("3_wrglp")
+supportCell = Vector2i(2, -6)
 metadata/supportLayer = "TileMapLayer2"
 metadata/supportCell = Vector2i(2, -6)
 metadata/behindSupport = false
 
-[node name="@Sprite2D@8" type="Sprite2D" parent="Props/BootsShelfMid" unique_id=843426193]
+[node name="@Sprite2D@8" type="Sprite2D" parent="Props/BootsShelfMid" unique_id=1295693687]
 position = Vector2(-2, -16)
-texture = ExtResource("3_vqk8k")
+texture = ExtResource("4_i6myf")
 
-[node name="@Sprite2D@9" type="Sprite2D" parent="Props/BootsShelfMid" unique_id=1660868993]
+[node name="@Sprite2D@9" type="Sprite2D" parent="Props/BootsShelfMid" unique_id=753455742]
 position = Vector2(-2, -10)
-texture = ExtResource("6_jlenc")
+texture = ExtResource("7_wo4x2")
 
-[node name="@Sprite2D@10" type="Sprite2D" parent="Props/BootsShelfMid" unique_id=558234219]
+[node name="@Sprite2D@10" type="Sprite2D" parent="Props/BootsShelfMid" unique_id=676501596]
 position = Vector2(3, -11)
-texture = ExtResource("4_wrglp")
+texture = ExtResource("5_jlenc")
 
-[node name="BootsShelfBack" type="Node2D" parent="Props" unique_id=27629875]
+[node name="BootsShelfBack" type="Node2D" parent="Props" unique_id=1045739485]
 position = Vector2(72, -30)
+script = ExtResource("3_wrglp")
+supportCell = Vector2i(2, -7)
 metadata/supportLayer = "TileMapLayer2"
 metadata/supportCell = Vector2i(2, -7)
 metadata/behindSupport = false
 
-[node name="@Sprite2D@11" type="Sprite2D" parent="Props/BootsShelfBack" unique_id=1281147487]
+[node name="@Sprite2D@11" type="Sprite2D" parent="Props/BootsShelfBack" unique_id=1043174417]
 position = Vector2(-4, -15)
-texture = ExtResource("4_wrglp")
+texture = ExtResource("5_jlenc")
 
-[node name="@Sprite2D@12" type="Sprite2D" parent="Props/BootsShelfBack" unique_id=1319129452]
+[node name="@Sprite2D@12" type="Sprite2D" parent="Props/BootsShelfBack" unique_id=1589957228]
 position = Vector2(4, -12)
-texture = ExtResource("3_vqk8k")
+texture = ExtResource("4_i6myf")
 
-[node name="@Sprite2D@13" type="Sprite2D" parent="Props/BootsShelfBack" unique_id=183471333]
+[node name="@Sprite2D@13" type="Sprite2D" parent="Props/BootsShelfBack" unique_id=671203832]
 position = Vector2(-1, -9)
-texture = ExtResource("5_i6myf")
+texture = ExtResource("6_3ktoi")
 
-[node name="RackJackets" type="Node2D" parent="Props" unique_id=132823878]
+[node name="RackJackets" type="Node2D" parent="Props" unique_id=709845618]
 position = Vector2(72, -1)
+script = ExtResource("3_wrglp")
+supportLayer = "TileMapLayer3"
+supportCell = Vector2i(2, -1)
+behindSupport = true
 metadata/supportLayer = "TileMapLayer3"
 metadata/supportCell = Vector2i(2, -1)
 metadata/behindSupport = true
 
-[node name="@Sprite2D@14" type="Sprite2D" parent="Props/RackJackets" unique_id=485770252]
+[node name="@Sprite2D@14" type="Sprite2D" parent="Props/RackJackets" unique_id=2114778288]
 position = Vector2(12, -39)
-texture = ExtResource("7_3ktoi")
+texture = ExtResource("8_c8axp")
 flip_h = true
 
-[node name="@Sprite2D@15" type="Sprite2D" parent="Props/RackJackets" unique_id=849141555]
+[node name="@Sprite2D@15" type="Sprite2D" parent="Props/RackJackets" unique_id=184969520]
 position = Vector2(9, -37)
-texture = ExtResource("7_3ktoi")
+texture = ExtResource("8_c8axp")
 flip_h = true
 
-[node name="@Sprite2D@16" type="Sprite2D" parent="Props/RackJackets" unique_id=1027032666]
+[node name="@Sprite2D@16" type="Sprite2D" parent="Props/RackJackets" unique_id=1295119934]
 position = Vector2(5, -36)
-texture = ExtResource("8_wo4x2")
+texture = ExtResource("9_dwdmh")
 flip_h = true
 
-[node name="@Sprite2D@17" type="Sprite2D" parent="Props/RackJackets" unique_id=565726207]
+[node name="@Sprite2D@17" type="Sprite2D" parent="Props/RackJackets" unique_id=1265588560]
 position = Vector2(1, -34)
-texture = ExtResource("9_c8axp")
+texture = ExtResource("10_q6nwx")
 flip_h = true
 
-[node name="@Sprite2D@18" type="Sprite2D" parent="Props/RackJackets" unique_id=117967050]
+[node name="@Sprite2D@18" type="Sprite2D" parent="Props/RackJackets" unique_id=567935208]
 position = Vector2(-1, -33)
-texture = ExtResource("10_dwdmh")
+texture = ExtResource("11_q3w8h")
 flip_h = true
 
-[node name="@Sprite2D@19" type="Sprite2D" parent="Props/RackJackets" unique_id=704332837]
+[node name="@Sprite2D@19" type="Sprite2D" parent="Props/RackJackets" unique_id=978633654]
 position = Vector2(-4, -31)
-texture = ExtResource("8_wo4x2")
+texture = ExtResource("9_dwdmh")
 flip_h = true
 
-[node name="@Sprite2D@20" type="Sprite2D" parent="Props/RackJackets" unique_id=1340346993]
+[node name="@Sprite2D@20" type="Sprite2D" parent="Props/RackJackets" unique_id=170571156]
 position = Vector2(-5, -32)
-texture = ExtResource("11_q6nwx")
+texture = ExtResource("12_t2ode")
 flip_h = true
 
-[node name="RackEastJackets" type="Node2D" parent="Props" unique_id=241542820]
+[node name="RackEastJackets" type="Node2D" parent="Props" unique_id=366452006]
 position = Vector2(120, 11)
+script = ExtResource("3_wrglp")
+supportLayer = "TileMapLayer3"
+supportCell = Vector2i(4, 1)
+behindSupport = true
 metadata/supportLayer = "TileMapLayer3"
 metadata/supportCell = Vector2i(4, 1)
 metadata/behindSupport = true
 
-[node name="@Sprite2D@21" type="Sprite2D" parent="Props/RackEastJackets" unique_id=1751320275]
+[node name="@Sprite2D@21" type="Sprite2D" parent="Props/RackEastJackets" unique_id=1780847239]
 position = Vector2(6, -36)
-texture = ExtResource("10_dwdmh")
+texture = ExtResource("11_q3w8h")
 flip_h = true
 
-[node name="@Sprite2D@22" type="Sprite2D" parent="Props/RackEastJackets" unique_id=452605931]
+[node name="@Sprite2D@22" type="Sprite2D" parent="Props/RackEastJackets" unique_id=1997455347]
 position = Vector2(2, -34)
-texture = ExtResource("8_wo4x2")
+texture = ExtResource("9_dwdmh")
 flip_h = true
 
-[node name="RackSouthJackets" type="Node2D" parent="Props" unique_id=1914868152]
+[node name="RackSouthJackets" type="Node2D" parent="Props" unique_id=760516836]
 position = Vector2(108, 17)
+script = ExtResource("3_wrglp")
+supportLayer = "TileMapLayer3"
+supportCell = Vector2i(4, 2)
+behindSupport = true
 metadata/supportLayer = "TileMapLayer3"
 metadata/supportCell = Vector2i(4, 2)
 metadata/behindSupport = true
 
-[node name="@Sprite2D@23" type="Sprite2D" parent="Props/RackSouthJackets" unique_id=182287244]
+[node name="@Sprite2D@23" type="Sprite2D" parent="Props/RackSouthJackets" unique_id=25754267]
 position = Vector2(11, -39)
-texture = ExtResource("8_wo4x2")
+texture = ExtResource("9_dwdmh")
 flip_h = true
 
-[node name="@Sprite2D@24" type="Sprite2D" parent="Props/RackSouthJackets" unique_id=1817178859]
+[node name="@Sprite2D@24" type="Sprite2D" parent="Props/RackSouthJackets" unique_id=183055688]
 position = Vector2(9, -37)
-texture = ExtResource("7_3ktoi")
+texture = ExtResource("8_c8axp")
 flip_h = true
 
-[node name="@Sprite2D@25" type="Sprite2D" parent="Props/RackSouthJackets" unique_id=1229654590]
+[node name="@Sprite2D@25" type="Sprite2D" parent="Props/RackSouthJackets" unique_id=635312234]
 position = Vector2(4, -35)
-texture = ExtResource("8_wo4x2")
+texture = ExtResource("9_dwdmh")
 flip_h = true
 
-[node name="@Sprite2D@26" type="Sprite2D" parent="Props/RackSouthJackets" unique_id=1979373796]
+[node name="@Sprite2D@26" type="Sprite2D" parent="Props/RackSouthJackets" unique_id=743447279]
 position = Vector2(1, -34)
-texture = ExtResource("9_c8axp")
+texture = ExtResource("10_q6nwx")
 flip_h = true
 
-[node name="@Sprite2D@27" type="Sprite2D" parent="Props/RackSouthJackets" unique_id=104307636]
+[node name="@Sprite2D@27" type="Sprite2D" parent="Props/RackSouthJackets" unique_id=1753138353]
 position = Vector2(-3, -32)
-texture = ExtResource("9_c8axp")
+texture = ExtResource("10_q6nwx")
 flip_h = true
 
-[node name="@Sprite2D@28" type="Sprite2D" parent="Props/RackSouthJackets" unique_id=1924073740]
+[node name="@Sprite2D@28" type="Sprite2D" parent="Props/RackSouthJackets" unique_id=272000329]
 position = Vector2(-5, -28)
-texture = ExtResource("11_q6nwx")
+texture = ExtResource("12_t2ode")
 flip_h = true
 
-[node name="RackFrontDisplay" type="Node2D" parent="Props" unique_id=1286296733]
+[node name="RackFrontDisplay" type="Node2D" parent="Props" unique_id=2144263739]
 position = Vector2(108, 18)
+script = ExtResource("3_wrglp")
+supportLayer = "TileMapLayer3"
+supportCell = Vector2i(4, 2)
 metadata/supportLayer = "TileMapLayer3"
 metadata/supportCell = Vector2i(4, 2)
 metadata/behindSupport = false
 
-[node name="@Sprite2D@29" type="Sprite2D" parent="Props/RackFrontDisplay" unique_id=669326640]
+[node name="@Sprite2D@29" type="Sprite2D" parent="Props/RackFrontDisplay" unique_id=814378518]
 position = Vector2(-4, -38)
-texture = ExtResource("8_wo4x2")
+texture = ExtResource("9_dwdmh")
 flip_h = true
 
-[node name="WallRiflesA" type="Node2D" parent="Props" unique_id=494873580]
+[node name="WallRiflesA" type="Node2D" parent="Props" unique_id=53932089]
 position = Vector2(60, -54)
+script = ExtResource("3_wrglp")
+supportCell = Vector2i(2, -10)
+autoSupport = true
 metadata/supportLayer = "TileMapLayer2"
 metadata/supportCell = Vector2i(2, -10)
 metadata/behindSupport = false
 
-[node name="@Sprite2D@30" type="Sprite2D" parent="Props/WallRiflesA" unique_id=2048483586]
+[node name="@Sprite2D@30" type="Sprite2D" parent="Props/WallRiflesA" unique_id=1264971544]
 position = Vector2(6, -12)
 scale = Vector2(0.5, 0.5)
-texture = ExtResource("12_q3w8h")
+texture = ExtResource("13_ydqtb")
 
-[node name="@Sprite2D@31" type="Sprite2D" parent="Props/WallRiflesA" unique_id=1709337353]
+[node name="@Sprite2D@31" type="Sprite2D" parent="Props/WallRiflesA" unique_id=679692436]
 position = Vector2(18, -6)
 scale = Vector2(0.5, 0.5)
-texture = ExtResource("13_t2ode")
+texture = ExtResource("14_s8e1p")
 
-[node name="WallRiflesB" type="Node2D" parent="Props" unique_id=518396640]
+[node name="WallRiflesB" type="Node2D" parent="Props" unique_id=2132223591]
 position = Vector2(36, -42)
+script = ExtResource("3_wrglp")
+supportCell = Vector2i(1, -8)
+autoSupport = true
 metadata/supportLayer = "TileMapLayer2"
 metadata/supportCell = Vector2i(1, -8)
 metadata/behindSupport = false
 
-[node name="@Sprite2D@32" type="Sprite2D" parent="Props/WallRiflesB" unique_id=39034567]
+[node name="@Sprite2D@32" type="Sprite2D" parent="Props/WallRiflesB" unique_id=306076854]
 position = Vector2(6, -12)
 scale = Vector2(0.5, 0.5)
-texture = ExtResource("13_t2ode")
+texture = ExtResource("14_s8e1p")
 flip_h = true
 
-[node name="@Sprite2D@33" type="Sprite2D" parent="Props/WallRiflesB" unique_id=2047752184]
+[node name="@Sprite2D@33" type="Sprite2D" parent="Props/WallRiflesB" unique_id=1532299566]
 position = Vector2(14, -18)
 scale = Vector2(0.5, 0.5)
-texture = ExtResource("12_q3w8h")
+texture = ExtResource("13_ydqtb")
 flip_h = true
 
-[node name="WallRifleRight" type="Node2D" parent="Props" unique_id=855252975]
+[node name="WallRifleRight" type="Node2D" parent="Props" unique_id=1445860418]
 position = Vector2(168, -36)
+script = ExtResource("3_wrglp")
+supportLayer = "TileMapLayer3"
+supportCell = Vector2i(6, -7)
+autoSupport = true
 metadata/supportLayer = "TileMapLayer3"
 metadata/supportCell = Vector2i(6, -7)
 metadata/behindSupport = false
 
-[node name="@Sprite2D@34" type="Sprite2D" parent="Props/WallRifleRight" unique_id=1806385818]
+[node name="@Sprite2D@34" type="Sprite2D" parent="Props/WallRifleRight" unique_id=333040032]
 position = Vector2(0, -18)
 scale = Vector2(0.5, 0.5)
-texture = ExtResource("13_t2ode")
+texture = ExtResource("14_s8e1p")
 flip_h = true
 
-[node name="GunRackPistolsA" type="Node2D" parent="Props" unique_id=1317302695]
+[node name="GunRackPistolsA" type="Node2D" parent="Props" unique_id=807018966]
 position = Vector2(120, -60)
+script = ExtResource("3_wrglp")
+supportCell = Vector2i(4, -11)
+autoSupport = true
 metadata/supportLayer = "TileMapLayer2"
 metadata/supportCell = Vector2i(4, -11)
 metadata/behindSupport = false
 
-[node name="@Sprite2D@35" type="Sprite2D" parent="Props/GunRackPistolsA" unique_id=1534866902]
+[node name="@Sprite2D@35" type="Sprite2D" parent="Props/GunRackPistolsA" unique_id=564275594]
 position = Vector2(-10, -2)
 scale = Vector2(0.25, 0.25)
-texture = ExtResource("14_ydqtb")
+texture = ExtResource("15_i5nxq")
 flip_h = true
 
-[node name="@Sprite2D@36" type="Sprite2D" parent="Props/GunRackPistolsA" unique_id=1026274444]
+[node name="@Sprite2D@36" type="Sprite2D" parent="Props/GunRackPistolsA" unique_id=282224788]
 position = Vector2(-4, 2)
 scale = Vector2(0.25, 0.25)
-texture = ExtResource("15_s8e1p")
+texture = ExtResource("16_oi06h")
 
-[node name="GunRackPistolsB" type="Node2D" parent="Props" unique_id=1805679169]
+[node name="GunRackPistolsB" type="Node2D" parent="Props" unique_id=1991027717]
 position = Vector2(132, -54)
+script = ExtResource("3_wrglp")
+supportCell = Vector2i(5, -10)
+autoSupport = true
 metadata/supportLayer = "TileMapLayer2"
 metadata/supportCell = Vector2i(5, -10)
 metadata/behindSupport = false
 
-[node name="@Sprite2D@37" type="Sprite2D" parent="Props/GunRackPistolsB" unique_id=1877126896]
+[node name="@Sprite2D@37" type="Sprite2D" parent="Props/GunRackPistolsB" unique_id=1310089812]
 position = Vector2(-10, -2)
 scale = Vector2(0.25, 0.25)
-texture = ExtResource("16_i5nxq")
+texture = ExtResource("17_lm040")
 flip_h = true
 
-[node name="@Sprite2D@38" type="Sprite2D" parent="Props/GunRackPistolsB" unique_id=1820746412]
+[node name="@Sprite2D@38" type="Sprite2D" parent="Props/GunRackPistolsB" unique_id=902569609]
 position = Vector2(-4, 2)
 scale = Vector2(0.25, 0.25)
-texture = ExtResource("17_oi06h")
+texture = ExtResource("18_e1fi3")
 
-[node name="ShelfPacksA" type="Node2D" parent="Props" unique_id=1169541287]
+[node name="ShelfPacksA" type="Node2D" parent="Props" unique_id=1466640532]
 position = Vector2(120, -60)
+script = ExtResource("3_wrglp")
+supportLayer = "TileMapLayer3"
+supportCell = Vector2i(4, -11)
+autoSupport = true
 metadata/supportLayer = "TileMapLayer3"
 metadata/supportCell = Vector2i(4, -11)
 metadata/behindSupport = false
 
-[node name="@Sprite2D@39" type="Sprite2D" parent="Props/ShelfPacksA" unique_id=759156556]
+[node name="@Sprite2D@39" type="Sprite2D" parent="Props/ShelfPacksA" unique_id=794841504]
 position = Vector2(-9, -19)
 scale = Vector2(0.5, 0.5)
-texture = ExtResource("18_lm040")
+texture = ExtResource("19_5nt3u")
 
-[node name="@Sprite2D@40" type="Sprite2D" parent="Props/ShelfPacksA" unique_id=1593339299]
+[node name="@Sprite2D@40" type="Sprite2D" parent="Props/ShelfPacksA" unique_id=1856657813]
 position = Vector2(-13, -21)
 scale = Vector2(0.5, 0.5)
-texture = ExtResource("19_e1fi3")
+texture = ExtResource("20_7umpi")
 
-[node name="@Sprite2D@41" type="Sprite2D" parent="Props/ShelfPacksA" unique_id=579696135]
+[node name="@Sprite2D@41" type="Sprite2D" parent="Props/ShelfPacksA" unique_id=218691325]
 position = Vector2(-1, -25)
 scale = Vector2(0.5, 0.5)
-texture = ExtResource("20_5nt3u")
+texture = ExtResource("21_c6xqo")
 
-[node name="ShelfPacksB" type="Node2D" parent="Props" unique_id=1865607027]
+[node name="ShelfPacksB" type="Node2D" parent="Props" unique_id=841889778]
 position = Vector2(108, -66)
+script = ExtResource("3_wrglp")
+supportLayer = "TileMapLayer3"
+supportCell = Vector2i(4, -12)
+autoSupport = true
 metadata/supportLayer = "TileMapLayer3"
 metadata/supportCell = Vector2i(4, -12)
 metadata/behindSupport = false
 
-[node name="@Sprite2D@42" type="Sprite2D" parent="Props/ShelfPacksB" unique_id=1321232149]
+[node name="@Sprite2D@42" type="Sprite2D" parent="Props/ShelfPacksB" unique_id=1180288304]
 position = Vector2(-2, -23)
 scale = Vector2(0.5, 0.5)
-texture = ExtResource("18_lm040")
+texture = ExtResource("19_5nt3u")
 
-[node name="@Sprite2D@43" type="Sprite2D" parent="Props/ShelfPacksB" unique_id=1842116096]
+[node name="@Sprite2D@43" type="Sprite2D" parent="Props/ShelfPacksB" unique_id=785025208]
 position = Vector2(1, -22)
 scale = Vector2(0.5, 0.5)
-texture = ExtResource("18_lm040")
+texture = ExtResource("19_5nt3u")
 
-[node name="@Sprite2D@44" type="Sprite2D" parent="Props/ShelfPacksB" unique_id=1594473482]
+[node name="@Sprite2D@44" type="Sprite2D" parent="Props/ShelfPacksB" unique_id=909917472]
 position = Vector2(-6, -8)
 scale = Vector2(0.25, 0.25)
-texture = ExtResource("21_7umpi")
+texture = ExtResource("22_swr2l")
 flip_h = true
 
-[node name="ShelfPacksRight" type="Node2D" parent="Props" unique_id=753726985]
+[node name="ShelfPacksRight" type="Node2D" parent="Props" unique_id=12891763]
 position = Vector2(192, -24)
+script = ExtResource("3_wrglp")
+supportLayer = "TileMapLayer3"
+supportCell = Vector2i(7, -5)
+autoSupport = true
 metadata/supportLayer = "TileMapLayer3"
 metadata/supportCell = Vector2i(7, -5)
 metadata/behindSupport = false
 
-[node name="@Sprite2D@45" type="Sprite2D" parent="Props/ShelfPacksRight" unique_id=686983545]
+[node name="@Sprite2D@45" type="Sprite2D" parent="Props/ShelfPacksRight" unique_id=34557460]
 position = Vector2(-6, -21)
 scale = Vector2(0.5, 0.5)
-texture = ExtResource("22_c6xqo")
+texture = ExtResource("23_d7lxg")
 
-[node name="@Sprite2D@46" type="Sprite2D" parent="Props/ShelfPacksRight" unique_id=616116108]
+[node name="@Sprite2D@46" type="Sprite2D" parent="Props/ShelfPacksRight" unique_id=637203496]
 position = Vector2(0, -23)
 scale = Vector2(0.5, 0.5)
-texture = ExtResource("23_swr2l")
+texture = ExtResource("24_wm2ar")
 
-[node name="@Sprite2D@47" type="Sprite2D" parent="Props/ShelfPacksRight" unique_id=49872101]
+[node name="@Sprite2D@47" type="Sprite2D" parent="Props/ShelfPacksRight" unique_id=1663356802]
 position = Vector2(6, -20)
 scale = Vector2(0.5, 0.5)
-texture = ExtResource("24_d7lxg")
+texture = ExtResource("25_tiltn")
 
-[node name="@Sprite2D@48" type="Sprite2D" parent="Props/ShelfPacksRight" unique_id=2051118347]
+[node name="@Sprite2D@48" type="Sprite2D" parent="Props/ShelfPacksRight" unique_id=673759120]
 position = Vector2(-2, -14)
 scale = Vector2(0.5, 0.5)
-texture = ExtResource("25_wm2ar")
+texture = ExtResource("26_trit0")
 
-[node name="FloorSack" type="Node2D" parent="Props" unique_id=284086011]
+[node name="FloorSack" type="Node2D" parent="Props" unique_id=1004661558]
 position = Vector2(84, -18)
+script = ExtResource("3_wrglp")
+supportLayer = "TileMapLayer"
+supportCell = Vector2i(3, -4)
 metadata/supportLayer = "TileMapLayer"
 metadata/supportCell = Vector2i(3, -4)
 metadata/behindSupport = false
 
-[node name="@Sprite2D@49" type="Sprite2D" parent="Props/FloorSack" unique_id=47710128]
+[node name="@Sprite2D@49" type="Sprite2D" parent="Props/FloorSack" unique_id=1183666113]
 position = Vector2(0, -6)
-texture = ExtResource("26_tiltn")
+texture = ExtResource("27_ud2xe")
 
-[node name="FloorSalt" type="Node2D" parent="Props" unique_id=162342638]
+[node name="FloorSalt" type="Node2D" parent="Props" unique_id=259840334]
 position = Vector2(96, -24)
+script = ExtResource("3_wrglp")
+supportLayer = "TileMapLayer"
+supportCell = Vector2i(3, -5)
 metadata/supportLayer = "TileMapLayer"
 metadata/supportCell = Vector2i(3, -5)
 metadata/behindSupport = false
 
-[node name="@Sprite2D@50" type="Sprite2D" parent="Props/FloorSalt" unique_id=2069994119]
+[node name="@Sprite2D@50" type="Sprite2D" parent="Props/FloorSalt" unique_id=148223750]
 position = Vector2(0, -6)
-texture = ExtResource("27_trit0")
+texture = ExtResource("28_hxfp0")
 
-[node name="FloorPot" type="Node2D" parent="Props" unique_id=1443412124]
+[node name="FloorPot" type="Node2D" parent="Props" unique_id=1820097648]
 position = Vector2(144, 0)
+script = ExtResource("3_wrglp")
+supportLayer = "TileMapLayer"
+supportCell = Vector2i(5, -1)
 metadata/supportLayer = "TileMapLayer"
 metadata/supportCell = Vector2i(5, -1)
 metadata/behindSupport = false
 
-[node name="@Sprite2D@51" type="Sprite2D" parent="Props/FloorPot" unique_id=141258159]
+[node name="@Sprite2D@51" type="Sprite2D" parent="Props/FloorPot" unique_id=765542527]
 scale = Vector2(0.5, 0.5)
-texture = ExtResource("22_c6xqo")
+texture = ExtResource("23_d7lxg")
 
-[node name="ExitMarker" type="Marker2D" parent="." unique_id=324367815]
+[node name="ExitMarker" type="Marker2D" parent="." unique_id=2010964670]
 position = Vector2(84, 7)
 
-[node name="PlayerSpawn" type="Marker2D" parent="." unique_id=715902900]
+[node name="PlayerSpawn" type="Marker2D" parent="." unique_id=1690679946]
 position = Vector2(96, -24)
 
-[node name="VendorActor" type="Area2D" parent="." unique_id=951004954 instance=ExtResource("28_ud2xe")]
+[node name="VendorActor" type="Area2D" parent="." unique_id=951004954 instance=ExtResource("29_25nyw")]
 position = Vector2(140, -31)
-script = ExtResource("29_hxfp0")
+script = ExtResource("30_kf7fk")
 animationId = "OutfitterShopkeeper"
 flipSprite = true
 interactionOffset = Vector2(-24, 12)
 interactionPrompt = "Talk"
 
-[node name="PlayerActor" type="CharacterBody2D" parent="." unique_id=1060274108 instance=ExtResource("30_25nyw")]
+[node name="PlayerActor" type="CharacterBody2D" parent="." unique_id=1060274108 instance=ExtResource("31_yosau")]
 y_sort_enabled = true
 position = Vector2(96, -24)
 collision_mask = 3
 motion_mode = 1
 wall_min_slide_angle = 0.0
-script = ExtResource("31_kf7fk")
+script = ExtResource("32_26ota")
 
-[node name="SortOverlay" type="Node2D" parent="." unique_id=1416605690]
+[node name="SortOverlay" type="Node2D" parent="." unique_id=1640248779]
 z_index = 100
-script = ExtResource("32_yosau")
+script = ExtResource("33_nl42i")

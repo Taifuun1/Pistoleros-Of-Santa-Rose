@@ -46,15 +46,18 @@ Overlay legend:
 
 ## The convention this demonstrates
 
-Each prop group is a plain `Node2D` anchor under `Props` (anchors are **not**
-y-sorted themselves, so one anchor = one sort item):
+Each prop group is an **`InteriorFixture`** (`Location/Entities/Interior/InteriorFixture.gd`,
+a plain `Node2D`, not y-sorted itself) under `Props`, so one anchor = one sort item:
 
 - `anchor.position.y` = the support tile's sort key, or **key − 1** to sit behind
   the support's art (ties go to `Props`, which comes after the tile layers).
 - Art placement lives in the child sprites' local `position`, with
-  `offset = (0,0)`. Re-anchoring a fixture therefore never moves the art.
-- Every anchor carries `supportLayer`, `supportCell` and `behindSupport`
-  metadata, so the rule is machine-checkable instead of tribal knowledge.
+  `offset = (0,0)`. `applySupport()` compensates child Y by the opposite delta,
+  so re-anchoring a fixture never moves the art.
+- Every anchor exposes `supportLayer`, `supportCell` and `behindSupport` as
+  Inspector exports **and** as metadata, plus `autoSupport` (front-most
+  overlapping tile becomes the support) and `supportStatus`, so the rule is
+  machine-checkable instead of tribal knowledge.
 
 Mounted props use the front-most tile art they overlap as their backing; shelf
 boots and rack clothes name their support explicitly, because a rack may stand
