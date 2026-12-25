@@ -23,6 +23,9 @@ const ROOMS := {
 	"res://Location/Vendors/Interiors/LazyspringsOutfitter.tscn": {
 		"mode": "explicit", "delta": 0.0, "explicit": ["Sprite2D20", "Sprite2D21", "Sprite2D34"], "markers": true,
 	},
+	"res://Location/Vendors/Interiors/Template/InteriorTemplate.tscn": {
+		"mode": "explicit", "delta": 0.0, "explicit": [], "markers": false,
+	},
 }
 
 var _images := {}

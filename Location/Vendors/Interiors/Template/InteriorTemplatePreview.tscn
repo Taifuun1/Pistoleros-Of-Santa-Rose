@@ -1,0 +1,19 @@
+[gd_scene format=3 uid="uid://b7bot28tip1ns"]
+
+[ext_resource type="PackedScene" path="res://Location/Vendors/Interiors/Template/InteriorTemplate.tscn" id="1_fbm1l"]
+[ext_resource type="PackedScene" path="res://Actors/Location/PlayerLocationActor.tscn" id="2_3jdow"]
+[ext_resource type="Script" path="res://Actors/Location/PlayerLocationActor.gd" id="3_pdymb"]
+
+[node name="InteriorTemplatePreview" type="Node2D" unique_id=399104351]
+y_sort_enabled = true
+
+[node name="InteriorTemplate" type="Node2D" parent="." unique_id=1322431031 instance=ExtResource("1_fbm1l")]
+y_sort_enabled = true
+
+[node name="PlayerActor" type="CharacterBody2D" parent="." unique_id=1060274108 instance=ExtResource("2_3jdow")]
+y_sort_enabled = true
+position = Vector2(96, -12)
+collision_mask = 3
+motion_mode = 1
+wall_min_slide_angle = 0.0
+script = ExtResource("3_pdymb")
