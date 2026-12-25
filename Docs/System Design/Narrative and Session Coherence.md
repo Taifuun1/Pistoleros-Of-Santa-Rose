@@ -73,11 +73,11 @@ A quest shot accepts either a successful mutation or the already-target state (`
 
 ## 2. ✅ Visible, recoverable gates
 
-Do not add a second quest-state flag or a parallel hint UI: the Journal owns objective text, and the only world-space text is the closest target's own `interactionPrompt`.
+Do not add a second quest-state flag or a parallel hint UI: the Journal owns objective text, and the world shows no interaction text; while a target is selected the director shows only the shared interact icon above the player.
 
 **`Nodes/Interaction/LocationInteractionDirector.gd`**
 
-Render the closest target's `interactionPrompt` in the existing `Prompt` label. Target selection and INTERACT behavior are unchanged. An empty `interactionPrompt` hides the label, so a target can stay interactive without a world-space label (used by the quest encounter trigger).
+While the closest target is selected, float the shared `Assets/Icons/Interact.png` icon (bobbing through `FloatingIcon`) above the player instead of rendering a world-space prompt label. Target selection and INTERACT behavior are unchanged; an empty `interactionPrompt` is still allowed and uses the same interact icon.
 
 **`Nodes/Exit/Exit.gd`**
 
@@ -204,7 +204,7 @@ The verify scene deliberately has no `Test` prefix, so `RunAll` cannot execute i
 
 1. ✅ **Remove the non-canonical placeholder:** `Data/Quests/Definitions/RoadToLazysprings.tres`, `Data/Quests/QuestCatalog.tres`, `Data/Cutscenes/Pistoleros Regroup/LittlehillGrove.gd`, `Tests/TestQuests.gd`, `Tests/TestQuestTriggers.gd`.
 2. ✅ **Narrative transaction + idempotence:** `Globals/Cutscene.gd`, `Cutscenes/Cutscene.gd`, `Globals/Quests.gd`, `Location/Locations/BaseLocation.gd`, `Tests/TestQuestTriggers.gd`, `Tests/TestCutsceneState.gd`.
-3. ✅ **Gate feedback:** `Nodes/Exit/Exit.gd`, `Nodes/Interaction/LocationInteractionDirector.gd`, `BaseLocation.gd`, world-label coverage in `TestQuestTriggers`; exits use the floating arrow only, cutscene triggers render nothing, and objective text stays in the Journal, while an empty `interactionPrompt` keeps the Littlehill Approach interactive with no label.
+3. ✅ **Gate feedback:** `Nodes/Exit/Exit.gd`, `Nodes/Interaction/LocationInteractionDirector.gd`, `BaseLocation.gd`, interact-icon coverage in `TestQuestTriggers`; exits use the floating arrow only, the director floats the shared interact icon above the player with no world-space interaction text, and objective text stays in the Journal.
 4. ✅ **Resume + migration + narrative audit:** `Globals/Locations.gd`, `Nodes/Scene Manager/SceneManager.gd`, `Globals/SaveGame.gd`, `Tests/TestSaveGame.gd`, `Tests/TestTrailState.gd`, `Tests/TestNewGameReset.gd`, `Tests/TestLocationResume.gd`, `Tests/TestSaveRestart.gd`.
 5. ✅ **Production lint:** `Tests/TestContentLint.gd` with pure broken-fixture proof.
 6. ✅ **Real scene/restart proof:** `Tests/TestPrologueFlow.{gd,tscn}`, `Tests/PrologueResumeVerify.{gd,tscn}`, then the relevant suites and `RunAll`.

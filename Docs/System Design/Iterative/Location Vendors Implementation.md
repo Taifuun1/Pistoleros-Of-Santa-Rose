@@ -85,10 +85,10 @@ Journal Map <------ revealed marker provider --------+
 | `Location/Vendors/VendorRoom.tscn` + `.gd` | Generic vendor-room loader and return handling |
 | `Location/Vendors/Interiors/*.tscn` | Authored room art, collision, actor spawn, and `ExitMarker` (where the shared room exit lands) |
 | `Location/Entities/Vendor/VendorDoor.tscn` + `.gd` | Exterior entry interaction and floating icon |
-| `Location/Entities/Vendor/VendorActor.tscn` + `.gd` | Persistent NPC interaction, optional registry idle (`animationId`) and floating icon; the activation tile sits two tiles in front of the vendor, across the counter |
+| `Location/Entities/Vendor/VendorActor.tscn` + `.gd` | Persistent NPC interaction, optional registry idle (`animationId`), sprite flip (`flipSprite`) and floating icon; the activation tile sits two tiles in front of the vendor, across the counter and its `CollisionShape2D` follows `interactionOffset` in the editor |
 | `Location/Entities/Vendor/VendorExit.tscn` + `.gd` | Explicit room exit; the shell moves it onto the interior's `ExitMarker`, falling back to its authored position when none exists. Its icon is the shared bobbing `FloatingIcon` using `Assets/Icons/LeavePointer.png` |
-| `Nodes/Floating Icon/FloatingIcon.tscn` + `.gd` | Shared icon, optional bob animation, and prompt anchor |
-| `Nodes/Interaction/LocationInteractionDirector.gd` | Registers proximity targets and chooses one closest target per `INTERACT` press |
+| `Nodes/Floating Icon/FloatingIcon.tscn` + `.gd` | Shared icon, optional bob animation and prompt anchor |
+| `Nodes/Interaction/LocationInteractionDirector.gd` | Registers proximity targets, chooses one closest target per `INTERACT` press and floats the bobbing interact icon (`Assets/Icons/Interact.png`) above the player while a target is selected |
 | `UI/Vendors/VendorMenu.tscn` + `.gd` | Shared modal shell and vendor-type views |
 | `UI/Vendors/VendorItemRow.tscn` + `.gd` | Reusable selectable offer/inventory/Bank row |
 | `Tests/TestVendors.gd` | Commerce, stock reset/determinism, validation, Bank, and failure atomicity |
@@ -381,11 +381,11 @@ Unknown Zone, missing pool, malformed encounter, or missing actor data returns a
 
 ### Proximity targets and floating icons
 
-Add the player to a `location_player` group in `PlayerLocationActor._ready()`. New vendor doors, actors, and exits register with one `LocationInteractionDirector` in their Location/room scene. Each target supplies its Area2D overlap state, activation position, prompt text, and an `activated` signal. The director draws the prompt centered above the closest target's marker, measuring the label's text width so every prompt length sits centered.
+Add the player to a `location_player` group in `PlayerLocationActor._ready()`. New vendor doors, actors, and exits register with one `LocationInteractionDirector` in their Location/room scene. Each target supplies its Area2D overlap state, activation position, authored `interactionPrompt` metadata, and an `activated` signal. While a target is the closest eligible overlap, the director floats the shared interact icon (`Assets/Icons/Interact.png`, the bobbing `FloatingIcon`) above the player instead of rendering prompt text in the world.
 
-On a non-echo `INTERACT` press in `_unhandled_input()`, the director selects the closest eligible overlapped target by distance to the player, with registration order as a deterministic tie-break, marks input handled, and emits only that target. It does not poll every target’s `_physics_process()`, pause the player, or free the target. Paused scenes cannot activate world targets. The director shows the prompt only for the current best target.
+On a non-echo `INTERACT` press in `_unhandled_input()`, the director selects the closest eligible overlapped target by distance to the player, with registration order as a deterministic tie-break, marks input handled, and emits only that target. It does not poll every target’s `_physics_process()`, pause the player, or free the target. Paused scenes cannot activate world targets. The director shows the interact icon only while a target is the current best.
 
-`FloatingIcon` is a non-colliding Node2D with a Texture2D and optional AnimationPlayer bob. Door and vendor scenes choose different icons and anchor them above their art. Icons do not determine interaction distance; collision and prompt state remain in the target. Existing gathering `Interactable.gd` remains unchanged until a separate migration, avoiding regressions to one-shot minigame objects.
+`FloatingIcon` is a non-colliding Node2D with a Texture2D and optional bob tween. Door and vendor scenes choose different icons and anchor them above their art; the director's interact icon anchors above the player. Icons do not determine interaction distance; collision and target state remain in the target. Existing gathering `Interactable.gd` remains unchanged until a separate migration, avoiding regressions to one-shot minigame objects.
 
 ### Room entry and return
 
@@ -489,7 +489,7 @@ Land the following as reviewable patches. Run focused tests and the existing ful
 1. ✅ Interaction director, floating icons and persistent door/actor/exit targets built on a shared `LocationInteractable` proximity base; the closest-target tests cover echo/held input and selection switching as the player moves.
 2. ✅ Generic vendor-room loading (`vendor_room` scene key), `PregeneratedLocation.initScene()` return spawning, preserved String/Dictionary `currentLocation` context, and failed-entry/failed-return context handling in `SceneManager`.
 3. ✅ `VendorLayer`/`VendorMenu` hidden shell with the shared pause coordinator, Journal exclusion, shop-music push/pop, close/cancel, and scene-transition cleanup.
-4. ✅ One production door and interior in Lazysprings behind the real `lazysprings_general` catalog entry; entering the room never auto-opens the menu. Door/actor/exit route through `HelperFunctions`, so a direct (F6) run reports unsupported navigation instead of losing the return context. A door's marker is the entrance tile its floating icon points at and its activation circle is centred on that marker, so returning spawns the player exactly under the indicator; the prompt reappears immediately, but activation needs a fresh INTERACT press, so returning never re-enters the room by itself.
+4. ✅ One production door and interior in Lazysprings behind the real `lazysprings_general` catalog entry; entering the room never auto-opens the menu. Door/actor/exit route through `HelperFunctions`, so a direct (F6) run reports unsupported navigation instead of losing the return context. A door's marker is the entrance tile its floating icon points at and its activation circle is centred on that marker, so returning spawns the player exactly under the indicator; the interact icon reappears immediately, but activation needs a fresh INTERACT press, so returning never re-enters the room by itself.
 
 **Implemented files:** `Nodes/Interaction/LocationInteractionDirector.gd` (+`.tscn`) and the shared `Nodes/Interaction/LocationInteractable.gd`; `Nodes/Floating Icon/FloatingIcon.gd` (+`.tscn`); `Location/Entities/Vendor/VendorDoor|VendorActor|VendorExit.gd` (+`.tscn`); `Location/Vendors/VendorRoom.gd` (+`.tscn`) and `Location/Vendors/Interiors/LazyspringsGeneralStore.tscn`; `Location/Locations/PregeneratedLocation.gd`; `UI/Vendors/VendorMenu.gd` (+`.tscn`); `VendorLayer`, return context and Journal rules in `Nodes/Scene Manager/SceneManager.gd`/`.tscn`; vendor routing helpers in `Globals/HelperFunctions.gd`; the Lazysprings door; `Tests/TestVendorNavigation.gd`/`TestVendorUI.gd` with the `Location/Locations/Test/VendorNavigationTest` fixture.
 
@@ -601,11 +601,11 @@ Mapping of [Location Vendors](../Location%20Vendors.md) acceptance criteria to w
 
 Automation now covers the data behaviour of every step below; what remains is what a person must judge on screen. Steps 3–8 and 10 need only their visual/feel half, and step 9 is manual only.
 
-1. **Manual:** from a real Overworld run, enter the initial resupply Location and judge every placed building/NPC icon, prompt placement, closest-target choice and safe return against the art.
+1. **Manual:** from a real Overworld run, enter the initial resupply Location and judge every placed building/NPC icon, interact-icon placement, closest-target choice and safe return against the art.
 2. **Manual:** buy stacked supplies across stack limits with exactly enough/insufficient money and space; confirm the on-screen money/capacity figures and refusal text read correctly (the underlying atomicity is automated).
 3. **Manual (visual half):** confirm the recorded gun/equipment stock, the sale confirmation wording and final proceeds read correctly; stock stability across reopen/re-entry and departure reset is automated.
 4. **Manual (visual half):** compare deposited/withdrawn gear stats, affixes and names on screen; identity and atomicity are automated.
-5. **Manual (visual half):** confirm the trail departure prompt and its one-shot reset feel right; quest/Vamoose/minigame transitions not resetting is automated.
+5. **Manual (visual half):** confirm the trail departure interact icon and its one-shot reset feel right; quest/Vamoose/minigame transitions not resetting is automated.
 6. **Manual (visual half):** inspect revealed markers with mouse and controller and revisit the target world content; consumption, filtering, ordering and no-reward/no-teleport are automated.
 7. **Manual (visual half):** read a report on screen and compare its tone and layout with the real encounter behaviour; accuracy, exclusions and the no-fallback rule are automated.
 8. **Manual (feel half):** hammer open/close/cancel with real input and alt-tabbing, including pre-existing pause states; balance and cleanup are automated.

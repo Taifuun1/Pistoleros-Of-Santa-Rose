@@ -5,7 +5,7 @@ Markdown file for listing issues that pop up.
 
 ## Open
 
-- VendorActor, and possibly more nodes, don't update the collisionbox location in the editor
+- ItemStats node should take up all the vertical space it can in, at least in stores
 - Music
     - Music doesn't loop in the store
     - Keep the music playing in the journal
@@ -13,7 +13,7 @@ Markdown file for listing issues that pop up.
 - Main party has incorrect classes, see [Actors](Actors.md)
 - Moving a party member has issues, switching to another move still causes the character to move when using an ability, and using Sharp Shot doesn't allow clicking the enemy target
 - Hide on trail in Shootouts
-- Shootout UI changes height when targeting an actor, because the class text takes a different amount of space
+- Shootout UI changes height when targeting an actor, because the class text takes a different amount of space, because of missing special characters
 - Bushes clip in front of the actor in Clearwater Grove, which shows the players feet from below the bush
 - Bushes seem to be not centered on their tiles, unclear in what way exactly, they seem all over the place
 - On trail marker needs to use theme and font, and the background needs a liftup
@@ -22,8 +22,14 @@ Markdown file for listing issues that pop up.
     - After, the next cutscene plays when entering the Location again, or straight away, hard to know, since the player was directly on top of the Location, causing it to enter instantly
 - Special characters, like em-dash or á, don't have characters in the font, so they cannot be used in the game
     - Either suggest a fix to the font, or remove all broken characters from the game
+- Hide the +/- selector in stores if there's only one to purchase or sell
 
 ## Fixed
+
+- Fixed — VendorActor didn't update its collision box location in the editor
+    - `VendorActor.gd` was not a tool script, so editing `interactionOffset` left the saved `CollisionShape2D.position` at its scene value in the editor; it is now `@tool`, re-applies `interactionOffset` and `flipSprite` on load and inspector changes, and keeps the runtime-only work (`super()`, animation build, icon override) behind the `Engine.is_editor_hint()` guard
+    - The other `LocationInteractable` nodes (`VendorDoor`, `VendorExit`, `SceneDoor`) export no collision offset, so their activation shapes stay scene-authored; only their icon overrides are visual and remain runtime-only
+    - `TestVendorNavigation` covers the offset-driven shape move and the flip behaviour
 
 - Fixed — WFC Locations
     - Camera edges now match the playable footprint: terrain rendering is clipped to playable cells plus bounded WFC forest padding, bottom-border art overhang is included once, and the rendered tree band encloses the Camera2D rectangle on every side without stretching the camera limits
