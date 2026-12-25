@@ -30,25 +30,24 @@ tile_set = ExtResource("2_orlqb")
 y_sort_enabled = true
 
 [node name="Newspaper" type="Node2D" parent="Props" unique_id=1369719074]
-position = Vector2(96, 0)
+position = Vector2(96, -6)
 script = ExtResource("3_fcn5p")
-supportLayer = "TileMapLayer"
+supportCell = Vector2i(6, -4)
 autoSupport = true
-metadata/supportLayer = "TileMapLayer"
-metadata/supportCell = Vector2i(0, 0)
+metadata/supportLayer = "TileMapLayer2"
+metadata/supportCell = Vector2i(6, -4)
 metadata/behindSupport = false
 
 [node name="_Sprite2D_10" type="Sprite2D" parent="Props/Newspaper" unique_id=707028858]
-position = Vector2(51, -19)
+position = Vector2(51, -13)
 texture = ExtResource("4_ai42b")
 
 [node name="_Sprite2D_11" type="Sprite2D" parent="Props/Newspaper" unique_id=782606511]
-position = Vector2(66, -19)
+position = Vector2(66, -13)
 texture = ExtResource("4_ai42b")
 
 [node name="VendorActor" parent="." unique_id=951004954 instance=ExtResource("10_c2ug1")]
 position = Vector2(108, -6)
-animationId = "NewspaperShopkeeper"
 vendorId = "lazysprings_newspaper"
 interactionOffset = Vector2(0, -6)
 iconTexture = ExtResource("6_81p5q")
