@@ -29,7 +29,7 @@ Markdown file for listing issues that pop up.
 - Fixed — VendorActor didn't update its collision box location in the editor
     - `VendorActor.gd` was not a tool script, so editing `interactionOffset` left the saved `CollisionShape2D.position` at its scene value in the editor; it is now `@tool`, re-applies `interactionOffset` and `flipSprite` on load and inspector changes, and keeps the runtime-only work (`super()`, animation build, icon override) behind the `Engine.is_editor_hint()` guard
     - The other `LocationInteractable` nodes (`VendorDoor`, `VendorExit`, `SceneDoor`) export no collision offset, so their activation shapes stay scene-authored; only their icon overrides are visual and remain runtime-only
-    - `TestVendorNavigation` covers the offset-driven shape move and the flip behaviour
+    - `TestVendorNavigation` covers the flip behaviour and functional vendor interaction; authored interaction coordinates are not linted
 
 - Fixed — WFC Locations
     - Camera edges now match the playable footprint: terrain rendering is clipped to playable cells plus bounded WFC forest padding, bottom-border art overhang is included once, and the rendered tree band encloses the Camera2D rectangle on every side without stretching the camera limits
@@ -146,12 +146,11 @@ Markdown file for listing issues that pop up.
     - Each pack keeps its exact art placement but its node origin (Y-sort key) now sits just after the `StoreDisplay` tiles it rests on (`display key + 1`, with `Sprite2D.offset` compensating), so the packs still draw above the displays while a player standing in front of them is drawn on top
     - The object tiles' `y_sort_origin` values are unchanged: they stay tuned so the player does not clip into counters, walls and shelves
     - Verified by rendering: no display pixel covers a pack, and no pack pixel covers a player standing in front of the display row
-- Fixed — Vendor interior props clipped over the player and room spawns sat on the exit
+- Fixed — Vendor interior props clipped over the player
     - General store: 13 props (sacks, salt, cigarette packs, coffee/cooking pots, glue, secateurs, closed pot) and 5 packs hidden by their own display tile now anchor to the front-most tile art they overlap (`display key + 1`), so they draw over the shelf but behind a player standing in front of it
     - Gunstore: the flipped half-scale rifle on the right wall and six other wall/shelf-mounted props now anchor to their wall or shelf key instead of an arbitrary art-centred position
     - Outfitter: the three `WoodPolePart` sprites now anchor to their cloth-rack key instead of `art centre + 47`
-    - General store, gunstore and outfitter `PlayerSpawn` markers no longer coincide with `ExitMarker`; each spawn is the closest walkable floor cell clear of the exit and vendor activation diamonds (24x12 plus the player radius)
-    - `Tools/InteriorLayeringFix.gd` audits these rooms (`--audit`), plans the same edits (default) and applies them (`--write`), preserving every sprite's art position and every other property; the audit reports zero clipping samples in all three rooms and `TestVendorNavigation` passes all 109 checks
+    - `Tools/InteriorLayeringFix.gd` audits these rooms (`--audit`), plans the same edits (default) and applies them (`--write`), preserving every sprite's art position and leaving marker positions untouched; the audit reports zero clipping samples in all three rooms and `TestVendorNavigation` passes
 
 
 

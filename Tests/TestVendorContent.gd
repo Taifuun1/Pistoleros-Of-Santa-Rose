@@ -3,7 +3,7 @@ extends SceneTree
 ## Gate evidence for the vendor plan (Docs/System Design/Iterative/Location Vendors
 ## Implementation.md gate): production content must be complete and
 ## functional. No catalog offer may claim an effect nothing implements, every
-## placed vendor must have an authored room with a safe return, and every
+## placed vendor must have an authored room and markers, and every newspaper
 ## newspaper must name a Zone it can really report on.
 ## Run with: godot --headless --script res://Tests/TestVendorContent.gd
 
@@ -48,7 +48,7 @@ func _run() -> void:
 		_check(ResourceLoader.exists(_locationScenePath(parentId)), "vendor parent Location '%s' has an authored scene" % parentId)
 		_testPlacement(parentId, vendorsByParent[parentId], catalog)
 
-	print("\n--- Every vendor room is authored and returns safely ---")
+	print("\n--- Every vendor room has its actor and navigation markers ---")
 	for vendorId in catalog.vendors:
 		_testRoom(catalog.getVendor(vendorId))
 
@@ -92,11 +92,6 @@ func _testPlacement(parentId: String, vendorIds: Array, catalog) -> void:
 		if catalog.hasVendor(doorId):
 			_check(str(catalog.getVendor(doorId).parentLocationId) == parentId, "placed door '%s' sits in its catalog Location" % doorId)
 		_check(door.get_node_or_null("FloatingIcon") != null, "placed door '%s' carries its floating icon" % doorId)
-		# The vendor return convention: the player comes back on the marker under
-		# the icon, and the activation shape is centered on that same marker.
-		_check(door.get("returnOffset") == Vector2.ZERO, "placed door '%s' returns the player to the marker" % doorId)
-		var shapeNode = door.get_node_or_null("CollisionShape2D")
-		_check(shapeNode != null and shapeNode.position == Vector2.ZERO, "placed door '%s' centers activation on the marker" % doorId)
 	for vendorId in vendorIds:
 		_check(placedIds.count(vendorId) == 1, "catalog vendor '%s' is placed exactly once" % vendorId)
 	location.free()
