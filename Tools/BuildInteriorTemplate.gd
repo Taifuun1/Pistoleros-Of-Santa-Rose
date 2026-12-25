@@ -8,7 +8,7 @@ extends SceneTree
 ##     A vendor-compatible interior: y-sorted root, floor at z=-1, object layers,
 ##     a Props container with InteriorFixture mounts, vendor actor, spawn/exit.
 ##   Location/Vendors/Interiors/Template/InteriorTemplatePreview.tscn
-##     The same interior plus a PlayerActor, for F6 walk-around inspection.
+##     The same interior plus a PlayerActor and SortOverlay, for F6 inspection.
 ##
 ## The tile shell (floor, walls, counters, displays, gun racks, wall shelves) is
 ## copied read-only from LazyspringsGunstore so the walls/floor/door are known
@@ -263,27 +263,6 @@ func _mount_floor_prop(label: String, texture_path: String, scale_factor: float,
 	_anchor_at(label, center.x, center.y, str(_floor.name), best_cell, false, [[texture_path, center + Vector2(0, 6.0 - height * 0.5), scale_factor]])
 
 
-func _outside_diamond(point: Vector2, center: Vector2) -> bool:
-	return absf(point.x - center.x) / 17.0 + absf(point.y - center.y) / 11.0 > 1.0
-
-
-func _spawn_point(exit_position: Vector2, vendor_center: Vector2) -> Vector2:
-	var best := Vector2.ZERO
-	var best_score := -1.0
-	for cell in _floor.get_used_cells():
-		var center := _center(_floor, cell)
-		var distance := center.distance_to(exit_position)
-		if distance < 20.0 or distance > 70.0 or _blocked(center):
-			continue
-		if !_outside_diamond(center, exit_position) or !_outside_diamond(center, vendor_center):
-			continue
-		var score := 70.0 - distance
-		if score > best_score:
-			best_score = score
-			best = center
-	return best
-
-
 func _read_uid(path: String) -> String:
 	if !FileAccess.file_exists(path):
 		return ""
@@ -354,17 +333,10 @@ func _run() -> void:
 	_own(vendor)
 	var spawn := Marker2D.new()
 	spawn.name = "PlayerSpawn"
-	spawn.position = _spawn_point(exit_marker.position, vendor.position + (vendor.get("interactionOffset") as Vector2))
+	spawn.position = exit_marker.position
 	_root.add_child(spawn)
 	_own(spawn)
 	print("MARKERS spawn=", spawn.position, " exit=", exit_marker.position)
-
-	var overlay := Node2D.new()
-	overlay.name = "SortOverlay"
-	overlay.z_index = 100
-	overlay.set_script(load(OVERLAY))
-	_root.add_child(overlay)
-	_own(overlay)
 
 	DirAccess.make_dir_recursive_absolute(OUT_DIR)
 	var uid := _read_uid(OUT)
@@ -380,6 +352,12 @@ func _run() -> void:
 	var interior: Node = load(OUT).instantiate()
 	preview_root.add_child(interior)
 	interior.owner = preview_root
+	var overlay := Node2D.new()
+	overlay.name = "SortOverlay"
+	overlay.z_index = 100
+	overlay.set_script(load(OVERLAY))
+	interior.add_child(overlay)
+	overlay.owner = preview_root
 	var player: Node2D = load(PLAYER).instantiate()
 	player.name = "PlayerActor"
 	player.position = spawn.position

@@ -1,59 +1,58 @@
 [gd_scene format=4 uid="uid://dww2fves35xkd"]
 
-[ext_resource type="TileSet" path="res://Tilesets/LocationTileset.tres" id="1_aojs7"]
-[ext_resource type="TileSet" path="res://Tilesets/LocationObjects.tres" id="2_bw1ul"]
-[ext_resource type="Script" path="res://Location/Entities/Interior/InteriorFixture.gd" id="3_43ygg"]
-[ext_resource type="Texture2D" path="res://Assets/Equipment/BootsDarkPurple.png" id="4_afdit"]
-[ext_resource type="Texture2D" path="res://Assets/Icons/BootsIconGrey.png" id="5_qksok"]
-[ext_resource type="Texture2D" path="res://Assets/Equipment/JacketShortBlue.png" id="6_2abwj"]
-[ext_resource type="Texture2D" path="res://Assets/Icons/JacketIcon.png" id="7_s6fgv"]
-[ext_resource type="Texture2D" path="res://Assets/Weapons/WinchesterRifle.png" id="8_ubdwg"]
-[ext_resource type="Texture2D" path="res://Assets/Supplies/SackOfBarley.png" id="9_sdwr1"]
-[ext_resource type="PackedScene" path="res://Location/Entities/Vendor/VendorActor.tscn" id="10_21xll"]
-[ext_resource type="Script" path="res://Location/Entities/Vendor/VendorActor.gd" id="11_8djiu"]
-[ext_resource type="Script" path="res://Location/Vendors/Interiors/LayeringLab/LayeringLabOverlay.gd" id="12_tvabt"]
+[ext_resource type="TileSet" path="res://Tilesets/LocationTileset.tres" id="1_5xtlu"]
+[ext_resource type="TileSet" path="res://Tilesets/LocationObjects.tres" id="2_aojs7"]
+[ext_resource type="Script" path="res://Location/Entities/Interior/InteriorFixture.gd" id="3_bw1ul"]
+[ext_resource type="Texture2D" path="res://Assets/Equipment/BootsDarkPurple.png" id="4_43ygg"]
+[ext_resource type="Texture2D" path="res://Assets/Icons/BootsIconGrey.png" id="5_afdit"]
+[ext_resource type="Texture2D" path="res://Assets/Equipment/JacketShortBlue.png" id="6_qksok"]
+[ext_resource type="Texture2D" path="res://Assets/Icons/JacketIcon.png" id="7_2abwj"]
+[ext_resource type="Texture2D" path="res://Assets/Weapons/WinchesterRifle.png" id="8_s6fgv"]
+[ext_resource type="Texture2D" path="res://Assets/Supplies/SackOfBarley.png" id="9_ubdwg"]
+[ext_resource type="PackedScene" path="res://Location/Entities/Vendor/VendorActor.tscn" id="10_sdwr1"]
+[ext_resource type="Script" path="res://Location/Entities/Vendor/VendorActor.gd" id="11_21xll"]
 
-[node name="InteriorTemplate" type="Node2D" unique_id=1322431031]
+[node name="InteriorTemplate" type="Node2D" unique_id=189629388]
 y_sort_enabled = true
 
-[node name="TileMapLayer" type="TileMapLayer" parent="." unique_id=1781585330]
+[node name="TileMapLayer" type="TileMapLayer" parent="." unique_id=623611952]
 z_index = -1
 y_sort_enabled = true
 tile_map_data = PackedByteArray("AAAAAP3/AgAEAAAAAAABAPz/AgAEAAAAAAABAPv/AgAEAAAAAAACAPr/AgAEAAAAAAACAPn/AgAEAAAAAAADAPj/AgAEAAAAAAADAPf/AgAEAAAAAAABAP7/AgAEAAAAAAABAP//AgAEAAAAAAACAAAAAgAEAAAAAAADAAIAAgAEAAAAAAACAAEAAgAEAAAAAAADAAMAAgAEAAAAAAAEAAQAAgAEAAAAAAAEAAMAAgAEAAAAAAAFAAIAAgAEAAAAAAAFAAEAAgAEAAAAAAAGAAAAAgAEAAAAAAAGAP//AgAEAAAAAAAHAP7/AgAEAAAAAAAGAP3/AgAEAAAAAAAGAPz/AgAEAAAAAAAGAPv/AgAEAAAAAAAGAPr/AgAEAAAAAAAFAPn/AgAEAAAAAAAFAPj/AgAEAAAAAAAEAPf/AgAEAAAAAAAEAPb/AgAEAAAAAAAHAP3/AgAEAAAAAAAHAPz/AgAEAAAAAAAFAPv/AgAEAAAAAAAFAPz/AgAEAAAAAAAEAPv/AgAEAAAAAAADAPv/AgAEAAAAAAADAPr/AgAEAAAAAAADAPn/AgAEAAAAAAAEAPj/AgAEAAAAAAACAPv/AgAEAAAAAAACAPz/AgAEAAAAAAABAP3/AgAEAAAAAAAEAAIAAgAEAAAAAAAEAAEAAgAEAAAAAAAEAAAAAgAEAAAAAAAEAP//AgAEAAAAAAAEAP7/AgAEAAAAAAADAP3/AgAEAAAAAAACAP3/AgAEAAAAAAACAP7/AgAEAAAAAAACAP//AgAEAAAAAAADAAAAAgAEAAAAAAADAP//AgAEAAAAAAADAP7/AgAEAAAAAAADAPz/AgAEAAAAAAADAAEAAgAEAAAAAAAFAAAAAgAEAAAAAAAFAP//AgAEAAAAAAAGAP7/AgAEAAAAAAAFAP7/AgAEAAAAAAAEAP3/AgAEAAAAAAAFAP3/AgAEAAAAAAAEAPz/AgAEAAAAAAAEAPr/AgAEAAAAAAAFAPr/AgAEAAAAAAAEAPn/AgAEAAAAAAA=")
-tile_set = ExtResource("1_aojs7")
+tile_set = ExtResource("1_5xtlu")
 
-[node name="TileMapLayer2" type="TileMapLayer" parent="." unique_id=748604516]
+[node name="TileMapLayer2" type="TileMapLayer" parent="." unique_id=361401252]
 y_sort_enabled = true
 tile_map_data = PackedByteArray("AAACAAEAOAACAAAAAAACAAAAQgACAAAAAAABAP//QgACAAAAAAABAP7/QgACAAAAAAAAAP3/QgACAAAAAAAIAP7/QgABAAAAAAAHAP//QgABAAAAAAAHAAAAQgABAAAAAAAGAAEAQgABAAAAAAAGAAIAQgABAAAAAAAFAAMAQgABAAAAAAAFAAQAQgABAAAAAAAEAAQAQgACAAAAAAADAAMAQgACAAAAAAADAAIAQgAIAAAAAAAEAAUAQgAEAAAAAAAEAPn/HwAAAAAAAAAFAPr/IAAAAAAAAAAEAPj/HwAAAAAAABAFAPv/IAAAAAAAAAAGAPz/HwAAAAAAAAAHAPz/IAAAAAAAAAAGAP3/HgAAAAAAAAAAAPz/QgACAAAAAAACAPb/QgABAAEAAAABAPf/QgABAAEAAAADAPP/QgABAAEAAAADAPT/QgABAAEAAAACAPX/QgABAAEAAAABAPj/QgABAAEAAAAAAPn/QgABAAEAAAAAAPr/QgABAAAAAAD///v/QgAGAAAAAAAEAPP/QgACAAEAAAAFAPT/QgACAAEAAAAFAPX/QgACAAEAAAAGAPb/QgACAAEAAAAGAPf/QgACAAEAAAAHAPj/QgACAAEAAAAHAPn/QgACAAEAAAAIAPr/QgACAAEAAAAIAPv/QgACAAAAAAAIAP3/QgABAAAAAAAJAPz/QgAFAAAAAAACAPr/MwAAAAAAAAABAPv/MwAAAAAAAAACAPn/MwAAAAAAAAAEAPX/KwAAAAAAAAAFAPb/KwAAAAAAAAA=")
-tile_set = ExtResource("2_bw1ul")
+tile_set = ExtResource("2_aojs7")
 
-[node name="TileMapLayer3" type="TileMapLayer" parent="." unique_id=1950113986]
+[node name="TileMapLayer3" type="TileMapLayer" parent="." unique_id=1494538994]
 y_sort_enabled = true
 tile_map_data = PackedByteArray("AAAJAPz/QgAFAAAAAAAEAPX/MAAAAAAAABAEAPT/MAAAAAAAABAHAPv/MAAAAAAAABAIAPz/MAAAAAAAABAFAPf/KgAAAAAAAAAGAPn/KgAAAAAAAAACAPX/KwAAAAAAABAEAPP/KwAAAAAAAAAFAPT/KwAAAAAAAAADAPT/KwAAAAAAABADAPP/KwAAAAAAABACAP//LAAAAAAAAAA=")
-tile_set = ExtResource("2_bw1ul")
+tile_set = ExtResource("2_aojs7")
 
-[node name="Props" type="Node2D" parent="." unique_id=1387287429]
+[node name="Props" type="Node2D" parent="." unique_id=2061742912]
 y_sort_enabled = true
 
-[node name="BootsOnDisplay" type="Node2D" parent="Props" unique_id=1201587154]
+[node name="BootsOnDisplay" type="Node2D" parent="Props" unique_id=208581494]
 position = Vector2(48, -18)
-script = ExtResource("3_43ygg")
+script = ExtResource("3_bw1ul")
 supportCell = Vector2i(1, -5)
 metadata/supportLayer = "TileMapLayer2"
 metadata/supportCell = Vector2i(1, -5)
 metadata/behindSupport = false
 
-[node name="@Sprite2D@4" type="Sprite2D" parent="Props/BootsOnDisplay" unique_id=1150960993]
+[node name="@Sprite2D@4" type="Sprite2D" parent="Props/BootsOnDisplay" unique_id=661091819]
 position = Vector2(-6, -15)
-texture = ExtResource("4_afdit")
+texture = ExtResource("4_43ygg")
 
-[node name="@Sprite2D@5" type="Sprite2D" parent="Props/BootsOnDisplay" unique_id=1556177415]
+[node name="@Sprite2D@5" type="Sprite2D" parent="Props/BootsOnDisplay" unique_id=1683958562]
 position = Vector2(-1, -16)
-texture = ExtResource("5_qksok")
+texture = ExtResource("5_afdit")
 
-[node name="RackJackets" type="Node2D" parent="Props" unique_id=664550437]
+[node name="RackJackets" type="Node2D" parent="Props" unique_id=1602645921]
 position = Vector2(72, -1)
-script = ExtResource("3_43ygg")
+script = ExtResource("3_bw1ul")
 supportLayer = "TileMapLayer3"
 supportCell = Vector2i(2, -1)
 behindSupport = true
@@ -61,57 +60,53 @@ metadata/supportLayer = "TileMapLayer3"
 metadata/supportCell = Vector2i(2, -1)
 metadata/behindSupport = true
 
-[node name="@Sprite2D@6" type="Sprite2D" parent="Props/RackJackets" unique_id=1602019621]
+[node name="@Sprite2D@6" type="Sprite2D" parent="Props/RackJackets" unique_id=120770328]
 position = Vector2(12, -39)
-texture = ExtResource("6_2abwj")
+texture = ExtResource("6_qksok")
 flip_h = true
 
-[node name="@Sprite2D@7" type="Sprite2D" parent="Props/RackJackets" unique_id=1165777542]
+[node name="@Sprite2D@7" type="Sprite2D" parent="Props/RackJackets" unique_id=308275765]
 position = Vector2(5, -36)
-texture = ExtResource("7_s6fgv")
+texture = ExtResource("7_2abwj")
 flip_h = true
 
-[node name="WallRifle" type="Node2D" parent="Props" unique_id=985877538]
+[node name="WallRifle" type="Node2D" parent="Props" unique_id=97397990]
 position = Vector2(60, -54)
-script = ExtResource("3_43ygg")
+script = ExtResource("3_bw1ul")
 supportCell = Vector2i(2, -10)
 autoSupport = true
 metadata/supportLayer = "TileMapLayer2"
 metadata/supportCell = Vector2i(2, -10)
 metadata/behindSupport = false
 
-[node name="@Sprite2D@8" type="Sprite2D" parent="Props/WallRifle" unique_id=484516340]
+[node name="@Sprite2D@8" type="Sprite2D" parent="Props/WallRifle" unique_id=2019226255]
 position = Vector2(6, -12)
 scale = Vector2(0.5, 0.5)
-texture = ExtResource("8_ubdwg")
+texture = ExtResource("8_s6fgv")
 
-[node name="FloorSack" type="Node2D" parent="Props" unique_id=993455396]
+[node name="FloorSack" type="Node2D" parent="Props" unique_id=577834421]
 position = Vector2(96, 0)
-script = ExtResource("3_43ygg")
+script = ExtResource("3_bw1ul")
 supportLayer = "TileMapLayer"
 supportCell = Vector2i(3, -1)
 metadata/supportLayer = "TileMapLayer"
 metadata/supportCell = Vector2i(3, -1)
 metadata/behindSupport = false
 
-[node name="@Sprite2D@9" type="Sprite2D" parent="Props/FloorSack" unique_id=1000334541]
+[node name="@Sprite2D@9" type="Sprite2D" parent="Props/FloorSack" unique_id=217972954]
 position = Vector2(0, -6)
-texture = ExtResource("9_sdwr1")
+texture = ExtResource("9_ubdwg")
 
-[node name="ExitMarker" type="Marker2D" parent="." unique_id=1737367220]
+[node name="ExitMarker" type="Marker2D" parent="." unique_id=1067818780]
 position = Vector2(84, 7)
 
-[node name="VendorActor" type="Area2D" parent="." unique_id=951004954 instance=ExtResource("10_21xll")]
+[node name="VendorActor" type="Area2D" parent="." unique_id=951004954 instance=ExtResource("10_sdwr1")]
 position = Vector2(140, -31)
-script = ExtResource("11_8djiu")
+script = ExtResource("11_21xll")
 animationId = "OutfitterShopkeeper"
 flipSprite = true
 interactionOffset = Vector2(-24, 12)
 interactionPrompt = "Talk"
 
-[node name="PlayerSpawn" type="Marker2D" parent="." unique_id=2126708313]
-position = Vector2(96, -12)
-
-[node name="SortOverlay" type="Node2D" parent="." unique_id=850000406]
-z_index = 100
-script = ExtResource("12_tvabt")
+[node name="PlayerSpawn" type="Marker2D" parent="." unique_id=1923222842]
+position = Vector2(84, 7)

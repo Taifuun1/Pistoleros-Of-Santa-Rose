@@ -2,7 +2,7 @@
 
 ## Creating a new room
 
-**Start from `Location/Vendors/Interiors/Template/InteriorTemplate.tscn`** (duplicate it into your room's folder and rename). It already has the right skeleton, one example of each mount type, and a safe spawn/exit pair. `Location/Vendors/Interiors/Template/InteriorTemplatePreview.tscn` is the same interior plus a player for F6 inspection; `Location/Vendors/Interiors/LayeringLab/LayeringLab.tscn` is the full example with every mount type. `Tools/BuildInteriorTemplate.gd` regenerates both files and preserves their UIDs.
+**Start from `Location/Vendors/Interiors/Template/InteriorTemplate.tscn`** (duplicate it into your room's folder and rename). It already has the right skeleton, one example of each mount type, and spawn/exit markers. `Location/Vendors/Interiors/Template/InteriorTemplatePreview.tscn` is the same interior plus a player and the F1 inspection overlay for F6 inspection; `Location/Vendors/Interiors/LayeringLab/LayeringLab.tscn` is the full example with every mount type. `Tools/BuildInteriorTemplate.gd` regenerates both files and preserves their UIDs.
 
 Keep this structure (it is what makes everything sort together):
 
@@ -14,9 +14,8 @@ Keep this structure (it is what makes everything sort together):
 ├─ Props          (Node2D, y_sort_enabled = true)
 │  └─ InteriorFixture per mounted group (+ Sprite2D children)
 ├─ VendorActor    (optional shopkeeper)
-├─ PlayerSpawn    (Marker2D, walkable floor cell, off the activation diamonds)
-├─ ExitMarker     (Marker2D, at the door tile)
-└─ SortOverlay    (optional F1 inspection overlay)
+├─ PlayerSpawn    (Marker2D; may share the exit tile)
+└─ ExitMarker     (Marker2D, at the door tile)
 ```
 
 ### 1. Lay the tiles
@@ -42,18 +41,17 @@ Children are Sprite2D with `offset = (0,0)`; their local position is the art off
 
 ### 3. Vendor, spawn and exit
 
-- Put the shopkeeper behind the counter and use `flipSprite` / `interactionOffset` so the activation tile sits across the counter, not on the vendor.
-- `ExitMarker` goes on the door tile. `PlayerSpawn` goes on a **walkable floor cell outside both activation diamonds** (24x12 plus the player radius), ideally 20–70 px from the exit. Never `PlayerSpawn == ExitMarker`.
-- The exit diamond is also the vendor's activation diamond, so check both.
+- Put the shopkeeper behind the counter and use `flipSprite` / `interactionOffset` to place its interaction area.
+- `ExitMarker` goes on the door tile. `PlayerSpawn` may share that exact position; the room shell uses one to place the player and the other to place `VendorExit`.
 
 ### 4. Preview
 
-Duplicate `InteriorTemplatePreview.tscn` alongside your room (interior instance + `PlayerActor` at your spawn), or instance your interior in a `VendorRoom` through the normal door flow. **F6** to walk around, **F1** to cycle the overlay (off → sort keys/anchors → +collision/walkable). Walk in front of and behind every fixture: mounted props must draw over their backing and behind you when you stand in front of it.
+Duplicate `InteriorTemplatePreview.tscn` alongside your room (interior instance + `PlayerActor` at your spawn), or instance your interior in a `VendorRoom` through the normal door flow. **F6** to walk around, **F1** to cycle the overlay (off → sort keys/anchors → +collision/walkable). The preview owns `SortOverlay` as a local child of its interior instance; production interiors do not contain the overlay. Walk in front of and behind every fixture: mounted props must draw over their backing and behind you when you stand in front of it.
 
 ### 5. Validate
 
-- Add your room to `ROOMS` in `Tools/InteriorLayeringFix.gd` with `"mode": "explicit", "explicit": [], "markers": false` to audit without touching it, then run `godot --headless --script res://Tools/InteriorLayeringFix.gd -- --audit` and drive `clipping_samples` to **0**. The report includes `fixtures` and `sprites` so an empty room cannot masquerade as a pass; `fixture_errors` must also be empty. Both direct `Props/Sprite2D` mounts and `InteriorFixture` groups are checked.
-- Run `Tests/TestVendorNavigation.gd` for vendor rooms (spawn/exit and door round-trips) and `Tests/TestInteriorFixture.gd` for the mount rules.
+- Add your room to `ROOMS` in `Tools/InteriorLayeringFix.gd` with `"mode": "explicit", "explicit": []` to audit without touching it, then run `godot --headless --script res://Tools/InteriorLayeringFix.gd -- --audit` and drive `clipping_samples` to **0**. The report includes `fixtures` and `sprites` so an empty room cannot masquerade as a pass; `fixture_errors` must also be empty. Both direct `Props/Sprite2D` mounts and `InteriorFixture` groups are checked.
+- Run `Tests/TestVendorNavigation.gd` for door, vendor and exit round-trips and `Tests/TestInteriorFixture.gd` for the mount rules. Navigation tests exercise interaction behavior rather than policing authored marker or activation-shape coordinates.
 - Programmatic saves must carry a `uid="uid://..."` header (Quick Open): `Tools/AssignResourceUids.gd` assigns missing ones. A duplicated scene should get a *new* UID, not the template's.
 - To make the room enterable, register it in `Data/Vendors/VendorCatalog.gd` (`roomScene`) and place its `VendorDoor` in the town scene.
 
@@ -144,6 +142,5 @@ godot --headless --script res://Tools/InteriorLayeringFix.gd -- --write # apply
 their support tile sorts behind the player. The fixer anchors those props, plus
 props whose art is hidden by a tile in front of them, to the front-most tile art
 they overlap (`+1` in the general store, which already used `display key + 1`).
-`PlayerSpawn` is moved to the closest walkable floor cell that is clear of the
-exit and vendor activation diamonds (24x12, plus the player's radius) when it
-started inside one. No other nodes, properties or files are touched.
+Only those sprite properties are changed; marker positions are never audited or
+rewritten.

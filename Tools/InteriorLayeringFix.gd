@@ -10,27 +10,22 @@ extends SceneTree
 ## Mounted props are anchored to the front-most tile art they overlap, so they
 ## draw over their backing and behind a player standing in front of it. Art is
 ## preserved exactly: only position.y and offset.y change, by inverse amounts.
-## PlayerSpawn is moved off the exit/vendor activation diamonds when it starts
-## inside them, choosing the closest walkable floor cell that is clear of both.
 
 const ROOMS := {
 	"res://Location/Vendors/Interiors/LazyspringsGeneralStore.tscn": {
-		"mode": "auto", "delta": 1.0, "explicit": [], "markers": true,
+		"mode": "auto", "delta": 1.0, "explicit": [],
 	},
 	"res://Location/Vendors/Interiors/LazyspringsGunstore.tscn": {
-		"mode": "auto", "delta": 0.0, "explicit": [], "markers": true,
+		"mode": "auto", "delta": 0.0, "explicit": [],
 	},
 	"res://Location/Vendors/Interiors/LazyspringsOutfitter.tscn": {
-		"mode": "explicit", "delta": 0.0, "explicit": ["Sprite2D20", "Sprite2D21", "Sprite2D34"], "markers": true,
+		"mode": "explicit", "delta": 0.0, "explicit": ["Sprite2D20", "Sprite2D21", "Sprite2D34"],
 	},
 	"res://Location/Vendors/Interiors/Template/InteriorTemplate.tscn": {
-		"mode": "explicit", "delta": 0.0, "explicit": [], "markers": false,
+		"mode": "explicit", "delta": 0.0, "explicit": [],
 	},
 	"res://Location/Vendors/Interiors/LazyspringsNewspaper.tscn": {
-		"mode": "explicit", "delta": 0.0, "explicit": [], "markers": false,
-	},
-	"res://Location/Vendors/Interiors/LazyspringsNewspaper2.tscn": {
-		"mode": "explicit", "delta": 0.0, "explicit": [], "markers": false,
+		"mode": "explicit", "delta": 0.0, "explicit": [],
 	},
 }
 
@@ -152,12 +147,6 @@ func _blocked(point: Vector2) -> bool:
 	return false
 
 
-func _outside_diamond(point: Vector2, center: Vector2) -> bool:
-	## VendorExit/VendorActor activation diamond is 24x12; expand by the player
-	## collision radius so a spawn cannot overlap it either.
-	return absf(point.x - center.x) / 17.0 + absf(point.y - center.y) / 11.0 > 1.0
-
-
 func _sprite_pixels(sprite: Sprite2D) -> Dictionary:
 	var pixels := {}
 	var img := _image(sprite.texture.resource_path)
@@ -267,62 +256,6 @@ func _edit_sprite(text: String, sprite_name: String, new_anchor: float, new_offs
 	return text.substr(0, bounds.x) + updated + text.substr(bounds.y)
 
 
-func _edit_marker(text: String, marker_name: String, point: Vector2) -> String:
-	var bounds := _block_bounds(text, marker_name)
-	if bounds.x == -1:
-		return text
-	var block := text.substr(bounds.x, bounds.y - bounds.x)
-	var prefix := "position = Vector2("
-	var open := block.find(prefix)
-	if open == -1:
-		return text
-	var close := block.find(")", open)
-	var updated := prefix + _fmt(point.x) + ", " + _fmt(point.y) + ")"
-	var updated_block := block.substr(0, open) + updated + block.substr(close + 1)
-	return text.substr(0, bounds.x) + updated_block + text.substr(bounds.y)
-
-
-func _fix_markers(scene: Node, text: String, room_path: String) -> Array:
-	var spawn := scene.get_node_or_null("PlayerSpawn") as Marker2D
-	var exit_marker := scene.get_node_or_null("ExitMarker") as Marker2D
-	if spawn == null or exit_marker == null:
-		return [text, false]
-	var vendor_center := Vector2(99999, 99999)
-	var vendor := scene.get_node_or_null("VendorActor")
-	if vendor != null:
-		vendor_center = (vendor as Node2D).position + (vendor.get("interactionOffset") as Vector2)
-	var needs := _blocked(spawn.position) or !_outside_diamond(spawn.position, exit_marker.position) or !_outside_diamond(spawn.position, vendor_center)
-	if !needs:
-		return [text, false]
-	var best := Vector2.ZERO
-	var best_distance := INF
-	for center in _floor_centers:
-		var c := center as Vector2
-		if _blocked(c) or !_outside_diamond(c, exit_marker.position) or !_outside_diamond(c, vendor_center):
-			continue
-		var distance := c.distance_to(exit_marker.position)
-		if distance < 20.0:
-			continue
-		if distance < best_distance:
-			best_distance = distance
-			best = c
-	if best_distance == INF:
-		# Fall back to the closest cell that is merely clear of both diamonds.
-		for center in _floor_centers:
-			var c := center as Vector2
-			if _blocked(c) or !_outside_diamond(c, exit_marker.position) or !_outside_diamond(c, vendor_center):
-				continue
-			var distance := c.distance_to(exit_marker.position)
-			if distance < best_distance:
-				best_distance = distance
-				best = c
-	if best_distance == INF:
-		push_error("no safe spawn cell found for " + room_path)
-		return [text, false]
-	print("SPAWN ", room_path.get_file(), " ", spawn.position, " -> ", best, " (exit and vendor activation clear)")
-	return [_edit_marker(text, "PlayerSpawn", best), true]
-
-
 func _run() -> void:
 	var write := OS.get_cmdline_user_args().has("--write")
 	var audit := OS.get_cmdline_user_args().has("--audit")
@@ -414,18 +347,13 @@ func _run() -> void:
 				text = _edit_sprite(text, str(sprite.name), new_anchor, new_offset)
 				changes += 1
 				print("FIX ", room_path.get_file(), " ", sprite.name, " anchor=", _fmt(old_anchor), " -> ", _fmt(new_anchor), " covered=", covered, " clips=", clips)
-		var markers_changed := false
-		if cfg["markers"]:
-			var result := _fix_markers(scene, text, room_path)
-			text = result[0]
-			markers_changed = result[1]
-		if (changes > 0 or markers_changed) and write:
+		if changes > 0 and write:
 			var file := FileAccess.open(room_path, FileAccess.WRITE)
 			file.store_string(text)
 			file.close()
 			print("WROTE ", room_path)
-		elif changes > 0 or markers_changed:
-			print("PLANNED ", room_path, " sprite fixes=", changes, " marker fix=", markers_changed)
+		elif changes > 0:
+			print("PLANNED ", room_path, " sprite fixes=", changes)
 		scene.queue_free()
 		await process_frame
 	print("DONE write=", write)

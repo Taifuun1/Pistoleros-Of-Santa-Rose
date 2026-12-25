@@ -216,7 +216,7 @@ iconTexture = ExtResource("4_uwpn5")
 interactionPrompt = "Talk to the Outfitter"
 
 [node name="PlayerSpawn" type="Marker2D" parent="." unique_id=679180825]
-position = Vector2(108, -6)
+position = Vector2(83, 6)
 
 [node name="ExitMarker" type="Marker2D" parent="." unique_id=1980559102]
 position = Vector2(83, 6)
