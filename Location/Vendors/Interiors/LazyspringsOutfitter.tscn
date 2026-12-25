@@ -2,8 +2,17 @@
 
 [ext_resource type="TileSet" uid="uid://jcv4fj5jci30" path="res://Tilesets/LocationTileset.tres" id="1_uwpn5"]
 [ext_resource type="TileSet" uid="uid://3cjwhqd8trvl" path="res://Tilesets/LocationObjects.tres" id="2_kwjdi"]
+[ext_resource type="Texture2D" uid="uid://kkjrp44uu1xb" path="res://Assets/Icons/JacketIcon.png" id="3_ybqpi"]
+[ext_resource type="Texture2D" uid="uid://cighl6uihh4wi" path="res://Assets/Icons/JacketIconGrey.png" id="4_713kg"]
+[ext_resource type="Texture2D" uid="uid://0p3rwqyg7qud" path="res://Assets/Icons/InteractablePointer.png" id="4_uwpn5"]
 [ext_resource type="PackedScene" uid="uid://dqx68yi5ifw3" path="res://Location/Entities/Vendor/VendorActor.tscn" id="4_vendor"]
-[ext_resource type="Texture2D" uid="uid://dewx4hp52xhi0" path="res://Assets/Icons/HatIcon.png" id="5_icon"]
+[ext_resource type="Texture2D" uid="uid://dpvtw8p6fp83c" path="res://Assets/Equipment/JacketShortBlue.png" id="5_g0c2d"]
+[ext_resource type="Texture2D" uid="uid://lphga36ceda1" path="res://Assets/Equipment/JacketShortGreen.png" id="6_6spe7"]
+[ext_resource type="Texture2D" uid="uid://da6qapxy3d5v8" path="res://Assets/Equipment/BootsDarkPurple.png" id="7_att0g"]
+[ext_resource type="Texture2D" uid="uid://dtouvpi2xmhnv" path="res://Assets/Indoor Objects/WoodPolePart.png" id="7_mw7kp"]
+[ext_resource type="Texture2D" uid="uid://cl2ji0yh8iuaw" path="res://Assets/Icons/BootsIconGrey.png" id="8_4lsy5"]
+[ext_resource type="Texture2D" uid="uid://8v5epo0eexd4" path="res://Assets/Equipment/BootsSpursBlue.png" id="9_28uo7"]
+[ext_resource type="Texture2D" uid="uid://wkxfjga47mas" path="res://Assets/Equipment/BootsSpursBrown.png" id="10_x3dft"]
 
 [node name="LazyspringsOutfitter" type="Node2D" unique_id=1205668882]
 y_sort_enabled = true
@@ -16,18 +25,198 @@ tile_set = ExtResource("1_uwpn5")
 
 [node name="TileMapLayer2" type="TileMapLayer" parent="." unique_id=337693291]
 y_sort_enabled = true
-tile_map_data = PackedByteArray("AAACAAEAOAACAAAAAAACAAAAQgACAAAAAAABAP//QgACAAAAAAABAP7/QgACAAAAAAAAAP3/QgACAAAAAAAIAP7/QgABAAAAAAAHAP//QgABAAAAAAAHAAAAQgABAAAAAAAGAAEAQgABAAAAAAAGAAIAQgABAAAAAAAFAAMAQgABAAAAAAAFAAQAQgABAAAAAAAEAAQAQgACAAAAAAADAAMAQgACAAAAAAADAAIAQgAIAAAAAAAEAAUAQgAEAAAAAAAEAPn/HwAAAAAAAAAFAPr/IAAAAAAAAAAEAPj/HwAAAAAAABAFAPv/IAAAAAAAAAAGAPz/HwAAAAAAAAAHAPz/IAAAAAAAAAAGAP3/HgAAAAAAAAAAAPz/QgACAAAAAAACAPb/QgABAAEAAAABAPf/QgABAAEAAAADAPP/QgABAAEAAAADAPT/QgABAAEAAAACAPX/QgABAAEAAAABAPj/QgABAAEAAAAAAPn/QgABAAEAAAAAAPr/QgABAAAAAAD///v/QgAGAAAAAAAEAPP/QgACAAEAAAAFAPT/QgACAAEAAAAFAPX/QgACAAEAAAAGAPb/QgACAAEAAAAGAPf/QgACAAEAAAAHAPj/QgACAAEAAAAHAPn/QgACAAEAAAAIAPr/QgACAAEAAAAIAPv/QgACAAAAAAAIAP3/QgABAAAAAAAJAPz/QgAFAAAAAAACAPn/NAAAAAAAAAA=")
+tile_map_data = PackedByteArray("AAACAAEAOAACAAAAAAACAAAAQgACAAAAAAABAP//QgACAAAAAAABAP7/QgACAAAAAAAAAP3/QgACAAAAAAAIAP7/QgABAAAAAAAHAP//QgABAAAAAAAHAAAAQgABAAAAAAAGAAEAQgABAAAAAAAGAAIAQgABAAAAAAAFAAMAQgABAAAAAAAFAAQAQgABAAAAAAAEAAQAQgACAAAAAAADAAMAQgACAAAAAAADAAIAQgAIAAAAAAAEAAUAQgAEAAAAAAAEAPn/HwAAAAAAAAAFAPr/IAAAAAAAAAAEAPj/HwAAAAAAABAFAPv/IAAAAAAAAAAGAPz/HwAAAAAAAAAHAPz/IAAAAAAAAAAGAP3/HgAAAAAAAAAAAPz/QgACAAAAAAACAPb/QgABAAEAAAABAPf/QgABAAEAAAADAPP/QgABAAEAAAADAPT/QgABAAEAAAACAPX/QgABAAEAAAABAPj/QgABAAEAAAAAAPn/QgABAAEAAAAAAPr/QgABAAAAAAD///v/QgAGAAAAAAAEAPP/QgACAAEAAAAFAPT/QgACAAEAAAAFAPX/QgACAAEAAAAGAPb/QgACAAEAAAAGAPf/QgACAAEAAAAHAPj/QgACAAEAAAAHAPn/QgACAAEAAAAIAPr/QgACAAEAAAAIAPv/QgACAAAAAAAIAP3/QgABAAAAAAAJAPz/QgAFAAAAAAABAPv/MwAAAAAAAAACAPr/MwAAAAAAAAACAPn/MwAAAAAAAAA=")
 tile_set = ExtResource("2_kwjdi")
 
+[node name="TileMapLayer3" type="TileMapLayer" parent="." unique_id=1337542114]
+y_sort_enabled = true
+tile_map_data = PackedByteArray("AAAIAP7/LAAAAAAAAAAEAAIALAAAAAAAABAEAAEALAAAAAAAABACAP//LAAAAAAAABADAP7/LAAAAAAAABA=")
+tile_set = ExtResource("2_kwjdi")
+
+[node name="Props" type="Node2D" parent="." unique_id=901185111]
+y_sort_enabled = true
+
+[node name="Sprite2D25" type="Sprite2D" parent="Props" unique_id=460358145]
+position = Vector2(68, -21)
+texture = ExtResource("8_4lsy5")
+offset = Vector2(0, -24)
+
+[node name="Sprite2D" type="Sprite2D" parent="Props" unique_id=683806572]
+position = Vector2(89, -18)
+texture = ExtResource("3_ybqpi")
+offset = Vector2(0, -24)
+flip_h = true
+
+[node name="Sprite2D24" type="Sprite2D" parent="Props" unique_id=775345402]
+position = Vector2(76, -18)
+texture = ExtResource("7_att0g")
+offset = Vector2(0, -24)
+
+[node name="Sprite2D6" type="Sprite2D" parent="Props" unique_id=65468474]
+position = Vector2(87, -18)
+texture = ExtResource("6_6spe7")
+offset = Vector2(0, -24)
+flip_h = true
+
+[node name="Sprite2D32" type="Sprite2D" parent="Props" unique_id=1456639397]
+position = Vector2(201, -17)
+texture = ExtResource("4_713kg")
+offset = Vector2(0, -24)
+flip_h = true
+
+[node name="Sprite2D33" type="Sprite2D" parent="Props" unique_id=2126027606]
+position = Vector2(205, -16)
+texture = ExtResource("4_713kg")
+offset = Vector2(0, -24)
+flip_h = true
+
+[node name="Sprite2D8" type="Sprite2D" parent="Props" unique_id=149057253]
+position = Vector2(84, -16)
+texture = ExtResource("5_g0c2d")
+offset = Vector2(0, -24)
+flip_h = true
+
+[node name="Sprite2D23" type="Sprite2D" parent="Props" unique_id=409052904]
+position = Vector2(58, -24)
+texture = ExtResource("7_att0g")
+offset = Vector2(0, -16)
+
+[node name="Sprite2D31" type="Sprite2D" parent="Props" unique_id=1503694413]
+position = Vector2(71, -15)
+texture = ExtResource("10_x3dft")
+offset = Vector2(0, -24)
+
+[node name="Sprite2D9" type="Sprite2D" parent="Props" unique_id=557957601]
+position = Vector2(81, -14)
+texture = ExtResource("5_g0c2d")
+offset = Vector2(0, -24)
+flip_h = true
+
+[node name="Sprite2D10" type="Sprite2D" parent="Props" unique_id=1326599237]
+position = Vector2(77, -13)
+texture = ExtResource("3_ybqpi")
+offset = Vector2(0, -24)
+flip_h = true
+
+[node name="Sprite2D11" type="Sprite2D" parent="Props" unique_id=830406103]
+position = Vector2(73, -11)
+texture = ExtResource("4_713kg")
+offset = Vector2(0, -24)
+flip_h = true
+
+[node name="Sprite2D26" type="Sprite2D" parent="Props" unique_id=1238865160]
+position = Vector2(63, -24)
+texture = ExtResource("8_4lsy5")
+offset = Vector2(0, -11)
+
+[node name="Sprite2D27" type="Sprite2D" parent="Props" unique_id=1662124041]
+position = Vector2(47, -18)
+texture = ExtResource("8_4lsy5")
+offset = Vector2(0, -16)
+
+[node name="Sprite2D29" type="Sprite2D" parent="Props" unique_id=757275342]
+position = Vector2(58, -24)
+texture = ExtResource("9_28uo7")
+offset = Vector2(0, -10)
+
+[node name="Sprite2D12" type="Sprite2D" parent="Props" unique_id=1636307590]
+position = Vector2(71, -10)
+texture = ExtResource("6_6spe7")
+offset = Vector2(0, -24)
+flip_h = true
+
+[node name="Sprite2D28" type="Sprite2D" parent="Props" unique_id=1753530]
+position = Vector2(42, -18)
+texture = ExtResource("9_28uo7")
+offset = Vector2(0, -15)
+
+[node name="Sprite2D13" type="Sprite2D" parent="Props" unique_id=1778781263]
+position = Vector2(68, -8)
+texture = ExtResource("3_ybqpi")
+offset = Vector2(0, -24)
+flip_h = true
+
+[node name="Sprite2D30" type="Sprite2D" parent="Props" unique_id=1188510365]
+position = Vector2(50, -18)
+texture = ExtResource("10_x3dft")
+offset = Vector2(0, -13)
+
+[node name="Sprite2D22" type="Sprite2D" parent="Props" unique_id=570927331]
+position = Vector2(47, -18)
+texture = ExtResource("7_att0g")
+offset = Vector2(0, -10)
+
+[node name="Sprite2D7" type="Sprite2D" parent="Props" unique_id=897984205]
+position = Vector2(126, -1)
+texture = ExtResource("6_6spe7")
+offset = Vector2(0, -24)
+flip_h = true
+
+[node name="Sprite2D14" type="Sprite2D" parent="Props" unique_id=158265020]
+position = Vector2(122, 1)
+texture = ExtResource("3_ybqpi")
+offset = Vector2(0, -24)
+flip_h = true
+
+[node name="Sprite2D15" type="Sprite2D" parent="Props" unique_id=1973973253]
+position = Vector2(119, 2)
+texture = ExtResource("3_ybqpi")
+offset = Vector2(0, -24)
+flip_h = true
+
+[node name="Sprite2D16" type="Sprite2D" parent="Props" unique_id=584103773]
+position = Vector2(117, 4)
+texture = ExtResource("5_g0c2d")
+offset = Vector2(0, -24)
+flip_h = true
+
+[node name="Sprite2D17" type="Sprite2D" parent="Props" unique_id=1759861652]
+position = Vector2(112, 6)
+texture = ExtResource("3_ybqpi")
+offset = Vector2(0, -24)
+flip_h = true
+
+[node name="Sprite2D18" type="Sprite2D" parent="Props" unique_id=1253865149]
+position = Vector2(109, 7)
+texture = ExtResource("4_713kg")
+offset = Vector2(0, -24)
+flip_h = true
+
+[node name="Sprite2D19" type="Sprite2D" parent="Props" unique_id=1145523992]
+position = Vector2(105, 9)
+texture = ExtResource("4_713kg")
+offset = Vector2(0, -24)
+flip_h = true
+
+[node name="Sprite2D34" type="Sprite2D" parent="Props" unique_id=417635236]
+position = Vector2(209.5, 10)
+texture = ExtResource("7_mw7kp")
+offset = Vector2(0, -47)
+flip_h = true
+
+[node name="Sprite2D21" type="Sprite2D" parent="Props" unique_id=13226190]
+position = Vector2(66.5, 25)
+texture = ExtResource("7_mw7kp")
+offset = Vector2(0, -58)
+flip_h = true
+
+[node name="Sprite2D20" type="Sprite2D" parent="Props" unique_id=1621709059]
+position = Vector2(102.5, 36)
+texture = ExtResource("7_mw7kp")
+offset = Vector2(0, -47)
+flip_h = true
+
 [node name="VendorActor" parent="." unique_id=1777099514 instance=ExtResource("4_vendor")]
-position = Vector2(8, 39)
+position = Vector2(140, -31)
 vendorId = "lazysprings_outfitter"
 animationId = "OutfitterShopkeeper"
-iconTexture = ExtResource("5_icon")
+flipSprite = true
+interactionOffset = Vector2(-24, 12)
+iconTexture = ExtResource("4_uwpn5")
 interactionPrompt = "Talk to the Outfitter"
 
 [node name="PlayerSpawn" type="Marker2D" parent="." unique_id=679180825]
-position = Vector2(0, 18)
+position = Vector2(83, 6)
 
 [node name="ExitMarker" type="Marker2D" parent="." unique_id=1980559102]
-position = Vector2(0, 48)
+position = Vector2(83, 6)
