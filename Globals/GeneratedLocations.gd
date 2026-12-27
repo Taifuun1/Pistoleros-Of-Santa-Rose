@@ -15,6 +15,8 @@ const STATE_FORMAT_VERSION := 1
 var expeditionProvider: Node = null
 
 var _sessions := {}
+var _seedOverride := 0
+var _sessionCounter := 0
 
 
 func _expedition() -> Node:
@@ -58,8 +60,17 @@ func ensureStaticSession(
 	if _sessions.has(id):
 		return _sessions[id]
 	var session = SessionScript.create(id, definitionId, inputSetId, chunkSize)
+	_sessionCounter += 1
 	var seedSource := RandomNumberGenerator.new()
-	seedSource.seed = hash([id, Time.get_unix_time_from_system(), Time.get_ticks_usec()])
+	if _seedOverride != 0:
+		seedSource.seed = hash([id, _seedOverride, _sessionCounter])
+	else:
+		seedSource.seed = hash([
+			id,
+			Time.get_unix_time_from_system(),
+			Time.get_ticks_usec(),
+			_sessionCounter,
+		])
 	session.sessionSeed = seedSource.randi()
 	session.entryChunk = entryChunk
 	session.currentChunk = entryChunk
@@ -193,8 +204,10 @@ func importState(state) -> Dictionary:
 	return { "success": true, "reason": "" }
 
 
-func resetForNewGame() -> void:
+func resetForNewGame(seedOverride := 0) -> void:
 	_sessions = {}
+	_seedOverride = maxi(0, int(seedOverride))
+	_sessionCounter = 0
 
 
 ## Test/diagnostic helpers: drops one session or every session.

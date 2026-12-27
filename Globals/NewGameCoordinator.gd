@@ -37,7 +37,7 @@ static func resetDomains(root: Node, seedValue := 0) -> Dictionary:
 		if service == null or !service.has_method("resetForNewGame"):
 			report[domainName] = false
 			continue
-		if domainName == "Vendors":
+		if domainName == "Vendors" or domainName == "Locations" or domainName == "GeneratedLocations":
 			service.resetForNewGame(seedValue)
 		else:
 			service.resetForNewGame()

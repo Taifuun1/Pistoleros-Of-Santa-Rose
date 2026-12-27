@@ -157,6 +157,26 @@ func _run() -> void:
 	_check(Poker.rotation == Poker.DEFAULT_ROTATION and !Poker.ai_reset_pending and Poker.table_town_id.is_empty(), "New Game resets the poker rotation and pending table state")
 	_check(!NewGameCoordinator.DOMAIN_ORDER.has("PokerMoney"), "the New Game coordinator no longer lists PokerMoney")
 	_check(Vendors.baseSeed == 777, "New Game applies the requested vendor seed")
+	_check(Locations.generationSeedOverride == 777, "New Game applies the requested generation seed override")
+	var probe = load("res://Globals/Locations.gd").new()
+	probe.resetForNewGame(777)
+	var seededFirst: int = probe.rollGenerationSeed("probe_scope")
+	probe.resetForNewGame(777)
+	var seededRepeat: int = probe.rollGenerationSeed("probe_scope")
+	probe.resetForNewGame(778)
+	var seededOther: int = probe.rollGenerationSeed("probe_scope")
+	probe.resetForNewGame()
+	var freshFirst: int = probe.rollGenerationSeed("probe_scope")
+	var freshSecond: int = probe.rollGenerationSeed("probe_scope")
+	probe.free()
+	_check(
+		seededFirst >= 0 and seededFirst == seededRepeat and seededOther != seededFirst,
+		"a seed override makes generation rolls repeatable while another seed changes them"
+	)
+	_check(
+		freshFirst >= 0 and freshSecond >= 0 and freshFirst != freshSecond,
+		"unseeded generation rolls vary between departures"
+	)
 
 	# The Main Menu is the production entry point for the same reset path.
 	print("\n--- MainMenu New Game routes through the coordinator ---")

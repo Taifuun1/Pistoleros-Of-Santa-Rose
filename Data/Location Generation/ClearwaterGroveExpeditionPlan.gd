@@ -7,8 +7,9 @@ extends RefCounted
 ## expedition definition extending Clearwater Grove's production configuration
 ## and layout serve all three Locations. The Journal presents every expedition
 ## Location as Clearwater Grove without numbering. A Lazysprings departure
-## samples the authored Overworld anchors without replacement, so the descriptors
-## stay deterministic for a departure seed and never enter the map manifest.
+## rolls a fresh persisted seed and samples the authored Overworld anchors
+## without replacement, so descriptors stay deterministic for that seed while
+## never entering the map manifest.
 
 const SCENE_PATH := "res://Location/Location Generation/Clearwater Grove Expedition/ClearwaterGroveExpedition.tscn"
 const INPUT_SET_ID := "Clearwater Grove"
@@ -35,14 +36,9 @@ static func locationIdForIndex(index: int) -> String:
 	return "ClearwaterGroveExpedition%d" % (index + 1)
 
 
-## Deterministic expedition seed for one Trail departure cycle. The same
-## departure state reproduces the same anchors and sessions.
-static func departureSeed(departureId: int) -> int:
-	return hash([QUEST_ID, "clearwater_grove_expedition", departureId])
-
-
 ## Deterministic descriptor set for one expedition seed: every authored id gets
-## one distinct anchor.
+## one distinct anchor. The seed itself is rolled per departure and persisted
+## with the active expedition so save/Continue reproduces the same set.
 static func buildDescriptors(seedValue: int) -> Array:
 	var anchors := ANCHORS.duplicate()
 	var rng := RandomNumberGenerator.new()

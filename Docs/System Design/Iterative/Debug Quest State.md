@@ -68,7 +68,7 @@ Milestone domain fields are `completed_objectives` (imported through `Quests.imp
 
 ### Apply pipeline
 
-1. `NewGameCoordinator.resetDomains(root, seed)` resets every domain.
+1. `NewGameCoordinator.resetDomains(root, seed)` resets every domain. `seed` is forwarded to `Vendors`, `Locations` and `GeneratedLocations`: non-zero makes vendor stock and generated-session rolls repeatable for the run; zero uses fresh entropy each roll.
 2. Earlier catalog quests are completed through the quest-state import, then the target quest gets its authored completed set (`Quests.importState`, so rewards are not fabricated).
 3. Cutscene flags are imported for the milestone's arc (other arcs stay unplayed because the audit resolves played names under one arc).
 4. Commands recruit members, set money/level and the separate fund.
@@ -118,7 +118,7 @@ godot --path . -- --debug-quest=bank_robbery:arrived
 # Jump to the join beat (Lazysprings, join trigger)
 godot --path . -- --debug-quest=bank_robbery:join_ready
 
-# Jump to the bank street with a deterministic session seed
+# Jump to the bank street with deterministic vendor and generated-session seeds
 godot --path . -- --debug-quest=bank_robbery:bank_robbed --debug-seed=4242
 
 # Apply an ad-hoc objective prefix and stay where you are
@@ -131,7 +131,7 @@ godot --path . -- --debug-quest=bank_robbery \
 |---|---|
 | `--debug-quest=<quest_id>[:<milestone_id>]` | Quest plus an authored milestone (required) |
 | `--debug-objectives=<id,id,...>` | Ad-hoc prerequisite-ordered objective prefix (instead of a milestone) |
-| `--debug-seed=<int>` | Session reset seed |
+| `--debug-seed=<int>` | Vendor and generated-session seed override; `0` (default) uses fresh entropy per session/departure |
 | `--debug-no-scene` | Apply state only; do not load the milestone scene |
 | `--debug-autosave` | Keep autosave checkpoints on (default: off for debug sessions) |
 

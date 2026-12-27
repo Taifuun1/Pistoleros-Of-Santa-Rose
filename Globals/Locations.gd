@@ -31,6 +31,11 @@ var actorId = 0
 var playerPosition
 
 var trailDepartureId = 0
+## Debug/New Game seed override for generated-session rolls. Zero means a fresh
+## time/entropy seed per roll; a non-zero value makes rolls deterministic until
+## the next New Game reset.
+var generationSeedOverride := 0
+var _generationSeedCounter := 0
 var _resume = DEFAULT_RESUME.duplicate(true)
 
 
@@ -405,16 +410,39 @@ func importState(state) -> Dictionary:
 
 ## New Game starts Off Trail with no departure cycle and no remembered Town.
 ## Minigame session score resets here too (Locations owns that transient state).
-func resetForNewGame() -> void:
+## A non-zero seedOverride makes subsequent generated-session rolls repeatable
+## (used by debug runs); zero rolls fresh entropy for each session.
+func resetForNewGame(seedOverride := 0) -> void:
 	var changed := onTrail
 	onTrail = false
 	trailDepartureId = 0
 	lastTownId = ""
 	currentLocationIsTown = false
+	generationSeedOverride = maxi(0, int(seedOverride))
+	_generationSeedCounter = 0
 	_resume = DEFAULT_RESUME.duplicate(true)
 	minigamePoints = MINIGAME_POINTS_DEFAULT.duplicate(true)
 	if changed:
 		trailStateChanged.emit(false)
+
+
+## Rolls a non-negative seed for one generated session/expedition. Normal runs
+## use fresh time/entropy per call so different players and departures vary; an
+## explicit seed override (debug/new-game seed) keeps per-run sequence stable.
+func rollGenerationSeed(scopeKey: String) -> int:
+	_generationSeedCounter += 1
+	var seedSource := RandomNumberGenerator.new()
+	if generationSeedOverride != 0:
+		seedSource.seed = hash([scopeKey, generationSeedOverride, _generationSeedCounter])
+	else:
+		seedSource.seed = hash([
+			scopeKey,
+			Time.get_unix_time_from_system(),
+			Time.get_ticks_usec(),
+			_generationSeedCounter,
+			randi(),
+		])
+	return seedSource.randi_range(1, 2147483647)
 
 
 func _normalizedLocationId(locationId: String) -> String:

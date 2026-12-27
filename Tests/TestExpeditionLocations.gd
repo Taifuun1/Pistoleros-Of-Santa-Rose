@@ -78,6 +78,8 @@ func _run() -> void:
 	_check(started, "the eligible departure starts the Trail and reaches the Overworld")
 	_check(Locations.isOnTrail(), "the Trail is active")
 	_check(TrailExpedition.hasExpedition(), "the herb expedition is seeded")
+	var firstSeed: int = int(TrailExpedition.getExpeditionSeed())
+	_check(firstSeed >= 0, "the first departure records a non-negative seed")
 	var descriptors: Array = TrailExpedition.getLocationDescriptors()
 	_check(descriptors.size() == 3, "exactly three descriptors are saved")
 	_check(TrailExpedition.getReturnTownId() == "Lazysprings", "the return Town is the departure Town")
@@ -158,13 +160,13 @@ func _run() -> void:
 
 
 	print("\n--- Future departures reseed, never reuse ---")
-	var secondSeed: int = ClearwaterGroveExpeditionPlan.departureSeed(Locations.trailDepartureId + 1)
 	var reseeded: bool = await _departFromLazysprings()
 	_check(reseeded, "a later eligible departure seeds a fresh expedition")
 	var newDescriptors: Array = TrailExpedition.getLocationDescriptors()
+	var newSeed: int = int(TrailExpedition.getExpeditionSeed())
 	_check(newDescriptors.size() == 3, "the fresh expedition saves three descriptors")
 	_check(str(newDescriptors[0].session_id) != str(descriptors[0].session_id), "the fresh expedition uses new session ids")
-	_check(int(TrailExpedition.getExpeditionSeed()) == secondSeed, "the departure seed is deterministic for the departure cycle")
+	_check(newSeed >= 0 and newSeed != firstSeed, "a later departure rolls a fresh seed instead of reusing the departure cycle seed")
 	for descriptor in newDescriptors:
 		var session = TrailExpedition.getSession(str(descriptor.location_id))
 		_check(session != null and session.harvestedInteractableIds.is_empty(), "no cleared/depleted state carries over")
@@ -207,7 +209,7 @@ func _run() -> void:
 	_check(overview != null and overview.graph.visibleNodeCount() == 1, "the expedition overview starts with the displayed entry chunk")
 	_check(TrailExpedition.isLocationVisited(locationId), "entering the generated Location marks it visited")
 	await _waitForChunk(map, str(descriptor.session_id))
-	_check(str(map.session.instanceId).begins_with("expedition:%d:" % secondSeed), "the recorded reachability regression uses departure seed %d" % secondSeed)
+	_check(str(map.session.instanceId).begins_with("expedition:%d:" % newSeed), "the recorded reachability regression uses departure seed %d" % newSeed)
 	var reachability: Dictionary = _herbReachabilityReport(map)
 	_check(bool(reachability.valid), "seed %s keeps every border, arrival and herb reachable: %s" % [
 		str(map.session.sessionSeed), str(reachability.errors),
@@ -804,7 +806,7 @@ func _nextFrames(count: int) -> void:
 func _resetSession() -> void:
 	Party.resetForNewGame()
 	Quests.resetForNewGame()
-	Locations.resetForNewGame()
+	Locations.resetForNewGame(4242)
 	TrailExpedition.resetForNewGame()
 	QuestFund.resetForNewGame()
 	GeneratedLocations.releaseAllStaticSessions()

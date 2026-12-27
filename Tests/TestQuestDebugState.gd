@@ -30,6 +30,7 @@ func _run() -> void:
 	await _testIsolation()
 	await _testRejections()
 	await _testCli()
+	await _testGenerationSeeding()
 	await _testExplorerAndLedger()
 	await _testDisabled()
 
@@ -194,6 +195,32 @@ func _testCli() -> void:
 	var adHocExecuted: Dictionary = QuestDebug.executeCliArguments(adHocArgs, { "apply_scene": false })
 	_check(bool(adHocExecuted.get("success", false)), "executing a CLI objective list applies its state")
 	_check(Quests.isObjectiveCompleted("bank_robbery", "plan_the_continental_robbery"), "the CLI objective list completes its prefix")
+
+
+func _testGenerationSeeding() -> void:
+	print("\n--- Debug seed controls generated sessions ---")
+	QuestDebug.applyMilestone("bank_robbery", "arrived", { "apply_scene": false, "seed": 4242 })
+	var expeditionFirst: int = Locations.rollGenerationSeed("debug_probe")
+	var staticFirst = GeneratedLocations.ensureStaticSession(
+		"Clearwater Grove", "ClearwaterGrove", "Clearwater Grove", Vector2i(24, 48), Vector2i.ZERO)
+	var staticSeedFirst: int = int(staticFirst.sessionSeed) if staticFirst != null else -1
+	QuestDebug.applyMilestone("bank_robbery", "arrived", { "apply_scene": false, "seed": 4242 })
+	var expeditionRepeat: int = Locations.rollGenerationSeed("debug_probe")
+	var staticRepeat = GeneratedLocations.ensureStaticSession(
+		"Clearwater Grove", "ClearwaterGrove", "Clearwater Grove", Vector2i(24, 48), Vector2i.ZERO)
+	var staticSeedRepeat: int = int(staticRepeat.sessionSeed) if staticRepeat != null else -2
+	_check(
+		expeditionFirst == expeditionRepeat and staticSeedFirst == staticSeedRepeat,
+		"the same --debug-seed reproduces generated session seeds across runs"
+	)
+	QuestDebug.applyMilestone("bank_robbery", "arrived", { "apply_scene": false, "seed": 4243 })
+	var expeditionOther: int = Locations.rollGenerationSeed("debug_probe")
+	var staticOther = GeneratedLocations.ensureStaticSession(
+		"Clearwater Grove", "ClearwaterGrove", "Clearwater Grove", Vector2i(24, 48), Vector2i.ZERO)
+	_check(
+		expeditionOther != expeditionFirst and staticOther != null and staticOther.sessionSeed != staticSeedFirst,
+		"a different --debug-seed changes generated session seeds"
+	)
 
 
 func _testExplorerAndLedger() -> void:

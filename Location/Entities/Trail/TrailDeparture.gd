@@ -56,7 +56,7 @@ func _buildExpeditionPlan() -> Dictionary:
 	var expedition = get_node_or_null("/root/TrailExpedition")
 	if expedition == null or expedition.hasExpedition():
 		return { "refused": true }
-	var seedValue: int = ClearwaterGroveExpeditionPlan.departureSeed(Locations.trailDepartureId + 1)
+	var seedValue: int = Locations.rollGenerationSeed("clearwater_grove_expedition")
 	var descriptors: Array = ClearwaterGroveExpeditionPlan.buildDescriptors(seedValue)
 	var check: Dictionary = ClearwaterGroveExpeditionPlan.validateDescriptors(descriptors)
 	if !bool(check.get("success", false)):
