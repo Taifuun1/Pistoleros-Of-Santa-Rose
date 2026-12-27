@@ -18,14 +18,14 @@ const CUT_COUNT := 4
 ## Seconds the first marker pass needs for one pass across the track.
 const CUT_DURATION := 2.0
 ## Per-cut duration multiplier: every later cut sweeps slightly faster.
-const CUT_SPEEDUP := 0.6
+const CUT_SPEEDUP := 0.65
 const PERFECT_HALF_WIDTH := 0.05
 const GOOD_HALF_WIDTH := 0.11
 const BAND_MIN := 0.25
 const BAND_MAX := 0.85
 ## Opening pause before the first sweep.
 const COUNTDOWN_STEP := 0.33
-const START_DELAY := COUNTDOWN_STEP * 3.0
+const START_DELAY := COUNTDOWN_STEP * 1.5
 const COUNTDOWN_PULSE := 1.2
 const COUNTDOWN_PULSE_TIME := 0.15
 ## Seconds between a resolved cut and the next sweep.
