@@ -5,7 +5,7 @@ shader_type canvas_item;
 uniform vec2 player_reveal_position;
 
 // Radius of the transparency circle around player
-uniform float reveal_radius : hint_range(0.0, 500.0) = 220.0;
+uniform float reveal_radius : hint_range(0.0, 500.0) = 400.0;
 
 // How soft the edge of the transparency circle should be
 uniform float reveal_softness : hint_range(0.0, 100.0) = 10.0;
