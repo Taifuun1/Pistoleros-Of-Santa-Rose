@@ -99,7 +99,7 @@ func _validateRandomOutcome(outcome: Dictionary, zoneCatalog = null) -> Dictiona
 		if !(nested is Dictionary):
 			return _failure("invalid_outcome")
 		var nestedKind := str((nested as Dictionary).get("kind", ""))
-		if nestedKind == "random" or nestedKind == "sequence":
+		if nestedKind == "random":
 			return _failure("invalid_outcome")
 		var validation := canResolve({"outcome": nested}, zoneCatalog)
 		if !bool(validation.get("success", false)):
@@ -170,12 +170,12 @@ func _validateLootOutcome(outcome: Dictionary) -> Dictionary:
 	if !_hasOnlyOutcomeKeys(outcome, ["kind", "money", "items"]):
 		return _failure("invalid_outcome")
 	var money = outcome.get("money", 0)
-	if typeof(money) != TYPE_INT or int(money) < 0:
+	if !_validLootMoney(money):
 		return _failure("invalid_outcome")
 	var items = outcome.get("items", [])
 	if !(items is Array):
 		return _failure("invalid_outcome")
-	if int(money) == 0 and (items as Array).is_empty():
+	if _lootMoneyMaximum(money) == 0 and (items as Array).is_empty():
 		return _failure("invalid_outcome")
 	var catalog = ItemCatalogScript.new()
 	for entryValue in items:
@@ -221,6 +221,58 @@ func _rolledLootQuantity(value, rng) -> int:
 	if rng is RandomNumberGenerator:
 		return (rng as RandomNumberGenerator).randi_range(int(value.min), int(value.max))
 	return randi_range(int(value.min), int(value.max))
+
+
+func _validLootMoney(value) -> bool:
+	if value is Array:
+		if (value as Array).is_empty():
+			return false
+		for entry in value:
+			if !_validLootMoneyEntry(entry):
+				return false
+		return true
+	return _validLootMoneyEntry(value)
+
+
+func _validLootMoneyEntry(value) -> bool:
+	if typeof(value) == TYPE_INT:
+		return int(value) >= 0
+	if !(value is Dictionary) or !_hasOnlyOutcomeKeys(value, ["min", "max"]):
+		return false
+	return (
+		typeof(value.get("min", null)) == TYPE_INT
+		and typeof(value.get("max", null)) == TYPE_INT
+		and int(value.min) >= 0
+		and int(value.max) >= int(value.min)
+	)
+
+
+func _lootMoneyMaximum(value) -> int:
+	if typeof(value) == TYPE_INT:
+		return int(value)
+	if value is Dictionary:
+		return int(value.max)
+	if value is Array:
+		var total := 0
+		for entry in value:
+			total += _lootMoneyMaximum(entry)
+		return total
+	return 0
+
+
+func _rolledLootMoney(value, rng) -> int:
+	if typeof(value) == TYPE_INT:
+		return int(value)
+	if value is Dictionary:
+		if rng is RandomNumberGenerator:
+			return (rng as RandomNumberGenerator).randi_range(int(value.min), int(value.max))
+		return randi_range(int(value.min), int(value.max))
+	if value is Array:
+		var total := 0
+		for entry in value:
+			total += _rolledLootMoney(entry, rng)
+		return total
+	return 0
 
 
 func _lootTable(path: String) -> Dictionary:
@@ -825,6 +877,7 @@ func _lootReward(outcome: Dictionary, context: Dictionary) -> Dictionary:
 		return reward
 	var catalog = ItemCatalogScript.new()
 	var items := []
+	var money := _rolledLootMoney(outcome.get("money", 0), context.get("rng", null))
 	for entryValue in outcome.get("items", []):
 		var entry: Dictionary = entryValue
 		var quantity := _rolledLootQuantity(entry.quantity, context.get("rng", null))
@@ -832,7 +885,7 @@ func _lootReward(outcome: Dictionary, context: Dictionary) -> Dictionary:
 		if item.is_empty():
 			return _failure("invalid_outcome", "loot")
 		items.append(item)
-	return {"success": true, "reason": "", "money": int(outcome.get("money", 0)), "items": items}
+	return {"success": true, "reason": "", "money": money, "items": items}
 
 
 func _modifierTransaction(outcome: Dictionary, kind: String, context: Dictionary) -> Dictionary:

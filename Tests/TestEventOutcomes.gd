@@ -5,7 +5,7 @@ extends Node
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const ResolverScript = preload("res://Events/EventOutcomeResolver.gd")
 const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
-const CAMP_LOOT_TABLE := "res://Data/Shootout/LootTables/KipleyWildsOutlawCamp.gd"
+const CAMP_LOOT_TABLE := "res://Data/Shootout/LootTables/KipleyWildsWeaponOrEquipmentDouble.gd"
 const OUTLAW_ENCOUNTER := "res://Data/Shootout/Encounters/KipleyWildsOutlaw.gd"
 
 var failures := 0
@@ -20,6 +20,7 @@ func _ready() -> void:
 	_testRangedLootTransaction()
 	_testLootTableTransaction()
 	_testSequenceTransactionMergeAndAffordability()
+	_testRandomBranchSequence()
 	_testSequenceInjuryThenEncounterRetry()
 	_testOffTrailAndManagementRefusal()
 	_testCapacityRefusalAndMoneyOnly()
@@ -186,6 +187,78 @@ func _testSequenceTransactionMergeAndAffordability() -> void:
 			and (affordable.transaction.modifiers as Array).size() == 1
 		),
 		"combined resource costs aggregate into one canonical entry"
+	)
+
+
+func _testRandomBranchSequence() -> void:
+	print("\n--- Random branch selection of a sequence outcome ---")
+	_reset()
+	Party.party["Walker Langley"]["injuryDamage"] = 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 44109
+	var resolver = ResolverScript.new()
+	var choice := {
+		"id": "random_sequence",
+		"outcome":
+		{
+			"kind": "random",
+			"outcomes":
+			[
+				{
+					"id": "meadow_sting",
+					"weight": 1,
+					"result_text": "Stung, but fed.",
+					"outcome":
+					{
+						"kind": "sequence",
+						"outcomes":
+						[
+							{"kind": "loot", "money": 5},
+							{"kind": "injury", "amount": 1},
+						],
+					},
+				},
+				{
+					"id": "meadow_scrape",
+					"weight": 1,
+					"result_text": "Scraped, but paid.",
+					"outcome":
+					{
+						"kind": "sequence",
+						"outcomes":
+						[
+							{"kind": "loot", "money": 7},
+							{"kind": "injury", "amount": 2},
+						],
+					},
+				},
+			],
+		},
+	}
+	var context := {"rng": rng, "party": Party, "locations": Locations}
+	var prepared: Dictionary = resolver.prepare(choice, context)
+	_check(bool(prepared.success), "a selected random sequence branch prepares")
+	if !bool(prepared.success):
+		return
+	var branchId := str(prepared.get("random_outcome_id", ""))
+	var expectedMoney := 5 if branchId == "meadow_sting" else 7
+	var expectedInjury := 1 if branchId == "meadow_sting" else 2
+	_check(
+		(
+			str(prepared.kind) == "sequence"
+			and (branchId == "meadow_sting" or branchId == "meadow_scrape")
+			and int(prepared.transaction.money) == expectedMoney
+		),
+		"the selected branch fixes its merged sequence transaction"
+	)
+	var committed: Dictionary = resolver.commitSequence("random_sequence", prepared, context)
+	_check(
+		(
+			bool(committed.success)
+			and Party.money == 25 + expectedMoney
+			and int(Party.party["Walker Langley"]["injuryDamage"]) == expectedInjury
+		),
+		"the random sequence branch commits its loot and injury once"
 	)
 
 

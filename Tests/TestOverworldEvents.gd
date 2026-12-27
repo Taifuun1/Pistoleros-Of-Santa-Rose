@@ -272,6 +272,9 @@ func _testEnabledOutcomes() -> void:
 					if kind == "sequence":
 						expectsEncounter = _sequenceContainsKind(outcomeValue, "encounter")
 						expectsScene = _sequenceContainsKind(outcomeValue, "scene")
+					elif kind == "random":
+						expectsEncounter = bool(resolution.get("launched", false))
+						expectsScene = resolution.has("scene")
 					if expectsEncounter:
 						_check(launches.size() == 1, "one launch per enabled encounter choice")
 						if launches.size() == 1:

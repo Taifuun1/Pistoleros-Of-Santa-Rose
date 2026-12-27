@@ -37,6 +37,46 @@ const DEFINITIONS := {
 			{"stat": "highTailin", "amount": -1},
 		],
 	},
+	"stung":
+	{
+		"display_name": "Stung",
+		"description": "Stung by many nettles.",
+		"replaces": "",
+		"modifiers":
+		[
+			{"stat": "sixShootin", "amount": -3},
+		],
+	},
+	"wounded":
+	{
+		"display_name": "Wounded",
+		"description": "Wounded by a nasty cut.",
+		"replaces": "",
+		"modifiers":
+		[
+			{"stat": "highTailin", "amount": -2},
+		],
+	},
+	"reinvigorated":
+	{
+		"display_name": "Reinvigorated",
+		"description": "Feeling refreshed and ready to go.",
+		"replaces": "",
+		"modifiers":
+		[
+			{"stat": "highTailin", "amount": 3},
+		],
+	},
+	"drained":
+	{
+		"display_name": "Drained",
+		"description": "Feeling drained and sluggish.",
+		"replaces": "",
+		"modifiers":
+		[
+			{"stat": "sixShootin", "amount": -3},
+		],
+	},
 }
 
 

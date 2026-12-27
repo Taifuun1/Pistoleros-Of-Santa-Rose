@@ -1,13 +1,9 @@
 extends Node
 
 
-# Kipley Wilds bandit: the Bottle Courage Bulldozer
-# tank. Holds the line at the front and buffs itself; the authored rifle sheet
-# decides the carried weapon (Docs/Combat.md's revolver-only note awaits the
-# art follow-up).
 var data = {
-	"actorName": "Whiskey Bulldozer",
-	"hp": 15,
+	"actorName": "Whiskey Bulldozer (weathered)",
+	"hp": 22,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,
 	"stats": {
@@ -38,12 +34,12 @@ var data = {
 	},
 	"characterClass": "Bottle Courage Bulldozer",
 	"moves": ["Sharp Shot", "Bottle Up", "Cylinder Boost", "Duck Down"],
-	"items": ["Paregoric"],
-	"magazine": [0, 2, 0, -1],
+	"items": [],
+	"magazine": [1, 2, 0, -1],
 	"weapon": {
 		"type": "lead",
 		"weapon": "rifle",
 		"definitionId": "sharps_1874",
-		"baseDamage": 3
+		"baseDamage": 4
 	}
 }

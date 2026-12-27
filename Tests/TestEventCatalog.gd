@@ -118,7 +118,10 @@ func _testProductionCoverage() -> void:
 								"outcome": outcome
 							}
 						)
-						if kind == "encounter" and str(outcome.get("poolZone", "")) == zoneId:
+						var encounterZone := str(
+							outcome.get("poolZone", outcome.get("zoneId", ""))
+						)
+						if kind == "encounter" and encounterZone == zoneId:
 							zone_has_encounter = true
 							encounter_surfaces[surface] = true
 			if zone_has_encounter:
@@ -301,9 +304,9 @@ func _testRandomOutcomes() -> void:
 	_check(
 		(
 			str((strongbox.get("outcome", {}) as Dictionary).get("table", ""))
-			== "res://Data/Shootout/LootTables/KipleyWildsOutlawCamp.gd"
+			== "res://Data/Shootout/LootTables/KipleyWildsWeaponOrEquipmentDouble.gd"
 		),
-		"strongbox success uses the camp loot table"
+		"strongbox success uses the weapon or equipment loot table"
 	)
 	var reward: Dictionary = resolver.prepare(
 		{"outcome": strongbox.outcome}, {"rng": rng, "zoneId": "kipley_wilds"}
@@ -454,8 +457,56 @@ func _testSequenceOutcomes() -> void:
 		},
 	}
 	_check(
-		!bool(resolver.canResolve(nestedRandom, zoneCatalog).success),
-		"random branches cannot contain sequences"
+		bool(resolver.canResolve(nestedRandom, zoneCatalog).success),
+		"random branches can contain sequences"
+	)
+	var nestedBoth := {
+		"outcome":
+		{
+			"kind": "random",
+			"outcomes":
+			[
+				{
+					"id": "ambush",
+					"weight": 1,
+					"outcome":
+					{
+						"kind": "sequence",
+						"outcomes":
+						[
+							{"kind": "loot", "money": 1},
+							{"kind": "injury", "amount": 1},
+						],
+					},
+				},
+				{
+					"id": "quiet",
+					"weight": 1,
+					"outcome":
+					{
+						"kind": "sequence",
+						"outcomes":
+						[
+							{"kind": "loot", "money": 2},
+							{"kind": "injury", "amount": 1},
+						],
+					},
+				},
+			],
+		},
+	}
+	var nestedRng := RandomNumberGenerator.new()
+	nestedRng.seed = 7789
+	var nestedPrepared: Dictionary = resolver.prepare(nestedBoth, {"rng": nestedRng})
+	_check(
+		(
+			bool(nestedPrepared.success)
+			and str(nestedPrepared.kind) == "sequence"
+			and (nestedPrepared.children as Array).size() == 2
+			and nestedPrepared.has("transaction")
+			and (int(nestedPrepared.transaction.money) == 1 or int(nestedPrepared.transaction.money) == 2)
+		),
+		"a selected random sequence branch prepares its merged sequence transaction"
 	)
 
 
@@ -473,8 +524,8 @@ func _testLootQuantityRanges() -> void:
 			choicesSeen[str(choice.id)] = true
 			var entry: Dictionary = choice.outcome.items[0]
 			_check(
-				str(entry.kind) == "resource" and entry.quantity == {"min": 1, "max": 3},
-				"%s uses a 1-3 resource quantity" % str(choice.id)
+				str(entry.kind) == "resource" and entry.quantity == {"min": 3, "max": 9},
+				"%s uses a 3-9 resource quantity" % str(choice.id)
 			)
 			var prepared: Dictionary = resolver.prepare(choice, {"rng": rng})
 			_check(bool(prepared.success), "%s ranged loot prepares" % str(choice.id))
@@ -485,8 +536,8 @@ func _testLootQuantityRanges() -> void:
 			rolledQuantities[quantity] = true
 			_check(
 				(
-					quantity >= 1
-					and quantity <= 3
+					quantity >= 3
+					and quantity <= 9
 					and str(item.definitionId) == str(entry.definition_id)
 				),
 				"%s rolls inside its range for the selected herb" % str(choice.id)
@@ -529,6 +580,52 @@ func _testLootQuantityRanges() -> void:
 	_check(
 		!bool(resolver.canResolve({"outcome": extraKey}).success),
 		"unknown quantity range keys are rejected"
+	)
+	var rangeDictOutcome := {"kind": "loot", "money": {"min": 20, "max": 35}}
+	_check(
+		bool(resolver.canResolve({"outcome": rangeDictOutcome}).success),
+		"a ranged inline money dictionary validates"
+	)
+	var moneyRng := RandomNumberGenerator.new()
+	moneyRng.seed = 99173
+	var moneyPrepared: Dictionary = resolver.prepare({"outcome": rangeDictOutcome}, {"rng": moneyRng})
+	_check(
+		(
+			bool(moneyPrepared.success)
+			and int(moneyPrepared.outcome.money) >= 20
+			and int(moneyPrepared.outcome.money) <= 35
+			and int(moneyPrepared.transaction.money) == int(moneyPrepared.outcome.money)
+		),
+		"ranged inline money rolls once for held outcome and transaction"
+	)
+	var rangeArrayOutcome := {"kind": "loot", "money": [{"min": 20, "max": 35}]}
+	_check(
+		bool(resolver.canResolve({"outcome": rangeArrayOutcome}).success),
+		"an array-wrapped ranged inline money validates"
+	)
+	var arrayPrepared: Dictionary = resolver.prepare({"outcome": rangeArrayOutcome}, {"rng": moneyRng})
+	_check(
+		(
+			bool(arrayPrepared.success)
+			and int(arrayPrepared.outcome.money) >= 20
+			and int(arrayPrepared.outcome.money) <= 35
+		),
+		"array-wrapped ranged inline money rolls inside its range"
+	)
+	var reversedMoney := {"kind": "loot", "money": {"min": 35, "max": 20}}
+	_check(
+		!bool(resolver.canResolve({"outcome": reversedMoney}).success),
+		"a reversed ranged inline money is rejected"
+	)
+	var negativeMoney := {"kind": "loot", "money": {"min": -1, "max": 20}}
+	_check(
+		!bool(resolver.canResolve({"outcome": negativeMoney}).success),
+		"negative ranged inline money is rejected"
+	)
+	var emptyMoneyArray := {"kind": "loot", "money": []}
+	_check(
+		!bool(resolver.canResolve({"outcome": emptyMoneyArray}).success),
+		"an empty ranged money array is rejected"
 	)
 
 
@@ -609,10 +706,15 @@ func _testGraphValidation() -> void:
 		),
 		"a fourth choice is rejected"
 	)
-	var tooFew = _terminalEvent(["only"], "few")
+	var single = _terminalEvent(["only"], "single")
+	_check(
+		validator.validateEvent("single", single, zoneCatalog).is_empty(),
+		"a single-choice event validates"
+	)
+	var tooFew = _terminalEvent([], "few")
 	_check(
 		containsText(validator.validateEvent("few", tooFew, zoneCatalog), "too few choices"),
-		"one initial choice is insufficient"
+		"zero choices are rejected"
 	)
 	var cycle := _chainedEvent(2, "cycle")
 	cycle.steps.step_2.choices[0] = {"id": "loop", "label": "Loop", "next_step": "step_1"}

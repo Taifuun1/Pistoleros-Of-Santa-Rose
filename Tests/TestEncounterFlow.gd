@@ -516,7 +516,7 @@ func _testKipleyWildsRoute() -> void:
 	_check(shootout.encounterName == "Whispering Pines Waylay", "the authored pines encounter initializes instead of the debug fallback")
 	_check(shootout.encounterZoneId == PINES_ZONE and shootout.encounterSeed == 1357, "the Shootout keeps the pines Zone and seed")
 	_checkSelectedFormation(shootout)
-	var rifleGuard = shootout.getActor("Bobtail Guard0")
+	var rifleGuard = shootout.getActor("Kipley Bobtail Guard0")
 	_check(rifleGuard != null and rifleGuard.getAnimations() != null, "the rifle bandit spawns with animations")
 	if rifleGuard != null and rifleGuard.getAnimations() != null:
 		_check(rifleGuard.getAnimations().get_node("AnimationSprite").animation == &"Idle Rifle", "the rifle bandit starts on its weapon-specific idle")

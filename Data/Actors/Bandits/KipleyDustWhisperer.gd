@@ -5,7 +5,7 @@ extends Node
 # Offense is the actor's own authored Sharp Shot; the class list is
 # utility-only (see Data/Shootout/Classes/DustWhisperer.gd).
 var data = {
-	"actorName": "Dust Whisperer",
+	"actorName": "Kipley Dust Whisperer",
 	"hp": 9,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,

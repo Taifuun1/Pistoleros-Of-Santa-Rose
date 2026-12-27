@@ -5,7 +5,7 @@ extends Node
 # Animations resolve through the shared animation registry (Docs/System Design/
 # Actor Animations.md).
 var data = {
-	"actorName": "Pistolero",
+	"actorName": "Kipley Pistolero",
 	"hp": 11,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,

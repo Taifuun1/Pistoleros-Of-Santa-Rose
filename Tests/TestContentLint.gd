@@ -362,7 +362,7 @@ func _testActorAnimationRegistry() -> void:
 	}
 	var broken := _animationRegistryErrors("Broken", brokenEntry, registry)
 	_check(broken.size() == 7, "a broken registry entry trips every rule: %s" % [broken])
-	_check(_animationRegistryErrors("Pistolero", registry.getActor("Pistolero"), registry, imageSizes).is_empty(), "a valid registry actor passes")
+	_check(_animationRegistryErrors("KipleyPistolero", registry.getActor("KipleyPistolero"), registry, imageSizes).is_empty(), "a valid registry actor passes")
 	var walkerIdleSheet := "res://Assets/Characters/Named People/Walker Langley/WalkerLangleyIdle.png"
 	var oversliced := _animationRegistryErrors("Oversliced", {
 		"defaultIdle": "Idle",
@@ -482,7 +482,7 @@ func _testCombatHitFrames() -> void:
 		frameHolder.free()
 	var productionErrors := _combatHitFrameErrors(actors, registry, frameData if frameData is Dictionary else {})
 	_check(productionErrors.is_empty(), "every combat actor's weapon family has a reachable FrameData hit frame: %s" % [productionErrors])
-	var pistolero := { "entries": [{ "file": "Pistolero.gd", "data": { "actorName": "Pistolero", "weapon": { "weapon": "revolver" } } }] }
+	var pistolero := { "entries": [{ "file": "KipleyPistolero.gd", "data": { "actorName": "Pistolero", "weapon": { "weapon": "revolver" } } }] }
 	_check(_combatHitFrameErrors(pistolero, registry, { "animationHits": { "revolver": 5 } }).is_empty(), "a valid combat hit-frame reference passes")
 	_check(_combatHitFrameErrors(pistolero, registry, { "animationHits": { "revolver": 11 } }).size() == 1, "a hit frame outside the attack animation's played frames is rejected")
 	_check(_combatHitFrameErrors(pistolero, registry, { "animationHits": { "rifle": 5 } }).size() == 1, "an actor weapon family missing from FrameData is rejected")
@@ -535,7 +535,8 @@ func _combatHitFrameErrors(actors: Dictionary, registry, frameData: Dictionary) 
 		var hitValue = hits[weaponFamily]
 		if typeof(hitValue) != TYPE_INT:
 			continue
-		var actorId := _registryActorId(actorName)
+		var actorFile := str(entry.get("file", ""))
+		var actorId := actorFile.get_basename() if actorFile != "" else _registryActorId(actorName)
 		if !registry.hasActor(actorId):
 			errors.append("actor '%s' has no animation registry entry" % actorName)
 			continue
@@ -1699,9 +1700,10 @@ func _testReferenceIntegrity() -> void:
 		if str(definition.get("itemType", "")) == "consumable":
 			_check(items.names.has(str(definition.get("combatId", ""))), "consumable '%s' resolves combat item '%s'" % [definitionId, definition.get("combatId", "")])
 
-	var actorNames := []
+	var actorReferences := {}
 	for entry in actors.entries:
-		actorNames.append(str(entry.data.get("actorName", "")))
+		actorReferences[str(entry.data.get("actorName", ""))] = true
+		actorReferences[str(entry.file).get_file().get_basename()] = true
 	for entry in encounters.entries:
 		var encounterName := str(entry.data.get("name", entry.file))
 		var lootTable := str(entry.data.get("lootTable", ""))
@@ -1716,7 +1718,12 @@ func _testReferenceIntegrity() -> void:
 		for side in teams:
 			for actorType in teams[side]:
 				for referencedName in teams[side][actorType]:
-					_check(actorNames.has(str(referencedName)), "encounter '%s' actor '%s' has authored data" % [encounterName, referencedName])
+					var actorReferenceKey := str(referencedName)
+					var actorFileKey := str(referencedName).capitalize().replace(" ", "")
+					_check(
+						actorReferences.has(actorReferenceKey) or actorReferences.has(actorFileKey),
+						"encounter '%s' actor '%s' has authored data" % [encounterName, referencedName]
+					)
 
 
 func _testZoneReferences() -> void:
@@ -2081,12 +2088,16 @@ func _testEventOutcomeLintTeeth() -> void:
 		{ "id": "three", "weight": 1, "outcome": { "kind": "loot", "money": 1 } },
 	] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "three weighted random branches pass the audit")
 	_check(!_eventOutcomeErrors({ "kind": "random", "outcomes": [{ "weight": 0, "outcome": { "kind": "none" } }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "invalid random branches are rejected")
-	_check(_eventOutcomeErrors({ "kind": "loot", "table": "res://Data/Shootout/LootTables/KipleyWildsOutlawCamp.gd" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a table-backed event loot outcome passes the audit")
+	_check(_eventOutcomeErrors({ "kind": "loot", "table": "res://Data/Shootout/LootTables/KipleyWildsWeaponOrEquipmentDouble.gd" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a table-backed event loot outcome passes the audit")
 	_check(!_eventOutcomeErrors({ "kind": "loot", "table": "res://Data/Shootout/LootTables/Missing.gd" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a missing event loot table is rejected")
 	_check(_eventOutcomeErrors(null, zoneCatalog, itemCatalog, questCatalog, mapData).has("missing outcome"), "a missing outcome is rejected")
 	_check(!_eventOutcomeErrors({ "kind": "teleport" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unsupported outcome kind is rejected")
 	_check(!_eventOutcomeErrors({ "kind": "loot", "items": [{ "kind": "item", "definition_id": "missing_item", "quantity": 1 }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unknown loot item is rejected")
 	_check(_eventOutcomeErrors({ "kind": "loot", "items": [{ "kind": "resource", "definition_id": "bee_balm", "quantity": {"min": 1, "max": 3} }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a ranged loot quantity passes the audit")
+	_check(_eventOutcomeErrors({ "kind": "loot", "money": {"min": 20, "max": 35} }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a ranged inline money dictionary passes the audit")
+	_check(_eventOutcomeErrors({ "kind": "loot", "money": [{ "min": 20, "max": 35 }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an array-wrapped ranged inline money passes the audit")
+	_check(!_eventOutcomeErrors({ "kind": "loot", "money": {"min": 35, "max": 20} }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a reversed ranged inline money is rejected")
+	_check(!_eventOutcomeErrors({ "kind": "loot", "money": { "min": 0, "max": 0 } }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a zero-valued ranged inline money is rejected")
 	_check(!_eventOutcomeErrors({ "kind": "loot", "items": [{ "kind": "resource", "definition_id": "bee_balm", "quantity": {"min": 3, "max": 1} }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a reversed loot quantity range is rejected")
 	_check(_eventOutcomeErrors({ "kind": "resource_loss", "resources": [{ "definition_id": "pelt", "quantity": 1 }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a valid resource loss passes the audit")
 	_check(!_eventOutcomeErrors({ "kind": "resource_loss", "resources": [] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an empty resource loss is rejected")
@@ -2126,13 +2137,20 @@ func _testEventOutcomeLintTeeth() -> void:
 		] },
 		{ "kind": "loot", "money": 1 },
 	] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "nested sequences are rejected")
-	_check(!_eventOutcomeErrors({ "kind": "random", "outcomes": [
+	_check(_eventOutcomeErrors({ "kind": "random", "outcomes": [
 		{ "id": "ambush", "weight": 1, "outcome": { "kind": "sequence", "outcomes": [
 			{ "kind": "injury", "amount": 1 },
 			{ "kind": "loot", "money": 1 },
 		] } },
 		{ "id": "quiet", "weight": 1, "outcome": { "kind": "none" } },
-	] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "sequences inside random branches are rejected")
+	] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "sequences inside random branches pass the audit")
+	_check(!_eventOutcomeErrors({ "kind": "random", "outcomes": [
+		{ "id": "ambush", "weight": 1, "outcome": { "kind": "random", "outcomes": [
+			{ "id": "a", "weight": 1, "outcome": { "kind": "none" } },
+			{ "id": "b", "weight": 1, "outcome": { "kind": "text" } },
+		] } },
+		{ "id": "quiet", "weight": 1, "outcome": { "kind": "none" } },
+	] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "nested random branches are rejected")
 
 
 func _validateEventOutcomes(filePath: String, events: Dictionary, catalog) -> void:
@@ -2178,6 +2196,41 @@ func _validEventLootQuantity(value) -> bool:
 		if !["min", "max"].has(str(keyValue)):
 			return false
 	return typeof(value.get("min", null)) == TYPE_INT and typeof(value.get("max", null)) == TYPE_INT and int(value.min) > 0 and int(value.max) >= int(value.min)
+
+
+func _validEventLootMoney(value) -> bool:
+	if value is Array:
+		if (value as Array).is_empty():
+			return false
+		for entry in value:
+			if !_validEventLootMoneyEntry(entry):
+				return false
+		return true
+	return _validEventLootMoneyEntry(value)
+
+
+func _validEventLootMoneyEntry(value) -> bool:
+	if typeof(value) == TYPE_INT:
+		return int(value) >= 0
+	if !(value is Dictionary):
+		return false
+	for keyValue in value:
+		if !["min", "max"].has(str(keyValue)):
+			return false
+	return typeof(value.get("min", null)) == TYPE_INT and typeof(value.get("max", null)) == TYPE_INT and int(value.min) >= 0 and int(value.max) >= int(value.min)
+
+
+func _eventLootMoneyMaximum(value) -> int:
+	if typeof(value) == TYPE_INT:
+		return int(value)
+	if value is Dictionary:
+		return int(value.max)
+	if value is Array:
+		var total := 0
+		for entry in value:
+			total += _eventLootMoneyMaximum(entry)
+		return total
+	return 0
 
 
 ## Pure outcome schema/reference audit shared by production lint and the broken
@@ -2242,8 +2295,8 @@ func _eventOutcomeErrors(outcomeValue, zoneCatalog, itemCatalog, questCatalog, m
 				if branch.has("result_text") and str(branch.result_text).strip_edges() == "":
 					errors.append("random branch result_text must not be empty")
 				var nested = branch.get("outcome", null)
-				if nested is Dictionary and ["random", "sequence"].has(str((nested as Dictionary).get("kind", ""))):
-					errors.append("random branches cannot nest random or sequence outcomes")
+				if nested is Dictionary and str((nested as Dictionary).get("kind", "")) == "random":
+					errors.append("random branches cannot nest random outcomes")
 				else:
 					errors.append_array(_eventOutcomeErrors(nested, zoneCatalog, itemCatalog, questCatalog, mapData))
 		"sequence":
@@ -2278,13 +2331,13 @@ func _eventOutcomeErrors(outcomeValue, zoneCatalog, itemCatalog, questCatalog, m
 				errors.append("encounter selects no canonical pool Zone")
 		"loot":
 			var money = outcome.get("money", 0)
-			if typeof(money) != TYPE_INT or int(money) < 0:
-				errors.append("loot money must be a non-negative integer")
+			if !_validEventLootMoney(money):
+				errors.append("loot money must be a non-negative integer, min/max range, or array of those")
 			var items = outcome.get("items", [])
 			if !(items is Array):
 				errors.append("loot items must be an Array")
 				items = []
-			if int(money) == 0 and (items as Array).is_empty():
+			if _eventLootMoneyMaximum(money) == 0 and (items as Array).is_empty():
 				errors.append("loot must carry money or items")
 			for entryValue in items:
 				if !(entryValue is Dictionary):

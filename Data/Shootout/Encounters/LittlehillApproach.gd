@@ -24,7 +24,7 @@ var data = {
 		},
 		"enemy team": {
 			"Bandits": {
-				"Pistolero": {
+				"Kipley Pistolero": {
 					"positions": [1, 2]
 				}
 			}

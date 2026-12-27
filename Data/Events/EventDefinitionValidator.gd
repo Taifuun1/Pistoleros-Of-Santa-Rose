@@ -92,7 +92,7 @@ func _walkStep(
 		visiting.erase(stepId)
 		return
 	var choices: Array = choicesValue
-	if (depth == 1 and choices.size() < 2) or (depth > 1 and choices.is_empty()):
+	if choices.is_empty():
 		errors.append("step '%s' has too few choices" % stepId)
 	var usedIds := {}
 	var resolver = EventOutcomeResolver.new()

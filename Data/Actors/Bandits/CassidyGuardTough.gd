@@ -1,17 +1,14 @@
 extends Node
 
 
-# Kipley Wilds bandit: the anti-Style rifle guard.
-# Afflicts from the back columns; animations resolve through the shared
-# registry (Docs/System Design/Actor Animations.md).
 var data = {
-	"actorName": "Bobtail Guard",
-	"hp": 11,
+	"actorName": "Cassidy Guard (tough)",
+	"hp": 18,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,
 	"stats": {
 		"sixShootin": 1,
-		"highTailin": 3,
+		"highTailin": 4,
 		"taffyin": 2,
 		"damage": {
 			"lead": {
@@ -25,7 +22,7 @@ var data = {
 				"shrapnel": 1
 			}
 		},
-		"defense": { "style": 0, "sand": 3 },
+		"defense": { "style": 0, "sand": 5 },
 		"resistances": { "bleed": 0.0, "poison": 0.0 }
 	},
 	"rodeo": null,
@@ -37,12 +34,12 @@ var data = {
 	},
 	"characterClass": "Bobtail Guard",
 	"moves": ["Venom Shot", "Mark Target", "Cylinder Drop"],
-	"items": ["Paregoric", "Laudanum"],
-	"magazine": [0, 1, 0, 1],
+	"items": [],
+	"magazine": [1, 1, 1, 1],
 	"weapon": {
 		"type": "lead",
 		"weapon": "rifle",
-		"definitionId": "hawken",
+		"definitionId": "winchester_69",
 		"baseDamage": 3
 	}
 }

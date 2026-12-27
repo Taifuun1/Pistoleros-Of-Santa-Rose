@@ -67,7 +67,7 @@ func _testAuthoredDefinitions() -> void:
 		var definition: Dictionary = ActorDefinitionsScript.byName(memberKey)
 		_check(!definition.is_empty(), "'%s' resolves an authored actor definition" % memberKey)
 		_check(str(definition.get("actorName", "")) == memberKey, "'%s' resolves by its own actor name" % memberKey)
-	_check(ActorDefinitionsScript.hasName("Pistolero"), "enemy actors resolve through the same loader")
+	_check(ActorDefinitionsScript.hasName("Kipley Pistolero"), "enemy actors resolve through the same loader")
 	_check(!ActorDefinitionsScript.hasName("Unknown Outlaw"), "an unknown actor name fails closed")
 	_check(ActorDefinitionsScript.byName("Unknown Outlaw").is_empty(), "an unknown actor returns no definition")
 

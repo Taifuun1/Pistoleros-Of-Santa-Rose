@@ -249,7 +249,7 @@ func testPartyEncounterProjection() -> void:
 		"kind": "dustup",
 		"playerTeamMode": "party",
 		"teams": {
-			"enemy team": { "Bandits": { "Pistolero": { "positions": [1, 3] } } },
+			"enemy team": { "Bandits": { "Kipley Pistolero": { "positions": [1, 3] } } },
 		},
 	}
 	var partyBefore := partyEncounter.duplicate(true)

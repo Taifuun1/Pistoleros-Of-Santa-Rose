@@ -109,9 +109,9 @@ var actors = {
 		},
 	},
 	# Kipley Wilds bandits: rifle fighters carry the two
-	# authored rifle states; the revolver-carrying Pistolero carries the revolver
-	# pair. defaultIdle matches the carried weapon.
-	"BobtailGuard": {
+	# authored rifle states; the revolver-carrying Kipley Pistolero carries the
+	# revolver pair. defaultIdle matches the carried weapon.
+	"KipleyBobtailGuard": {
 		"defaultIdle": "Idle Rifle",
 		"idleByWeapon": { "rifle": "Idle Rifle" },
 		"spriteOffset": Vector2(0, -15),
@@ -120,7 +120,7 @@ var actors = {
 			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/BobtailGuardAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
 		},
 	},
-	"DustWhisperer": {
+	"KipleyDustWhisperer": {
 		"defaultIdle": "Idle Rifle",
 		"idleByWeapon": { "rifle": "Idle Rifle" },
 		"spriteOffset": Vector2(0, -15),
@@ -129,7 +129,7 @@ var actors = {
 			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/DustWhispererAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
 		},
 	},
-	"LineRider": {
+	"KipleyLineRider": {
 		"defaultIdle": "Idle Rifle",
 		"idleByWeapon": { "rifle": "Idle Rifle" },
 		"spriteOffset": Vector2(0, -15),
@@ -138,7 +138,7 @@ var actors = {
 			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/LineRiderAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
 		},
 	},
-	"WhiskeyBulldozer": {
+	"KipleyWhiskeyBulldozer": {
 		"defaultIdle": "Idle Rifle",
 		"idleByWeapon": { "rifle": "Idle Rifle" },
 		"spriteOffset": Vector2(0, -15),
@@ -147,7 +147,55 @@ var actors = {
 			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/WhiskeyBulldozerAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
 		},
 	},
-	"Pistolero": {
+	"KipleyPistolero": {
+		"defaultIdle": "Idle Revolver",
+		"idleByWeapon": { "revolver": "Idle Revolver" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Revolver": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/PistoleroAnimationKipleyWildsIdleRevolver.png", "frames": 8 },
+			"Shoot Revolver": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/PistoleroAnimationKipleyWildsDrawRevolver.png", "frames": 11, "frameTimes": [0.5, 0.05, 0.15, 0.05, 0.05, 0.05, 0.05, 0.45, 0.05, 0.15, 0.1] },
+		},
+	},
+	# Kipley Wilds veteran variations: data-only actor definitions that reuse
+	# the five Kipley Wilds sheets above. Keys match the actor file / encounter
+	# ids because runtime animation lookup uses the encounter actor name.
+	"KipleyBobtailGuardTackDriver": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/BobtailGuardAnimationKipleyWildsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/BobtailGuardAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
+	"KipleyDustWhispererSoftspoken": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/DustWhispererAnimationKipleyWildsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/DustWhispererAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
+	"KipleyLineRiderDeadeye": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/LineRiderAnimationKipleyWildsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/LineRiderAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
+	"KipleyWhiskeyBulldozerWeathered": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/WhiskeyBulldozerAnimationKipleyWildsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/WhiskeyBulldozerAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
+	"KipleyPistoleroLeadSlinger": {
 		"defaultIdle": "Idle Revolver",
 		"idleByWeapon": { "revolver": "Idle Revolver" },
 		"spriteOffset": Vector2(0, -15),
@@ -197,6 +245,24 @@ var actors = {
 		},
 	},
 	"CassidyBulldozer": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/WhiskeyBulldozerAnimationCassidyHillsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/WhiskeyBulldozerAnimationCassidyHillsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
+	"CassidyGuardTough": {
+		"defaultIdle": "Idle Rifle",
+		"idleByWeapon": { "rifle": "Idle Rifle" },
+		"spriteOffset": Vector2(0, -15),
+		"states": {
+			"Idle Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/BobtailGuardAnimationCassidyHillsIdleRifle.png", "frames": 8 },
+			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/BobtailGuardAnimationCassidyHillsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
+		},
+	},
+	"CassidyBulldozerGrizzled": {
 		"defaultIdle": "Idle Rifle",
 		"idleByWeapon": { "rifle": "Idle Rifle" },
 		"spriteOffset": Vector2(0, -15),

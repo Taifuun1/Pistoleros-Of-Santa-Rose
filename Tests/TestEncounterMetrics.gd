@@ -50,7 +50,7 @@ func _run() -> void:
 		"winCondition": { "type": "rout" },
 		"teams": {
 			"player team": { "Named People": { "Walker Langley": { "positions": [2] } } },
-			"enemy team": { "Bandits": { "Pistolero": { "positions": [2] } } },
+			"enemy team": { "Bandits": { "Kipley Pistolero": { "positions": [2] } } },
 		},
 	}
 

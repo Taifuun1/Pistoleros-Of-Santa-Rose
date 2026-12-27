@@ -15,10 +15,10 @@ var data = {
 	"teams": {
 		"enemy team": {
 			"Bandits": {
-				"Pistolero": {
+				"Kipley Pistolero": {
 					"positions": [1, 2]
 				},
-				"Bobtail Guard": {
+				"Kipley Bobtail Guard": {
 					"positions": [3]
 				}
 			}

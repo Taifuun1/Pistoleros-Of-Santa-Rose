@@ -450,7 +450,7 @@ func _testNewspaperView() -> void:
 	_check(shopMenu.zoneLabel.text == "Wild West", "the view names the vendor's Zone")
 	_check(shopMenu.headlineLabel.text != "", "a published Zone shows its headline")
 	var bodyText := _reportBodyText(shopMenu)
-	_check(bodyText.contains("3 x Pistolero"), "the report gives the enemy composition with counts")
+	_check(bodyText.contains("3 x Kipley Pistolero"), "the report gives the enemy composition with counts")
 	_check(bodyText.contains("Damage:"), "the report lists the damage types the enemies deal")
 	_check(bodyText.contains("Local wisdom"), "the report ends with the general tips")
 	_check(shopMenu.rowList.get_child_count() == 0 and shopMenu.statusLabel.text == "", "a published report shows no purchase controls or errors")

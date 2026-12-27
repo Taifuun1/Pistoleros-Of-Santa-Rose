@@ -69,16 +69,16 @@ func _run() -> void:
 	_check(service.idleForWeapon("WalkerLangley", "shotgun") == "Idle Rifle", "shotguns use the rifle idle")
 	_check(service.idleForWeapon("WalkerLangley", "lasso") == "Idle", "lassos use the base idle")
 	_check(service.idleForWeapon("WalkerLangley", "melee") == "Idle", "weapons without an authored idle fall back to the default")
-	_check(service.idleForWeapon("Pistolero", "melee") == "Idle Revolver", "weapons without an authored idle use the actor's default idle")
+	_check(service.idleForWeapon("KipleyPistolero", "melee") == "Idle Revolver", "weapons without an authored idle use the actor's default idle")
 	_check(service.idleForWeapon("UnknownActor", "revolver") == "Idle", "unregistered actors fall back to the default idle")
 
 	print("\n--- Commit 17 registry actors ---")
-	var pistolero = service.forActor("Bandits", "Pistolero0")
-	_check(pistolero != null, "the indexed Pistolero spawn id resolves through the registry")
+	var pistolero = service.forActor("Bandits", "Kipley Pistolero0")
+	_check(pistolero != null, "the indexed Kipley Pistolero spawn id resolves through the registry")
 	if pistolero != null:
 		var pistoleroFrames: SpriteFrames = pistolero.get_node("AnimationSprite").sprite_frames
-		_check(pistoleroFrames.has_animation("Idle Revolver") and pistoleroFrames.get_frame_count("Idle Revolver") == 8, "the Pistolero builds its authored revolver states")
-		_check(pistoleroFrames.has_animation("Shoot Revolver") and pistoleroFrames.get_frame_count("Shoot Revolver") == 11, "the Pistolero Draw Revolver sheet slices 11 frames")
+		_check(pistoleroFrames.has_animation("Idle Revolver") and pistoleroFrames.get_frame_count("Idle Revolver") == 8, "the Kipley Pistolero builds its authored revolver states")
+		_check(pistoleroFrames.has_animation("Shoot Revolver") and pistoleroFrames.get_frame_count("Shoot Revolver") == 11, "the Kipley Pistolero Draw Revolver sheet slices 11 frames")
 	pistolero.free()
 	var aiyana = service.forActor("Named People", "Aiyana")
 	_check(aiyana != null, "Aiyana resolves through the registry")
@@ -92,21 +92,21 @@ func _run() -> void:
 		_check(is_equal_approx(aiyanaRevolver.track_get_key_time(0, 1), 0.5) and is_equal_approx(aiyanaRevolver.length, 1.65), "Aiyana's Shoot Revolver carries the shared legacy timing")
 		_check(is_equal_approx(aiyana.get_node("AnimationPlayer").get_animation("Shoot Rifle").track_get_key_time(0, 6), 0.3), "Aiyana's Shoot Rifle carries the shared legacy timing")
 		aiyana.free()
-	var guard = service.forActor("Bandits", "Bobtail Guard")
-	_check(guard != null, "the Bobtail Guard resolves through the registry")
+	var guard = service.forActor("Bandits", "Kipley Bobtail Guard")
+	_check(guard != null, "the Kipley Bobtail Guard resolves through the registry")
 	if guard != null:
 		var guardRifle: Animation = guard.get_node("AnimationPlayer").get_animation("Shoot Rifle")
 		_check(guardRifle.track_get_key_count(0) == 10 and is_equal_approx(guardRifle.track_get_key_time(0, 9), 0.75), "the rifle bandit's Shoot Rifle carries the shared legacy sequence")
 		guard.free()
-	_check(service.idleForWeapon("BobtailGuard", "rifle") == "Idle Rifle", "the rifle bandit's idle comes from idleByWeapon")
-	_check(service.idleForWeapon("BobtailGuard", "revolver") == "Idle Rifle", "the rifle bandit's default idle matches its carried weapon")
+	_check(service.idleForWeapon("KipleyBobtailGuard", "rifle") == "Idle Rifle", "the Kipley rifle bandit's idle comes from idleByWeapon")
+	_check(service.idleForWeapon("KipleyBobtailGuard", "revolver") == "Idle Rifle", "the Kipley rifle bandit's default idle matches its carried weapon")
 	var cardenas = service.forActor("Named People", "Manuel Cárdenas")
 	_check(cardenas != null, "Manuel Cárdenas resolves through the registry (accented id)")
 	if cardenas != null:
 		cardenas.free()
 
 	print("\n--- Unknown actors and the runtime contract ---")
-	var inlinePistolero = service.forActor("Bandits", "Pistolero0")
+	var inlinePistolero = service.forActor("Bandits", "Kipley Pistolero0")
 	_check(inlinePistolero != null, "indexed spawn ids resolve to the un-indexed registry entry")
 	if inlinePistolero != null:
 		inlinePistolero.free()

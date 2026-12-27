@@ -1,11 +1,9 @@
 extends Node
 
 
-# Kipley Wilds bandit: the anti-Sand rider. Hits hard
-# from the mid columns and keeps its own shots piercing.
 var data = {
-	"actorName": "Line Rider",
-	"hp": 10,
+	"actorName": "Line Rider (deadeye)",
+	"hp": 16,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,
 	"stats": {
@@ -36,8 +34,8 @@ var data = {
 	},
 	"characterClass": "Line Rider",
 	"moves": ["Sharp Shot", "Sharpened Spurs", "Poison Cleanse"],
-	"items": ["Paregoric", "SmellingSalts"],
-	"magazine": [1, 1, -1, 0],
+	"items": [],
+	"magazine": [1, 2, -1, 0],
 	"weapon": {
 		"type": "lead",
 		"weapon": "rifle",
