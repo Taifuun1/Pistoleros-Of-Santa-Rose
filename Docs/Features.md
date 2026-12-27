@@ -32,6 +32,14 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
 - NPCs can move into houses or out of them
 - Persist individual NPCs until the player chooses to embark on a Trail or leave Town
 
+### Miscellaneous
+- Flair should pick from a few random choices when no flair is defined in the encounter data
+    - Use the defined names in [Names.md](Names.md) file, defined in code as FLAIR_POOLS
+    - If the flair is not defined as the specific flair text in the encounter data, then use the pool that the encounter data selects
+- Events shouldn't show the outcome text, like "Nothing happened" redundantly, or a similar text multiple times
+    - Hide it when there's no reward
+    - Check if it needs to be hidden any other times
+
 ## Implemented or documented in detail
 
 - Dynamic Overworld spawn parties: [Overworld Spawns](System%20Design/Overworld%20Spawns.md)
