@@ -10,7 +10,7 @@ G "We're at Lazysprings again. Let's get to the saloon and wait for Wells."
 ## Talk at Lazysprings saloon
 
 G "OK, gang. Here's the plan."<br>
-Gwyneth puts down a map on the table
+Gwyneth puts down a map on the table<br>
 G "We're going to go right here, near Berry Ridge Farms. From there, we'll see the train coming."<br>
 G "We have to stop the train. So, we're going to jump on the train from our horses."<br>
 A "What about the Feds?"<br>
@@ -73,10 +73,10 @@ G "..."<br>
 G "I've been keeping this gang focused ever since we got separated in Redbadger Forest. There's always a fight brewing with you and the rest of the gang."<br>
 G "I'm not happy with the state of affairs as they currently stand."<br>
 W "Nah, it's fine. We're doing alright."<br>
-Feds emerge from front-portions of the train
+Feds emerge from front-portions of the train<br>
 Fed "There they are! The Pistoleros of Santa Rose! Get 'em!"<br>
 A "Fuck! That's too many of them!"<br>
-G "Shoot and retreat to the back of the train!"
+G "Shoot and retreat to the back of the train!"<br>
 A firefight with Feds starts
 
 ### Manuel and Walker talk inside the train
@@ -92,7 +92,7 @@ MA "My <i>amigo</i>, <i>Compañero alegre</i>, sweet frowny-face! Lost to Pistol
 MA "<i>Mi villano</i>, Walker, you treat Morrison worse than dirt!"<br>
 MA "I see you have no respect for any Pistolero. Not good for morale!"<br>
 W "Morrisons got his own problems to figure out. We ought to look out for ourselves."<br>
-More Feds emerge on to the train coach
+More Feds emerge on to the train coach<br>
 F "There's nowhere to run, Pistoleros! Give up!"<br>
 A "Get on the roof!<br>
 The gang is overwhelmed and has to escape to the train roof
@@ -109,8 +109,8 @@ W "Ain't no time to think about that! Move it towards the front!"<br>
 W "The shiny-stuff is right there, if we can get the train to a halt!"<br>
 A "Well ain't that something. Honesty, just for once. Didn't know you were capable of that."<br>
 A "I always knew you weren't in it for the gang. I always knew... I... I knew... I..."<br>
-Aiyana starts crying
-A "..."
+Aiyana starts crying<br>
+A "..."<br>
 A "You fucking common thug! Put your actions where your mouth is! You're gonna lead us all the way to the front!"<br>
 A "No more bullshit from you! If you want it, then go get the valuables!"<br>
 W "That..."<br>
@@ -142,7 +142,7 @@ WG "...I almost feel sorry for you. But not quite. Your gang members seem to bel
 WG "The Pistoleros of Santa Rose are the victims of this grand mess. They all seemed to believe in your gang."<br>
 W "I... They just see me shooting... Better than anyone... And they just follow me because of that. I don't know... why..."<br>
 WG "Hmph. That's just it."<br>
-WG "What a pathetic excuse of a pistolero. Time to end this."
+WG "What a pathetic excuse of a Pistolero. Time to end this."
 
 ### After the fight
 

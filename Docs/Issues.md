@@ -10,6 +10,7 @@ Markdown file for listing issues that pop up.
     - Music doesn't loop in the store
     - Keep the music playing in the journal
     - Opening a store doesn't play music, and starts it after closing the store, playing over the next song
+    - Play a random song from the music array when provided for a scene, eg for Shootouts
 - Main party has incorrect classes, see [Actors](Actors.md)
 - Moving a party member has issues, switching to another move still causes the character to move when using an ability, and using Sharp Shot doesn't allow clicking the enemy target
 - Hide on trail in Shootouts
@@ -23,6 +24,10 @@ Markdown file for listing issues that pop up.
 - Special characters, like em-dash or á, don't have characters in the font, so they cannot be used in the game
     - Either suggest a fix to the font, or remove all broken characters from the game
 - Hide the +/- selector in stores if there's only one to purchase or sell
+- Modifiers from Events are not shown anywhere
+    - Shootout modifiers need to show an icon
+    - Journal character tab needs to show an icon or text
+- No Events when not on Trail, check if true
 
 ## Fixed
 
