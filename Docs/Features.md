@@ -39,6 +39,18 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
 - Events shouldn't show the outcome text, like "Nothing happened" redundantly, or a similar text multiple times
     - Hide it when there's no reward
     - Check if it needs to be hidden any other times
+- Add subtle particle effects for herb interactables, remember to check the reveal shader interaction
+- Remove "quality" from Clean Cut minigame
+    - Get an amount of herbs based on total score
+    - Scale the points so that the amount of herbs received increases more with higher score
+        - 0-3 points per herb cut
+        - 12 max points
+        - Divide points like this:
+            - 0-6 points = no herbs
+            - 7-8 points = 1 herb
+            - 9-10 points = 2 herbs
+            - 11 points = 3 herbs
+            - 12 points = 5 herbs
 
 ## Implemented or documented in detail
 

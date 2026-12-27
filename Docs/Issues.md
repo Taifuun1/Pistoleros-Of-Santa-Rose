@@ -28,6 +28,8 @@ Markdown file for listing issues that pop up.
     - Shootout modifiers need to show an icon
     - Journal character tab needs to show an icon or text
 - No Events when not on Trail, check if true
+- The player gets stuck when opening and closing the generated location map
+- When transition from chunk to chunk in a generated location, the animation frame is frozen to the current running frame, use default idle instead
 
 ## Fixed
 
