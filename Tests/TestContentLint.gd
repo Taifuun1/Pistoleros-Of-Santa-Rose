@@ -85,7 +85,7 @@ const PRODUCTION_ROOTS := [
 
 const CHUNK_DIR := "res://Overworld/Overworld Chunks"
 const GENERIC_EVENT_FILE := "res://Data/Events/Overworld/GenericEvents.gd"
-const SUPPORTED_OUTCOME_KINDS := ["none", "text", "random", "encounter", "loot", "resource_loss", "modifier", "trade", "injury", "recover", "quest", "scene"]
+const SUPPORTED_OUTCOME_KINDS := ["none", "text", "random", "encounter", "loot", "resource_loss", "modifier", "trade", "injury", "recover", "quest", "scene", "sequence"]
 const REWARD_CALL_TOKENS := ["generateLoot(", ".applyLoot("]
 const TRAIL_GATE_TOKENS := ["canGrantLoot", "onTrail", "trailState", "applyAttrition"]
 const MOVE_EFFECT_OPS := ["apply_effect", "cleanse_effect", "modify_cylinder", "disrupt_position"]
@@ -2106,6 +2106,31 @@ func _testEventOutcomeLintTeeth() -> void:
 	_check(!_eventOutcomeErrors({ "kind": "scene", "sceneKey": "pregenerated_location", "location": "Nowhere", "isTown": true, "playerPosition": Vector2i.ZERO }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unknown scene outcome location is rejected")
 	_check(!_eventOutcomeErrors({ "kind": "scene", "sceneKey": "shootout" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unsupported scene outcome key is rejected")
 	_check(!_eventOutcomeErrors({ "kind": "none", "extra": true }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unknown outcome key is rejected")
+	_check(_eventOutcomeErrors({ "kind": "sequence", "outcomes": [
+		{ "kind": "injury", "amount": 2 },
+		{ "kind": "encounter", "poolZone": "wild_west" },
+	] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an injury plus trailing Shootout sequence passes the audit")
+	_check(!_eventOutcomeErrors({ "kind": "sequence", "outcomes": [
+		{ "kind": "injury", "amount": 2 },
+	] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a single-child sequence is rejected")
+	_check(!_eventOutcomeErrors({ "kind": "sequence", "outcomes": [
+		{ "kind": "encounter", "poolZone": "wild_west" },
+		{ "kind": "injury", "amount": 2 },
+	] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a sequence with a non-trailing Shootout is rejected")
+	_check(!_eventOutcomeErrors({ "kind": "sequence", "outcomes": [
+		{ "kind": "sequence", "outcomes": [
+			{ "kind": "injury", "amount": 1 },
+			{ "kind": "loot", "money": 1 },
+		] },
+		{ "kind": "loot", "money": 1 },
+	] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "nested sequences are rejected")
+	_check(!_eventOutcomeErrors({ "kind": "random", "outcomes": [
+		{ "id": "ambush", "weight": 1, "outcome": { "kind": "sequence", "outcomes": [
+			{ "kind": "injury", "amount": 1 },
+			{ "kind": "loot", "money": 1 },
+		] } },
+		{ "id": "quiet", "weight": 1, "outcome": { "kind": "none" } },
+	] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "sequences inside random branches are rejected")
 
 
 func _validateEventOutcomes(filePath: String, events: Dictionary, catalog) -> void:
@@ -2168,6 +2193,7 @@ func _eventOutcomeErrors(outcomeValue, zoneCatalog, itemCatalog, questCatalog, m
 		"recover": ["kind", "amount", "member"],
 		"quest": ["kind", "action", "quest_id", "objective_id"],
 		"scene": ["kind", "sceneKey", "location", "isTown", "playerPosition", "chunk", "tile"],
+		"sequence": ["kind", "outcomes"],
 	}
 	for keyValue in outcome:
 		if !(allowedByKind[kind] as Array).has(str(keyValue)):
@@ -2203,10 +2229,32 @@ func _eventOutcomeErrors(outcomeValue, zoneCatalog, itemCatalog, questCatalog, m
 				if branch.has("result_text") and str(branch.result_text).strip_edges() == "":
 					errors.append("random branch result_text must not be empty")
 				var nested = branch.get("outcome", null)
-				if nested is Dictionary and str((nested as Dictionary).get("kind", "")) == "random":
-					errors.append("random branches cannot nest random outcomes")
+				if nested is Dictionary and ["random", "sequence"].has(str((nested as Dictionary).get("kind", ""))):
+					errors.append("random branches cannot nest random or sequence outcomes")
 				else:
 					errors.append_array(_eventOutcomeErrors(nested, zoneCatalog, itemCatalog, questCatalog, mapData))
+		"sequence":
+			var children = outcome.get("outcomes", null)
+			if !(children is Array) or (children as Array).size() < 2 or (children as Array).size() > 4:
+				errors.append("sequence requires two to four outcomes")
+				children = []
+			var terminalIndex := -1
+			for index in (children as Array).size():
+				var childValue = (children as Array)[index]
+				if !(childValue is Dictionary):
+					errors.append("sequence child must be a Dictionary")
+					continue
+				var childKind := str((childValue as Dictionary).get("kind", ""))
+				if !["encounter", "loot", "resource_loss", "modifier", "trade", "injury", "recover", "quest", "scene"].has(childKind):
+					errors.append("sequence child kind '%s' is unsupported" % childKind)
+					continue
+				if ["encounter", "scene"].has(childKind):
+					if terminalIndex >= 0:
+						errors.append("sequence allows only one encounter or scene outcome")
+					terminalIndex = index
+				errors.append_array(_eventOutcomeErrors(childValue, zoneCatalog, itemCatalog, questCatalog, mapData))
+			if terminalIndex >= 0 and terminalIndex != (children as Array).size() - 1:
+				errors.append("sequence encounter or scene outcome must be last")
 		"encounter":
 			var encounterPath := str(outcome.get("encounter", ""))
 			var poolZone := str(outcome.get("poolZone", outcome.get("zone", "")))

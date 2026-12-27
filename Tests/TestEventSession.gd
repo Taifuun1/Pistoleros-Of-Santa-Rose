@@ -23,6 +23,7 @@ func _run() -> void:
 	_testChainedNavigation()
 	_testUnavailableChoiceAndRefusalRetry()
 	_testCapacityRefusalAndAbandon()
+	_testSequenceSummaryAndRecovery()
 	_testCancelAndReset()
 	_testInvalidStart()
 	if failures == 0:
@@ -301,6 +302,48 @@ func _testCapacityRefusalAndAbandon() -> void:
 	_check(
 		!fresh.getView().can_abandon_reward and !fresh.abandonReward().success,
 		"non-capacity refusals cannot abandon the reward"
+	)
+
+
+func _testSequenceSummaryAndRecovery() -> void:
+	print("\n--- Sequence held summary and capacity recovery ---")
+	var session = _makeSession()
+	var event := _lootEvent()
+	event.id = "sequence_test"
+	event.steps.start.choices[0].outcome = {
+		"kind": "sequence",
+		"outcomes":
+		[
+			{"kind": "loot", "money": 11, "items": [{"kind": "item", "definition_id": "paregoric", "quantity": 1}]},
+			{"kind": "injury", "amount": 2},
+		],
+	}
+	_check(session.start(_request(event)).success, "a sequence event starts")
+	_check(session.choose("take").success and session.isResultHeld(), "the terminal sequence choice is held")
+	var view: Dictionary = session.getView()
+	_check(
+		(
+			view.outcome_summary.has("Gain $11.")
+			and view.outcome_summary.has("Gain 1 item(s).")
+			and view.outcome_summary.has("Suffer 2 injury.")
+		),
+		"the held view summarizes every sequence child"
+	)
+	commitResult = {"success": false, "reason": "insufficient_capacity", "kind": "sequence"}
+	session.acknowledge()
+	var refused: Dictionary = session.getView()
+	_check(
+		refused.can_continue and refused.can_manage_inventory and refused.can_abandon_reward,
+		"a sequence capacity refusal enables inventory recovery and reward abandonment"
+	)
+	var abandoned: Dictionary = session.abandonReward()
+	_check(
+		(
+			bool(abandoned.success)
+			and str(abandoned.kind) == "sequence"
+			and session.getState() == SessionScript.CLOSED
+		),
+		"Leave Reward abandons the whole held sequence without a second commit"
 	)
 
 

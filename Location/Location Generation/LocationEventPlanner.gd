@@ -110,8 +110,27 @@ static func containsEncounter(definition: Dictionary) -> bool:
 			var choice: Dictionary = choiceValue
 			if choice.has("next_step"):
 				continue
-			var outcomeValue = choice.get("outcome", null)
-			if outcomeValue is Dictionary and str((outcomeValue as Dictionary).get("kind", "")) == "encounter":
+			if _containsEncounterOutcome(choice.get("outcome", null)):
+				return true
+	return false
+
+
+static func _containsEncounterOutcome(outcomeValue) -> bool:
+	if !(outcomeValue is Dictionary):
+		return false
+	var outcome: Dictionary = outcomeValue
+	var kind := str(outcome.get("kind", ""))
+	if kind == "encounter":
+		return true
+	if kind == "sequence":
+		for childValue in outcome.get("outcomes", []):
+			if _containsEncounterOutcome(childValue):
+				return true
+	elif kind == "random":
+		for branchValue in outcome.get("outcomes", []):
+			if branchValue is Dictionary and _containsEncounterOutcome(
+				(branchValue as Dictionary).get("outcome", null)
+			):
 				return true
 	return false
 

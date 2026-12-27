@@ -266,14 +266,20 @@ func _testEnabledOutcomes() -> void:
 					_check(resolution.success, "choice '%s' in '%s' resolves (%s)" % [choice.get("label", ""), eventId, resolution.get("reason", "")])
 					var kind := str(validation.get("kind", ""))
 					seen_kinds[kind] = true
-					if kind == "encounter":
+					var outcomeValue = choice.get("outcome", {})
+					var expectsEncounter := kind == "encounter"
+					var expectsScene := kind == "scene"
+					if kind == "sequence":
+						expectsEncounter = _sequenceContainsKind(outcomeValue, "encounter")
+						expectsScene = _sequenceContainsKind(outcomeValue, "scene")
+					if expectsEncounter:
 						_check(launches.size() == 1, "one launch per enabled encounter choice")
 						if launches.size() == 1:
 							_check(launches[0].isValid() and launches[0].zoneId == zoneId, "the launched request keeps its canonical Zone")
 							_check(launches[0].source == "overworld_event", "the launched request keeps its source")
 					else:
 						_check(launches.is_empty(), "a non-encounter choice launches no Shootout")
-					if kind == "scene":
+					if expectsScene:
 						_check(sceneTransitions.size() == 1, "one typed transition per enabled scene choice")
 					else:
 						_check(sceneTransitions.is_empty(), "a non-scene choice changes no scene")
@@ -284,6 +290,19 @@ func _testEnabledOutcomes() -> void:
 	OverworldEvents.sceneChanger = Callable()
 	Locations.resetForNewGame()
 	Party.resetForNewGame()
+
+
+func _sequenceContainsKind(outcomeValue, kind: String) -> bool:
+	if !(outcomeValue is Dictionary):
+		return false
+	var outcome: Dictionary = outcomeValue
+	if str(outcome.get("kind", "")) == kind:
+		return true
+	if str(outcome.get("kind", "")) == "sequence":
+		for childValue in outcome.get("outcomes", []):
+			if _sequenceContainsKind(childValue, kind):
+				return true
+	return false
 
 
 func _seed_production_party() -> void:
@@ -305,10 +324,11 @@ func _seed_production_party() -> void:
 
 
 func _testExpandedOutcomes() -> void:
-	print("\n--- Loot, injury, recovery, quest and scene outcomes ---")
+	print("\n--- Loot, injury, recovery, quest, sequence and scene outcomes ---")
 	_testEventLoot()
 	_testEventInjuryAndRecovery()
 	_testEventQuestAndScene()
+	_testEventSequence()
 
 
 func _testEventLoot() -> void:
@@ -434,6 +454,56 @@ func _testEventQuestAndScene() -> void:
 	_check(!bool(resolver.canResolve({ "outcome": { "kind": "scene", "sceneKey": "shootout" } }, catalog).success), "an unsupported scene outcome key fails validation")
 	OverworldEvents.sceneChanger = Callable()
 	Locations.resetForNewGame()
+
+
+func _testEventSequence() -> void:
+	Party.resetForNewGame()
+	Party.setInventoryManagementAllowed(true)
+	Party.inventory = []
+	Party._nextInstanceNumber = 1
+	Party.money = 25
+	Locations.resetForNewGame()
+	Locations.enterTown("Lazysprings")
+	Locations.startTrail()
+	Party.party["Walker Langley"]["injuryDamage"] = 0
+	_fake.chunk = ZONE_CHUNKS["kipley_wilds"]
+	var launches := []
+	OverworldEvents.encounterLauncher = func(request): launches.append(request); return true
+	var choice := {
+		"id": "ambush_sequence",
+		"outcome": {
+			"kind": "sequence",
+			"outcomes": [
+				{ "kind": "injury", "amount": 2 },
+				{ "kind": "loot", "money": 3 },
+				{
+					"kind": "encounter",
+					"encounter": "res://Data/Shootout/Encounters/KipleyWildsOutlaw.gd",
+					"zoneId": "kipley_wilds",
+				},
+			],
+		},
+	}
+	var resolution: Dictionary = OverworldEvents.resolve_event_choice("Test Sequence", {}, choice)
+	_check(
+		bool(resolution.get("success", false)) and bool(resolution.get("launched", false)),
+		"a direct sequence outcome resolves its trailing Shootout"
+	)
+	_check(
+		(
+			int(Party.party["Walker Langley"]["injuryDamage"]) == 2
+			and Party.money == 28
+			and launches.size() == 1
+		),
+		"the direct sequence applies loot, injury and exactly one Shootout"
+	)
+	_check(
+		launches.size() == 1 and launches[0].isValid() and str(launches[0].source) == "overworld_event",
+		"the direct sequence keeps a validated Overworld event request"
+	)
+	OverworldEvents.encounterLauncher = Callable()
+	Locations.resetForNewGame()
+	Party.resetForNewGame()
 
 
 func _testUnavailableOutcomes() -> void:

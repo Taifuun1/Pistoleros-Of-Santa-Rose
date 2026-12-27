@@ -23,12 +23,19 @@ const SUPPORTED_KINDS := [
 	"injury",
 	"recover",
 	"quest",
-	"scene"
+	"scene",
+	"sequence"
 ]
 const LOOT_ITEM_KINDS := ["item", "resource"]
 const MODIFIER_SCOPES := ["member", "party"]
 const QUEST_ACTIONS := ["start", "complete_objective"]
 const SCENE_KEYS := ["pregenerated_location", "overworld"]
+const SEQUENCE_CHILD_KINDS := [
+	"encounter", "loot", "resource_loss", "modifier", "trade", "injury", "recover", "quest", "scene"
+]
+const SEQUENCE_TERMINAL_KINDS := ["encounter", "scene"]
+const SEQUENCE_TRANSACTION_KINDS := ["loot", "resource_loss", "modifier", "trade"]
+const MAX_SEQUENCE_OUTCOMES := 4
 
 
 ## UI-facing validation without executing anything.
@@ -56,6 +63,8 @@ func canResolve(choice: Dictionary, zoneCatalog = null) -> Dictionary:
 			return _validateQuestOutcome(outcome)
 		"scene":
 			return _validateSceneOutcome(outcome)
+		"sequence":
+			return _validateSequenceOutcome(outcome, zoneCatalog)
 		"none", "text":
 			if !_hasOnlyOutcomeKeys(outcome, ["kind"]):
 				return _failure("invalid_outcome")
@@ -87,12 +96,46 @@ func _validateRandomOutcome(outcome: Dictionary, zoneCatalog = null) -> Dictiona
 		if branch.has("result_text") and str(branch.result_text).strip_edges() == "":
 			return _failure("invalid_outcome")
 		var nested = branch.get("outcome", null)
-		if !(nested is Dictionary) or str((nested as Dictionary).get("kind", "")) == "random":
+		if !(nested is Dictionary):
+			return _failure("invalid_outcome")
+		var nestedKind := str((nested as Dictionary).get("kind", ""))
+		if nestedKind == "random" or nestedKind == "sequence":
 			return _failure("invalid_outcome")
 		var validation := canResolve({"outcome": nested}, zoneCatalog)
 		if !bool(validation.get("success", false)):
 			return validation
 	return {"success": true, "reason": "", "kind": "random", "outcome": outcome}
+
+
+func _validateSequenceOutcome(outcome: Dictionary, zoneCatalog = null) -> Dictionary:
+	if !_hasOnlyOutcomeKeys(outcome, ["kind", "outcomes"]):
+		return _failure("invalid_outcome")
+	var children = outcome.get("outcomes", null)
+	if (
+		!(children is Array)
+		or (children as Array).size() < 2
+		or (children as Array).size() > MAX_SEQUENCE_OUTCOMES
+	):
+		return _failure("invalid_outcome")
+	var terminalIndex := -1
+	for index in (children as Array).size():
+		var childValue = (children as Array)[index]
+		if !(childValue is Dictionary):
+			return _failure("invalid_outcome")
+		var child: Dictionary = childValue
+		var childKind := str(child.get("kind", ""))
+		if !SEQUENCE_CHILD_KINDS.has(childKind):
+			return _failure("invalid_outcome")
+		if SEQUENCE_TERMINAL_KINDS.has(childKind):
+			if terminalIndex >= 0:
+				return _failure("invalid_outcome")
+			terminalIndex = index
+		var validation := canResolve({"outcome": child}, zoneCatalog)
+		if !bool(validation.get("success", false)):
+			return validation
+	if terminalIndex >= 0 and terminalIndex != (children as Array).size() - 1:
+		return _failure("invalid_outcome")
+	return {"success": true, "reason": "", "kind": "sequence", "outcome": outcome}
 
 
 func _validateEncounterOutcome(outcome: Dictionary, zoneCatalog = null) -> Dictionary:
@@ -354,6 +397,8 @@ func resolve(
 			return _resolveQuest(outcome, context)
 		"scene":
 			return _resolveScene(outcome, context)
+		"sequence":
+			return _resolveSequence(eventName, choice, context)
 	return _failure("unsupported_outcome")
 
 
@@ -366,6 +411,8 @@ func prepare(choice: Dictionary, context: Dictionary = {}) -> Dictionary:
 	var outcome: Dictionary = validation.outcome
 	if str(validation.kind) == "random":
 		return _prepareRandom(choice, result, context)
+	if str(validation.kind) == "sequence":
+		return _prepareSequence(validation, context)
 	match str(validation.kind):
 		"loot":
 			var reward := _lootReward(outcome, context)
@@ -414,6 +461,143 @@ func prepare(choice: Dictionary, context: Dictionary = {}) -> Dictionary:
 			if modifierPrepared.has("outcome"):
 				result["outcome"] = modifierPrepared.outcome
 	return result
+
+
+func _prepareSequence(validation: Dictionary, context: Dictionary) -> Dictionary:
+	var sourceOutcome: Dictionary = validation.outcome
+	var sourceChildren: Array = sourceOutcome.outcomes
+	var resolvedOutcome: Dictionary = sourceOutcome.duplicate(true)
+	var resolvedChildren := []
+	var preparedChildren := []
+	var merged := {"money": 0, "items": [], "consume_resources": [], "modifiers": []}
+	var hasTransaction := false
+	var pendingMember := false
+	for childValue in sourceChildren:
+		var child: Dictionary = childValue
+		var childPrepared: Dictionary = prepare(
+			{"outcome": child.duplicate(true)}, context
+		)
+		if !bool(childPrepared.get("success", false)):
+			var failure: Dictionary = childPrepared.duplicate(true)
+			failure["kind"] = "sequence"
+			return failure
+		var childResolved: Dictionary = (childPrepared.get("outcome", child) as Dictionary).duplicate(
+			true
+		)
+		resolvedChildren.append(childResolved)
+		preparedChildren.append(childPrepared)
+		if bool(childPrepared.get("pending_member", false)):
+			pendingMember = true
+			var pendingResources = child.get("resources", [])
+			if pendingResources is Array and !(pendingResources as Array).is_empty():
+				hasTransaction = true
+				_mergeConsumeResources(merged["consume_resources"], pendingResources)
+		var transaction = childPrepared.get("transaction", null)
+		if transaction is Dictionary:
+			hasTransaction = true
+			_mergeTransaction(merged, transaction)
+	resolvedOutcome["outcomes"] = resolvedChildren
+	var result := {
+		"success": true,
+		"reason": "",
+		"kind": "sequence",
+		"outcome": resolvedOutcome,
+		"children": preparedChildren,
+	}
+	if hasTransaction:
+		var mergedValidation := _validateMergedTransaction(merged, context)
+		if !bool(mergedValidation.get("success", false)):
+			return mergedValidation
+		result["transaction"] = merged
+	if pendingMember:
+		result["pending_member"] = true
+	return result
+
+
+func _mergeTransaction(target: Dictionary, source: Dictionary) -> void:
+	target["money"] = int(target.get("money", 0)) + int(source.get("money", 0))
+	for itemValue in source.get("items", []):
+		target["items"].append((itemValue as Dictionary).duplicate(true))
+	_mergeConsumeResources(target["consume_resources"], source.get("consume_resources", []))
+	for modifierValue in source.get("modifiers", []):
+		target["modifiers"].append((modifierValue as Dictionary).duplicate(true))
+
+
+func _mergeConsumeResources(target: Array, entries: Array) -> void:
+	for resourceValue in entries:
+		var resource: Dictionary = (resourceValue as Dictionary).duplicate(true)
+		var mergedEntry := false
+		for existingValue in target:
+			var existing: Dictionary = existingValue
+			if str(existing.get("definition_id", "")) == str(resource.get("definition_id", "")):
+				existing["quantity"] = int(existing.get("quantity", 0)) + int(
+					resource.get("quantity", 0)
+				)
+				mergedEntry = true
+				break
+		if !mergedEntry:
+			target.append(resource)
+
+
+func _validateMergedTransaction(transaction: Dictionary, context: Dictionary) -> Dictionary:
+	var modifiers: Array = transaction.get("modifiers", [])
+	if !modifiers.is_empty():
+		var modifierValidation := _validateMergedModifiers(modifiers, context)
+		if !bool(modifierValidation.get("success", false)):
+			return modifierValidation
+	var resources: Array = transaction.get("consume_resources", [])
+	if resources.is_empty():
+		return {"success": true, "reason": ""}
+	var party = context.get("party", null)
+	if party == null or !party.has_method("getResourceQuantity"):
+		return _failure("party_unavailable", "sequence")
+	for resourceValue in resources:
+		var resource: Dictionary = resourceValue
+		var definitionId := str(resource.get("definition_id", ""))
+		if (
+			int(party.getResourceQuantity(definitionId)) < int(resource.get("quantity", 0))
+		):
+			return _failure("insufficient_resources", "sequence")
+	return {"success": true, "reason": ""}
+
+
+func _validateMergedModifiers(modifiers: Array, context: Dictionary) -> Dictionary:
+	var party = context.get("party", null)
+	if party == null or !party.has_method("getEventModifierSnapshot"):
+		return _failure("party_unavailable", "sequence")
+	var candidate := []
+	for activeValue in party.getEventModifierSnapshot():
+		if activeValue is Dictionary:
+			candidate.append((activeValue as Dictionary).duplicate(true))
+	for modifierValue in modifiers:
+		if !(modifierValue is Dictionary):
+			return _failure("invalid_outcome", "sequence")
+		var descriptor: Dictionary = modifierValue
+		var definitionId := str(descriptor.get("definition_id", ""))
+		var definition: Dictionary = ModifierDataScript.getDefinition(definitionId)
+		if definition.is_empty():
+			return _failure("invalid_outcome", "sequence")
+		var scope := str(descriptor.get("scope", ""))
+		var member := str(descriptor.get("member", ""))
+		var replaces := str(definition.get("replaces", ""))
+		if replaces != "":
+			var matched := false
+			var remaining := []
+			for activeValue in candidate:
+				var active: Dictionary = activeValue
+				if (
+					str(active.get("definition_id", "")) == replaces
+					and str(active.get("scope", "")) == scope
+					and str(active.get("member", "")) == member
+				):
+					matched = true
+				else:
+					remaining.append(active)
+			if !matched:
+				return _failure("modifier_not_active", "sequence")
+			candidate = remaining
+		candidate.append({"definition_id": definitionId, "scope": scope, "member": member})
+	return {"success": true, "reason": ""}
 
 
 func _prepareRandom(choice: Dictionary, validation: Dictionary, context: Dictionary) -> Dictionary:
@@ -470,6 +654,134 @@ func _resolveRandom(
 	resolved["random_index"] = int(selected.index)
 	resolved["random_outcome_id"] = str(branch.get("id", ""))
 	return resolved
+
+
+func _resolveSequence(
+	eventName: String, choice: Dictionary, context: Dictionary
+) -> Dictionary:
+	var prepared: Dictionary = prepare(choice, context)
+	if !bool(prepared.get("success", false)):
+		return prepared
+	return commitSequence(eventName, prepared, context)
+
+
+## Executes a prepared sequence exactly once per child. Progress is kept in the
+## caller-held prepared Dictionary so a refused retry never reapplies a child.
+func commitSequence(
+	eventName: String, prepared: Dictionary, context: Dictionary = {}
+) -> Dictionary:
+	var childrenValue = prepared.get("children", null)
+	if !(childrenValue is Array):
+		return _failure("invalid_outcome", "sequence")
+	var progressValue = prepared.get("_sequence_progress", null)
+	if !(progressValue is Dictionary):
+		progressValue = {
+			"transaction_done": false,
+			"next_index": 0,
+			"transaction_result": {},
+			"results": {},
+		}
+		prepared["_sequence_progress"] = progressValue
+	var progress: Dictionary = progressValue
+	var transaction = prepared.get("transaction", null)
+	if transaction is Dictionary and !bool(progress.get("transaction_done", false)):
+		var party = context.get("party", null)
+		if party == null or !party.has_method("applyEventTransaction"):
+			return _failure("party_unavailable", "sequence")
+		var applied: Dictionary = party.applyEventTransaction(transaction)
+		if !bool(applied.get("success", false)):
+			return _failure(str(applied.get("reason", "transaction_failed")), "sequence")
+		progress["transaction_done"] = true
+		progress["transaction_result"] = applied.duplicate(true)
+	var children: Array = childrenValue
+	var startIndex := int(progress.get("next_index", 0))
+	var results: Dictionary = progress.get("results", {})
+	for index in range(startIndex, children.size()):
+		var childValue = children[index]
+		if !(childValue is Dictionary):
+			return _failure("invalid_outcome", "sequence")
+		var childPrepared: Dictionary = childValue
+		var childKind := str(childPrepared.get("kind", ""))
+		if SEQUENCE_TRANSACTION_KINDS.has(childKind):
+			progress["next_index"] = index + 1
+			continue
+		var childOutcomeValue = childPrepared.get("outcome", {})
+		if !(childOutcomeValue is Dictionary):
+			return _failure("invalid_outcome", "sequence")
+		var childOutcome: Dictionary = childOutcomeValue
+		var childResult: Dictionary
+		match childKind:
+			"injury":
+				childResult = _resolveInjury(childOutcome, context)
+			"recover":
+				childResult = _resolveRecover(childOutcome, context)
+			"quest":
+				childResult = _resolveQuest(childOutcome, context)
+			"scene":
+				childResult = _resolveScene(childOutcome, context)
+			"encounter":
+				childResult = _resolveEncounter(eventName, childOutcome, context)
+			_:
+				return _failure("unsupported_outcome", "sequence")
+		if !bool(childResult.get("success", false)):
+			return _failure(str(childResult.get("reason", "sequence_failed")), "sequence")
+		results[str(index)] = childResult.duplicate(true)
+		progress["results"] = results
+		progress["next_index"] = index + 1
+	progress["results"] = results
+	return _sequenceResult(prepared, progress)
+
+
+func _sequenceResult(prepared: Dictionary, progress: Dictionary) -> Dictionary:
+	var result := {
+		"success": true,
+		"reason": "",
+		"kind": "sequence",
+		"request": {},
+		"launched": false,
+		"results": [],
+	}
+	var transactionResultValue = progress.get("transaction_result", {})
+	if transactionResultValue is Dictionary and !(transactionResultValue as Dictionary).is_empty():
+		var transactionResult: Dictionary = transactionResultValue
+		for keyValue in [
+			"accepted",
+			"acceptedInstanceIds",
+			"consumed",
+			"money",
+			"moneyAfter",
+			"granted_modifiers",
+			"replaced_modifiers",
+		]:
+			if transactionResult.has(keyValue):
+				var value = transactionResult[keyValue]
+				result[keyValue] = value.duplicate(true) if (value is Array or value is Dictionary) else value
+	var children: Array = prepared.get("children", [])
+	var childResults: Dictionary = progress.get("results", {})
+	var orderedResults := []
+	for index in children.size():
+		var childPreparedValue = children[index]
+		if !(childPreparedValue is Dictionary):
+			continue
+		var childKind := str((childPreparedValue as Dictionary).get("kind", ""))
+		if SEQUENCE_TRANSACTION_KINDS.has(childKind):
+			continue
+		var childResultValue = childResults.get(str(index), null)
+		if !(childResultValue is Dictionary):
+			continue
+		var childResult: Dictionary = (childResultValue as Dictionary).duplicate(true)
+		orderedResults.append(childResult)
+		if bool(childResult.get("launched", false)):
+			result["launched"] = true
+			var requestValue = childResult.get("request", {})
+			result["request"] = (
+				requestValue.duplicate(true) if requestValue is Dictionary else requestValue
+			)
+		if childResult.has("scene"):
+			var sceneValue = childResult.scene
+			result["scene"] = sceneValue.duplicate(true) if sceneValue is Dictionary else sceneValue
+	result["results"] = orderedResults
+	return result
 
 
 func _lootReward(outcome: Dictionary, context: Dictionary) -> Dictionary:

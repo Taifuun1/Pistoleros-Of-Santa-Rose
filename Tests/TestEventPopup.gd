@@ -62,6 +62,7 @@ func _run() -> void:
 	_testEncounterWaitsForContinue()
 	_testRejectedEncounterStaysHeld()
 	_testExistingOutcomeKindsDispatchOnContinue()
+	_testSequenceOutcomeHeldAndRefused()
 	_testResourceLossOutcome()
 	await _testCapacityRefusalManageAndRetry()
 	_testLeaveRewardPreservesInventory()
@@ -292,6 +293,116 @@ func _testExistingOutcomeKindsDispatchOnContinue() -> void:
 	_check(Events.isResultHeld() and !Quests.isQuestKnown("pistoleros_regroup"), "quest progress waits while the result is held")
 	popup.continueButton.pressed.emit()
 	_check(Quests.isQuestKnown("pistoleros_regroup"), "Continue routes the quest action through Quests")
+
+
+func _testSequenceOutcomeHeldAndRefused() -> void:
+	print("\n--- Sequence outcomes hold, summarize and recover ---")
+	_resetDomains()
+	Party.party["Walker Langley"]["injuryDamage"] = 0
+	var launches := []
+	var launch := func(request): launches.append(request); return true
+	var sequenceEvent := _singleOutcome("sequence_combat", {
+		"kind": "sequence",
+		"outcomes": [
+			{ "kind": "injury", "amount": 2 },
+			{ "kind": "loot", "money": 5 },
+			{ "kind": "encounter", "encounter": "res://Data/Shootout/Encounters/KipleyWildsOutlaw.gd", "zoneId": "kipley_wilds" },
+		],
+	})
+	_check(_startEvent(sequenceEvent, { "launchEncounter": launch }).success, "a sequence event opens")
+	_check(Events.getView().choices[0].available, "the sequence choice is selectable")
+	_press_choice("apply")
+	var held: Dictionary = Events.getView()
+	_check(Events.isResultHeld(), "the sequence choice becomes a held result")
+	_check(
+		int(Party.party["Walker Langley"]["injuryDamage"]) == 0 and Party.money == 25 and launches.is_empty(),
+		"holding a sequence leaves Party state and Shootout launch untouched"
+	)
+	_check(
+		(
+			held.outcome_summary.has("Suffer 2 injury.")
+			and held.outcome_summary.has("Gain $5.")
+			and held.outcome_summary.has("A Shootout will begin.")
+		),
+		"the held summary lists every sequence child in order"
+	)
+	popup.continueButton.pressed.emit()
+	_check(
+		(
+			int(Party.party["Walker Langley"]["injuryDamage"]) == 2
+			and Party.money == 30
+			and launches.size() == 1
+			and !Events.isActive()
+		),
+		"Continue commits the sequence side effects and launches once"
+	)
+
+	_resetDomains()
+	Party.party["Walker Langley"]["injuryDamage"] = 0
+	var retryLaunches := []
+	var retryResults := [false, true]
+	var retryLaunch := func(request):
+		retryLaunches.append(request)
+		return bool(retryResults[retryLaunches.size() - 1])
+	var retryEvent := _singleOutcome("sequence_retry", {
+		"kind": "sequence",
+		"outcomes": [
+			{ "kind": "injury", "amount": 2 },
+			{ "kind": "encounter", "encounter": "res://Data/Shootout/Encounters/KipleyWildsOutlaw.gd", "zoneId": "kipley_wilds" },
+		],
+	})
+	_check(_startEvent(retryEvent, { "launchEncounter": retryLaunch }).success, "the sequence retry event opens")
+	_press_choice("apply")
+	popup.continueButton.pressed.emit()
+	_check(
+		(
+			Events.isResultHeld()
+			and Events.getView().refusal_reason == "launch_failed"
+			and int(Party.party["Walker Langley"]["injuryDamage"]) == 2
+			and retryLaunches.size() == 1
+		),
+		"a refused sequence launch keeps the injury applied once and the result held"
+	)
+	popup.continueButton.pressed.emit()
+	_check(
+		(
+			!Events.isActive()
+			and int(Party.party["Walker Langley"]["injuryDamage"]) == 2
+			and retryLaunches.size() == 2
+		),
+		"Continue retries only the refused Shootout child without reapplying the injury"
+	)
+
+	_resetDomains()
+	_fillInventory()
+	Party.party["Walker Langley"]["injuryDamage"] = 0
+	var refusalEvent := _singleOutcome("sequence_refusal", {
+		"kind": "sequence",
+		"outcomes": [
+			{ "kind": "loot", "money": 5, "items": [{ "kind": "item", "definition_id": "paregoric", "quantity": 1 }] },
+			{ "kind": "injury", "amount": 2 },
+		],
+	})
+	_check(_startEvent(refusalEvent, {}).success, "the capacity-refusal sequence opens")
+	_press_choice("apply")
+	popup.continueButton.pressed.emit()
+	_check(
+		Events.getView().refusal_reason == "insufficient_capacity",
+		"a full inventory refuses the whole sequence transaction"
+	)
+	_check(
+		Party.money == 25 and Party.inventory.size() == 24 and int(Party.party["Walker Langley"]["injuryDamage"]) == 0,
+		"sequence capacity refusal applies neither loot nor injury"
+	)
+	_check(
+		popup.manageInventoryButton.visible and popup.leaveRewardButton.visible,
+		"sequence capacity refusal exposes Manage Inventory and Leave Reward"
+	)
+	popup.leaveRewardButton.pressed.emit()
+	_check(
+		!Events.isActive() and int(Party.party["Walker Langley"]["injuryDamage"]) == 0,
+		"Leave Reward closes the sequence without applying its non-loot children"
+	)
 
 
 func _testViewportLayouts() -> void:

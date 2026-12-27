@@ -20,6 +20,7 @@ func _run() -> void:
 	_testProductionCatalog()
 	_testProductionCoverage()
 	_testRandomOutcomes()
+	_testSequenceOutcomes()
 	_testNoLegacySchema()
 	_testGraphValidation()
 	_testGraphEdgeCases()
@@ -319,6 +320,138 @@ func _testRandomOutcomes() -> void:
 	_check(
 		items.size() == 2 and weaponCount == 2,
 		"strongbox preparation generates exactly two random weapons"
+	)
+
+
+func _testSequenceOutcomes() -> void:
+	print("\n--- Ordered sequence outcomes ---")
+	var resolver = ResolverScript.new()
+	var zoneCatalog = ZoneCatalogScript.new()
+	var valid := {
+		"outcome":
+		{
+			"kind": "sequence",
+			"outcomes":
+			[
+				{"kind": "loot", "money": 4},
+				{"kind": "injury", "amount": 2},
+				{"kind": "encounter", "poolZone": "wild_west"},
+			],
+		},
+	}
+	_check(
+		bool(resolver.canResolve(valid, zoneCatalog).success),
+		"loot, injury and a trailing Shootout validate as a sequence"
+	)
+	var prepared: Dictionary = resolver.prepare(valid, {})
+	_check(
+		(
+			bool(prepared.success)
+			and str(prepared.kind) == "sequence"
+			and int(prepared.transaction.money) == 4
+			and (prepared.children as Array).size() == 3
+			and (prepared.outcome.outcomes as Array).size() == 3
+		),
+		"sequence preparation preserves children and merges the party transaction"
+	)
+	var invalidOutcomes := [
+		{"kind": "sequence"},
+		{"kind": "sequence", "outcomes": [{"kind": "loot", "money": 1}]},
+		{
+			"kind": "sequence",
+			"outcomes":
+			[
+				{"kind": "loot", "money": 1},
+				{"kind": "loot", "money": 1},
+				{"kind": "loot", "money": 1},
+				{"kind": "loot", "money": 1},
+				{"kind": "loot", "money": 1},
+			],
+		},
+		{
+			"kind": "sequence",
+			"outcomes": [{"kind": "none"}, {"kind": "loot", "money": 1}],
+		},
+		{
+			"kind": "sequence",
+			"outcomes": [{"kind": "text"}, {"kind": "loot", "money": 1}],
+		},
+		{
+			"kind": "sequence",
+			"outcomes":
+			[
+				{"kind": "random", "outcomes": [{"kind": "none"}, {"kind": "text"}]},
+				{"kind": "loot", "money": 1},
+			],
+		},
+		{
+			"kind": "sequence",
+			"outcomes":
+			[
+				{
+					"kind": "sequence",
+					"outcomes": [{"kind": "injury", "amount": 1}, {"kind": "loot", "money": 1}],
+				},
+				{"kind": "loot", "money": 1},
+			],
+		},
+		{
+			"kind": "sequence",
+			"outcomes":
+			[
+				{"kind": "encounter", "poolZone": "wild_west"},
+				{"kind": "injury", "amount": 1},
+			],
+		},
+		{
+			"kind": "sequence",
+			"outcomes":
+			[
+				{"kind": "encounter", "poolZone": "wild_west"},
+				{"kind": "scene", "sceneKey": "overworld"},
+			],
+		},
+		{
+			"kind": "sequence",
+			"outcomes":
+			[
+				{"kind": "injury", "amount": 1},
+				{"kind": "encounter", "poolZone": "wild_west"},
+			],
+			"extra": true,
+		},
+	]
+	for index in invalidOutcomes.size():
+		_check(
+			!bool(resolver.canResolve({"outcome": invalidOutcomes[index]}, zoneCatalog).success),
+			"malformed sequence outcome %d is rejected" % index
+		)
+	var nestedRandom := {
+		"outcome":
+		{
+			"kind": "random",
+			"outcomes":
+			[
+				{
+					"id": "ambush",
+					"weight": 1,
+					"outcome":
+					{
+						"kind": "sequence",
+						"outcomes":
+						[
+							{"kind": "injury", "amount": 1},
+							{"kind": "loot", "money": 1},
+						],
+					},
+				},
+				{"id": "quiet", "weight": 1, "outcome": {"kind": "none"}},
+			],
+		},
+	}
+	_check(
+		!bool(resolver.canResolve(nestedRandom, zoneCatalog).success),
+		"random branches cannot contain sequences"
 	)
 
 

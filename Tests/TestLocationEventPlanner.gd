@@ -139,6 +139,28 @@ func _testCapabilityFiltering() -> void:
 	_check(PlannerScript.containsEncounter(combat), "a terminal encounter choice is detected")
 	_check(!PlannerScript.containsEncounter(flavor), "a flavor event has no encounter capability")
 	_check(PlannerScript.containsEncounter(chained), "a nested terminal encounter choice is detected")
+	var sequenced := _event("sequenced_combat", [
+		_choice("talk", { "kind": "none" }),
+		_choice("ambush", {
+			"kind": "sequence",
+			"outcomes": [
+				{ "kind": "injury", "amount": 1 },
+				{ "kind": "encounter", "poolZone": "wild_west" },
+			],
+		}),
+	])
+	_check(PlannerScript.containsEncounter(sequenced), "an encounter inside a sequence is detected")
+	var random_encounter := _event("random_combat", [
+		_choice("talk", { "kind": "none" }),
+		_choice("gamble", {
+			"kind": "random",
+			"outcomes": [
+				{ "id": "fight", "weight": 1, "outcome": { "kind": "encounter", "poolZone": "wild_west" } },
+				{ "id": "quiet", "weight": 1, "outcome": { "kind": "none" } },
+			],
+		}),
+	])
+	_check(PlannerScript.containsEncounter(random_encounter), "an encounter inside a random branch is detected")
 
 	var denied_pool := { "combat_test": combat, "flavor_test": flavor }
 	var denied_rules := { "chance": 100, "shootoutChance": 0 }

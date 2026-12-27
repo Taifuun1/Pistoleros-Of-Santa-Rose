@@ -128,14 +128,14 @@ func abandonReward() -> Dictionary:
 	if (
 		_state != RESULT_HELD
 		or _refusalReason != "insufficient_capacity"
-		or str(_prepared.get("kind", "")) != "loot"
+		or !_preparedHasLootReward(_prepared)
 	):
 		return _failure("invalid_state")
 	var outcome := {
 		"success": true,
 		"reason": "",
 		"resolution": "reward_abandoned",
-		"kind": "loot",
+		"kind": str(_prepared.get("kind", "loot")),
 		"source_id": str(_request.get("source_id", "")),
 	}
 	_state = CLOSED
@@ -212,13 +212,13 @@ func getView() -> Dictionary:
 		(
 			_state == RESULT_HELD
 			and _refusalReason == "insufficient_capacity"
-			and str(_prepared.get("kind", "")) == "loot"
+			and _preparedHasLootReward(_prepared)
 		),
 		"can_abandon_reward":
 		(
 			_state == RESULT_HELD
 			and _refusalReason == "insufficient_capacity"
-			and str(_prepared.get("kind", "")) == "loot"
+			and _preparedHasLootReward(_prepared)
 		),
 		"refusal_reason": _refusalReason,
 	}
@@ -280,12 +280,31 @@ func _openingMusic() -> String:
 	return ""
 
 
+func _preparedHasLootReward(prepared: Dictionary) -> bool:
+	var kind := str(prepared.get("kind", ""))
+	if kind == "loot":
+		return true
+	if kind != "sequence":
+		return false
+	for childValue in prepared.get("children", []):
+		if (
+			childValue is Dictionary
+			and str((childValue as Dictionary).get("kind", "")) == "loot"
+		):
+			return true
+	return false
+
+
 func _summarize(outcomeValue) -> Array[String]:
 	if !(outcomeValue is Dictionary):
 		return []
 	var outcome: Dictionary = outcomeValue
 	var lines: Array[String] = []
 	match str(outcome.get("kind", "")):
+		"sequence":
+			for childValue in outcome.get("outcomes", []):
+				if childValue is Dictionary:
+					lines.append_array(_summarize(childValue))
 		"loot":
 			var money := int(outcome.get("money", 0))
 			if money > 0:

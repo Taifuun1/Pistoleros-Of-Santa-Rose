@@ -101,6 +101,10 @@ func commit_outcome(
 	prepared: Dictionary
 ) -> Dictionary:
 	var kind := str(prepared.get("kind", ""))
+	if kind == "sequence":
+		var context := _outcomeContext()
+		context["choice_id"] = str(choice.get("id", ""))
+		return eventOutcomeResolver.commitSequence(title, prepared, context)
 	if kind == "loot" or kind == "resource_loss" or kind == "modifier" or kind == "trade":
 		var party = _serviceNode("Party")
 		if party == null or !party.has_method("applyEventTransaction"):

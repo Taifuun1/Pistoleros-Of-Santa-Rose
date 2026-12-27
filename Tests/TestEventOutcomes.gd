@@ -4,7 +4,9 @@ extends Node
 
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const ResolverScript = preload("res://Events/EventOutcomeResolver.gd")
+const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
 const CAMP_LOOT_TABLE := "res://Data/Shootout/LootTables/KipleyWildsOutlawCamp.gd"
+const OUTLAW_ENCOUNTER := "res://Data/Shootout/Encounters/KipleyWildsOutlaw.gd"
 
 var failures := 0
 var inventorySignals := 0
@@ -16,6 +18,8 @@ func _ready() -> void:
 	Party.moneyChanged.connect(func(): moneySignals += 1)
 	_testFittingAtomicLoot()
 	_testLootTableTransaction()
+	_testSequenceTransactionMergeAndAffordability()
+	_testSequenceInjuryThenEncounterRetry()
 	_testOffTrailAndManagementRefusal()
 	_testCapacityRefusalAndMoneyOnly()
 	_testResourceLossAcrossStacks()
@@ -78,6 +82,157 @@ func _testLootTableTransaction() -> void:
 			and str(Party.inventory[1].get("itemType", "")) == "weapon"
 		),
 		"both generated weapons enter inventory through the atomic event transaction"
+	)
+
+
+func _testSequenceTransactionMergeAndAffordability() -> void:
+	print("\n--- Sequence transaction merge and combined affordability ---")
+	_reset()
+	_addResources("pelt", 1)
+	var resolver = ResolverScript.new()
+	var choice := {
+		"id": "sequence_cost_gain",
+		"outcome":
+		{
+			"kind": "sequence",
+			"outcomes":
+			[
+				{"kind": "resource_loss", "resources": [{"definition_id": "pelt", "quantity": 1}]},
+				{"kind": "loot", "money": 11, "items": [{"kind": "item", "definition_id": "paregoric", "quantity": 1}]},
+			],
+		},
+	}
+	var prepared: Dictionary = resolver.prepare(choice, {"party": Party})
+	_check(bool(prepared.success), "a sequence cost and gain prepares successfully")
+	if bool(prepared.success):
+		_check(
+			(
+				int(prepared.transaction.money) == 11
+				and (prepared.transaction.items as Array).size() == 1
+				and (prepared.transaction.consume_resources as Array).size() == 1
+			),
+			"sequence preparation merges the cost and gain into one transaction"
+		)
+		var result: Dictionary = Party.applyEventTransaction(prepared.transaction)
+		_check(
+			(
+				bool(result.success)
+				and Party.money == 36
+				and Party.getResourceQuantity("pelt") == 0
+				and Party.inventory.size() == 1
+			),
+			"the merged sequence transaction commits atomically"
+		)
+	_reset()
+	_addResources("pelt", 1)
+	var unaffordable := {
+		"outcome":
+		{
+			"kind": "sequence",
+			"outcomes":
+			[
+				{"kind": "resource_loss", "resources": [{"definition_id": "pelt", "quantity": 1}]},
+				{
+					"kind": "trade",
+					"resources": [{"definition_id": "pelt", "quantity": 1}],
+					"modifier_id": "steady_hands",
+					"scope": "party",
+					"shootouts": 1,
+				},
+			],
+		},
+	}
+	var refused: Dictionary = resolver.prepare(unaffordable, {"party": Party})
+	_check(
+		!bool(refused.success) and str(refused.reason) == "insufficient_resources",
+		"a sequence whose children are individually affordable but jointly unaffordable is rejected"
+	)
+	_reset()
+	_addResources("pelt", 2)
+	var affordable: Dictionary = resolver.prepare(unaffordable, {"party": Party})
+	_check(
+		(
+			bool(affordable.success)
+			and (affordable.transaction.consume_resources as Array).size() == 1
+			and int(affordable.transaction.consume_resources[0].quantity) == 2
+			and (affordable.transaction.modifiers as Array).size() == 1
+		),
+		"combined resource costs aggregate into one canonical entry"
+	)
+
+
+func _testSequenceInjuryThenEncounterRetry() -> void:
+	print("\n--- Sequence injury and Shootout retry safety ---")
+	_reset()
+	Party.party["Walker Langley"]["injuryDamage"] = 0
+	var launches := []
+	var launchResults := [false, true]
+	var launch := func(request):
+		launches.append(request)
+		return bool(launchResults[launches.size() - 1])
+	var resolver = ResolverScript.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77123
+	var choice := {
+		"id": "ambush",
+		"outcome":
+		{
+			"kind": "sequence",
+			"outcomes":
+			[
+				{"kind": "injury", "amount": 2},
+				{"kind": "encounter", "encounter": OUTLAW_ENCOUNTER, "zoneId": "kipley_wilds"},
+			],
+		},
+	}
+	var context := {
+		"party": Party,
+		"locations": Locations,
+		"zoneCatalog": ZoneCatalogScript.new(),
+		"rng": rng,
+		"launchEncounter": launch,
+		"origin": {"sceneKey": "overworld"},
+		"trailState": Locations.exportState(),
+		"progression": {},
+		"source_id": "test:ambush",
+		"surface": "overworld",
+	}
+	var prepared: Dictionary = resolver.prepare(choice, context)
+	_check(
+		(bool(prepared.success) and str(prepared.kind) == "sequence" and !prepared.has("transaction")),
+		"an injury plus Shootout sequence prepares without a party transaction"
+	)
+	var refused: Dictionary = resolver.commitSequence("ambush", prepared, context)
+	_check(
+		(
+			!bool(refused.success)
+			and str(refused.reason) == "launch_failed"
+			and int(Party.party["Walker Langley"]["injuryDamage"]) == 2
+			and launches.size() == 1
+		),
+		"the injury applies before the refused Shootout launch"
+	)
+	var retried: Dictionary = resolver.commitSequence("ambush", prepared, context)
+	_check(
+		(
+			bool(retried.success)
+			and bool(retried.launched)
+			and launches.size() == 2
+			and int(Party.party["Walker Langley"]["injuryDamage"]) == 2
+		),
+		"retrying the held sequence launches once without reapplying the injury"
+	)
+	_check(
+		(
+			launches.size() == 2
+			and launches[1].isValid()
+			and str(launches[1].source) == "overworld_event"
+		),
+		"the sequence builds a validated Shootout request on success"
+	)
+	_check(
+		(retried.results as Array).size() == 2 and str(retried.results[0].kind) == "injury",
+		"the sequence result reports the non-transaction child outcomes in order"
 	)
 
 
