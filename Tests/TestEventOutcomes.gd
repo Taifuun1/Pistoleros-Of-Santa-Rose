@@ -17,6 +17,7 @@ func _ready() -> void:
 	Party.inventoryChanged.connect(func(): inventorySignals += 1)
 	Party.moneyChanged.connect(func(): moneySignals += 1)
 	_testFittingAtomicLoot()
+	_testRangedLootTransaction()
 	_testLootTableTransaction()
 	_testSequenceTransactionMergeAndAffordability()
 	_testSequenceInjuryThenEncounterRetry()
@@ -54,6 +55,33 @@ func _testFittingAtomicLoot() -> void:
 			and Party.inventory[0].quantity == 1
 		),
 		"the complete stackable lands in inventory"
+	)
+
+
+func _testRangedLootTransaction() -> void:
+	print("--- Ranged event loot transaction ---")
+	_reset()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8713
+	var resolver = ResolverScript.new()
+	var outcome := {
+		"kind": "loot",
+		"items":
+		[{"kind": "resource", "definition_id": "bee_balm", "quantity": {"min": 1, "max": 3}}],
+	}
+	var prepared: Dictionary = resolver.prepare({"outcome": outcome}, {"rng": rng, "party": Party})
+	_check(bool(prepared.success), "a ranged resource stack prepares successfully")
+	if !bool(prepared.success):
+		return
+	var rolled := int(prepared.transaction.items[0].quantity)
+	var result: Dictionary = Party.applyEventTransaction(prepared.transaction)
+	_check(
+		rolled >= 1 and rolled <= 3 and bool(result.success),
+		"the rolled quantity stays in range and commits"
+	)
+	_check(
+		Party.getResourceQuantity("bee_balm") == rolled,
+		"Party receives the exact held quantity without rerolling"
 	)
 
 

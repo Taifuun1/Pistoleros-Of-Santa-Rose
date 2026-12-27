@@ -21,6 +21,7 @@ func _run() -> void:
 	_testProductionCoverage()
 	_testRandomOutcomes()
 	_testSequenceOutcomes()
+	_testLootQuantityRanges()
 	_testNoLegacySchema()
 	_testGraphValidation()
 	_testGraphEdgeCases()
@@ -154,7 +155,10 @@ func _testProductionCoverage() -> void:
 				if (
 					itemValue is Dictionary
 					and str((itemValue as Dictionary).get("kind", "")) == "resource"
-					and int((itemValue as Dictionary).get("quantity", 0)) > 0
+					and (
+						(itemValue as Dictionary).get("quantity", 0) is Dictionary
+						or int((itemValue as Dictionary).get("quantity", 0)) > 0
+					)
 				):
 					resource_gain = true
 		elif kind == "resource_loss":
@@ -452,6 +456,79 @@ func _testSequenceOutcomes() -> void:
 	_check(
 		!bool(resolver.canResolve(nestedRandom, zoneCatalog).success),
 		"random branches cannot contain sequences"
+	)
+
+
+func _testLootQuantityRanges() -> void:
+	print("\n--- Ranged event loot quantities ---")
+	var resolver = ResolverScript.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 33017
+	var catalog = CatalogScript.new()
+	var meadow: Dictionary = catalog.getEvent("location", "kipley_wilds", "lush_meadow")
+	var choicesSeen := {}
+	var rolledQuantities := {}
+	for stepValue in meadow.get("steps", {}).values():
+		for choice in (stepValue as Dictionary).get("choices", []):
+			choicesSeen[str(choice.id)] = true
+			var entry: Dictionary = choice.outcome.items[0]
+			_check(
+				str(entry.kind) == "resource" and entry.quantity == {"min": 1, "max": 3},
+				"%s uses a 1-3 resource quantity" % str(choice.id)
+			)
+			var prepared: Dictionary = resolver.prepare(choice, {"rng": rng})
+			_check(bool(prepared.success), "%s ranged loot prepares" % str(choice.id))
+			if !bool(prepared.success):
+				continue
+			var item: Dictionary = prepared.transaction.items[0]
+			var quantity := int(item.quantity)
+			rolledQuantities[quantity] = true
+			_check(
+				(
+					quantity >= 1
+					and quantity <= 3
+					and str(item.definitionId) == str(entry.definition_id)
+				),
+				"%s rolls inside its range for the selected herb" % str(choice.id)
+			)
+			_check(
+				int(prepared.outcome.items[0].quantity) == quantity,
+				"%s held summary and transaction use the same roll" % str(choice.id)
+			)
+	_check(choicesSeen.size() == 3, "all three lush_meadow choices use ranged loot")
+	_check(rolledQuantities.size() > 1, "meadow quantities vary with the event RNG")
+	var invalidMin := {
+		"kind": "loot",
+		"items":
+		[{"kind": "resource", "definition_id": "bee_balm", "quantity": {"min": 0, "max": 3}}]
+	}
+	_check(
+		!bool(resolver.canResolve({"outcome": invalidMin}).success),
+		"a zero range minimum is rejected"
+	)
+	var reversedRange := {
+		"kind": "loot",
+		"items":
+		[{"kind": "resource", "definition_id": "bee_balm", "quantity": {"min": 3, "max": 1}}]
+	}
+	_check(
+		!bool(resolver.canResolve({"outcome": reversedRange}).success),
+		"a reversed range is rejected"
+	)
+	var extraKey := {
+		"kind": "loot",
+		"items":
+		[
+			{
+				"kind": "resource",
+				"definition_id": "bee_balm",
+				"quantity": {"min": 1, "max": 3, "chance": 1.0}
+			}
+		]
+	}
+	_check(
+		!bool(resolver.canResolve({"outcome": extraKey}).success),
+		"unknown quantity range keys are rejected"
 	)
 
 

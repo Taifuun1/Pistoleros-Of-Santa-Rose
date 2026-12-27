@@ -189,7 +189,7 @@ func _validateLootOutcome(outcome: Dictionary) -> Dictionary:
 			return _failure("invalid_outcome")
 		var definitionId := str(entry.get("definition_id", "")).strip_edges()
 		var quantity = entry.get("quantity", null)
-		if definitionId == "" or typeof(quantity) != TYPE_INT or int(quantity) <= 0:
+		if definitionId == "" or !_validLootQuantity(quantity):
 			return _failure("invalid_outcome")
 		var definition = catalog.getDefinition(definitionId)
 		if definition.is_empty():
@@ -200,6 +200,27 @@ func _validateLootOutcome(outcome: Dictionary) -> Dictionary:
 		if entryKind == "item" and !["consumable", "map"].has(itemType):
 			return _failure("invalid_outcome")
 	return {"success": true, "reason": "", "kind": "loot", "outcome": outcome}
+
+
+func _validLootQuantity(value) -> bool:
+	if typeof(value) == TYPE_INT:
+		return int(value) > 0
+	if !(value is Dictionary) or !_hasOnlyOutcomeKeys(value, ["min", "max"]):
+		return false
+	return (
+		typeof(value.get("min", null)) == TYPE_INT
+		and typeof(value.get("max", null)) == TYPE_INT
+		and int(value.min) > 0
+		and int(value.max) >= int(value.min)
+	)
+
+
+func _rolledLootQuantity(value, rng) -> int:
+	if typeof(value) == TYPE_INT:
+		return int(value)
+	if rng is RandomNumberGenerator:
+		return (rng as RandomNumberGenerator).randi_range(int(value.min), int(value.max))
+	return randi_range(int(value.min), int(value.max))
 
 
 func _lootTable(path: String) -> Dictionary:
@@ -806,7 +827,8 @@ func _lootReward(outcome: Dictionary, context: Dictionary) -> Dictionary:
 	var items := []
 	for entryValue in outcome.get("items", []):
 		var entry: Dictionary = entryValue
-		var item = catalog.makeStackable(str(entry.definition_id), int(entry.quantity))
+		var quantity := _rolledLootQuantity(entry.quantity, context.get("rng", null))
+		var item = catalog.makeStackable(str(entry.definition_id), quantity)
 		if item.is_empty():
 			return _failure("invalid_outcome", "loot")
 		items.append(item)

@@ -2086,6 +2086,8 @@ func _testEventOutcomeLintTeeth() -> void:
 	_check(_eventOutcomeErrors(null, zoneCatalog, itemCatalog, questCatalog, mapData).has("missing outcome"), "a missing outcome is rejected")
 	_check(!_eventOutcomeErrors({ "kind": "teleport" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unsupported outcome kind is rejected")
 	_check(!_eventOutcomeErrors({ "kind": "loot", "items": [{ "kind": "item", "definition_id": "missing_item", "quantity": 1 }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unknown loot item is rejected")
+	_check(_eventOutcomeErrors({ "kind": "loot", "items": [{ "kind": "resource", "definition_id": "bee_balm", "quantity": {"min": 1, "max": 3} }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a ranged loot quantity passes the audit")
+	_check(!_eventOutcomeErrors({ "kind": "loot", "items": [{ "kind": "resource", "definition_id": "bee_balm", "quantity": {"min": 3, "max": 1} }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a reversed loot quantity range is rejected")
 	_check(_eventOutcomeErrors({ "kind": "resource_loss", "resources": [{ "definition_id": "pelt", "quantity": 1 }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a valid resource loss passes the audit")
 	_check(!_eventOutcomeErrors({ "kind": "resource_loss", "resources": [] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an empty resource loss is rejected")
 	_check(!_eventOutcomeErrors({ "kind": "resource_loss", "resources": [{ "definition_id": "missing_resource", "quantity": 1 }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unknown resource loss entry is rejected")
@@ -2165,6 +2167,17 @@ func _validateEventOutcomes(filePath: String, events: Dictionary, catalog) -> vo
 					continue
 				var errors := _eventOutcomeErrors(choice.get("outcome", null), catalog, itemCatalog, questCatalog, mapData)
 				_check(errors.is_empty(), "event '%s' step '%s' choice '%s' outcome is valid: %s" % [eventId, str(stepIdValue), str(choice.get("label", "")), errors])
+
+
+func _validEventLootQuantity(value) -> bool:
+	if typeof(value) == TYPE_INT:
+		return int(value) > 0
+	if !(value is Dictionary):
+		return false
+	for keyValue in value:
+		if !["min", "max"].has(str(keyValue)):
+			return false
+	return typeof(value.get("min", null)) == TYPE_INT and typeof(value.get("max", null)) == TYPE_INT and int(value.min) > 0 and int(value.max) >= int(value.min)
 
 
 ## Pure outcome schema/reference audit shared by production lint and the broken
@@ -2286,8 +2299,8 @@ func _eventOutcomeErrors(outcomeValue, zoneCatalog, itemCatalog, questCatalog, m
 				var quantity = entry.get("quantity", null)
 				if !["item", "resource"].has(entryKind):
 					errors.append("loot item kind '%s' is unsupported" % entryKind)
-				if typeof(quantity) != TYPE_INT or int(quantity) <= 0:
-					errors.append("loot item '%s' needs a positive quantity" % definitionId)
+				if !_validEventLootQuantity(quantity):
+					errors.append("loot item '%s' needs a positive quantity or min/max range" % definitionId)
 				var definition: Dictionary = itemCatalog.getDefinition(definitionId) if itemCatalog != null else {}
 				if definition.is_empty():
 					errors.append("loot item '%s' is not a known item" % definitionId)
