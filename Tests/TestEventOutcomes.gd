@@ -106,10 +106,10 @@ func _testLootTableTransaction() -> void:
 	_check(
 		(
 			Party.inventory.size() == 2
-			and str(Party.inventory[0].get("itemType", "")) == "weapon"
-			and str(Party.inventory[1].get("itemType", "")) == "weapon"
+			and ["weapon", "equipment"].has(str(Party.inventory[0].get("itemType", "")))
+			and ["weapon", "equipment"].has(str(Party.inventory[1].get("itemType", "")))
 		),
-		"both generated weapons enter inventory through the atomic event transaction"
+		"both generated gear items enter inventory through the atomic event transaction"
 	)
 
 

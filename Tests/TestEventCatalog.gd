@@ -317,13 +317,13 @@ func _testRandomOutcomes() -> void:
 		"strongbox preparation rolls its guaranteed money"
 	)
 	var items: Array = reward.transaction.items
-	var weaponCount := 0
+	var gearCount := 0
 	for item in items:
-		if item is Dictionary and str(item.get("itemType", "")) == "weapon":
-			weaponCount += 1
+		if item is Dictionary and ["weapon", "equipment"].has(str(item.get("itemType", ""))):
+			gearCount += 1
 	_check(
-		items.size() == 2 and weaponCount == 2,
-		"strongbox preparation generates exactly two random weapons"
+		items.size() == 2 and gearCount == 2,
+		"strongbox preparation generates exactly two random gear items"
 	)
 
 
