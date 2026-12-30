@@ -3,6 +3,8 @@ extends TextureRect
 signal actClicked
 
 const MoveArtScript = preload("res://UI/Journal/MoveArt.gd")
+const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
+const PlaceholderIcon = preload("res://Assets/Icons/PlaceholderIcon.png")
 
 ## Icon states: greyed-out unusable acts, the armed act (a warm gold tint,
 ## deliberately a different colour from the transient hover lighten so the
@@ -32,13 +34,26 @@ func init(newActName: String, newActType: String, enabled := true, moveData: Dic
 	self.enabled = enabled
 	if actType == "Moves":
 		texture = MoveArtScript.textureForMove(actName, moveData)
+	elif actType == "Items":
+		var spritePath := _itemSpriteForAct(actName)
+		texture = load(spritePath) if spritePath != "" and ResourceLoader.exists(spritePath) else PlaceholderIcon
 	else:
 		var iconPath = "res://Assets/{actType}/{actName}.png".format({ "actType": actType, "actName": actName.replace(" ", "") })
 		if ResourceLoader.exists(iconPath):
 			texture = load(iconPath)
+		else:
+			texture = PlaceholderIcon
 	# Unusable acts are greyed out with the reason (Docs/System Design/Shootout/Shootout UI.md);
 	# the tooltip is attached by ShootoutUI through the shared Tooltip node.
 	_applyModulate()
+
+
+func _itemSpriteForAct(combatId: String) -> String:
+	var catalog = ItemCatalogScript.new()
+	for definitionValue in catalog.definitions.values():
+		if definitionValue is Dictionary and str(definitionValue.get("combatId", "")) == combatId:
+			return str(definitionValue.get("sprite", ""))
+	return ""
 
 
 ## Arms/disarms this icon (ShootoutUI keeps one act armed at a time; greyed

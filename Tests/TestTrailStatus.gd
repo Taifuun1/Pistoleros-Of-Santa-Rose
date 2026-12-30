@@ -36,6 +36,7 @@ func _testSceneManagerOwnedIndicator() -> void:
 		sceneManager.queue_free()
 		await get_tree().process_frame
 		return
+	_check(indicator.theme != null and indicator.theme.resource_path == "res://Assets/UI/UI.tres", "the Trail indicator uses the project UI theme")
 	indicator.bindLocations(locations)
 	_check(!indicator.visible, "the indicator starts hidden Off Trail")
 	locations.enterTown("Lazysprings")

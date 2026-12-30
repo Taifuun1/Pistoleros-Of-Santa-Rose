@@ -88,7 +88,7 @@ var weaponFamilies = {
 		{"id": "winchester_1897", "name": "Winchester 1897", "sprites": ["res://Assets/Weapons/Winchester1897Shotgun.png"], "baseStats": { "damage": { "min": 5, "max": 7 } }, "magazine": [-1, 1, 2], "ranges": SHOTGUN_RANGES},
 	],
 	"lasso": [
-		{"id": "cowboy_lasso", "name": "Cowboy Lasso", "sprites": ["res://Assets/Weapons/ColtWalkerRevolver.png"], "baseStats": { "damage": { "min": COWBOY_LASSO_DAMAGE, "max": COWBOY_LASSO_DAMAGE } }, "magazine": [1, 0, 0], "ranges": LASSO_RANGES, "grantedMoves": ["Lasso"]},
+		{"id": "cowboy_lasso", "name": "Cowboy Lasso", "sprites": ["res://Assets/Weapons/CowboyLasso.png"], "baseStats": { "damage": { "min": COWBOY_LASSO_DAMAGE, "max": COWBOY_LASSO_DAMAGE } }, "magazine": [1, 0, 0], "ranges": LASSO_RANGES, "grantedMoves": ["Lasso"]},
 	],
 }
 
