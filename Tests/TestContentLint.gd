@@ -23,6 +23,8 @@ const FrameDataScript = preload("res://Globals/FrameData.gd")
 const PartyScript = preload("res://Globals/Party.gd")
 const PokerTableDataScript = preload("res://Data/Poker/PokerTableData.gd")
 const NewGameCoordinatorScript = preload("res://Globals/NewGameCoordinator.gd")
+const SupplyBalanceScript = preload("res://Data/Supplies/SupplyBalance.gd")
+const SupplyRulesScript = preload("res://Globals/SupplyRules.gd")
 const LocationEventPlannerScript = preload("res://Location/Location Generation/LocationEventPlanner.gd")
 const HerbDataScript = preload("res://Data/Herbs/HerbData.gd")
 
@@ -123,6 +125,7 @@ func _run() -> void:
 	_testMoveConsumers()
 	_testWeaponData()
 	_testAffixSupport()
+	_testSupplySchema()
 	_testAiProfiles()
 	_testActorAnimationRegistry()
 	_testCombatHitFrames()
@@ -232,6 +235,194 @@ func _patternAffixErrors(statKey: String, stat: Dictionary) -> Array:
 
 
 ## Pure per-fixture checker so the lint can prove it rejects broken pools.
+func _testSupplySchema() -> void:
+	print("\n--- Supply schema lint fixtures ---")
+	var catalog = ItemCatalogScript.new()
+	var supplyCount := 0
+	for definitionIdValue in catalog.definitions:
+		var definitionId := str(definitionIdValue)
+		var definition: Dictionary = catalog.definitions[definitionIdValue]
+		if str(definition.get("itemType", "")) != "supply":
+			continue
+		supplyCount += 1
+		var errors := ItemCatalogScript.supplyDefinitionErrors(definitionId, definition)
+		_check(errors.is_empty(), "production supply '%s' passes schema lint: %s" % [definitionId, errors])
+	_check(supplyCount == 29, "production catalog authors all 29 resolved supply definitions, got %d" % supplyCount)
+
+	# Expensive ineligibility, saloon scope, activation contexts and sprite fallbacks.
+	for definitionIdValue in catalog.definitions:
+		var definitionId := str(definitionIdValue)
+		var definition: Dictionary = catalog.definitions[definitionIdValue]
+		if str(definition.get("itemType", "")) != "supply":
+			continue
+		if str(definition.get("priceTier", "")) == "expensive":
+			_check((definition.get("autoUseUnits", []) as Array).is_empty(), "Expensive supply '%s' is activation-only" % definitionId)
+		var activation: Dictionary = definition.get("activation", {}) if definition.get("activation", {}) is Dictionary else {}
+		var kind := str(definition.get("supplyKind", ""))
+		match kind:
+			"drink", "cigarette":
+				_check(str(activation.get("targetScope", "")) == "member", "%s targets one member" % definitionId)
+			"girlie", "camp", "tools":
+				_check(str(activation.get("targetScope", "")) == "party", "%s targets the party" % definitionId)
+			"chuck":
+				_check(str(activation.get("kind", "")) == "meal_ingredient", "%s is a freeform meal ingredient" % definitionId)
+	_check(str(catalog.getDefinition("saloon_madam").get("activation", {}).get("effects", null)) == str([
+		{ "stat": "damage.lead.revolver", "amount": 4 },
+		{ "stat": "damage.lead.rifle", "amount": 4 },
+		{ "stat": "damage.lead.shotgun", "amount": 4 },
+	]), "Saloon Madam applies +4 only to Revolver/Rifle/Shotgun Lead")
+	_check(str(catalog.getDefinition("camp").get("sprite", "")) == SupplyBalanceScript.CAMP_SPRITE and ResourceLoader.exists(SupplyBalanceScript.CAMP_SPRITE), "Camp uses the resolved Meal1 sprite")
+	_check(str(catalog.getDefinition("wagon_tools").get("sprite", "")) == SupplyBalanceScript.TOOLS_SPRITE and ResourceLoader.exists(SupplyBalanceScript.TOOLS_SPRITE), "Tools use the documented WagonParts fallback sprite")
+	for trackKey in ["prog", "fettle", "kilter"]:
+		var iconPath := str(SupplyBalanceScript.HUD_ICON_PATHS.get(trackKey, ""))
+		_check(iconPath.begins_with("res://Assets/Icons/") and ResourceLoader.exists(iconPath), "HUD %s icon resolves" % trackKey)
+
+	# Meal cap coverage at every level and later-level formula.
+	var previous_caps: Dictionary = {}
+	for level in range(1, 11):
+		var caps: Dictionary = SupplyBalanceScript.mealCapsForLevel(level)
+		for statKey in SupplyBalanceScript.MEAL_STAT_KEYS:
+			_check(caps.has(statKey) and int(caps[statKey]) > 0, "meal cap level %d covers %s" % [level, statKey])
+			if !previous_caps.is_empty():
+				_check(int(caps[statKey]) >= int(previous_caps.get(statKey, 0)), "meal cap level %d does not decrease %s" % [level, statKey])
+		if level == 4:
+			for statKey in SupplyBalanceScript.MEAL_STAT_KEYS:
+				var expected := int(previous_caps.get(statKey, 0)) + int(SupplyBalanceScript.MEAL_CAP_STEP.get(statKey, 0))
+				_check(int(caps[statKey]) == expected, "level 4 %s cap extends by the authored step" % statKey)
+		previous_caps = caps
+
+	# Trigger references and resolved duration/balance constants.
+	_check(int(SupplyRulesScript.TILES_PER_SUPPLY_TRIGGER) == 20 and int(SupplyBalanceScript.PROG_TILES_PER_TRIGGER) == 20, "Prog trigger cadence references 20 actual tiles")
+	_check(SupplyBalanceScript.AUTOMATIC_TRACKS == ["prog", "fettle", "kilter"], "automatic tracks are Prog, Fettle and Kilter only")
+	_check(is_equal_approx(SupplyBalanceScript.PROG_ROLL_CHANCE, 0.5) and is_equal_approx(SupplyBalanceScript.FETTLE_ROLL_CHANCE, 0.5) and is_equal_approx(SupplyBalanceScript.KILTER_ROLL_CHANCE, 0.5), "automatic trigger roll chances stay at 50%")
+	_check(SupplyBalanceScript.MEAL_TILE_DURATION == 100 and SupplyBalanceScript.MEAL_SHOOTOUT_DURATION == 4 and SupplyBalanceScript.LEISURE_SHOOTOUT_DURATION == 1, "Meal and Leisure durations match the resolved limits")
+	_check(SupplyBalanceScript.CAMP_STACK_LIMIT == 1 and SupplyBalanceScript.CAMP_STOCK_PER_STORE_PER_TRAIL == 2 and is_equal_approx(SupplyBalanceScript.CONSUMPTION_FEEDBACK_SECONDS, 1.0), "Camp limits and consumption feedback match design")
+	_check(is_equal_approx(SupplyBalanceScript.WAGON_SPEED_FLOOR, 0.85), "wagon effective speed floor is 85%")
+
+	var cheapFixture := _supplyFixture(
+		"fixture_cheap", "chuck", "prog", "cheap", [1, 3],
+		{ "kind": "meal_ingredient", "stat": "mxHp", "amount": 1 }
+	)
+	var mediumFixture := _supplyFixture(
+		"fixture_medium", "cigarette", "fettle", "medium", [1, 2],
+		{
+			"kind": "leisure", "targetScope": "member", "effects": [],
+			"cylinder": { "kind": "quality_floor", "floor": 1, "numericOnly": true },
+			"shootouts": 1,
+		}
+	)
+	var expensiveFixture := _supplyFixture(
+		"fixture_expensive", "drink", "fettle", "expensive", [],
+		{
+			"kind": "leisure", "targetScope": "member",
+			"effects": [{ "stat": "style", "amount": 4 }], "shootouts": 1,
+		}
+	)
+	_check(ItemCatalogScript.supplyDefinitionErrors("fixture_cheap", cheapFixture).is_empty(), "valid Cheap supply fixture passes")
+	_check(ItemCatalogScript.supplyDefinitionErrors("fixture_medium", mediumFixture).is_empty(), "valid Medium supply fixture passes")
+	_check(ItemCatalogScript.supplyDefinitionErrors("fixture_expensive", expensiveFixture).is_empty(), "valid Expensive supply fixture passes")
+
+	var badCases := []
+	var reversed := cheapFixture.duplicate(true)
+	reversed["autoUseUnits"] = [2, 1]
+	badCases.append(["reversed auto-use range", reversed])
+	var zeroMin := cheapFixture.duplicate(true)
+	zeroMin["autoUseUnits"] = [0, 2]
+	badCases.append(["zero auto-use minimum", zeroMin])
+	var wrongType := cheapFixture.duplicate(true)
+	wrongType["autoUseUnits"] = [1, "2"]
+	badCases.append(["non-integer auto-use bound", wrongType])
+	var wrongLength := cheapFixture.duplicate(true)
+	wrongLength["autoUseUnits"] = [1, 2, 3]
+	badCases.append(["auto-use range with too many entries", wrongLength])
+	var notArray := cheapFixture.duplicate(true)
+	notArray["autoUseUnits"] = "1-3"
+	badCases.append(["non-array auto-use units", notArray])
+	var expensiveAuto := expensiveFixture.duplicate(true)
+	expensiveAuto["autoUseUnits"] = [1, 2]
+	badCases.append(["Expensive item with auto-use units", expensiveAuto])
+	var badPrice := cheapFixture.duplicate(true)
+	badPrice["unitPrice"] = 0
+	badCases.append(["zero unitPrice", badPrice])
+	var nonIntPrice := cheapFixture.duplicate(true)
+	nonIntPrice["unitPrice"] = "3"
+	badCases.append(["non-integer unitPrice", nonIntPrice])
+	var badStack := cheapFixture.duplicate(true)
+	badStack["stackLimit"] = 0
+	badCases.append(["zero stackLimit", badStack])
+	var badTier := cheapFixture.duplicate(true)
+	badTier["priceTier"] = "legendary"
+	badCases.append(["unsupported priceTier", badTier])
+	var badTrack := cheapFixture.duplicate(true)
+	badTrack["supplyTrack"] = "none"
+	badCases.append(["mismatched kind/track", badTrack])
+	var badKind := cheapFixture.duplicate(true)
+	badKind["supplyKind"] = "snack"
+	badCases.append(["unsupported supplyKind", badKind])
+	var missingSprite := cheapFixture.duplicate(true)
+	missingSprite["sprite"] = ""
+	badCases.append(["missing supply sprite", missingSprite])
+	var brokenSprite := cheapFixture.duplicate(true)
+	brokenSprite["sprite"] = "res://Assets/Comestibles/DoesNotExist.png"
+	badCases.append(["non-existent supply sprite", brokenSprite])
+	var badActivation := cheapFixture.duplicate(true)
+	badActivation["activation"] = { "kind": "camp", "targetScope": "party" }
+	badCases.append(["activation kind mismatch", badActivation])
+	var badEffectStat := expensiveFixture.duplicate(true)
+	badEffectStat["activation"]["effects"] = [{ "stat": "damage.lead.revolver", "amount": 4 }]
+	badCases.append(["drink effect outside Style/Sand", badEffectStat])
+	var missingNumericOnly := mediumFixture.duplicate(true)
+	missingNumericOnly["activation"]["cylinder"] = { "kind": "quality_floor", "floor": 1 }
+	badCases.append(["cigarette effect without numericOnly", missingNumericOnly])
+	var wildRange := mediumFixture.duplicate(true)
+	wildRange["activation"]["cylinder"] = {
+		"kind": "numeric_roll", "min": 0, "max": 4,
+		"independent": true, "persist": true, "numericOnly": true,
+	}
+	badCases.append(["Wild West range beyond 0-3", wildRange])
+	var wildNotIndependent := mediumFixture.duplicate(true)
+	wildNotIndependent["activation"]["cylinder"] = {
+		"kind": "numeric_roll", "min": 0, "max": 3,
+		"independent": false, "persist": true, "numericOnly": true,
+	}
+	badCases.append(["Wild West roll not independent", wildNotIndependent])
+	var duplicateShift := mediumFixture.duplicate(true)
+	duplicateShift["activation"]["cylinder"] = {
+		"kind": "indexed_shift",
+		"shifts": [{ "index": 1, "amount": 3 }, { "index": 1, "amount": -3 }],
+		"numericOnly": true,
+	}
+	badCases.append(["duplicate indexed-shift chamber", duplicateShift])
+	var partsWrongKind := _supplyFixture(
+		"fixture_parts", "parts", "kilter", "medium", [1, 2],
+		{ "kind": "repair_wagon", "targetScope": "party", "repairLevels": 1 }
+	)
+	badCases.append(["Parts with wrong activation kind", partsWrongKind])
+	for entry in badCases:
+		var badFixture: Dictionary = entry[1]
+		var errors := ItemCatalogScript.supplyDefinitionErrors(str(badFixture.get("definitionId", "")), badFixture)
+		_check(!errors.is_empty(), "malformed supply fixture '%s' is rejected: %s" % [str(entry[0]), errors])
+
+
+func _supplyFixture(definitionId: String, kind: String, track: String, tier: String, autoUse: Array, activation: Dictionary) -> Dictionary:
+	return {
+		"definitionId": definitionId,
+		"itemType": "supply",
+		"supplyKind": kind,
+		"supplyTrack": track,
+		"priceTier": tier,
+		"unitPrice": 5,
+		"stackLimit": 4,
+		"autoUseUnits": autoUse,
+		"activation": activation,
+		"name": "Fixture Supply",
+		"category": "supplies",
+		"description": "Test fixture.",
+		"droppable": true,
+		"sprite": "res://Assets/Comestibles/Apple.png",
+	}
+
+
 func _affixSupportErrors(decisions: Dictionary, poolEntries: Array, legendaryStats: Array) -> Array:
 	var errors := []
 	for entry in poolEntries:
@@ -906,6 +1097,12 @@ func _testWeaponData() -> void:
 			_check(weaponData.magazines.has(weaponId) and weaponData.magazines[weaponId] == baseValue.get("magazine", []), "weapon '%s' contributes its own Magazine to the lookup map" % weaponId)
 			_check(weaponData.ranges.has(weaponId) and weaponData.ranges[weaponId] == baseValue.get("ranges", {}), "weapon '%s' contributes its own ranges to the lookup map" % weaponId)
 	_check(weaponData.magazines.has("revolver") and weaponData.ranges.has("revolver"), "family fallbacks remain available for legacy/synthetic weapon ids")
+	var lassoBase := weaponData.getWeaponBase("cowboy_lasso")
+	_check(lassoBase.get("sprites", []) == ["res://Assets/Weapons/CowboyLasso.png"], "Cowboy Lasso uses its own CowboyLasso sprite")
+	var itemCatalog = ItemCatalogScript.new()
+	for thrownId in ["nettle_pouch", "gunpowder_stick", "liquid_skull_bottle", "shrapnel_kaboom"]:
+		var thrownSprite := str(itemCatalog.getDefinition(thrownId).get("sprite", ""))
+		_check(thrownSprite != "" and ResourceLoader.exists(thrownSprite), "thrown item '%s' shows its sprite in stores/inventory: '%s'" % [thrownId, thrownSprite])
 
 	var actors := _collectActors()
 	for entry in actors.entries:
