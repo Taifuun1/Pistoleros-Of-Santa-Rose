@@ -4,6 +4,8 @@ Turn structure of a Shootout: how initiative is computed, how the turn order is 
 
 This is a design doc: it describes the intended design, and the implementation may lag behind it. Undecided design points are collected in [Open Questions](#open-questions).
 
+> **Current implementation (Stats Phases 1–6):** The “Current state” and implementation-order paragraphs below are historical pre-Phase-1 notes. Current Phase 1–6 behavior — including the High Tailin' floor at 1, equipment `initiative`, and journey-modifier composition — is recorded in [Stats and Modifiers](Stats%20and%20Modifiers.md) and the [Stats and Modifiers Implementation Plan](../Iterative/Stats%20and%20Modifiers%20Implementation%20Plan.md).
+
 ## Requirements (from `Docs/Combat.md`)
 
 - Turn-based combat; each Turn one character takes one Move; a Round is one full pass in which every living character has taken a Turn.
@@ -18,7 +20,7 @@ This is a design doc: it describes the intended design, and the implementation m
 **Implemented** (steps 1-4 of the implementation order): per-Round re-roll with random roll and tie shuffle, plus Round/Turn counters shared with the Rodeo manager. `Shootout/ShootoutTurnManager.gd` implements:
 
 - `shootoutActors` registry (`{ team: { actorName: { actorPosition } } }`), filled by `registerActor()` from `Shootout.spawnActor()`.
-- `createTurnOrder()` collects every living actor's modified High Tailin' through the shared `Shootout.getModifiedStat()` helper (Rodeo first, flat effect modifiers second), adds a `randi_range(0, RANDOM_ROLL_MAX)` roll (placeholder constant 4), and sorts descending with a random tiebreak for equal initiative. It also increments `roundNumber` on every rebuild after the first.
+- `createTurnOrder()` collects every living actor's modified High Tailin' through the shared `Shootout.getModifiedStat()` helper (Rodeo, journey modifiers, then flat effect modifiers), adds equipment `initiative`, adds a `randi_range(0, RANDOM_ROLL_MAX)` roll (placeholder constant 4), and sorts descending with a random tiebreak for equal initiative. High Tailin' is floored at 1 per Stats and Modifiers. It also increments `roundNumber` on every rebuild after the first.
 - `advanceTurn()` / `currentActorName()` consume the order; `advanceTurn()` increments `turnNumber` (monotonic for the whole fight). `Shootout._on_actor_done()` rebuilds the order when empty, firing `round_end` / `round_start` Rodeo triggers around the rebuild.
 - `checkActorDead()` removes dead actors from the order and registry, unregisters their Rodeo and emits `battleEnded` via `checkBattleEnd()`.
 - The Rodeo manager no longer keeps its own round counter: `ShootoutRodeoManager.getRoundNumber()` reads the turn manager's counter (`context["round"]` for Rodeo triggers comes from it).
@@ -35,9 +37,9 @@ Gaps vs. the design:
 Each Round, for each living actor:
 
 ```
-initiative = modifiedHighTailin + randomRoll
-modifiedHighTailin = shootout.getModifiedStat(actor, "highTailin", actor.stats.highTailin)
-                     # Rodeo first, then flat effect stat_modifier instances
+initiative = modifiedHighTailin + int(stats.initiative) + randomRoll
+modifiedHighTailin = int(shootout.getModifiedStat(actor, "highTailin", actor.stats.highTailin))
+                     # Rodeo, journey modifiers, then flat effect stat_modifier instances; floored at 1
 randomRoll = randi_range(0, RANDOM_ROLL_MAX)                                  # placeholder: 4
 ```
 
@@ -92,7 +94,7 @@ if turnManager.turnOrder.is_empty():
 2. ✅ Random roll + tie shuffle in `createTurnOrder()`.
 3. ✅ Rodeo manager reads the shared round counter.
 4. ✅ Tests (`Tests/TestTurnOrder.gd`, updated `Tests/TestRodeos.gd`).
-5. Wire effect/item initiative modifiers when the Effects system lands (pending).
+5. ✅ Wire effect/item initiative modifiers (implemented; flat effect stat modifiers and equipment initiative feed the roll per Stats and Modifiers).
 
 ## Open Questions
 

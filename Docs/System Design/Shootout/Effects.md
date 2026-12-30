@@ -9,14 +9,14 @@ This is a design doc: it describes the intended design, and the implementation m
 | Effect | Behavior | Stacks? | Duration | Removed by |
 | --- | --- | --- | --- | --- |
 | Bleed | Damage at the start of each of the afflicted character's Turns | Combined stacks; every two total stacks deal one damage before resistance | Until healed | Healing items/abilities |
-| Poison | Damage at the start of each Round; wears off ~35% per Round | Yes, duration and damage | Wears off | Cleanse, wearing off |
+| Poison | One pooled stack; Round-start damage `ceil(total × (1 − resistance))`; 35% wear-off at Round end | Yes: damage and finite duration add, unlimited stays unlimited | Optional `rounds`; unlimited if absent | Cleanse removes half rounded up (minimum 1), expiry |
 | Cylinder | Increases/decreases Chambers (specific or whole Cylinder) | Replaces previous | Until modified or fight ends | Another cylinder modifier, fight end |
 | Mark | After one full Round becomes active; damage to the marked character deals extra damage/effects and consumes it | No | Until consumed or cleansed; expires after a turn or two if never triggered (Open Question 8) | Triggering, cleanse, expiry |
 | Damage type mark | Damage of a specific type deals extra damage; keeps the mark for the Round | No | One Round | Cleanse, round end |
-| Damage piercing | Pierces a defensive damage type, only up to the blocked amount | Yes, to a limit | Amount of turns | Expiry |
-| Damage decrease | Decreases damage against a defensive damage type | Yes, to a limit | Amount of turns | Expiry |
+| Damage piercing | Pierces a defensive damage type, only up to the blocked amount | Yes, to a limit; typed effects apply only to matching damage, untyped to all | Amount of turns | Expiry |
+| Damage decrease | Decreases damage against a defensive damage type | Yes, to a limit; typed effects apply only to matching damage, untyped to all | Amount of turns | Expiry |
 | Taunt | Caster taunts the friendly positions allies stand on; attacks targeting a taunted position redirect to the caster; caster gains defensive buffs | - | Amount of Rounds; not broken by anything else (Open Question 11) | Expiry |
-| Silence | Silenced character cannot use Abilities (Open Question 14, answered: Abilities only) | - | Amount of turns | Expiry |
+| Silence | Blocks Move categories `ability` and `attack_ability`; Ducks and belt Items remain available; there is no basic Attack action | - | Amount of turns | Expiry |
 | Heal | Instantly restores HP (beneficial; never picked by random cleanses) | n/a | Instant | n/a |
 | Heal over time | Restores HP at the start of the actor's Turn (beneficial) | Yes | `turns` | Expiry |
 
@@ -27,11 +27,11 @@ This is a design doc: it describes the intended design, and the implementation m
 
 **Implemented** (steps 1-5 of the implementation order; UI effect icons are pending with [Shootout UI](Shootout%20UI.md)):
 
-- `Shootout/ShootoutEffectManager.gd` — the full effect set: **combined-stack bleed** (every two total stacks deal one damage before resistance; healing and cleanses remove stacks through the same path), poison (per-stack stacking, round-start ticks, 35% wear-off at round end, optional `rounds` duration), mark (priming -> active after one Round, bonus damage + follow-up effects consume it, expiry, cleanse), damage-type mark (one Round), damage piercing/decrease (turn countdown, stack limit), silence (turn countdown), taunt (round countdown, per-position redirect plus authored defensive buffs), flat `stat_modifier` instances and the Cylinder effect type delegated to the cylinder manager.
+- `Shootout/ShootoutEffectManager.gd` — the full effect set: **combined-stack bleed** (every two total stacks deal one damage before resistance; healing and cleanses remove stacks through the same path), poison (one pooled stack; finite applications add damage/duration; Round-start `ceil(amount × (1−resistance))`; 35% wear-off and rounds countdown at Round end; cleanse removes half rounded up with minimum 1), mark (priming -> active after one Round, bonus damage + follow-up effects consume it, expiry, cleanse), damage-type mark (one Round), damage piercing/decrease (turn countdown, stack limit), silence (turn countdown), taunt (round countdown, per-position redirect plus authored defensive buffs), flat `stat_modifier` instances and the Cylinder effect type delegated to the cylinder manager.
 - Stat modifiers are flat and validated through the shared `Globals/CombatStatRegistry.gd`: only `fully_supported` flat paths (`sixShootin`, `highTailin`, `taffyin`, `style`, `sand`, `mxHp` and the Lead/Explosive damage paths) may be modified. `getStatModifier()` sums active instances, `onTurnEnd()` counts them down, and a dead source removes them. Party-owned journey modifiers are a separate source read between Rodeo and these per-fight effects; they never enter `ShootoutEffectManager.effects` or its turn/round countdowns.
 - Taunt's defensive buffs (`damageTakenReduction` percent incoming reduction, `mxHpHealPerTurn` flat turn-start heal) live on the taunt effect payload, share its Rounds lifecycle and expire/cleanse with the taunt (and with the caster's death).
 - Resistances are percentage potency reduction applied at tick time (`stats.resistances.bleed/poison`).
-- Damage pipeline hooks (`applyOutgoingModifiers`/`applyIncomingModifiers`) are live: piercing reclaims only the amount actually blocked by defense (decided cap), decrease subtracts flat, active marks add bonus damage and apply their follow-up effects, damage-type marks match the attack's weapon type.
+- Damage pipeline hooks (`applyOutgoingModifiers`/`applyIncomingModifiers`) are live: typed piercing/decrease applies only to matching attack damage, untyped equipment/effects apply to all types; piercing reclaims only the amount actually blocked, decrease subtracts flat, active marks add bonus damage and apply follow-up effects, and damage-type marks match the attack's weapon type. `damageVsMarked` applies to primed, active and damage-type marks.
 - Lifecycle wiring in `Shootout.gd`: `onTurnStart` before a turn (bleed kills are checked before the actor acts), `onTurnEnd` in `finishTurn()`, `onRoundEnd`/`onRoundStart` around the turn-order rebuild with a post-poison death sweep; taunt redirect for both sides in the shared target-set pipeline (`resolveActTargetSet()`), including one redirected hit per protected position for multi-target acts.
 - Rodeo ops `apply_effect`, `cleanse_effect` and `modify_cylinder` route into the effect manager (warn-and-skip when it's absent).
 - Positioning disruption (commit 22): the Move effect op `disrupt_position` (`direction`, `amount`) moves its target through the occupancy-aware squeeze movement, clamped to columns 1–4 (a shove past the front or back edge is a no-op), refusing dead targets and classes with `positionImmune` (the Bottle Courage Bulldozer's trait). Because disruption Moves target the opposing side, the shared target-set taunt redirect applies: a shove aimed at a taunted position lands on the taunter. `disruptDestination()` is the single destination calculation used by both the resolver and AI scoring.
@@ -132,7 +132,7 @@ Move the reserved `cleanse_effect` op from warn-and-skip to `effectManager.clean
 - Mark: primes for a Round, bonus damage consumes it; expiry after the configured turns; cleanse removes it.
 - Piercing caps at the amount actually blocked by defense.
 - Taunt redirects single- and multi-target attacks for each protected position and expires after its Rounds.
-- Silence blocks Abilities but not attacks, items or Ducks.
+- Silence blocks Move categories `ability` and `attack_ability`; Ducks and belt Items remain available, and there is no basic Attack action.
 - Death of a taunt caster / mark source cleans up their effects.
 - Positioning disruption (commit 22): `disrupt_position` moves the target, refuses row edges/dead/`positionImmune` targets, and the taunt redirect applies to a shove.
 

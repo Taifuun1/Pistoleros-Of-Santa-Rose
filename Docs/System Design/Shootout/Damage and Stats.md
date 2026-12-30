@@ -4,6 +4,27 @@ The stat model and the hit/damage calculation pipeline: offensive and defensive 
 
 This is a design doc: it describes the intended design, and the implementation may lag behind it. Undecided design points are collected in [Open Questions](#open-questions).
 
+## Resolved target decisions (Phases 1–6 implemented)
+
+The D-01–D-16 answers in the [Stats and Modifiers implementation plan](../Iterative/Stats%20and%20Modifiers%20Implementation%20Plan.md) supersede older contradictions below. **Phases 1–6 implement core derivation/class/Journal, attack-Move weapon scaling, canonical MxHP lifecycle, weapon-family projection/content, Explosive defense, validation/presentation, effect-policy closure, and D-16 balance/baseline review.** Earlier requirement/current-state sections below remain historical where they disagree. The unfiltered suite passes 122/122 (Testing.md). Full target formulas and worked examples are in [Stats and Modifiers](Stats%20and%20Modifiers.md).
+
+```text
+modified core = max(1, actor core + equipment + direct modifiers)
+Lead(family) = max(0, floor(modified Six Shootin' / 2) + direct Lead modifiers)
+Style = actor Base Style + floor(modified Taffyin' / 2) + direct Style modifiers
+Sand = actor Base Sand + class Sand + direct Sand modifiers
+```
+
+- No actor authors Lead values; Lead is derived from modified Six Shootin'. Direct Lead modifiers apply on top and the result floors at 0. Style and Sand may remain negative.
+  - Lead examples: Six 5 → `floor(2.5)` = 2; Six 4 → 2; Six 1 → 0; derived 2 plus direct Lead −3 → 0.
+  - Style examples: Base Style 2 with Taffyin' 5 → 2 + 2 = 4; Taffyin' 4 → 4; Taffyin' 1 → 2; direct Style −3 on Base 2 with Taffyin' 1 → −1.
+  - Sand examples: Base 1 + class 1 = 2; adding direct Sand −4 produces −2.
+- All current `attack_ability` Moves use the weapon pipeline: weapon base plus matching offense, quality, family defense, outgoing piercing/decrease, and incoming marks/reduction. A Move total-damage percentage multiplies each hit; all current attack values use 100% as a placeholder. Direct `baseAmount` offense and direct Six Shootin' Move scaling are retired.
+- D-08 gives Explosives `max(target Style, target Sand)` defensive subtraction. Lassos remain weapon base damage only and ignore Style/Sand.
+- MxHP is spelled `mxHp` only and does not change during a Shootout. Outside fights current HP equals effective MxHP; journey injury applies last.
+- Values round down generally, except D-14's explicit Poison round-up. Outgoing damage floors at 0 before incoming bonuses, and final damage floors at 0.
+- The eleven-line weapon-stage order below remains the basis, with the D-08 explosive change and D-03 Move-scaling layer added.
+
 ## Requirements (from `Docs/Combat.md`)
 
 Pipeline for a weapon attack (numbers are placeholders for balancing):

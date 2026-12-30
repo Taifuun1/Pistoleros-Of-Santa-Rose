@@ -18,7 +18,7 @@ This is a design doc: it describes the intended design, and the implementation m
 - **Rodeo** - a character's passive ability, active during combat
 - **Belt space** - how many items a character can bring into a Shootout
 
-Base stats referenced in this doc (full definitions live in the stats doc, TBD):
+Base stats referenced in this doc (full definitions, runtime status, modifier sources, and pre-Supply closure requirements live in [Stats and Modifiers](System%20Design/Shootout/Stats%20and%20Modifiers.md)):
 
 - **High Tailin'** - initiative
 - **Six Shootin'** - Lead damage
@@ -67,8 +67,11 @@ Base stats referenced in this doc (full definitions live in the stats doc, TBD):
 		- All of the Magazines get added up to form the final Cylinder
 			- Each Chamber for all Magazines is added for the final Cylinder Chamber
 			- Final Chamber values are clamped between 0 and 3
+			- The weapon Magazine determines the Cylinder length used
+			- Character and class entries beyond the weapon Magazine length do not extend the Cylinder
+			- `cylinderIncrease` equipment contributes a Cylinder pattern to the matching Chamber positions; it increases Chamber values, not Cylinder length
 		- Example: character Magazine [1, 0, 2] + class Magazine [0, 1, -1] + weapon Magazine [2, -1, 0] = Cylinder [3, 0, 1]
-	- Cylinders are always a length of 2-6
+	- A weapon Magazine must define a final Cylinder length of 2-6
 	- At the start of combat, characters get placed at the beginning of their Cylinder
 		- Only attacking with a weapon advances the Cylinder; Abilities, Items, Ducks and repositioning do not
 		- For each weapon attack, the character advances one Chamber in their Cylinder

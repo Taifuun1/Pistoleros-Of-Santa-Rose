@@ -4,11 +4,16 @@ The Cylinder system: every character's attack quality is decided by a sequence o
 
 This is a design doc: it describes the intended design, and the implementation may lag behind it. Undecided design points are collected in [Open Questions](#open-questions).
 
+> **Current implementation (Stats Phases 1–6):** Older “Current state” and implementation-order paragraphs below are historical pre-Phase-1 notes. Current Phase 1–6 behavior — including weapon-family projection, Explosive defense, effect policies, and Phase 6 balance — is recorded in [Stats and Modifiers](Stats%20and%20Modifiers.md) and the [Stats and Modifiers Implementation Plan](../Iterative/Stats%20and%20Modifiers%20Implementation%20Plan.md).
+>
+> **Pending correction:** `ShootoutCylinderManager` still clamps to the longest Magazine and treats `cylinderIncrease` as a flat integer appending copies of the last numeric Chamber. The authoritative design is the requirement above: weapon Magazine length wins, and `cylinderIncrease` supplies a pattern added to existing Chamber positions without changing length. The code-level fix is planned in [Cylinder Length and Pattern Fix Plan](../Iterative/Cylinder%20Length%20and%20Pattern%20Fix%20Plan.md).
+
 ## Requirements (from `Docs/Combat.md`)
 
 - A **Cylinder** is a sequence of **Chambers**; a Chamber value (0-3) decides attack quality: 0 Miss, 1 Graze, 2 Hit, 3 Critical Hit.
 - Each character, class and weapon has a **Magazine** — a partial cylinder pattern with Chamber values from -3 to 3. All Magazines are summed chamber-by-chamber into the final Cylinder, clamped to 0-3 (clamping, not wrapping — Open Question 6, answered).
-- Cylinders are 2-6 Chambers long.
+- The **weapon Magazine determines the final Cylinder length**, which must be 2-6. Character and class entries beyond that length do not extend the Cylinder.
+- Equipment `cylinderIncrease` provides a Cylinder pattern and adds its Chamber values at matching positions; it does not append or lengthen Chambers.
 - Characters start combat at the beginning of their Cylinder. **Only weapon attacks advance the Cylinder** — Abilities, Items, Ducks and repositioning do not. When the Cylinder ends it wraps to the beginning.
 - Special Chambers: **Reload** (the character spends their Move reloading and cannot attack) and **Jammed** (the attack instead applies a buff or debuff). Special Chambers cannot usually be modified except by special items, modifiers or Rodeos.
 - The player can see both their own and enemies' Cylinders (Open Question 5, answered — UI covered in [Shootout UI](Shootout%20UI.md)).
@@ -17,7 +22,7 @@ This is a design doc: it describes the intended design, and the implementation m
 
 ## Current state
 
-**Implemented** (steps 1-5 of the implementation order; UI display is pending with [Shootout UI](Shootout%20UI.md)):
+**Implemented** (steps 1-5 of the implementation order; UI display is implemented in [Shootout UI](Shootout%20UI.md)):
 
 - `Shootout/ShootoutCylinderManager.gd` — builds Cylinders from character/class/weapon Magazines (special-Chamber priority weapon > class > character, numeric sum clamped 0-3, all-Hit default when no data exists), tracks `chamberIndex`, `advance()`, `hitQuality()` (with Rodeo floor), and single-modifier `applyCylinderModifier()` / `clearCylinderModifier()` that re-derives from sources.
 - Chamber constants and `CHAMBER_DAMAGE_MULT` live on `ShootoutCylinderManager` (not the `Shootout` autoload) so the resolver and headless tests can use them without autoloads.
@@ -44,7 +49,7 @@ Magazines live on the data sources that already define a character:
 "magazine": [2, -1, 0],
 ```
 
-A Magazine is an Array of ints in -3..3, length 2-6. Special Chambers use string entries: `"reload"`, `"jammed"`. Special Chambers are never summed or clamped — a special Chamber in any Magazine overrides that slot in the final Cylinder (if multiple Magazines put special Chambers in the same slot, priority is weapon > class > character; see Open Questions).
+A Magazine is an Array of ints in -3..3, length 2-6. Special Chambers use string entries: `"reload"`, `"jammed"`. Special Chambers are never summed or clamped — a special Chamber in any Magazine overrides that slot in the final Cylinder (if multiple Magazines put special Chambers in the same slot, priority is weapon > class > character; see Open Questions). Only slots inside the weapon Magazine length participate; longer character/class Magazines are truncated for that weapon.
 
 Class Magazines live in a dedicated `Data/Shootout/Classes/*.gd` folder (decided) — same `data` Dictionary convention as Moves/Items/Rodeos, loaded by the `Shootout` autoload into `Shootout.classesData`. Each class file holds the class name, class Magazine, class ability list, belt space and class-based stat bases (Sand defense, Explosive damage — see [Damage and Stats](Damage%20and%20Stats.md)). Actor data files reference the class by name via `"characterClass": "Gunslinger"`; unique named characters can carry their own overrides on top of the class data (see [Moves Items and Ducks](Moves%20Items%20and%20Ducks.md)).
 
@@ -58,7 +63,7 @@ New manager `Shootout/ShootoutCylinderManager.gd` (`RefCounted`, `init(shootoutR
 var cylinders = {}
 ```
 
-- `registerActor(actor)` — builds the final Cylinder: sum the three Magazines per slot, clamp to 0-3, apply special-Chamber overrides, then apply any cylinder effect modifier. Stores the source Magazines so effects can re-derive the Cylinder.
+- `registerActor(actor)` — builds the final Cylinder: **weapon Magazine length is authoritative**, sum the character/class/weapon Magazines per slot within that length, add equipped `cylinderIncrease` pattern values at overlapping indices, clamp numerics to 0-3, apply special-Chamber overrides, then apply any Cylinder effect modifier. Character/class entries beyond the weapon length are ignored. Stores the source Magazines and affix patterns so effects can re-derive the Cylinder.
 - `currentChamber(actorName)` — returns the Chamber the actor's next weapon attack uses.
 - `advance(actorName)` — called by the action resolver **only after a weapon attack or an attack ability resolves** (decided: all abilities that are attacks advance the Cylinder; items, Ducks and repositioning never do, and non-attack abilities don't use the Cylinder at all — see [Moves Items and Ducks](Moves%20Items%20and%20Ducks.md)); wraps at the end.
 - `hitQuality(actorName)` — returns the clamped value for the current Chamber, or a special-Chamber id. Routes through the Rodeo manager's `set_hit_quality_floor` so Natural Gunslinger clamps Miss/Graze up to Hit.
@@ -114,7 +119,7 @@ In `ShootoutActionResolver.resolveAttack()`:
 3. ✅ Special Chambers (Reload, Jammed).
 4. ✅ Cylinder modifiers + Rodeo floor op.
 5. ✅ Class data files and Magazine authoring (placeholders).
-6. UI display (pending, see [Shootout UI](Shootout%20UI.md)).
+6. ✅ UI display (implemented, see [Shootout UI](Shootout%20UI.md)).
 
 ## Open Questions
 

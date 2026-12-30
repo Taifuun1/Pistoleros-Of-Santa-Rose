@@ -1,8 +1,10 @@
 # Inventory & Equipment tab
 
+> **Current implementation (Stats Phases 1–6):** Older status, out-of-scope, calculation-order, and remaining-gap paragraphs below are historical pre-Phase-1 notes. Current Phase 1–6 behavior — including family-derived weapon types, `mxHp`, active/descriptive/reserved/unsupported affix presentation, active-only Inventory comparison, and equipment-granted Moves — is recorded in [Stats and Modifiers](../Shootout/Stats%20and%20Modifiers.md) and the [Stats and Modifiers Implementation Plan](../Iterative/Stats%20and%20Modifiers%20Implementation%20Plan.md).
+
 The Journal's Inventory & Equipment tab manages the party's shared carried items and each party member's equipped gear. It makes capacity and stacking visible, explains item effects, supports deliberate dropping, and provides a one-action equipment swap with an accurate stat preview.
 
-**Status: patch 5 implemented — the Inventory & Equipment tab is complete for the first iteration.** The live feature covers the shared capacity-limited inventory, canonical seven-slot equipment with atomic swaps, the projected-stat preview, dropping with confirmation, and capacity-aware Shootout loot with an explicit overflow acknowledgment. The full automated suite passes (`Tests/RunAll.gd`, 39 tests) and the 640×360 visual review is recorded in [Patch 5](#patch-5--full-verification-and-documentation). Unsupported affix/ability mechanics remain documented combat gaps, not UI gaps.
+**Status: patch 5 implemented — the Inventory & Equipment tab is complete for the first iteration.** The live feature covers the shared capacity-limited inventory, canonical seven-slot equipment with atomic swaps, the projected-stat preview, dropping with confirmation, and capacity-aware Shootout loot with an explicit overflow acknowledgment. The full automated suite passes (`Tests/RunAll.gd`, 39 tests) and the 640×360 visual review is recorded in [Patch 5](#patch-5--full-verification-and-documentation). At that checkpoint unsupported affix/ability mechanics remained combat gaps; Stats Phases 1–6 later closed the supported set and presentation (see notice).
 
 ## First-iteration decisions
 
@@ -74,10 +76,10 @@ The Journal's Inventory & Equipment tab manages the party's shared carried items
 
 - Using consumables outside combat, or rich belt editing beyond the single assign/remove action (quantity pickers, stack splitting, drag-and-drop).
 - Activating/deactivating equipment-granted Moves is implemented (commit 11 through the Journal Character Move loadout); class ability breadth beyond the authored grants and richer belt editing remain deferred.
-- Implementing combat mechanics for affixes that the Shootout pipeline does not yet support (planned as commit 12).
+- ~~Implementing combat mechanics for affixes that the Shootout pipeline does not yet support (planned as commit 12).~~ Implemented in commit 12 and Stats Phase 4; see the notice above.
 - Direct unequipping, drag-and-drop, manual slot rearrangement, sorting, filtering, search, comparison across multiple characters, and equipped-item dropping.
 - Buying, selling, Bank storage, trading between characters, crafting, durability, weight, ammunition management, and ground-persistent dropped items.
-- Save serialization/migration across application restarts, New Game reset, and a settings/save service.
+- Save serialization/migration across application restarts, New Game reset, and a settings/save service were deferred for that iteration and later implemented (saves commits 14–15); see [Deferred Items](../../Deferred%20Items.md).
 - New item generation or balance work beyond the stable ids and inventory metadata needed by this feature.
 
 ## Inventory and item rules
@@ -233,7 +235,7 @@ Weapon/equipment entries preserve all generated fields and add identity/quantity
 	"name": "Well-Kept Deadeye's Cattleman of the Quickdraw",
 	"family": "revolver",      # weapon only
 	"baseDamage": 7,            # weapon only
-	"stats": { "cylinderIncrease": 2, "highTailin": 3 },
+	"stats": { "cylinderIncrease": [1, 0, 1], "highTailin": 3 },
 	# prefix, suffix, rarity, sprite, baseName, zone, lore as generated
 }
 ```
@@ -386,7 +388,7 @@ All player-command failures return `{ "success": false, "reason": "..." }` and e
 4. Reject when computed `beltSpace >= 0` and `member.items.size() > beltSpace`.
 5. Remember the candidate's inventory index and the old equipped item.
 6. Remove the candidate, put the old item at that same index when non-null, and assign the candidate to the member's slot. An empty old slot simply frees the inventory cell.
-7. Clamp persistent `member.hp` to projected `maxHp`; do not increase HP when max HP rises.
+7. Clamp persistent `member.hp` to projected `mxHp`; do not increase HP when max HP rises.
 8. Emit `inventoryChanged` once and `equipmentChanged(memberKey)` once, then return `success`, `memberKey`, `slot`, `equippedInstanceId`, and `returnedInstanceId` (empty for an empty slot).
 
 Validate all inputs before step 6. No UI callback writes either collection, and no extra capacity is needed for replacement. `getEquipmentPreview()` performs steps 1–4 without mutation and adds `current`, `projected`, and `deltas` to the result.
@@ -429,8 +431,8 @@ Apply supported effects in this order:
 3. Add `stats.style` and `stats.sand` from every equipped item to `stats.defense`.
 4. Add `stats.mxHp` to `baseMaxHp`, then apply the existing injury formula and floor at one.
 5. Apply existing knockout debuffs to top-level stats after equipment additions.
-6. For an equipped weapon, output `{ "type": "lead", "weapon": item.family, "baseDamage": item.baseDamage + int(item.stats.get(item.family + "Damage", 0)) }`; only the matching `revolverDamage`, `rifleDamage`, or `shotgunDamage` affix applies.
-7. Set `beltSpace` to class `beltSpace` plus the equipped belt's optional top-level integer `beltSpace`; `-1` remains uncapped. Set `hp = min(member.hp, maxHp)`.
+6. For an equipped weapon, output the family-derived weapon type (`revolver`/`rifle`/`shotgun`, plus enabled Explosive/Lasso content), `weapon` family and `baseDamage` (item base plus matching weapon-family damage affix). Stats Phase 4 replaced the old hardcoded `type = "lead"` projection.
+7. Set `beltSpace` to class `beltSpace` plus the equipped belt's optional top-level integer `beltSpace`; `-1` remains uncapped. Set `hp = min(member.hp, mxHp)`.
 
 All other affixes remain visible on the item but do not produce a delta until their combat mechanics are implemented. Do not silently treat every entry in `item.stats` as a working combat modifier.
 
@@ -438,7 +440,7 @@ All other affixes remain visible on the item but do not produce a delta until th
 
 ```gdscript
 [
-	{ "path": "maxHp", "label": "MxHP", "before": 12, "after": 15, "delta": 3 },
+	{ "path": "mxHp", "label": "MxHP", "before": 12, "after": 15, "delta": 3 },
 	{ "path": "stats.defense.style", "label": "Style", "before": 2, "after": 4, "delta": 2 },
 	{ "path": "weapon.baseDamage", "label": "Damage", "before": 4, "after": 7, "delta": 3 },
 	{ "path": "beltSpace", "label": "Belt space", "before": 1, "after": 2, "delta": 1 },
@@ -674,7 +676,7 @@ Opening, closing and re-activating the Journal is read-only. `Tests/TestJournal.
 
 #### Remaining combat gaps (not UI gaps)
 
-`CharacterStatCalculator` projects only `sixShootin`, `highTailin`, `taffyin`, `style`, `sand`, `mxHp`, the matching weapon-family damage affix and belt `beltSpace`. Every other affix in `Data/Items/AffixData.gd` — `bleedAffliction`, `poisonAffliction`, `damagePiercing`, `damageTakenReduction*`, `damageVsMarked`, `gunpowderDamage`, `initiative`, `lassoDamage`, `liquidSkull*`, `lootGems`/`lootGold`/`lootItems`, `mxEn`, `mxHpHealTauntingPerTurn`, `negativeEffect*`, `shrapnelDamage`, `silenceImmunity`, `turnOrder`, `cylinderIncrease` — renders on the item but produces no delta and no combat effect. The detail pane therefore describes what the item *has*, not a confirmed character change, and the comparison list omits those rows. Equipment-granted Move/Ability loadouts are likewise unimplemented. Do not read "affixes render" as "affixes work".
+> **Historical note (pre-Stats Phase 4):** the paragraph originally here listed almost every non-core affix as inert and equipment-granted Moves as unimplemented. Stats Phases 1–6 closed the supported-affix set, Party weapon-family projection, active/descriptive/reserved/unsupported Item detail, and equipment-granted Moves. The canonical support table is [Stats and Modifiers](../Shootout/Stats%20and%20Modifiers.md) §7.1; unsupported legacy affixes remain descriptive/reserved without combat effects, and Inventory comparison exposes only active supported deltas.
 
 ## Testing and acceptance
 
@@ -704,8 +706,8 @@ Opening, closing and re-activating the Journal is read-only. `Tests/TestJournal.
 
 - **Player-selected loot:** replace deterministic take-what-fits with a result-screen choice of what to carry and what to leave. Retain the same capacity/overflow command results.
 - **Unequip and drag-and-drop:** intentionally out of scope for now. Unequip requires a free inventory slot and an explicit no-weapon combat rule; drag-and-drop must not bypass command validation or controller parity.
-- **Belt loadouts:** shared-inventory ↔ belt assignment, one-shot combat consumption write-back and reservation reconciliation are implemented. Remaining: save/load snapshot coverage, Vamoose inventory-loss reconciliation, and richer quantity/drag-and-drop editing.
-- **Equipment abilities/affixes:** equipment-granted Move activation and unsupported affix mechanics need their combat designs before the UI can claim those effects are active.
-- **Persistence:** instance-id allocation, inventory/equipment serialization, starter migration, and New Game reset belong to the save-service design.
+- **Belt loadouts:** shared-inventory ↔ belt assignment, one-shot combat consumption write-back, reservation reconciliation, save/load snapshot coverage, and Vamoose inventory-loss reconciliation are implemented. Remaining: richer quantity/drag-and-drop editing.
+- **Equipment abilities/affixes:** equipment-granted Move activation, supported affix consumers, and active/descriptive/reserved/unsupported presentation are implemented (Stats Phase 4); unsupported legacy affixes remain descriptive/reserved per [Stats and Modifiers](../Shootout/Stats%20and%20Modifiers.md) §7.
+- **Persistence:** instance-id allocation, inventory/equipment serialization, starter migration, and New Game reset are implemented in the save service and covered by save/reset tests.
 - **Town-only switching:** remains a supported future policy change through `SceneManager._syncInventoryPolicy()`; it requires no Inventory tab or command-signature rewrite.
 

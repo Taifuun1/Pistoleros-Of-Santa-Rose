@@ -4,6 +4,8 @@ Rodeos are a character's passive ability, active during Shootouts (see `Docs/Com
 
 This is a design doc: it describes the intended design, and the implementation may lag behind it.
 
+> **Current implementation (Stats Phases 1–6):** The “Current state”, reserved-op, and first-pass status paragraphs below are historical pre-Phase-1 notes. The current authored Rodeo set, implemented operations, and Camaradería `mxHp` path are recorded in [Stats and Modifiers](Shootout/Stats%20and%20Modifiers.md) (§8.3) and the [Stats and Modifiers Implementation Plan](Iterative/Stats%20and%20Modifiers%20Implementation%20Plan.md).
+
 ## Requirements (from `Docs/Combat.md` and `Docs/Actors.md`)
 
 - A Rodeo is **passive** — never chosen as a Move, always on once combat starts.
@@ -20,10 +22,10 @@ This is a design doc: it describes the intended design, and the implementation m
 
 ## Current state
 
-- The data plumbing already exists: actor data files (`Data/Actors/Named People/WalkerLangley.gd`, `Data/Actors/Bandits/KipleyPistolero.gd`, `Globals/Party.gd`) carry a `"rodeo"` key, and `ActorBase.init()` stores it in `actor.rodeo`. Nothing reads it after that.
+- The data plumbing exists: actor data files (`Data/Actors/Named People/WalkerLangley.gd`, `Data/Actors/Bandits/KipleyPistolero.gd`, `Globals/Party.gd`) carry a `"rodeo"` key, `ActorBase.init()` stores it in `actor.rodeo`, and `ShootoutRodeoManager` registers, resolves and triggers it. See [Stats and Modifiers](Shootout/Stats%20and%20Modifiers.md) §8.3 for the current authored set.
 - The Shootout (`Shootout/Shootout.gd`) is orchestrated by `RefCounted` helper managers: `ShootoutTurnManager`, `ShootoutTargetingManager`, `ShootoutActionResolver`, `ShootoutAnimationSequencer`, `ShootoutEnemyAI`.
 - Move and Item definitions are data-driven: `Data/Shootout/Moves/*.gd` and `Data/Shootout/Items/*.gd` each expose a `data` Dictionary, loaded at startup by `Globals/Shootout.gd:loadDataFolder()` into `Shootout.movesData` / `Shootout.itemsData`, keyed by `data.name`.
-- Not yet implemented (Rodeos must tolerate their absence): Cylinders/Chambers, Effects/afflictions, per-Round initiative re-roll (turn order is currently created once per pass through `createTurnOrder()`, re-rolled only when `turnOrder` empties), repositioning Moves, and loot.
+- Cylinders/Chambers, Effects/afflictions, per-Round initiative re-roll, repositioning Moves and loot are implemented; Rodeo `modify_stat` paths use the canonical `mxHp` spelling.
 
 ## Architecture
 
@@ -133,7 +135,7 @@ Evaluated in `trigger()` before effects run. Initial set:
 | `target` | Who the effects apply to: `self`, `allies`, `enemies`, `adjacent_allies` (both adjacent allies), `ally_in_front` / `ally_behind` (the single adjacent ally in front or behind), `all` |
 | `everyOtherTurn` | Fires only when the Rodeo owner's elapsed personal turns are a multiple of N. The Rodeo ticks and evaluates on its **owner's** turn end only — other actors' turn ends are ignored |
 | `position` | Owner must stand in one of the listed columns, e.g. `[1]` for Happy Shot |
-| `hpBelow` / `hpAbove` | Owner HP threshold (fraction of maxHp) |
+| `hpBelow` / `hpAbove` | Owner HP threshold (fraction of mxHp) |
 | `oncePerFight` | Fires at most once per Shootout |
 | `winningSide` | For `fight_end` Rodeos: only fire if this side won (Backpocket Check) |
 
@@ -152,12 +154,17 @@ Implemented in the first pass:
 | `heal` | `amount` | Flat heal on the resolved targets |
 | `modify_loot` | `stat` (`money`/`resources`), `amount` or `multiplier` | Accumulated by the manager during the fight; handed to the loot layer at `fight_end`. Stacks with all other loot modifiers, from Rodeos and equipment |
 
+Implemented after the first pass (see [Stats and Modifiers](Shootout/Stats%20and%20Modifiers.md) §8.3):
+
+| Op | Behavior |
+| --- | --- |
+| `apply_effect` / `cleanse_effect` | Apply or cleanse Bleed, Poison, marks, Taunt, Silence and other supported effects |
+| `modify_cylinder` / `set_hit_quality_floor` | Modify numeric Chambers or floor hit quality through the Cylinder manager |
+
 Reserved (registered in the dispatcher, warn-and-skip until their systems land):
 
 | Op | Needs |
 | --- | --- |
-| `apply_effect` / `cleanse_effect` | Effects/afflictions system (bleed, poison, marks...) |
-| `modify_cylinder` / `set_hit_quality_floor` | Cylinder system |
 | `prevent_effect` | Effects system (immunities, e.g. Mark immunity) |
 | `refresh_items` | Belt space / fight inventory |
 
@@ -167,13 +174,13 @@ From `Docs/Actors.md`, showing the format covers the design:
 
 | Rodeo | Trigger | Conditions | Effects | Status |
 | --- | --- | --- | --- | --- |
-| Leaders Duck (Walker) | `turn_end` | `self`, `everyOtherTurn: 2` | `move_position` backward 1 | First pass |
-| Happy Shot (Aiyana) | `always` | `self`, `position: [1]` | `modify_stat` highTailin, duration `fight` | First pass (passive query) |
-| Camaradería (Manuel) | `fight_start` | `ally_in_front` | `modify_stat` maxHp | First pass |
-| Backpocket Check (Gwyneth) | `fight_end` | `winningSide: player team` | `modify_loot` money | First pass (loot hand-off stubbed) |
-| Camp Caretaker (Morrison) | `turn_end` | `adjacent_allies` | `cleanse_effect` random 1 | Blocked on Effects; data ships, op warns+skips |
-| Natural Gunslinger (Walker, quest) | `always` | `self` | `set_hit_quality_floor` 2 | Blocked on Cylinders; query API ready |
-| Iron Nerve (Wyatt Garrett, boss) | `turn_end` | `self`, `hpBelow: 0.75`, `oncePerFight` | `modify_stat` sand +2, duration `fight` | Authored and tested (commit 21) |
+| Leaders Duck (Walker) | `turn_end` | `self`, `everyOtherTurn: 2` | `move_position` backward 1 | Implemented |
+| Happy Shot (Aiyana) | `always` | `self`, `position: [1]` | `modify_stat` highTailin, duration `fight` | Implemented (passive query) |
+| Camaradería (Manuel) | `fight_start` | `ally_in_front` | `modify_stat` mxHp (normal fight-start modifier) | Implemented |
+| Backpocket Check (Gwyneth) | `fight_end` | `winningSide: player team` | `modify_loot` money | Implemented (loot hand-off wired) |
+| Camp Caretaker (Morrison) | `turn_end` | `adjacent_allies` | `cleanse_effect` random 1 | Implemented |
+| Natural Gunslinger (Walker, quest) | `always` | `self` | `set_hit_quality_floor` 2 | Implemented (hit-quality floor) |
+| Iron Nerve (Wyatt Garrett, boss) | `turn_end` | `self`, `hpBelow: 0.75`, `oncePerFight` | `modify_stat` sand +2, duration `fight` | Implemented (commit 21) |
 
 Class Rodeos from `Docs/Actors.md` follow the same mapping (stat ups, cylinder changes, taunt-piercing, item refresh); they are authored as data once their ops exist.
 

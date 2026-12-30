@@ -92,7 +92,7 @@ Rationale for not adding `ACT_TYPE_DUCKS`: the UI already has a Moves menu; Duck
 
 ### Silence
 
-`Shootout._on_shootout_ui_move_acts_requested()` filters out `category` in `["ability", "attack_ability"]` when `effectManager.isSilenced(actor)`; attacks, items and Ducks remain available. Enemy AI applies the same filter (see [Enemy AI](Enemy%20AI.md)).
+`Shootout._on_shootout_ui_move_acts_requested()` filters out `category` in `["ability", "attack_ability"]` when `effectManager.isSilenced(actor)`. Ducks and belt Items remain available. There is no basic Attack action; enemy AI applies the same availability filter (see [Enemy AI](Enemy%20AI.md)).
 
 ## Files to create / modify
 

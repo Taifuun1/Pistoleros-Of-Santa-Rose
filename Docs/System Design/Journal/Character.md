@@ -1,5 +1,7 @@
 # Character tab
 
+> **Current implementation (Stats Phases 1–6):** Older status, layout, stat-path, modifier-order, and provider paragraphs below are historical pre-Phase-1 notes. Current Phase 1–6 behavior — including `mxHp`, derived Lead/Style, class Sand/Explosive, Event journey-modifier Effective rows/contributions, and active/descriptive affix presentation — is recorded in [Stats and Modifiers](../Shootout/Stats%20and%20Modifiers.md) and the [Stats and Modifiers Implementation Plan](../Iterative/Stats%20and%20Modifiers%20Implementation%20Plan.md).
+
 The Journal's Character tab is the party and inspection surface: it selects any available member for inspection, assigns members to four Shootout starting columns, toggles active Moves, and presents the persisted effective-value stat grid with full source tooltips. It does not own authoritative character, formation or Move state.
 
 **Status: implemented and verified through Party Patch 5.** The landed behavior is covered by the [Party Implementation Plan](../Iterative/Party%20Implementation%20Plan.md) Patches 1–5 and its focused Character/Party/Journal/MoveGrant gates; the final unfiltered `RunAll` passes 111/111 including a 640×360 five-member reference stress layout. `Globals/Party.gd` owns formation, roster and Move commands; `Globals/CharacterStatCalculator.gd` supplies both fight-start projections and the character-sheet contributions; `UI/Journal/Tabs/CharacterTab.*` renders the 48%/52% icon-driven sheet. The post-review layout uses 12×12 native stat icons in a five-column grid, 24×24 native formation/Move icons, 24 px formation buttons to the right of the member selector with a 24 px left margin, and an immediate hover tooltip for Moves.
@@ -54,7 +56,7 @@ ContentMargin — 2 px
 
 The selector is one horizontal `ButtonGroup` row of 24×24 portrait icon buttons in authoritative party order. Buttons carry stable member keys, actor-name tooltips and shared `PartyMemberArt` portrait/fallback lookup.
 
-The identity panel shows the selected member's static icon, full `actorName`, `characterClass` and `HP current / max`. Party level is a separate top-row label, not appended to class. `hp`/`maxHp` and `downed` still come from the provider projection; the current identity UI displays HP and does not fabricate combat state.
+The identity panel shows the selected member's static icon, full `actorName`, `characterClass` and `HP current / max`. Party level is a separate top-row label, not appended to class. `hp`/`mxHp` and `downed` still come from the provider projection; the current identity UI displays HP and does not fabricate combat state.
 
 ### Stat grid and tooltips
 
@@ -62,7 +64,7 @@ The identity panel shows the selected member's static icon, full `actorName`, `c
 
 The 18 paths are:
 
-- Vitality: `maxHp`
+- Vitality: `mxHp`
 - Core: `stats.sixShootin`, `stats.highTailin`, `stats.taffyin`
 - Lead: `stats.damage.lead.revolver`, `.rifle`, `.shotgun`
 - Explosive: `stats.damage.explosive.gunpowder`, `.liquid`, `.shrapnel`
@@ -93,7 +95,7 @@ Tooltip data comes from `Party._annotatedMoves()` reading the same `movesData` e
 
 A non-empty member `rodeo` key resolves case-insensitively against combat Rodeo definitions, copying only stable key, authored name and full description. Null/empty displays `No Rodeo`; unknown keys show the raw key with `Rodeo data unavailable` without hiding the sheet.
 
-Persistent modifiers render below the Rodeo in deterministic provider order: journey injury, class contributions, then equipment in canonical slot order. Each row shows source name, signed effect amounts, knockout duration if present and any detail. Injury is shown when injury state exists, including `No MxHP lost yet` for zero lost MxHP and the Town/camp recovery hint. `No persistent modifiers.` appears only when the provider supplies no modifiers. Unsupported affixes are never presented as active; the domain projection owns this interpretation.
+Persistent modifiers render below the Rodeo in provider order, including core-derived/class/equipment contributions, journey injury, and active Event journey modifiers. Each row shows source name, signed effect amounts, knockout duration if present and any detail. Injury is shown when injury state exists, including `No MxHP lost yet` for zero lost MxHP and the Town/camp recovery hint. `No persistent modifiers.` appears only when the provider supplies no modifiers. Unsupported affixes are never presented as active; the domain projection owns this interpretation.
 
 
 ### `Party` character provider and Move projection
@@ -123,7 +125,7 @@ The snapshot is a deep copy in authoritative party order:
         "characterClass": String,
         "downed": bool,
         "hp": int,
-        "maxHp": int,
+        "mxHp": int,
         "shootoutColumn": int,  # 1-4 when occupied, 0 when benched
         "statRows": Array,      # projectCharacter rows with contributions
         "modifiers": Array,     # persistent modifiers
