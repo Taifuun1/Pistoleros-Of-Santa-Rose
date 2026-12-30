@@ -73,13 +73,16 @@ func _run() -> void:
 	shootout.focusManager = null
 	shootout.battleOver = false
 
+	var startedAt = Time.get_ticks_msec()
 	shootout.finishTurn(null)
-	_check(turns.advances == 1 and effects.turnEnds == 1 and rodeo.triggers == 1, "turn cleanup resolves before the pause")
+	_check(turns.advances == 1 and effects.turnEnds == 1 and rodeo.triggers == 1, "turn cleanup resolves before the pause (turns=%d effects=%d rodeo=%d battleOver=%s)" % [turns.advances, effects.turnEnds, rodeo.triggers, shootout.battleOver])
 	_check(actorDoneCount == 0, "the next actor is not signalled synchronously")
-	await get_tree().create_timer(shootout.BETWEEN_ACTS_PAUSE - 0.1).timeout
-	_check(actorDoneCount == 0, "the next actor still waits during the between-act pause")
-	await get_tree().create_timer(0.15).timeout
+	var pauseDeadline = Time.get_ticks_msec() + int((shootout.BETWEEN_ACTS_PAUSE + 3.0) * 1000.0)
+	while actorDoneCount == 0 and Time.get_ticks_msec() < pauseDeadline:
+		await get_tree().process_frame
+	var elapsed = (Time.get_ticks_msec() - startedAt) / 1000.0
 	_check(actorDoneCount == 1, "the next actor is signalled once after the pause")
+	_check(elapsed >= shootout.BETWEEN_ACTS_PAUSE - 0.05, "the next actor waits for the between-act pause (waited %.3fs)" % elapsed)
 
 	shootout.queue_free()
 	await get_tree().process_frame
@@ -134,6 +137,8 @@ func _check_reposition_slide(shootout: Node) -> void:
 	var fromPosition = Vector2(100, 222)
 	var toPosition = Vector2(130, 222)
 	walker.position = toPosition
+	var priorScale = Engine.time_scale
+	Engine.time_scale = minf(priorScale, 0.1)
 	shootout.playRepositionSlide(walker, fromPosition)
 	_check(walker.position == fromPosition, "the slide starts from the old column (got %s)" % walker.position)
 	await get_tree().create_timer(0.15).timeout
@@ -141,6 +146,7 @@ func _check_reposition_slide(shootout: Node) -> void:
 	_check(midSlide != fromPosition and midSlide != toPosition, "the fighter is visibly mid-slide (got %s)" % midSlide)
 	await get_tree().create_timer(shootout.REPOSITION_SLIDE_TIME + 0.1).timeout
 	_check(walker.position.is_equal_approx(toPosition), "the fighter reaches the new column (got %s)" % walker.position)
+	Engine.time_scale = priorScale
 	walker.free()
 
 

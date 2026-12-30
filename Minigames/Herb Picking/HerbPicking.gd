@@ -24,8 +24,8 @@ const GOOD_HALF_WIDTH := 0.11
 const BAND_MIN := 0.25
 const BAND_MAX := 0.85
 ## Opening pause before the first sweep.
-const COUNTDOWN_STEP := 0.33
-const START_DELAY := COUNTDOWN_STEP * 1.5
+const COUNTDOWN_STEP := 0.5
+const START_DELAY := COUNTDOWN_STEP * 3.0
 const COUNTDOWN_PULSE := 1.2
 const COUNTDOWN_PULSE_TIME := 0.15
 ## Seconds between a resolved cut and the next sweep.

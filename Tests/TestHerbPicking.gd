@@ -107,6 +107,8 @@ func _testCutFeedback() -> void:
 
 func _testOpeningPause() -> void:
 	print("\n--- Opening pause ---")
+	var priorScale = Engine.time_scale
+	Engine.time_scale = minf(priorScale, 0.25)
 	var game = await _spawn(96)
 	_check(game._playing and !game._sweeping, "the first cut arms without sweeping")
 	_check(game._countdown.visible and str(game._countdown.text) == "3", "the opening countdown starts at three")
@@ -124,6 +126,7 @@ func _testOpeningPause() -> void:
 	game._marker = float(game._bands[0])
 	game._unhandled_input(_actionEvent("INTERACT"))
 	_check(game._scores.size() == 1, "input resolves the cut once the sweep starts")
+	Engine.time_scale = priorScale
 	game.queue_free()
 	await get_tree().process_frame
 
