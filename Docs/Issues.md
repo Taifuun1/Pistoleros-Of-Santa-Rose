@@ -5,7 +5,7 @@ Markdown file for listing issues that pop up.
 
 ## Open
 
-- ItemStats node should take up all the vertical space it can in, at least in stores
+- ItemStats node should take up all the vertical space it can, at least in stores
 - Music
     - Music doesn't loop in the store
     - Keep the music playing in the journal
@@ -31,6 +31,7 @@ Markdown file for listing issues that pop up.
 - The player gets stuck when opening and closing the generated location map
 - When transition from chunk to chunk in a generated location, the animation frame is frozen to the current running frame, use default idle instead
 - Use the generic tooltip for all Journal icons and texts that have a tooltip
+    - In fact, check all scenes for missing generic tooltip, never use the default tooltip
 - Newspaper vendor shouldn't have an actor animation, just the floating newspaper icon
 - Remove the "Equipment can only equipped from inventory." texts, there's two of them
 - Give party characters canonical starting equipment
@@ -40,6 +41,9 @@ Markdown file for listing issues that pop up.
 - Show which items the player receives in an Event instead of item
 - Add 2 pixel padding for Event content on the rewards screen
 - Pistoleros Regroup shouldn't affect party level, Bank Robbery party level is 1, goes up from that quest onward
+- Generic loading should be used for all loading screens, ensure it uses the UI theme
+- Store buttons move up when buying an item, they need to stick to the bottom
+- Prog injury should show next to the supply indicators like the attrition popups
 
 ## Fixed
 
