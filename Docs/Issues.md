@@ -30,6 +30,16 @@ Markdown file for listing issues that pop up.
 - No Events when not on Trail, check if true
 - The player gets stuck when opening and closing the generated location map
 - When transition from chunk to chunk in a generated location, the animation frame is frozen to the current running frame, use default idle instead
+- Use the generic tooltip for all Journal icons and texts that have a tooltip
+- Newspaper vendor shouldn't have an actor animation, just the floating newspaper icon
+- Remove the "Equipment can only equipped from inventory." texts, there's two of them
+- Give party characters canonical starting equipment
+    - Hardcoded weapons and partial equipment
+    - Give an existing texture
+    - Give the pre-existing gear affixes
+- Show which items the player receives in an Event instead of item
+- Add 2 pixel padding for Event content on the rewards screen
+- Pistoleros Regroup shouldn't affect party level, Bank Robbery party level is 1, goes up from that quest onward
 
 ## Fixed
 
