@@ -91,20 +91,22 @@ func _testGunstoreFixedOffers() -> void:
 	print("\n--- Gunstore fixed offers with rolled stock ---")
 	var context = _makeGunstoreContext(2468, 2000)
 	var snapshot = context.vendors.getVendorSnapshot("lazysprings_gunstore")
-	_check(snapshot.success and snapshot.offers.size() == 10, "gunstore exposes six rolled and four fixed offers")
+	_check(snapshot.success and snapshot.offers.size() == 9, "gunstore exposes six rolled and three fixed offers")
 	var rolledCount := 0
+	var fixedCount := 0
+	var fixedLasso := false
 	for offer in snapshot.offers:
 		if !bool(offer.get("fixed", false)):
 			rolledCount += 1
 			_check(offer.offerId.begins_with("lazysprings_gunstore:"), "rolled offers keep their composed ids")
+		else:
+			fixedCount += 1
+			if str(offer.get("definitionId", "")) == "cowboy_lasso":
+				fixedLasso = true
 	_check(rolledCount == 6, "rolled gear count is unchanged")
+	_check(fixedCount == 3 and !fixedLasso, "gunstore has only the three fixed explosive offers and no guaranteed Lasso")
 	var gunpowder = _findOffer(snapshot.offers, "gunpowder_stick")
 	_check(str(gunpowder.get("definitionId", "")) == "gunpowder_stick" and int(gunpowder.get("stock", 0)) == 8 and int(gunpowder.get("unitPrice", 0)) == 35, "Gunpowder Stick starts at 8 for 35")
-	var lasso = _findOffer(snapshot.offers, "cowboy_lasso")
-	var lassoItem = lasso.get("item", {}) if lasso.get("item", {}) is Dictionary else {}
-	_check(str(lassoItem.get("definitionId", "")) == "cowboy_lasso" and str(lassoItem.get("rarity", "")) == "common", "Cowboy Lasso is generated as a common weapon")
-	_check((lassoItem.get("grantedMoves", []) as Array).has("Lasso"), "Cowboy Lasso grants the Lasso Move")
-	_check(int(lasso.get("unitPrice", 0)) == 120 and int(lasso.get("stock", 0)) == 1, "Cowboy Lasso is priced at 120 with one in stock")
 
 	var beforeOversell = _gunstoreState(context)
 	var oversell = context.vendors.buy("lazysprings_gunstore", "gunpowder_stick", 9)
@@ -117,23 +119,12 @@ func _testGunstoreFixedOffers() -> void:
 	var remaining = _findOffer(context.vendors.getVendorSnapshot("lazysprings_gunstore").offers, "gunpowder_stick")
 	_check(int(remaining.get("stock", 0)) == 5, "fixed consumable stock decrements by the bought quantity")
 
-	var lassoQuantity = context.vendors.buy("lazysprings_gunstore", "cowboy_lasso", 2)
-	_check(!lassoQuantity.success and lassoQuantity.reason == "invalid_quantity", "fixed gear quantity must be one")
-	var lassoBuy = context.vendors.buy("lazysprings_gunstore", "cowboy_lasso", 1)
-	_check(lassoBuy.success and lassoBuy.totalPrice == 120, "Cowboy Lasso costs 120")
-	var carriedLasso = {}
-	for item in context.party.inventory:
-		if item is Dictionary and str(item.get("definitionId", "")) == "cowboy_lasso":
-			carriedLasso = item
-	_check(!carriedLasso.is_empty() and str(carriedLasso.get("itemType", "")) == "weapon" and str(carriedLasso.get("rarity", "")) == "common" and (carriedLasso.get("grantedMoves", []) as Array).has("Lasso"), "bought Cowboy Lasso keeps its generated weapon fields and Lasso grant")
-	_check(_findOffer(context.vendors.getVendorSnapshot("lazysprings_gunstore").offers, "cowboy_lasso").is_empty(), "sold-out fixed offer is removed from stock")
-
 	var exported = context.vendors.exportState()
 	var imported = _makeGunstoreContext(1111, 500)
 	var importResult = imported.vendors.importState(exported)
 	_check(importResult.success, "exported fixed gunstock state imports")
 	var importedSnapshot = imported.vendors.getVendorSnapshot("lazysprings_gunstore")
-	_check(importedSnapshot.offers == context.vendors.getVendorSnapshot("lazysprings_gunstore").offers, "imported offers preserve remaining fixed stock and generated lasso")
+	_check(importedSnapshot.offers == context.vendors.getVendorSnapshot("lazysprings_gunstore").offers, "imported offers preserve remaining fixed stock and rolled offers")
 	var finalBuy = imported.vendors.buy("lazysprings_gunstore", "gunpowder_stick", 5)
 	_check(finalBuy.success and _findOffer(imported.vendors.getVendorSnapshot("lazysprings_gunstore").offers, "gunpowder_stick").is_empty(), "remaining fixed stock can be bought down to zero after import")
 
@@ -145,7 +136,11 @@ func _testGunstoreFixedOffers() -> void:
 
 	context.locations.departForTrail()
 	var next = context.vendors.getVendorSnapshot("lazysprings_gunstore")
-	_check(next.offers != snapshot.offers and int(_findOffer(next.offers, "gunpowder_stick").get("stock", 0)) == 8 and !_findOffer(next.offers, "cowboy_lasso").is_empty(), "fixed gun offers reset with the departure cycle")
+	var nextFixedLasso := false
+	for offer in next.offers:
+		if bool(offer.get("fixed", false)) and str(offer.get("definitionId", "")) == "cowboy_lasso":
+			nextFixedLasso = true
+	_check(next.offers != snapshot.offers and int(_findOffer(next.offers, "gunpowder_stick").get("stock", 0)) == 8 and !nextFixedLasso, "fixed gun offers reset with the departure cycle and no Lasso returns as fixed stock")
 	_releaseGunstoreContext(context)
 	_releaseGunstoreContext(imported)
 

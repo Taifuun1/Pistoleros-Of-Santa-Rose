@@ -143,6 +143,19 @@ func testRules(catalog, rules) -> void:
 	malformedQuoteItem["prefix"]["value"] = [9, 0]
 	_check(pricing.quoteGear(malformedQuoteItem).reason == "invalid_affix", "a malformed pattern affix fails pricing closed")
 
+	print("\n--- Rules: Supply stacks and projection ---")
+	var supplyStack = { "definitionId": "apple", "itemType": "supply", "quantity": 2 }
+	var supplyPlan: Dictionary = rules.planAdd([], [supplyStack], 4, catalog, 1)
+	_check(supplyPlan.success and supplyPlan.inventory.size() == 1 and str(supplyPlan.inventory[0].itemType) == "supply", "Supply stacks enter inventory through the canonical stackable path")
+	if supplyPlan.success:
+		var projectedSupply: Dictionary = rules.projectItem(supplyPlan.inventory[0], catalog)
+		_check(str(projectedSupply.get("supplyKind", "")) == "chuck" and int(projectedSupply.get("unitPrice", 0)) == 3, "Supply projection carries kind and canonical price")
+		_check(str(projectedSupply.get("activation", {}).get("stat", "")) == "mxHp", "Supply projection carries activation data")
+		projectedSupply["activation"]["amount"] = 99
+		_check(int(catalog.getDefinition("apple").get("activation", {}).get("amount", 0)) == 1, "Supply projection deep-copies activation data")
+	var wrongTypeSupply = { "definitionId": "apple", "itemType": "consumable", "quantity": 1 }
+	_check(!rules.planAdd([], [wrongTypeSupply], 4, catalog, 1).success, "supply definitions cannot be claimed by the consumable itemType")
+
 
 func testParty(catalog) -> void:
 	print("\n--- Party: starter data and capacity snapshot ---")

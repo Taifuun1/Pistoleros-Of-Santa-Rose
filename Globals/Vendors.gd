@@ -187,7 +187,12 @@ func getVendorSnapshot(vendorId: String) -> Dictionary:
 	}
 	var kind = snapshot.kind
 	if kind == "general":
-		snapshot["offers"] = _fixedOffers(vendorId, vendor)
+		var boundedResult = _ensureGeneralFixedOffers(vendorId)
+		if !bool(boundedResult.get("success", false)):
+			return boundedResult
+		var offers = _fixedOffers(vendorId, vendor)
+		offers.append_array(_snapshotStockOffers(boundedResult.get("offers", [])))
+		snapshot["offers"] = offers
 	elif kind == "gun" or kind == "equipment":
 		var stockResult = _ensureRolledStock(vendorId)
 		if !stockResult.success:
@@ -248,11 +253,53 @@ func _ensureRolledStock(vendorId: String) -> Dictionary:
 	}
 
 
-func _buildFixedStockOffers(vendorId: String, stockSeed: int) -> Dictionary:
-	var catalogOffers = catalog.getFixedOffers(vendorId)
-	if catalogOffers.is_empty():
-		return { "success": true, "reason": "", "offers": [] }
+## General stores keep unlimited stock.offers, but can also carry bounded
+## fixedOffers (Camp: two per store per Trail). The bounded offers are cached
+## against the departure cycle exactly like rolled stock and reset on departure.
+func _ensureGeneralFixedOffers(vendorId: String) -> Dictionary:
+	_syncDeparture()
 	var vendor = catalog.getVendor(vendorId)
+	if vendor.is_empty():
+		return _failure("unknown_vendor")
+	var stock = vendor.get("stock", {})
+	var fixedCatalog = stock.get("fixedOffers", []) if stock is Dictionary else []
+	if !(fixedCatalog is Array) or (fixedCatalog as Array).is_empty():
+		return { "success": true, "reason": "", "departureId": _activeDepartureId, "stockSeed": 0, "offers": [] }
+	if _stockByVendor.has(vendorId):
+		var cached = _stockByVendor[vendorId]
+		if int(cached.get("departureId", -1)) == _activeDepartureId:
+			return {
+				"success": true,
+				"reason": "",
+				"stockSeed": int(cached.get("stockSeed", 0)),
+				"departureId": _activeDepartureId,
+				"offers": cached.get("offers", []).duplicate(true),
+			}
+	var stockSeed = stockGenerator.stockSeedFor(baseSeed, _activeDepartureId, vendorId) if stockGenerator != null else int(("%s:%d:%d" % [vendorId, _activeDepartureId, baseSeed]).hash())
+	var built = _buildFixedStockOffers(vendorId, int(stockSeed))
+	if !built.success:
+		return built
+	var offers = built.offers.duplicate(true)
+	_stockByVendor[vendorId] = {
+		"departureId": _activeDepartureId,
+		"stockSeed": int(stockSeed),
+		"offers": offers.duplicate(true),
+	}
+	return {
+		"success": true,
+		"reason": "",
+		"stockSeed": int(stockSeed),
+		"departureId": _activeDepartureId,
+		"offers": offers,
+	}
+
+
+func _buildFixedStockOffers(vendorId: String, stockSeed: int) -> Dictionary:
+	var vendor = catalog.getVendor(vendorId)
+	var stock = vendor.get("stock", {})
+	var catalogOffers = stock.get("fixedOffers", []) if stock is Dictionary else []
+	if !(catalogOffers is Array) or (catalogOffers as Array).is_empty():
+		return { "success": true, "reason": "", "offers": [] }
 	var offers = []
 	for index in catalogOffers.size():
 		var catalogOffer = catalogOffers[index]
@@ -442,21 +489,28 @@ func _buyInternal(vendorId: String, offerId: String, quantity: int) -> Dictionar
 	var unitPrice = 0
 	var rolled = false
 	var fixed = false
+	var fixedOffer = {}
 	if kind == "general":
 		var catalogOffer = _findFixedOffer(vendor, offerId)
-		if catalogOffer.is_empty():
-			return _failure("unknown_offer")
-		var definitionId = str(catalogOffer.get("definitionId", ""))
-		unitPrice = int(catalogOffer.get("unitPrice", 0))
-		item = _buildStackable(definitionId, quantity)
-		if item.is_empty():
-			return _failure("invalid_item")
-		var itemType = str(item.get("itemType", ""))
-		if (itemType == "map" or itemType == "weapon" or itemType == "equipment") and quantity != 1:
-			return _failure("invalid_quantity")
-		var availability = _purchaseAvailability(definitionId, item)
-		if !availability.available:
-			return _failure(str(availability.reason))
+		if !catalogOffer.is_empty():
+			var definitionId = str(catalogOffer.get("definitionId", ""))
+			unitPrice = int(catalogOffer.get("unitPrice", 0))
+			item = _buildStackable(definitionId, quantity)
+			if item.is_empty():
+				return _failure("invalid_item")
+			var itemType = str(item.get("itemType", ""))
+			if (itemType == "map" or itemType == "weapon" or itemType == "equipment") and quantity != 1:
+				return _failure("invalid_quantity")
+			var availability = _purchaseAvailability(definitionId, item)
+			if !availability.available:
+				return _failure(str(availability.reason))
+		else:
+			var boundedResult = _ensureGeneralFixedOffers(vendorId)
+			if !bool(boundedResult.get("success", false)):
+				return boundedResult
+			fixedOffer = _findRolledOffer(boundedResult.get("offers", []), offerId)
+			if fixedOffer.is_empty():
+				return _failure("unknown_offer")
 	elif kind == "gun" or kind == "equipment":
 		if _findCatalogFixedOffer(vendorId, offerId).is_empty() and quantity != 1:
 			return _failure("invalid_quantity")
@@ -467,29 +521,7 @@ func _buyInternal(vendorId: String, offerId: String, quantity: int) -> Dictionar
 		if offer.is_empty():
 			return _failure("unknown_offer")
 		if bool(offer.get("fixed", false)):
-			fixed = true
-			var fixedDefinitionId = str(offer.get("definitionId", ""))
-			var fixedItem = offer.get("item", {})
-			var fixedType = str((fixedItem as Dictionary).get("itemType", "")) if fixedItem is Dictionary else ""
-			var remaining = int(offer.get("stock", 0))
-			if remaining <= 0:
-				return _failure("unknown_offer")
-			if fixedType == "weapon" or fixedType == "equipment":
-				if quantity != 1:
-					return _failure("invalid_quantity")
-				item = (fixedItem as Dictionary).duplicate(true)
-			else:
-				if quantity > remaining:
-					return _failure("invalid_quantity")
-				if fixedType == "map" and quantity != 1:
-					return _failure("invalid_quantity")
-				item = _buildStackable(fixedDefinitionId, quantity)
-				if item.is_empty():
-					return _failure("invalid_item")
-				var fixedAvailability = _purchaseAvailability(fixedDefinitionId, item)
-				if !fixedAvailability.available:
-					return _failure(str(fixedAvailability.reason))
-			unitPrice = int(offer.get("unitPrice", 0))
+			fixedOffer = offer
 		else:
 			if quantity != 1:
 				return _failure("invalid_quantity")
@@ -498,6 +530,30 @@ func _buyInternal(vendorId: String, offerId: String, quantity: int) -> Dictionar
 			rolled = true
 	else:
 		return _failure("invalid_vendor")
+	if !fixedOffer.is_empty():
+		fixed = true
+		var fixedDefinitionId = str(fixedOffer.get("definitionId", ""))
+		var fixedItem = fixedOffer.get("item", {})
+		var fixedType = str((fixedItem as Dictionary).get("itemType", "")) if fixedItem is Dictionary else ""
+		var remaining = int(fixedOffer.get("stock", 0))
+		if remaining <= 0:
+			return _failure("unknown_offer")
+		if fixedType == "weapon" or fixedType == "equipment":
+			if quantity != 1:
+				return _failure("invalid_quantity")
+			item = (fixedItem as Dictionary).duplicate(true)
+		else:
+			if quantity > remaining:
+				return _failure("invalid_quantity")
+			if fixedType == "map" and quantity != 1:
+				return _failure("invalid_quantity")
+			item = _buildStackable(fixedDefinitionId, quantity)
+			if item.is_empty():
+				return _failure("invalid_item")
+			var fixedAvailability = _purchaseAvailability(fixedDefinitionId, item)
+			if !fixedAvailability.available:
+				return _failure(str(fixedAvailability.reason))
+		unitPrice = int(fixedOffer.get("unitPrice", 0))
 	if typeof(unitPrice) != TYPE_INT or unitPrice <= 0:
 		return _failure("invalid_price")
 	var totalPrice = unitPrice * quantity
@@ -773,9 +829,14 @@ func importState(state) -> Dictionary:
 
 	var validatedStock = {}
 	for vendorIdValue in stockValue:
-		var vendorId = str(vendorIdValue)
+		var vendorId := str(vendorIdValue)
 		var vendor = catalog.getVendor(vendorId)
-		if vendor.is_empty() or !catalog.ROLLED_KINDS.has(str(vendor.get("kind", ""))):
+		var vendorKind := str(vendor.get("kind", "")) if !vendor.is_empty() else ""
+		var isRolledVendor: bool = catalog.ROLLED_KINDS.has(vendorKind)
+		var vendorStock = vendor.get("stock", {}) if !vendor.is_empty() else {}
+		var hasBoundedOffers: bool = vendorStock is Dictionary and vendorStock.get("fixedOffers", null) is Array and !(vendorStock.get("fixedOffers") as Array).is_empty()
+		var isGeneralVendor: bool = vendorKind == "general" and hasBoundedOffers
+		if vendor.is_empty() or (!isRolledVendor and !isGeneralVendor):
 			return _failure("invalid_state")
 		var entry = stockValue[vendorIdValue]
 		if !(entry is Dictionary):
@@ -785,7 +846,12 @@ func importState(state) -> Dictionary:
 		var offersValue = entry.get("offers", null)
 		if typeof(departureId) != TYPE_INT or int(departureId) < 0 or typeof(stockSeed) != TYPE_INT or !(offersValue is Array):
 			return _failure("invalid_state")
-		var expectedType = str(vendor.get("stock", {}).get("itemType", ""))
+		var authoredFixed := {}
+		if isGeneralVendor:
+			for fixedValue in vendorStock.get("fixedOffers", []):
+				if fixedValue is Dictionary and str(fixedValue.get("offerId", "")) != "":
+					authoredFixed[str(fixedValue.get("offerId", ""))] = fixedValue
+		var expectedType = str(vendor.get("stock", {}).get("itemType", "")) if isRolledVendor else ""
 		var weaponData = WeaponDataScript.new()
 		var seenOffers = {}
 		var validatedOffers = []
@@ -808,6 +874,18 @@ func importState(state) -> Dictionary:
 					return _failure("invalid_state")
 				if !(item is Dictionary) or str(item.get("definitionId", "")) != definitionId:
 					return _failure("invalid_state")
+				if isGeneralVendor:
+					if !authoredFixed.has(offerId):
+						return _failure("invalid_state")
+					var authored: Dictionary = authoredFixed[offerId]
+					if str(authored.get("definitionId", "")) != definitionId:
+						return _failure("invalid_state")
+					var authoredPrice = authored.get("unitPrice", null)
+					if typeof(authoredPrice) != TYPE_INT or int(unitPrice) != int(authoredPrice):
+						return _failure("invalid_state")
+					var authoredStock = authored.get("stock", null)
+					if typeof(authoredStock) != TYPE_INT or int(authoredStock) < 1 or int(remaining) > int(authoredStock):
+						return _failure("invalid_state")
 				var itemType = str(item.get("itemType", ""))
 				if itemType == "weapon" or itemType == "equipment":
 					if !rules.isValidGear(item) or itemType != expectedType:
@@ -818,8 +896,12 @@ func importState(state) -> Dictionary:
 					var definition = itemCatalog.getDefinition(definitionId) if itemCatalog != null else {}
 					if definition.is_empty() or str(definition.get("itemType", "")) != itemType:
 						return _failure("invalid_state")
+					if isGeneralVendor and itemType != "supply":
+						return _failure("invalid_state")
 					var itemQuantity = item.get("quantity", null)
 					if typeof(itemQuantity) != TYPE_INT or int(itemQuantity) <= 0:
+						return _failure("invalid_state")
+					if isGeneralVendor and int(itemQuantity) != 1:
 						return _failure("invalid_state")
 				validatedOffers.append({
 					"offerId": offerId,
@@ -830,6 +912,8 @@ func importState(state) -> Dictionary:
 					"fixed": true,
 				})
 				continue
+			if !isRolledVendor:
+				return _failure("invalid_state")
 			if !rules.isValidGear(item) or str(item.get("itemType", "")) != expectedType:
 				return _failure("invalid_state")
 			validatedOffers.append({

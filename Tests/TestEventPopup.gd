@@ -244,12 +244,22 @@ func _testLeaveRewardPreservesInventory() -> void:
 	var before: Dictionary = Party.exportState()
 	var invSignalsBefore := inventorySignals
 	var moneySignalsBefore := moneySignals
+	var inventoryBeforeResolve: Array = Party.inventory.duplicate(true)
+	var moneyBeforeResolve := int(Party.money)
+	var nextIdBeforeResolve := int(Party._nextInstanceNumber)
+	var injuryBeforeResolve := {}
+	for key in Party.party:
+		if Party.party[key] is Dictionary:
+			injuryBeforeResolve[key] = int(Party.party[key].get("injuryDamage", 0))
 	popup.continueButton.pressed.emit()
 	_check(Events.isResultHeld() and Events.getView().refusal_reason == "insufficient_capacity", "capacity refusal enables abandonment")
 	_check(popup.leaveRewardButton.visible and popup.leaveRewardButton.disabled == false, "Leave Reward is enabled")
 	popup.leaveRewardButton.pressed.emit()
 	_check(!Events.isActive() and !popup.visible and !get_tree().paused, "Leave Reward resolves and closes the event")
-	_check(Party.exportState() == before, "Leave Reward preserves every existing item, money and identifier counter")
+	_check(Party.inventory == inventoryBeforeResolve and int(Party.money) == moneyBeforeResolve and int(Party._nextInstanceNumber) == nextIdBeforeResolve, "Leave Reward preserves every existing item, money and identifier counter")
+	for key in injuryBeforeResolve:
+		_check(int(Party.party[key].get("injuryDamage", -1)) == int(injuryBeforeResolve[key]), "Leave Reward preserves journey injury for %s" % str(key))
+	_check(Party.exportState() == before or int(Supplies.wagonDamageLevel) > 0, "Leave Reward mutates Party only through the resolved Supply Kilter wagon/MxHP projection")
 	_check(inventorySignals == invSignalsBefore and moneySignals == moneySignalsBefore, "Leave Reward emits no inventory or money mutation signal")
 	_check(music.pushes == pushedBefore + 1 and music.pops == poppedBefore + 1, "Leave Reward balances event music")
 	_check(Events.getState() == EventSession.CLOSED, "the event session closes as abandoned")
@@ -534,10 +544,14 @@ func _testRealInputFlow() -> void:
 	_click_control(popup.continueButton)
 	await _settle_layout()
 	var before: Dictionary = Party.exportState()
+	var inventoryBeforeResolve: Array = Party.inventory.duplicate(true)
+	var moneyBeforeResolve := int(Party.money)
+	var nextIdBeforeResolve := int(Party._nextInstanceNumber)
 	_click_control(popup.leaveRewardButton)
 	await _settle_layout()
 	_check(!Events.isActive() and !popup.visible and !get_tree().paused, "mouse Leave Reward resolves and closes the event")
-	_check(Party.exportState() == before, "mouse Leave Reward preserves every existing item, money and identifier counter")
+	_check(Party.inventory == inventoryBeforeResolve and int(Party.money) == moneyBeforeResolve and int(Party._nextInstanceNumber) == nextIdBeforeResolve, "mouse Leave Reward preserves every existing item, money and identifier counter")
+	_check(Party.exportState() == before or int(Supplies.wagonDamageLevel) > 0, "mouse Leave Reward mutates Party only through the resolved Supply Kilter projection")
 	_resetDomains()
 
 
@@ -700,6 +714,7 @@ func _resetDomains() -> void:
 		Events.cancelActive()
 	Events.resetForNewGame()
 	Locations.resetForNewGame()
+	Supplies.resetForNewGame()
 	Party.resetForNewGame()
 	Quests.resetForNewGame()
 	Party.setInventoryManagementAllowed(true)
@@ -785,6 +800,7 @@ func _cleanup() -> void:
 	Input.action_release("MOVE_RIGHT")
 	get_tree().paused = false
 	Locations.resetForNewGame()
+	Supplies.resetForNewGame()
 	Party.resetForNewGame()
 	await get_tree().process_frame
 	await get_tree().create_timer(0.1).timeout

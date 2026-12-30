@@ -444,3 +444,21 @@ func _testTrailReturnResourceConversion() -> void:
 	_check(!bool(repeatMixed.get("success", true)), "the converted resource return cannot pay twice")
 	_check(party.inventory == mixedInventory and int(party.money) == mixedMoney + 7, "the repeated mixed return changes nothing")
 
+	_resetState()
+	_startTrail()
+	_check(_addResource("gold_nugget", 1), "a convertible resource is stocked for the Supply boundary")
+	var supplyCatalog = ItemCatalogScript.new()
+	var supplyGrant: Dictionary = party.addItems([
+		supplyCatalog.makeStackable("apple", 2),
+		supplyCatalog.makeStackable("whiskey", 1),
+	])
+	_check(bool(supplyGrant.get("success", false)), "supply stacks are carried alongside resources")
+	var supplyBoundaryMoney: int = int(party.money)
+	var supplyBoundary: Dictionary = trailExpedition.confirmTrailReturn({ "townId": "Lazysprings" })
+	_check(bool(supplyBoundary.get("success", false)), "Trail Return succeeds with carried supplies: %s" % str(supplyBoundary))
+	_check(int(supplyBoundary.get("resource_money", -1)) == 1 and int(supplyBoundary.get("party_money", -1)) == 1, "only the resource unit converts to money")
+	_check(int(party.money) == supplyBoundaryMoney + 1, "Supply items add no Trail Return money")
+	_check(_inventoryQuantity("gold_nugget") == 0, "the resource stack is consumed by Trail Return")
+	_check(_inventoryQuantity("apple") == 2 and _inventoryQuantity("whiskey") == 1, "Supply stacks remain untouched by Trail Return")
+	_check(_inventoryQuantity("paregoric") == 1, "legacy consumable stacks also remain untouched")
+

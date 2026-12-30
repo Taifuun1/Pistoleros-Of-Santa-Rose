@@ -41,11 +41,11 @@ func _run() -> void:
 	var gunstoreOffers := {}
 	for offer in catalog.getFixedOffers("lazysprings_gunstore"):
 		gunstoreOffers[str(offer.get("definitionId", ""))] = offer
-	_check(gunstoreOffers.size() == 4, "the gunstore exposes four fixed offers alongside rolled gear")
+	_check(gunstoreOffers.size() == 3, "the gunstore exposes three fixed offers alongside rolled gear")
 	_check(int(gunstoreOffers.get("gunpowder_stick", {}).get("stock", 0)) == 8 and int(gunstoreOffers.get("gunpowder_stick", {}).get("unitPrice", 0)) == 35, "Gunpowder Stick is stocked at 8 for 35")
 	_check(int(gunstoreOffers.get("liquid_skull_bottle", {}).get("stock", 0)) == 8 and int(gunstoreOffers.get("liquid_skull_bottle", {}).get("unitPrice", 0)) == 40, "Liquid Skull Bottle is stocked at 8 for 40")
 	_check(int(gunstoreOffers.get("shrapnel_kaboom", {}).get("stock", 0)) == 8 and int(gunstoreOffers.get("shrapnel_kaboom", {}).get("unitPrice", 0)) == 45, "Shrapnel Kaboom is stocked at 8 for 45")
-	_check(int(gunstoreOffers.get("cowboy_lasso", {}).get("stock", 0)) == 1 and int(gunstoreOffers.get("cowboy_lasso", {}).get("unitPrice", 0)) == 120, "Cowboy Lasso is stocked at 1 for 120")
+	_check(!gunstoreOffers.has("cowboy_lasso"), "the gunstore no longer guarantees a fixed Cowboy Lasso offer")
 	_testItemCatalog(itemCatalog)
 	_testSecretMaps(secretMaps, itemCatalog, mapData)
 	_testEncounterPools(zoneCatalog)

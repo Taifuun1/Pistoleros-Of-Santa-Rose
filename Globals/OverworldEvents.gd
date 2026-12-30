@@ -29,18 +29,37 @@ var encounterPools = null
 var encounterLauncher: Callable = Callable()
 var sceneChanger: Callable = Callable()
 var overworldProvider: Node = null
+var suppliesProvider: Node = null
 
 
 func _ready() -> void:
 	rng.randomize()
 
 
-func add_distance(delta_distance: float) -> void:
-	if !is_finite(delta_distance) or delta_distance <= 0.0:
+func add_distance(delta_distance) -> void:
+	var raw_distance := 0.0
+	var movement_delta = null
+	if delta_distance is Vector2:
+		var delta: Vector2 = delta_distance
+		if !is_finite(delta.x) or !is_finite(delta.y):
+			return
+		movement_delta = delta
+		raw_distance = delta.length()
+	else:
+		if typeof(delta_distance) != TYPE_FLOAT and typeof(delta_distance) != TYPE_INT:
+			return
+		raw_distance = float(delta_distance)
+	if !is_finite(raw_distance) or raw_distance <= 0.0:
+		return
+	if is_inside_tree() and get_tree().paused:
 		return
 	if !Locations.isOnTrail() or event_active:
 		return
-	distance_since_last_event += delta_distance
+	if movement_delta != null:
+		var supplies = _supplies()
+		if supplies != null and supplies.has_method("onActualDistance"):
+			supplies.onActualDistance(movement_delta)
+	distance_since_last_event += raw_distance
 	while distance_since_last_event >= _next_roll_distance:
 		_next_roll_distance += DISTANCE_BETWEEN_ROLLS
 		if rng.randf() < EVENT_CHANCE_PER_ROLL:
@@ -155,6 +174,12 @@ func _trigger_random_event() -> bool:
 
 func _events():
 	return get_tree().root.get_node_or_null("Events") if is_inside_tree() else null
+
+
+func _supplies():
+	if suppliesProvider != null and is_instance_valid(suppliesProvider):
+		return suppliesProvider
+	return get_tree().root.get_node_or_null("Supplies") if is_inside_tree() else null
 
 
 func _current_chunk() -> Vector2i:

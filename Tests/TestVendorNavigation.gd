@@ -301,7 +301,7 @@ func _testTownContent() -> void:
 	var after = vendors.getVendorSnapshot("lazysprings_gunstore")
 	_check(after.offers.size() > 0 and after.offers != first.offers, "the explicit departure rolls new stock once")
 	_check(vendors.getBankSnapshot().get("bank", []).size() == bankBefore, "departure leaves the Bank untouched")
-	_check(vendors.getVendorSnapshot("lazysprings_general").offers.size() == 6, "departure leaves the fixed store untouched")
+	_check(vendors.getVendorSnapshot("lazysprings_general").offers.size() == 35, "departure leaves the fixed store untouched with all supplies and Camp")
 
 
 func _testSafeFailures() -> void:

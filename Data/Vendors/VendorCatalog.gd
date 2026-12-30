@@ -35,6 +35,39 @@ var vendors = {
 			{ "offerId": "smelling_salts", "definitionId": "smelling_salts", "unitPrice": 25 },
 			{ "offerId": "nettle_pouch", "definitionId": "nettle_pouch", "unitPrice": 35 },
 			{ "offerId": "frontier_cache_map", "definitionId": "frontier_cache_map", "unitPrice": 120 },
+			# Ordinary supplies are unlimited general-store offers at their
+			# canonical authored price (Docs/Supply Feature.md §8).
+			{ "offerId": "apple", "definitionId": "apple", "unitPrice": 3 },
+			{ "offerId": "bread", "definitionId": "bread", "unitPrice": 3 },
+			{ "offerId": "beans", "definitionId": "beans", "unitPrice": 3 },
+			{ "offerId": "cabbage", "definitionId": "cabbage", "unitPrice": 3 },
+			{ "offerId": "carrot", "definitionId": "carrot", "unitPrice": 6 },
+			{ "offerId": "corn", "definitionId": "corn", "unitPrice": 6 },
+			{ "offerId": "ham", "definitionId": "ham", "unitPrice": 8 },
+			{ "offerId": "peach", "definitionId": "peach", "unitPrice": 8 },
+			{ "offerId": "spam", "definitionId": "spam", "unitPrice": 8 },
+			{ "offerId": "tomato", "definitionId": "tomato", "unitPrice": 8 },
+			{ "offerId": "barley", "definitionId": "barley", "unitPrice": 8 },
+			{ "offerId": "salt", "definitionId": "salt", "unitPrice": 8 },
+			{ "offerId": "apple_jack", "definitionId": "apple_jack", "unitPrice": 15 },
+			{ "offerId": "cider", "definitionId": "cider", "unitPrice": 5 },
+			{ "offerId": "gin", "definitionId": "gin", "unitPrice": 15 },
+			{ "offerId": "sarsaparilla", "definitionId": "sarsaparilla", "unitPrice": 12 },
+			{ "offerId": "whiskey", "definitionId": "whiskey", "unitPrice": 5 },
+			{ "offerId": "church_goers", "definitionId": "church_goers", "unitPrice": 8 },
+			{ "offerId": "gold_rush", "definitionId": "gold_rush", "unitPrice": 8 },
+			{ "offerId": "good_samaritan", "definitionId": "good_samaritan", "unitPrice": 8 },
+			{ "offerId": "virginio", "definitionId": "virginio", "unitPrice": 8 },
+			{ "offerId": "wild_west", "definitionId": "wild_west", "unitPrice": 8 },
+			{ "offerId": "bare_ankle", "definitionId": "bare_ankle", "unitPrice": 12 },
+			{ "offerId": "curvy_cowgirl", "definitionId": "curvy_cowgirl", "unitPrice": 12 },
+			{ "offerId": "rough_rider", "definitionId": "rough_rider", "unitPrice": 12 },
+			{ "offerId": "saloon_madam", "definitionId": "saloon_madam", "unitPrice": 25 },
+			{ "offerId": "wagon_parts", "definitionId": "wagon_parts", "unitPrice": 5 },
+			{ "offerId": "wagon_tools", "definitionId": "wagon_tools", "unitPrice": 10 },
+		], "fixedOffers": [
+			# Camp is general-store bounded stock: two per store per Trail cycle.
+			{ "offerId": "camp", "definitionId": "camp", "stock": 2, "unitPrice": 20 },
 		] },
 	},
 	"lazysprings_gunstore": {
@@ -48,7 +81,6 @@ var vendors = {
 			{ "offerId": "gunpowder_stick", "definitionId": "gunpowder_stick", "stock": 8, "unitPrice": 35 },
 			{ "offerId": "liquid_skull_bottle", "definitionId": "liquid_skull_bottle", "stock": 8, "unitPrice": 40 },
 			{ "offerId": "shrapnel_kaboom", "definitionId": "shrapnel_kaboom", "stock": 8, "unitPrice": 45 },
-			{ "offerId": "cowboy_lasso", "definitionId": "cowboy_lasso", "stock": 1, "unitPrice": 120 },
 		] },
 	},
 	"lazysprings_outfitter": {
@@ -217,6 +249,11 @@ func _validateFixedOffers(prefix: String, offers, itemCatalog, secretMapData, we
 		var unitPrice = offer.get("unitPrice", null)
 		if typeof(unitPrice) != TYPE_INT or int(unitPrice) <= 0:
 			errors.append("%s offer '%s': unitPrice must be a positive integer" % [prefix, offerId])
+		elif !definition.is_empty() and str(definition.get("itemType", "")) == "supply":
+			if int(unitPrice) != int(definition.get("unitPrice", -1)):
+				errors.append("%s offer '%s': supply unitPrice must match the authored %d" % [prefix, offerId, int(definition.get("unitPrice", 0))])
+			if str(definition.get("supplyKind", "")) == "camp" and !requireStock:
+				errors.append("%s offer '%s': Camp must be a bounded fixedOffers entry" % [prefix, offerId])
 		if requireStock:
 			var remaining = offer.get("stock", null)
 			if typeof(remaining) != TYPE_INT or int(remaining) <= 0:

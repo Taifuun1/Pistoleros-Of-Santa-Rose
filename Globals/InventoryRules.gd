@@ -7,7 +7,7 @@ class_name InventoryRules
 
 const GEAR_TYPES = ["weapon", "equipment"]
 const CylinderPatternsScript = preload("res://Globals/CylinderPatterns.gd")
-const STACKABLE_TYPES = ["consumable", "resources", "map"]
+const STACKABLE_TYPES = ["consumable", "resources", "map", "supply"]
 const EQUIPMENT_SLOTS = [
 	"weapon", "headwear", "bandana", "duster", "belt", "trousers", "justins",
 ]
@@ -169,9 +169,20 @@ func projectItem(item: Dictionary, catalog) -> Dictionary:
 	var definition = catalog.getDefinition(str(item.get("definitionId", "")))
 	if definition.is_empty():
 		return {}
-	for key in ["name", "itemType", "category", "description", "stackLimit", "droppable", "sprite", "combatId"]:
-		if definition.has(key):
-			projected[key] = definition[key]
+	for key in [
+		"name", "itemType", "category", "description", "stackLimit", "droppable",
+		"sprite", "combatId", "supplyKind", "supplyTrack", "priceTier", "unitPrice",
+		"autoUseUnits", "activation",
+	]:
+		if !definition.has(key):
+			continue
+		var value = definition[key]
+		if value is Dictionary:
+			projected[key] = (value as Dictionary).duplicate(true)
+		elif value is Array:
+			projected[key] = (value as Array).duplicate(true)
+		else:
+			projected[key] = value
 	# Out-of-combat effects (map reveals) come from the authoritative definition
 	# too: consumers of the projection must not have to reach into the catalog.
 	if definition.has("effect") and definition["effect"] is Dictionary:

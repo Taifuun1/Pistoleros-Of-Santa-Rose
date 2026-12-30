@@ -614,7 +614,7 @@ func _showInitialChunk() -> void:
 	var player := getPlayer()
 	if player != null:
 		player.position = _initialSpawnPosition()
-	_commitCurrentChunk()
+	_commitCurrentChunk(true)
 	_markExpeditionVisited()
 	await get_tree().physics_frame
 	_setSensorsEnabled(true)
@@ -642,19 +642,37 @@ func showArrivalChunk(direction: String) -> Vector2i:
 
 
 ## Marks the displayed chunk as the session's current chunk and discovery.
-func _commitCurrentChunk() -> void:
+## First-display hydration and the entry chunk never feed Supply trodden
+## discovery; only a real border crossing to a newly discovered chunk does.
+func _commitCurrentChunk(isInitialLoad := false) -> void:
 	_lastCommitWasFirstDiscovery = false
 	movedDirection = _requestedDirection if _requestedDirection != "" else movedDirection
 	if session == null:
 		return
 	session.currentChunk = currentChunk
 	_lastCommitWasFirstDiscovery = bool(session.discover(currentChunk))
+	if !isInitialLoad and _lastCommitWasFirstDiscovery and currentChunk != session.entryChunk:
+		_notifySupplyChunkDiscovery(currentChunk)
 	chunkArrived.emit(currentChunk)
 	# Static sessions additionally update the owner's bookkeeping; expedition
 	# sessions are owned exclusively by TrailExpedition.
 	var generated = get_node_or_null("/root/GeneratedLocations")
 	if generated != null and generated.has_method("getStaticSession") and generated.getStaticSession(session.locationId) == session:
 		generated.setCurrentChunk(session.locationId, currentChunk)
+
+
+## Forwards real first-discovery events to the Supply trodden-tile ledger,
+## combined with the generated static session owner when present.
+func _notifySupplyChunkDiscovery(chunk: Vector2i) -> void:
+	if session == null:
+		return
+	var supplies = get_node_or_null("/root/Supplies")
+	if supplies == null or !supplies.has_method("onChunkFirstDiscovered"):
+		return
+	var sessionId := str(session.instanceId).strip_edges()
+	if sessionId.is_empty():
+		return
+	supplies.onChunkFirstDiscovered(sessionId, "%d,%d" % [chunk.x, chunk.y])
 
 
 func _displayCurrentChunk() -> void:

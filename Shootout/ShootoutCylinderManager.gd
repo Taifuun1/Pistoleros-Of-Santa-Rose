@@ -71,11 +71,16 @@ func registerActor(actor) -> void:
 	var actorStats = actor.get("stats")
 	if actorStats is Dictionary:
 		patternSources = CylinderPatternsScript.normalizePatterns((actorStats as Dictionary).get("cylinderPatterns", null))
+	var supplyModifiers: Array = []
+	var rawSupplyModifiers = actor.get("supplyCylinderModifiers")
+	if rawSupplyModifiers is Array:
+		supplyModifiers = (rawSupplyModifiers as Array).duplicate(true)
 	cylinders[actor.name] = {
 		"characterMagazine": characterMagazine if characterMagazine is Array else [],
 		"classMagazine": classMagazine if classMagazine is Array else [],
 		"weaponMagazine": weaponMagazine if weaponMagazine is Array else [],
 		"patternSources": patternSources,
+		"supplyModifiers": supplyModifiers,
 		"modifier": null,
 		"chamberIndex": 0,
 		"cylinder": [],
@@ -122,14 +127,23 @@ func hitQuality(actorName: String):
 	return maxi(chamber, getHitQualityFloor(actorName))
 
 
+## Highest quality floor from Rodeo effects and the separate Supply Cigarette
+## layer (Church Goers Graze floor). Special Chambers never use this floor.
 func getHitQualityFloor(actorName: String) -> int:
-	if shootout == null:
-		return CHAMBER_MISS
-	var rodeoManager = shootout.get("rodeoManager")
-	if rodeoManager == null or !rodeoManager.has_method("getHitQualityFloor"):
-		return CHAMBER_MISS
-	var actor = shootout.getActor(actorName) if shootout.has_method("getActor") else null
-	return int(rodeoManager.getHitQualityFloor(actor))
+	var floor := CHAMBER_MISS
+	if shootout != null:
+		var rodeoManager = shootout.get("rodeoManager")
+		if rodeoManager != null and rodeoManager.has_method("getHitQualityFloor"):
+			var actor = shootout.getActor(actorName) if shootout.has_method("getActor") else null
+			floor = maxi(floor, int(rodeoManager.getHitQualityFloor(actor)))
+	if cylinders.has(actorName):
+		for modifierValue in cylinders[actorName].get("supplyModifiers", []):
+			if !(modifierValue is Dictionary):
+				continue
+			var cylinder = (modifierValue as Dictionary).get("cylinder", {})
+			if cylinder is Dictionary and str((cylinder as Dictionary).get("kind", "")) == "quality_floor":
+				floor = maxi(floor, clampi(int((cylinder as Dictionary).get("floor", 0)), 0, CHAMBER_CRITICAL))
+	return floor
 
 
 ## Only weapon attacks and attack abilities advance the Cylinder; the move is
@@ -170,7 +184,8 @@ func rebuild(actorName: String) -> void:
 		entry.classMagazine,
 		entry.characterMagazine,
 		entry.get("patternSources", []),
-		entry.get("modifier", null)
+		entry.get("modifier", null),
+		entry.get("supplyModifiers", [])
 	)
 	if entry.chamberIndex >= entry.cylinder.size():
 		entry.chamberIndex = 0
@@ -186,7 +201,8 @@ static func buildCylinder(
 	classMagazine: Array,
 	characterMagazine: Array,
 	patternSources: Array = [],
-	modifier = null
+	modifier = null,
+	supplyModifiers: Array = []
 ) -> Array:
 	if weaponMagazine.is_empty():
 		return DEFAULT_CYLINDER.duplicate()
@@ -220,7 +236,76 @@ static func buildCylinder(
 			if modifier != null and modifierAppliesTo(modifier, i):
 				finalValue = clampi(finalValue + int(modifier.get("amount", 0)), CHAMBER_MISS, CHAMBER_CRITICAL)
 		cylinder.append(finalValue)
-	return cylinder
+	return applySupplyCylinderLayer(cylinder, supplyModifiers)
+
+
+## Separate Supply Cigarette layer applied after the ordinary modifier. It only
+## touches numeric Chambers (never Reload/Jammed) and clamps numerics to 0-3.
+## Quality-floor effects are read in getHitQualityFloor rather than rewriting
+## the stored Chamber value.
+static func applySupplyCylinderLayer(chambers: Array, supplyModifiers: Array) -> Array:
+	if chambers.is_empty() or supplyModifiers.is_empty():
+		return chambers
+	var result: Array = chambers.duplicate()
+	var deltas := {}
+	var replacements := {}
+	for modifierValue in supplyModifiers:
+		if !(modifierValue is Dictionary):
+			continue
+		var modifier: Dictionary = modifierValue
+		var cylinder = modifier.get("cylinder", null)
+		if !(cylinder is Dictionary) or (cylinder as Dictionary).is_empty():
+			continue
+		var effect: Dictionary = cylinder
+		match str(effect.get("kind", "")):
+			"parity_shift":
+				var parity := str(effect.get("parity", ""))
+				var amount := int(effect.get("amount", 0))
+				for index in result.size():
+					if !_isNumericChamber(result[index]):
+						continue
+					var position := index + 1
+					var matches := (parity == "even" and position % 2 == 0) or (parity == "odd" and position % 2 == 1)
+					if matches:
+						deltas[index] = int(deltas.get(index, 0)) + amount
+			"indexed_shift":
+				var shifts = effect.get("shifts", [])
+				var numeric_index := 0
+				for index in result.size():
+					if !_isNumericChamber(result[index]):
+						continue
+					numeric_index += 1
+					if shifts is Array:
+						for shiftValue in shifts:
+							if shiftValue is Dictionary and int(shiftValue.get("index", 0)) == numeric_index:
+								deltas[index] = int(deltas.get(index, 0)) + int(shiftValue.get("amount", 0))
+			"numeric_roll":
+				var resultData = modifier.get("cylinderResult", {})
+				var rolls = resultData.get("rolls", []) if resultData is Dictionary else []
+				if rolls is Array:
+					for index in result.size():
+						if !_isNumericChamber(result[index]):
+							continue
+						if index < rolls.size() and _isNumericChamber(rolls[index]):
+							replacements[index] = clampi(int(rolls[index]), CHAMBER_MISS, CHAMBER_CRITICAL)
+			_:
+				pass
+	for index in result.size():
+		if !_isNumericChamber(result[index]):
+			continue
+		var value := int(result[index])
+		if replacements.has(index):
+			value = int(replacements[index])
+		if deltas.has(index):
+			value += int(deltas[index])
+		result[index] = clampi(value, CHAMBER_MISS, CHAMBER_CRITICAL)
+	return result
+
+
+static func _isNumericChamber(value) -> bool:
+	if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT:
+		return true
+	return false
 
 
 static func modifierAppliesTo(modifier: Dictionary, index: int) -> bool:

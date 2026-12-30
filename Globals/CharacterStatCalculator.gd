@@ -10,6 +10,7 @@ const CombatStatRegistryScript = preload("res://Globals/CombatStatRegistry.gd")
 const ModifierDataScript = preload("res://Data/Events/ModifierData.gd")
 const WeaponDataScript = preload("res://Data/Items/WeaponData.gd")
 const CylinderPatternsScript = preload("res://Globals/CylinderPatterns.gd")
+const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 
 const LEAD_FAMILIES = ["revolver", "rifle", "shotgun"]
 const EXPLOSIVE_TYPES = ["gunpowder", "liquid", "shrapnel"]
@@ -125,6 +126,17 @@ static func event_total(eventModifiers, statPath: String) -> int:
 	for entryValue in eventModifiers:
 		if entryValue is Dictionary and modifier_stat_path(str(entryValue.get("stat", ""))) == key:
 			total += int(entryValue.get("amount", 0))
+	return total
+
+
+static func event_total_float(eventModifiers, statPath: String) -> float:
+	if !(eventModifiers is Array):
+		return 0.0
+	var key = modifier_stat_path(statPath)
+	var total := 0.0
+	for entryValue in eventModifiers:
+		if entryValue is Dictionary and modifier_stat_path(str(entryValue.get("stat", ""))) == key:
+			total += float(entryValue.get("amount", 0.0))
 	return total
 
 
@@ -279,7 +291,8 @@ func projectCharacter(member: Dictionary, classData: Dictionary, context := {}) 
 				effectiveValue = effectiveBelt if effectiveBelt >= 0 else null
 			"stats.resistances.bleed", "stats.resistances.poison":
 				baseValue = _projectStatValue(_valueAt({"stats": baseStats}, path), spec)
-				effectiveValue = _projectStatValue(_valueAt(effective, path), spec)
+				var resistanceValue = float(_valueAt(effective, path)) + event_total_float(eventModifiers, path)
+				effectiveValue = _projectStatValue(resistanceValue, spec)
 			_:
 				baseValue = derived_stat_base(path, baseStats, classData)
 				if _is_derived_stat(path):
@@ -566,24 +579,42 @@ func _projectEventModifiers(eventModifiers) -> Array:
 			byInstance[instanceId] = {
 				"kind": "event",
 				"sourceId": instanceId,
-				"name": ModifierDataScript.displayName(definitionId),
+				"name": _modifierDisplayName(definitionId),
 				"slot": "",
 				"effects": [],
 				"shootoutsLeft": int(entry.get("remaining_shootouts", 0)),
+				"tilesLeft": float(entry.get("remaining_tiles", 0.0)),
 				"detail": "",
 			}
 			order.append(instanceId)
+		elif float(entry.get("remaining_tiles", 0.0)) > 0.0:
+			byInstance[instanceId]["tilesLeft"] = float(entry.get("remaining_tiles", 0.0))
+		if int(byInstance[instanceId].get("shootoutsLeft", 0)) <= 0:
+			byInstance[instanceId]["shootoutsLeft"] = int(entry.get("remaining_shootouts", 0))
 		var statKey = str(entry.get("stat", ""))
 		var path = "mxHp" if statKey == "mxHp" else "stats.%s" % modifier_stat_path(statKey)
+		var displayAmount = float(entry.get("amount", 0.0)) if statKey.begins_with("resistances.") else int(entry.get("amount", 0))
 		byInstance[instanceId].effects.append(_effect(
 			path,
 			_eventStatLabel(statKey),
-			int(entry.get("amount", 0)),
+			displayAmount,
 			"percent" if statKey.begins_with("resistances.") else "integer"
 		))
 	for instanceId in order:
 		modifiers.append(byInstance[instanceId])
 	return modifiers
+
+
+func _modifierDisplayName(definitionId: String) -> String:
+	if definitionId == "supply_meal":
+		return "Meal"
+	if definitionId == "supply_wagon":
+		return "Wagon"
+	var catalog = ItemCatalogScript.new()
+	var definition: Dictionary = catalog.getDefinition(definitionId)
+	if !definition.is_empty() and str(definition.get("itemType", "")) == "supply":
+		return str(definition.get("name", definitionId))
+	return ModifierDataScript.displayName(definitionId)
 
 
 func _eventStatLabel(statKey: String) -> String:

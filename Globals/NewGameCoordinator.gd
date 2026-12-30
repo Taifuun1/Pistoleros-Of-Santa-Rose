@@ -21,6 +21,7 @@ const DOMAIN_ORDER := [
 	"Events",
 	"OverworldEvents",
 	"Vendors",
+	"Supplies",
 	"Discovery",
 	"Poker",
 	"MusicPlayer",

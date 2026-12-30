@@ -57,6 +57,35 @@ func _run() -> void:
 	var questStarted: bool = Quests.startQuest("pistoleros_regroup")
 	Locations.enterTown("Lazysprings")
 	Locations.startTrail()
+	var dirtySupplyState: Dictionary = Supplies.importState({
+		"formatVersion": 1,
+		"trailDepartureId": int(Locations.trailDepartureId),
+		"wagonDamageLevel": 2,
+		"activeMeal": {
+			"sourceId": "meal:new_game",
+			"definitionId": "camp",
+			"partyLevel": 2,
+			"effects": { "mxHp": 4, "resistances.bleed": 0.2 },
+			"targetMemberKeys": ["Walker Langley"],
+			"remainingTiles": 70.0,
+			"remainingShootouts": 3,
+		},
+		"activeLeisure": [{
+			"sourceId": "leisure:new_game",
+			"instanceId": "dirty_whiskey",
+			"definitionId": "whiskey",
+			"targetScope": "member",
+			"member": "Walker Langley",
+			"effects": { "sand": 2 },
+			"cylinder": {},
+			"cylinderResult": {},
+			"remainingShootouts": 1,
+		}],
+		"progTravelRemainder": 7.5,
+		"settledTriggerIds": ["prog:%d:0" % int(Locations.trailDepartureId)],
+		"rollCounter": 3,
+	})
+	_check(bool(dirtySupplyState.get("success", false)), "Supply state is dirty before New Game: %s" % str(dirtySupplyState))
 	var dirtyModifier: Dictionary = Party.applyEventTransaction({
 		"money": 0, "items": [], "consume_resources": [],
 		"modifiers": [{ "definition_id": "steady_hands", "scope": "party", "member": "", "remaining_shootouts": 2, "source_id": "test:new_game_dirty" }],
@@ -103,6 +132,7 @@ func _run() -> void:
 	_check(Locations.isOnTrail() and Locations.trailDepartureId == 1, "a Trail is active before New Game")
 	_check(TrailExpedition.hasExpedition() and QuestFund.getFund("bank_robbery") == 12, "the quest fund and expedition are dirty before New Game")
 	_check(Discovery.exportState().revealedIds == ["Snowline Cache"], "a reveal exists before New Game")
+	_check(int(Supplies.wagonDamageLevel) == 2 and not Supplies.activeMeal.is_empty() and Supplies.activeLeisure.size() == 1, "wagon, meal and Leisure state are dirty before New Game")
 	_check(Party.getFightData("Walker Langley").stats.cylinderPatterns == [[1, 0, 1]], "a dirty equipment Cylinder pattern is projected before New Game")
 	_check(!Party.party["Walker Langley"].stats.has("cylinderPatterns"), "member base stats are not mutated by pattern projection")
 
@@ -155,6 +185,8 @@ func _run() -> void:
 	_check(Locations.get("collectedPanningMaterials") == null, "the legacy panning stock is not restored")
 	_check(_partyResourceQuantity("rock") == 0 and _partyResourceQuantity("gold_nugget") == 0, "New Game restores no carried resource stock")
 	_check(!Locations.isOnTrail() and Locations.trailDepartureId == 0 and Locations.getLastTownId() == "", "New Game resets the Trail state")
+	_check(int(Supplies.wagonDamageLevel) == 0 and Supplies.activeMeal.is_empty() and Supplies.activeLeisure.is_empty(), "New Game clears wagon damage, active meal and Leisure modifiers")
+	_check(int(Supplies.trailDepartureId) == 0 and is_equal_approx(float(Supplies.progTravelRemainder), 0.0) and Supplies.settledTriggerIds.is_empty() and int(Supplies.rollCounter) == 0, "New Game clears Supply cadence, settled triggers and roll counter")
 	_check(!TrailExpedition.hasExpedition(), "New Game clears the active Trail expedition")
 	_check(QuestFund.getFund("bank_robbery") == 0, "New Game clears quest funds")
 

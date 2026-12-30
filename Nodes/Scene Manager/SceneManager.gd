@@ -83,6 +83,7 @@ var _pokerReturnContext := {}
 var _eventInventoryOpen := false
 ## Launch request, captured origin and one-shot result state for a Shootout.
 var _shootoutContext := {}
+var _nextShootoutResultNumber := 0
 ## One-shot: New Game leaves the Overworld for the tutorial's first Location, and
 ## that reset state is not a resumable session (the save payload has no Location
 ## state), so the transition writes no checkpoint.
@@ -144,9 +145,11 @@ func launchShootout(requestOptions) -> bool:
 	if !shootoutGlobals.setPendingRequest(request):
 		push_warning("SceneManager: another Shootout request is already pending.")
 		return false
+	_nextShootoutResultNumber += 1
 	_shootoutContext = {
 		"request": request,
 		"origin": origin.duplicate(true),
+		"result_id": "shootout:%d" % _nextShootoutResultNumber,
 		"handled": false,
 		"scene": null,
 	}
@@ -410,9 +413,7 @@ func _on_shootout_ended(_winningSide: String, results: Dictionary) -> void:
 	if shootoutGlobals != null and shootoutGlobals.has_method("clearPendingRequest"):
 		shootoutGlobals.clearPendingRequest()
 	if ["victory", "defeat", "fled", "vamoose"].has(str(results.get("outcome", ""))):
-		var partyService = get_node_or_null("/root/Party")
-		if partyService != null and partyService.has_method("consumeCompletedShootout"):
-			partyService.consumeCompletedShootout()
+		_fan_out_completed_shootout(str(_shootoutContext.get("result_id", "")), results)
 	_applyQuestEncounterResult(_shootoutContext.get("request", null), results)
 	var origin: Dictionary = _shootoutContext.get("origin", {})
 	if str(results.get("outcome", "")) == "vamoose" and _routeVamooseReturn():
@@ -421,6 +422,22 @@ func _on_shootout_ended(_winningSide: String, results: Dictionary) -> void:
 	if !_restoreShootoutOrigin(origin):
 		push_warning("SceneManager: could not restore the Shootout origin; staying in the current scene.")
 		_shootoutContext = {}
+
+
+## One fan-out for an acknowledged Shootout result. Party keeps the single
+## existing duration decrement; Supplies receives the same result id for its
+## separate Meal/Leisure duration layer. Rejected launches and failed loads
+## never reach this seam, and _shootoutContext.handled prevents duplicates.
+func _fan_out_completed_shootout(resultId: String, results: Dictionary) -> void:
+	var outcome := str(results.get("outcome", ""))
+	if !["victory", "defeat", "fled", "vamoose"].has(outcome):
+		return
+	var partyService = get_node_or_null("/root/Party")
+	if partyService != null and partyService.has_method("consumeCompletedShootout"):
+		partyService.consumeCompletedShootout()
+	var suppliesService = get_node_or_null("/root/Supplies")
+	if suppliesService != null and suppliesService.has_method("onShootoutCompleted"):
+		suppliesService.onShootoutCompleted(resultId, outcome)
 
 
 ## Quest encounters commit through the one acknowledged Shootout result. The

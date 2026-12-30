@@ -15,6 +15,7 @@ const GeneratedLocationsScript = preload("res://Globals/GeneratedLocations.gd")
 const QuestFundScript = preload("res://Globals/QuestFund.gd")
 const TrailExpeditionScript = preload("res://Globals/TrailExpedition.gd")
 const VendorsScript = preload("res://Globals/Vendors.gd")
+const SuppliesScript = preload("res://Globals/Supplies.gd")
 const DiscoveryScript = preload("res://Globals/Discovery.gd")
 const OverworldScript = preload("res://Globals/Overworld.gd")
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
@@ -66,7 +67,7 @@ func testPayloadAssembly() -> void:
 	var serializedPayload := JSON.stringify(payload)
 	_check(!serializedPayload.contains("minigamePoints"), "raw minigame points are absent from the save payload")
 	_check(!serializedPayload.contains("collectedPanningMaterials"), "the removed panning counter is absent from the save payload")
-	var expectedKeys := ["cutscene", "discovery", "expedition", "formatVersion", "fund", "generated_locations", "locations", "overworld", "party", "poker", "quests", "savedAt", "vendors"]
+	var expectedKeys := ["cutscene", "discovery", "expedition", "formatVersion", "fund", "generated_locations", "locations", "overworld", "party", "poker", "quests", "savedAt", "supplies", "vendors"]
 	var actualKeys: Array = payload.keys()
 	actualKeys.sort()
 	_check(actualKeys == expectedKeys, "the payload carries exactly the domain and metadata keys, got %s" % str(actualKeys))
@@ -148,6 +149,29 @@ func testPayloadAssembly() -> void:
 	var staleCycle := payload.duplicate(true)
 	staleCycle.vendors.activeDepartureId = int(staleCycle.locations.trailDepartureId) + 1
 	_check(context.saveGame.validatePayload(staleCycle).reason == "invalid_state", "a vendor cycle that disagrees with the Trail departure is rejected")
+	var staleSuppliesCycle := payload.duplicate(true)
+	staleSuppliesCycle.supplies.trailDepartureId = int(staleSuppliesCycle.locations.trailDepartureId) + 1
+	_check(context.saveGame.validatePayload(staleSuppliesCycle).reason == "invalid_state", "a Supply cycle that disagrees with the Trail departure is rejected")
+	var badSuppliesWagon := payload.duplicate(true)
+	badSuppliesWagon.supplies.wagonDamageLevel = 9
+	_check(context.saveGame.validatePayload(badSuppliesWagon).reason == "invalid_state", "a Supply payload with an invalid wagon level is rejected")
+	var duplicateSupplyTrigger := payload.duplicate(true)
+	duplicateSupplyTrigger.supplies.settledTriggerIds = ["prog:0:0", "prog:0:0"]
+	_check(context.saveGame.validatePayload(duplicateSupplyTrigger).reason == "invalid_state", "duplicate settled Supply trigger ids are rejected")
+	var unknownMealTarget := payload.duplicate(true)
+	unknownMealTarget.supplies.activeMeal = {
+		"sourceId": "meal:ghost", "definitionId": "camp", "partyLevel": 1,
+		"effects": { "mxHp": 1 }, "targetMemberKeys": ["Ghost Member"],
+		"remainingTiles": 100.0, "remainingShootouts": 4,
+	}
+	_check(context.saveGame.validatePayload(unknownMealTarget).reason == "invalid_state", "a Meal targeting an unknown member is rejected")
+	var unknownLeisureTarget := payload.duplicate(true)
+	unknownLeisureTarget.supplies.activeLeisure = [{
+		"sourceId": "leisure:ghost", "instanceId": "ghost_item", "definitionId": "whiskey",
+		"targetScope": "member", "member": "Ghost Member", "effects": { "sand": 2 },
+		"cylinder": {}, "cylinderResult": {}, "remainingShootouts": 1,
+	}]
+	_check(context.saveGame.validatePayload(unknownLeisureTarget).reason == "invalid_state", "a member-targeted Leisure buff for an unknown member is rejected")
 
 	var staleStock := payload.duplicate(true)
 	staleStock.vendors.stock = { "test_gunsmith": { "departureId": 9, "stockSeed": 1, "offers": [] } }
@@ -544,6 +568,21 @@ func testMigration() -> void:
 	_check(context.party.getEventModifierSnapshot().is_empty() and int(context.party.exportState().nextEventModifierNumber) == 1, "a format-9 save receives canonical empty modifiers and counter 1")
 
 	print("")
+	print("--- Pre-Supplies payload migration ---")
+	_dirtySession(context)
+	var preSupplies: Dictionary = context.saveGame.exportPayload()
+	preSupplies.formatVersion = 10
+	preSupplies.erase("supplies")
+	_writeRaw(JSON.stringify(preSupplies))
+	_resetToNewGame(context)
+	var migratedSupplies: Dictionary = context.saveGame.loadSave()
+	_check(migratedSupplies.success, "a format-10 payload migrates: %s" % str(migratedSupplies))
+	_check(int(migratedSupplies.get("migratedFrom", -1)) == 10, "the load reports the format-10 source")
+	_check(int(context.saveGame.readPayload().payload.formatVersion) == context.saveGame.SAVE_FORMAT_VERSION, "a format-10 save carries the current save format")
+	_check(context.supplies.exportState() == SuppliesScript.canonicalState(int(context.locations.trailDepartureId)), "a format-10 save receives canonical Supplies state aligned to the Trail cycle")
+	_check(int(context.supplies.wagonDamageLevel) == 0 and context.supplies.activeMeal.is_empty() and context.supplies.activeLeisure.is_empty(), "a format-10 save receives a clean Supply domain")
+
+	print("")
 	print("--- Pre-poker payload migration ---")
 	_dirtySession(context)
 	var prePoker: Dictionary = context.saveGame.exportPayload()
@@ -750,6 +789,8 @@ func _makeContext() -> Dictionary:
 	var itemGenerator = ItemGenerationScript.new()
 	var vendors = VendorsScript.new()
 	vendors.configure(catalog, party, itemGenerator, VendorPricingScript.new(), locations, 4321, discovery, itemCatalog)
+	var supplies = SuppliesScript.new()
+	supplies.bindLocations(locations)
 	var overworld = OverworldScript.new()
 	var generated = GeneratedLocationsScript.new()
 	generated.expeditionProvider = expedition
@@ -764,6 +805,7 @@ func _makeContext() -> Dictionary:
 		"expedition": expedition,
 		"fund": fund,
 		"vendors": vendors,
+		"supplies": supplies,
 		"discovery": discovery,
 		"overworld": overworld,
 	}, { "savePath": SAVE_PATH })
@@ -777,6 +819,7 @@ func _makeContext() -> Dictionary:
 		"expedition": expedition,
 		"fund": fund,
 		"vendors": vendors,
+		"supplies": supplies,
 		"discovery": discovery,
 		"overworld": overworld,
 		"saveGame": saveGame,
@@ -849,6 +892,9 @@ func _dirtySession(context: Dictionary, changeRoster := true) -> void:
 	var locations = context.locations
 	locations.enterTown("Lazysprings")
 	locations.startTrail()
+	var dirtySupplies: Dictionary = context.supplies.importState(_dirtySuppliesState(int(locations.trailDepartureId)))
+	if !bool(dirtySupplies.get("success", false)):
+		push_warning("TestSaveGame: could not set dirty Supply state: %s" % str(dirtySupplies))
 	var dirtyModifiers: Array[Dictionary] = [{
 		"instance_id": "event_modifier_1",
 		"definition_id": "steady_hands",
@@ -939,6 +985,38 @@ func _resetToNewGame(context: Dictionary) -> void:
 	context.discovery.resetForNewGame()
 	context.overworld.resetForNewGame()
 	context.vendors.resetForNewGame(4242)
+	context.supplies.resetForNewGame()
+
+
+func _dirtySuppliesState(departureId: int) -> Dictionary:
+	return {
+		"formatVersion": 1,
+		"trailDepartureId": departureId,
+		"wagonDamageLevel": 2,
+		"activeMeal": {
+			"sourceId": "meal:1",
+			"definitionId": "camp",
+			"partyLevel": 2,
+			"effects": { "mxHp": 4, "resistances.bleed": 0.2 },
+			"targetMemberKeys": ["Walker Langley"],
+			"remainingTiles": 70.0,
+			"remainingShootouts": 3,
+		},
+		"activeLeisure": [{
+			"sourceId": "leisure:1",
+			"instanceId": "saved_whiskey_item",
+			"definitionId": "whiskey",
+			"targetScope": "member",
+			"member": "Walker Langley",
+			"effects": { "sand": 2 },
+			"cylinder": {},
+			"cylinderResult": {},
+			"remainingShootouts": 1,
+		}],
+		"progTravelRemainder": 7.5,
+		"settledTriggerIds": ["prog:%d:0" % departureId, "chunk:session:chunk"],
+		"rollCounter": 3,
+	}
 
 
 ## The pinned pre-service payload shape (Tests/TestVendorPersistence.gd): Party
@@ -976,6 +1054,7 @@ func _capture(context: Dictionary) -> Dictionary:
 		"expedition": context.expedition.exportState(),
 		"fund": context.fund.exportState(),
 		"vendors": context.vendors.exportState(),
+		"supplies": context.supplies.exportState(),
 		"discovery": context.discovery.exportState(),
 		"overworld": context.overworld.exportState(),
 	}
@@ -1005,7 +1084,7 @@ func _release(context: Dictionary) -> void:
 	if overworld != null and is_instance_valid(overworld) and overworld._coordinates != null:
 		overworld._coordinates.dispose()
 		overworld._coordinates = null
-	for keyValue in ["party", "poker", "quests", "cutscene", "locations", "generated", "expedition", "fund", "vendors", "discovery", "overworld", "saveGame", "itemGenerator"]:
+	for keyValue in ["party", "poker", "quests", "cutscene", "locations", "generated", "expedition", "fund", "vendors", "supplies", "discovery", "overworld", "saveGame", "itemGenerator"]:
 		var node = context.get(keyValue, null)
 		if node != null and is_instance_valid(node):
 			node.free()

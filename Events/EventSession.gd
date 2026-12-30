@@ -9,6 +9,8 @@ const RESULT_HELD := "result_held"
 const COMMITTING := "committing"
 const CLOSED := "closed"
 
+static var _nextSessionSerial := 0
+
 signal opened(view: Dictionary)
 signal view_changed(view: Dictionary)
 signal result_refused(view: Dictionary)
@@ -27,6 +29,18 @@ var _request: Dictionary = {}
 var _resultChoice: Dictionary = {}
 var _prepared: Dictionary = {}
 var _refusalReason := ""
+var _settlementNonce := 0
+var _settlementId := ""
+var _settlementEpoch := ""
+
+
+func _init() -> void:
+	_rollSettlementEpoch()
+
+
+func _rollSettlementEpoch() -> void:
+	_nextSessionSerial += 1
+	_settlementEpoch = "r%d_%d" % [_nextSessionSerial, int(Time.get_unix_time_from_system() * 1000000.0) ^ int(Time.get_ticks_usec())]
 
 
 func start(request: Dictionary) -> Dictionary:
@@ -50,6 +64,8 @@ func start(request: Dictionary) -> Dictionary:
 	_resultChoice = {}
 	_prepared = {}
 	_refusalReason = ""
+	_settlementNonce += 1
+	_settlementId = "event_window_%s_%d" % [_settlementEpoch, _settlementNonce]
 	_state = CHOOSING
 	var view := getView()
 	opened.emit(view)
@@ -117,6 +133,8 @@ func acknowledge() -> Dictionary:
 		"resolution": "encounter_launched" if launched else "committed",
 		"kind": str(commit.get("kind", _prepared.get("kind", ""))),
 		"source_id": str(_request.get("source_id", "")),
+		"settlement_nonce": _settlementNonce,
+		"settlement_id": _settlementId,
 		"commit": commit.duplicate(true),
 	}
 	_state = CLOSED
@@ -137,6 +155,8 @@ func abandonReward() -> Dictionary:
 		"resolution": "reward_abandoned",
 		"kind": str(_prepared.get("kind", "loot")),
 		"source_id": str(_request.get("source_id", "")),
+		"settlement_nonce": _settlementNonce,
+		"settlement_id": _settlementId,
 	}
 	_state = CLOSED
 	closed.emit(outcome)
@@ -151,6 +171,8 @@ func cancel() -> void:
 			"resolution": "none",
 			"kind": str(_prepared.get("kind", "")),
 			"source_id": str(_request.get("source_id", "")),
+			"settlement_nonce": _settlementNonce,
+			"settlement_id": _settlementId,
 		}
 		_state = CLOSED
 		closed.emit(outcome)
@@ -165,6 +187,9 @@ func reset() -> void:
 	_resultChoice = {}
 	_prepared = {}
 	_refusalReason = ""
+	_settlementNonce = 0
+	_settlementId = ""
+	_rollSettlementEpoch()
 
 
 func getView() -> Dictionary:
@@ -221,6 +246,8 @@ func getView() -> Dictionary:
 			and _preparedHasLootReward(_prepared)
 		),
 		"refusal_reason": _refusalReason,
+		"settlement_nonce": _settlementNonce,
+		"settlement_id": _settlementId,
 	}
 
 

@@ -23,6 +23,7 @@ const LocationsScript = preload("res://Globals/Locations.gd")
 const GeneratedLocationsScript = preload("res://Globals/GeneratedLocations.gd")
 const QuestFundScript = preload("res://Globals/QuestFund.gd")
 const TrailExpeditionScript = preload("res://Globals/TrailExpedition.gd")
+const SuppliesScript = preload("res://Globals/Supplies.gd")
 const InventoryRulesScript = preload("res://Globals/InventoryRules.gd")
 const ItemGenerationScript = preload("res://Globals/ItemGeneration.gd")
 const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProjector.gd")
@@ -36,8 +37,9 @@ const CylinderPatternsScript = preload("res://Globals/CylinderPatterns.gd")
 ## domains; version 6 adds static generated-Location sessions; version 7 re-keys
 ## vendor stock after the gunstore/newspaper rename; version 8 adds the settled
 ## Poker table-state domain; version 9 adds the Party formation and departed store;
-## version 10 adds Party journey modifiers and their instance counter.
-const SAVE_FORMAT_VERSION := 10
+## version 10 adds Party journey modifiers and their instance counter; version
+## 11 adds the Supplies domain (wagon, meal/Leisure state, cadence and triggers).
+const SAVE_FORMAT_VERSION := 11
 const LEGACY_FORMAT_VERSION := 1
 ## Migration steps by source version. Every step returns the next full payload
 ## (or an empty Dictionary when the payload cannot be migrated).
@@ -51,6 +53,7 @@ const MIGRATION_STEPS := {
 	7: "migratePoker",
 	8: "migratePartyFormation",
 	9: "migrateEventModifiers",
+	10: "migrateSupplies",
 }
 const DEFAULT_SAVE_PATH := "user://savegame.json"
 const TEMP_SUFFIX := ".tmp"
@@ -64,7 +67,7 @@ const SLOT_INDEX_PATH := "user://saves/index.json"
 ## Required domain keys; also the commit order. Party commits first because the
 ## vendor Bank validation reads the restored carried ids, and the Trail state
 ## commits before the expedition that is bound to it.
-const COMMIT_ORDER := ["party", "poker", "quests", "locations", "generated_locations", "expedition", "fund", "cutscene", "vendors", "discovery", "overworld"]
+const COMMIT_ORDER := ["party", "poker", "quests", "locations", "generated_locations", "expedition", "fund", "cutscene", "vendors", "supplies", "discovery", "overworld"]
 const DOMAIN_NODES := {
 	"party": "Party",
 	"poker": "Poker",
@@ -75,6 +78,7 @@ const DOMAIN_NODES := {
 	"fund": "QuestFund",
 	"cutscene": "Cutscene",
 	"vendors": "Vendors",
+	"supplies": "Supplies",
 	"discovery": "Discovery",
 	"overworld": "Overworld",
 }
@@ -88,6 +92,7 @@ var activeSlot := ""
 
 var _injectedDomains := {}
 var _lastWrittenJson := ""
+var _lastWrittenCoreJson := ""
 var _lastError := ""
 
 
@@ -102,6 +107,7 @@ func configure(domains: Dictionary = {}, options: Dictionary = {}) -> void:
 	savePath = str(options.get("savePath", savePath))
 	activeSlot = str(options.get("activeSlot", ""))
 	_lastWrittenJson = ""
+	_lastWrittenCoreJson = ""
 	_lastError = ""
 
 
@@ -138,12 +144,16 @@ func save() -> Dictionary:
 	var json := JSON.stringify(payload, "", true, true)
 	if json.is_empty():
 		return _fail("invalid_state")
-	if json == _lastWrittenJson and FileAccess.file_exists(getActivePath()):
+	var corePayload: Dictionary = payload.duplicate(true)
+	corePayload.erase("savedAt")
+	var coreJson := JSON.stringify(corePayload, "", true, true)
+	if _lastWrittenJson != "" and coreJson == _lastWrittenCoreJson and FileAccess.file_exists(getActivePath()):
 		return { "success": true, "reason": "", "path": getActivePath(), "skipped": true }
 	var written := _writeAtomically(json)
 	if !bool(written.get("success", false)):
 		return written
 	_lastWrittenJson = json
+	_lastWrittenCoreJson = coreJson
 	return { "success": true, "reason": "", "path": getActivePath() }
 
 
@@ -421,6 +431,9 @@ func validatePayload(payload) -> Dictionary:
 	var locationAudit := _auditLocations(payload.locations, payload.vendors)
 	if !bool(locationAudit.get("success", false)):
 		return locationAudit
+	var suppliesAudit := _auditSupplies(payload.supplies, payload.locations, payload.party)
+	if !bool(suppliesAudit.get("success", false)):
+		return suppliesAudit
 	var generatedAudit := _auditGeneratedLocations(payload.generated_locations, payload.locations, payload.expedition)
 	if !bool(generatedAudit.get("success", false)):
 		return generatedAudit
@@ -732,6 +745,31 @@ func _auditVendors(vendorsState: Dictionary, partyAudit: Dictionary) -> Dictiona
 				var remaining = (offerValue as Dictionary).get("stock", null)
 				if typeof(remaining) != TYPE_INT or int(remaining) <= 0 or str((offerValue as Dictionary).get("definitionId", "")) == "":
 					return _fail("invalid_state")
+	return { "success": true, "reason": "" }
+
+
+## Supply state audits its own schema in the owning domain; the save service
+## only keeps the Trail departure coherence check, matching Vendors.
+func _auditSupplies(suppliesState: Dictionary, locationsState: Dictionary, partyState: Dictionary) -> Dictionary:
+	var check := SuppliesScript.auditState(suppliesState)
+	if !bool(check.get("success", false)):
+		return _fail("invalid_state")
+	if int(suppliesState.get("trailDepartureId", -1)) != int(locationsState.get("trailDepartureId", -2)):
+		return _fail("invalid_state")
+	var knownMembers := {}
+	for memberKey in partyState.get("members", {}):
+		knownMembers[str(memberKey)] = true
+	for memberKey in partyState.get("departedMembers", {}):
+		knownMembers[str(memberKey)] = true
+	var meal = suppliesState.get("activeMeal", {})
+	if meal is Dictionary and !(meal as Dictionary).is_empty():
+		for targetValue in (meal as Dictionary).get("targetMemberKeys", []):
+			if !knownMembers.has(str(targetValue)):
+				return _fail("invalid_state")
+	for entryValue in suppliesState.get("activeLeisure", []):
+		if entryValue is Dictionary and str(entryValue.get("targetScope", "")) == "member":
+			if !knownMembers.has(str(entryValue.get("member", ""))):
+				return _fail("invalid_state")
 	return { "success": true, "reason": "" }
 
 
@@ -1202,6 +1240,20 @@ func migrateEventModifiers(payload: Dictionary) -> Dictionary:
 	return migrated
 
 
+## Version 10 -> 11. Older saves had no Supply domain; start from the canonical
+## New Game state aligned with the saved Trail departure cycle.
+func migrateSupplies(payload: Dictionary) -> Dictionary:
+	var locationsValue = payload.get("locations", null)
+	if !(locationsValue is Dictionary):
+		return {}
+	var departureValue = (locationsValue as Dictionary).get("trailDepartureId", 0)
+	var departureId := int(departureValue) if typeof(departureValue) == TYPE_INT and int(departureValue) >= 0 else 0
+	var migrated: Dictionary = payload.duplicate(true)
+	migrated["supplies"] = _canonicalSuppliesSnapshot(departureId)
+	migrated["formatVersion"] = 11
+	return migrated
+
+
 ## Version 1 (the pre-service vendor-audit payload) -> version 3. It carried
 ## Party money/inventory, vendor and discovery states and one scalar departure
 ## id, and no quest, cutscene, Trail or position data. Missing domains come from
@@ -1321,6 +1373,12 @@ func _canonicalGeneratedLocationsSnapshot() -> Dictionary:
 	var snapshot: Dictionary = canonical.exportState()
 	canonical.free()
 	return snapshot
+
+
+## Canonical New Game snapshot of the Supply domain, aligned to the departure
+## cycle a migrated payload carries.
+func _canonicalSuppliesSnapshot(departureId: int = 0) -> Dictionary:
+	return SuppliesScript.canonicalState(maxi(0, departureId))
 
 
 ## Raised past every already-allocated generated id so a migrated save cannot

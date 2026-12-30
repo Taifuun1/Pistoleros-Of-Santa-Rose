@@ -501,6 +501,25 @@ func setInventoryManagementAllowed(allowed: bool) -> void:
 	inventoryManagementAllowed = allowed
 
 
+## Lightweight projection for Supply HUD/commands: carried items and member
+## identity only, avoiding fight/equipment/belt projection work and warnings.
+func getSupplySnapshot() -> Dictionary:
+	var snapshot = { "items": [], "members": [] }
+	if !isInventoryDataAvailable():
+		return snapshot
+	for entry in inventory:
+		var projected = _inventoryRules.projectItem(entry, _itemCatalog)
+		if !projected.is_empty():
+			snapshot.items.append(projected)
+	for memberKey in party:
+		var member = party[memberKey]
+		snapshot.members.append({
+			"key": memberKey,
+			"actorName": str(member.get("actorName", memberKey)) if member is Dictionary else str(memberKey),
+		})
+	return snapshot
+
+
 func getInventorySnapshot() -> Dictionary:
 	var snapshot = {
 		"capacity": INVENTORY_CAPACITY,
@@ -1231,6 +1250,70 @@ func consumeItem(instanceId: String, expectedType: String) -> Dictionary:
 	}
 
 
+## Canonical all-or-nothing Supply consumption across one or more exact carried
+## stacks. Each entry is { "instanceId": String, "quantity": int } and may carry
+## "definitionId" for an extra consistency check. Supplies are gameplay-owned
+## (not Journal management UI), so the management gate does not apply; every
+## stack and quantity is validated before any mutation, then one inventoryChanged
+## signal fires.
+func consumeSupplyStacks(stacks: Array) -> Dictionary:
+	if !isInventoryDataAvailable():
+		return { "success": false, "reason": "data_unavailable" }
+	if stacks.is_empty():
+		return { "success": false, "reason": "invalid_stacks" }
+	var working = inventory.duplicate(true)
+	var consumeByInstance := {}
+	var planned := []
+	for stackValue in stacks:
+		if !(stackValue is Dictionary):
+			return { "success": false, "reason": "invalid_stacks" }
+		var stack: Dictionary = stackValue
+		var instanceId = stack.get("instanceId", null)
+		if typeof(instanceId) != TYPE_STRING or str(instanceId).strip_edges().is_empty():
+			return { "success": false, "reason": "invalid_stacks" }
+		var id := str(instanceId)
+		if consumeByInstance.has(id):
+			return { "success": false, "reason": "invalid_stacks" }
+		var quantityValue = stack.get("quantity", null)
+		if typeof(quantityValue) != TYPE_INT or int(quantityValue) <= 0:
+			return { "success": false, "reason": "invalid_quantity" }
+		var expectedDefinition := ""
+		if stack.has("definitionId"):
+			if typeof(stack.get("definitionId")) != TYPE_STRING:
+				return { "success": false, "reason": "invalid_stacks" }
+			expectedDefinition = str(stack.get("definitionId"))
+		var index = _inventoryRules.inventoryIndex(working, id)
+		if index < 0:
+			return { "success": false, "reason": "unknown_item" }
+		var entry: Dictionary = working[index]
+		if str(entry.get("itemType", "")) != "supply":
+			return { "success": false, "reason": "wrong_item_type" }
+		if expectedDefinition != "" and str(entry.get("definitionId", "")) != expectedDefinition:
+			return { "success": false, "reason": "definition_mismatch" }
+		if int(entry.get("quantity", 0)) < int(quantityValue):
+			return { "success": false, "reason": "insufficient_quantity" }
+		consumeByInstance[id] = int(quantityValue)
+		planned.append({
+			"instanceId": id,
+			"definitionId": str(entry.get("definitionId", "")),
+			"quantity": int(quantityValue),
+		})
+	var nextInventory := []
+	for entryValue in inventory:
+		var entry: Dictionary = (entryValue as Dictionary).duplicate(true)
+		var entryId := str(entry.get("instanceId", ""))
+		if consumeByInstance.has(entryId):
+			var take := int(consumeByInstance[entryId])
+			entry["quantity"] = int(entry.get("quantity", 0)) - take
+			if int(entry.get("quantity", 0)) <= 0:
+				continue
+		nextInventory.append(entry)
+	inventory = nextInventory
+	_reconcileBeltReservations(false)
+	inventoryChanged.emit()
+	return { "success": true, "reason": "", "consumed": planned }
+
+
 ## True when a carried or equipped instance owns the id. Bank withdrawals use
 ## this to reject an id that already exists anywhere in Party.
 func hasInstanceId(instanceId: String) -> bool:
@@ -1603,8 +1686,40 @@ func _fightDataFor(member: Dictionary) -> Dictionary:
 	var projection := _combatBeltProjection(member, data)
 	data["items"] = projection.items
 	data["beltReservations"] = projection.reservations
-	data["eventStatModifiers"] = EventModifierProjectorScript.project(str(member.get("actorName", "")), getEventModifierSnapshot())
+	data["supplyCylinderModifiers"] = _supplyCylinderModifiersFor(str(member.get("actorName", "")))
+	var eventModifiers = EventModifierProjectorScript.project(str(member.get("actorName", "")), getEventModifierSnapshot())
+	eventModifiers.append_array(_supplyModifierEntries(str(member.get("actorName", ""))))
+	data["eventStatModifiers"] = eventModifiers
+	_applyResistanceModifiers(data, eventModifiers)
 	return data
+
+
+func _applyResistanceModifiers(data: Dictionary, eventModifiers: Array) -> void:
+	var stats = data.get("stats", null)
+	if !(stats is Dictionary):
+		return
+	var resistances = (stats as Dictionary).get("resistances", null)
+	if !(resistances is Dictionary):
+		return
+	for effectType in ["bleed", "poison"]:
+		var statKey := "resistances.%s" % effectType
+		var delta := 0.0
+		for entryValue in eventModifiers:
+			if entryValue is Dictionary and str(entryValue.get("stat", "")) == statKey:
+				delta += float(entryValue.get("amount", 0.0))
+		if !is_zero_approx(delta):
+			(resistances as Dictionary)[effectType] = float((resistances as Dictionary).get(effectType, 0.0)) + delta
+
+
+func _supplyCylinderModifiersFor(actorName: String) -> Array:
+	var mainLoop = Engine.get_main_loop()
+	if !(mainLoop is SceneTree) or mainLoop.root == null:
+		return []
+	var supplies = mainLoop.root.get_node_or_null("Supplies")
+	if supplies == null or !supplies.has_method("getCylinderModifiersForMember"):
+		return []
+	var modifiers = supplies.getCylinderModifiersForMember(actorName)
+	return modifiers if modifiers is Array else []
 
 
 func _combatBeltProjection(member: Dictionary, fightData: Dictionary) -> Dictionary:
@@ -1740,8 +1855,23 @@ func _calculateStats(member: Dictionary, replacementSlot := "", replacementItem 
 
 func _journalContext(member: Dictionary) -> Dictionary:
 	var context := _attritionContext()
-	context["eventStatModifiers"] = EventModifierProjectorScript.project(str(member.get("actorName", "")), getEventModifierSnapshot())
+	var eventModifiers = EventModifierProjectorScript.project(str(member.get("actorName", "")), getEventModifierSnapshot())
+	eventModifiers.append_array(_supplyModifierEntries(str(member.get("actorName", ""))))
+	context["eventStatModifiers"] = eventModifiers
 	return context
+
+
+## Supply-owned projections (wagon tiers now; active Meal/Leisure buffs later)
+## join the canonical journey modifier lane without being stored in Party.
+func _supplyModifierEntries(actorName: String) -> Array:
+	var mainLoop = Engine.get_main_loop()
+	if !(mainLoop is SceneTree) or mainLoop.root == null:
+		return []
+	var supplies = mainLoop.root.get_node_or_null("Supplies")
+	if supplies == null or !supplies.has_method("getStatModifierEntries"):
+		return []
+	var entries = supplies.getStatModifierEntries(actorName)
+	return entries if entries is Array else []
 
 
 ## Attrition is injected into the pure calculator (Docs/System Design/System
@@ -1767,9 +1897,35 @@ func _ensureStatCalculator() -> void:
 		_statCalculator = CharacterStatCalculatorScript.new()
 
 
-## Effective max HP: base minus journey injuries, never below 1.
+## Effective max HP: base plus Supply modifiers minus journey injuries, floor 1.
 func effectiveMaxHp(member: Dictionary) -> int:
-	return int(_calculateStats(member).get("mxHp", 1))
+	var result := _calculateStats(member)
+	var supply_delta := 0
+	for entryValue in _supplyModifierEntries(str(member.get("actorName", ""))):
+		if entryValue is Dictionary and str(entryValue.get("stat", "")) == "mxHp":
+			supply_delta += int(entryValue.get("amount", 0))
+	if supply_delta == 0:
+		return int(result.get("mxHp", 1))
+	var base_max := int(result.get("baseMaxHp", result.get("mxHp", 1)))
+	var injury_penalty := int(result.get("injuryPenalty", 0))
+	return maxi(1, base_max + supply_delta - injury_penalty)
+
+
+## Keeps current HP equal to effective MxHP outside Shootouts after Supply state
+## changes (wagon tier, meal/Leisure clears) without changing journey injury.
+func reconcileHpToEffectiveMax() -> bool:
+	var changed := false
+	for memberValue in party.values():
+		if !(memberValue is Dictionary):
+			continue
+		var member: Dictionary = memberValue
+		var effective := effectiveMaxHp(member)
+		if int(member.get("hp", effective)) != effective:
+			member["hp"] = effective
+			changed = true
+	if changed:
+		partyChanged.emit("")
+	return changed
 
 
 ## The member's data prepared for a fight: effective MxHp, HP set to that max,
@@ -2003,6 +2159,33 @@ func applyInjury(amount: int, memberKey := "") -> Dictionary:
 		member["hp"] = effectiveMaxHp(member)
 	partyChanged.emit(memberKey if memberKey != "" else "")
 	return { "success": true, "reason": "", "amount": amount, "member": memberKey, "targets": targets.duplicate() }
+
+
+## Zero-Prog starvation: every recruited member gains baseAmount × its own
+## injuryRate raw injury while On Trail, floored only by effective MxHP 1.
+func applyStarvationInjury(baseAmount: int) -> Dictionary:
+	if typeof(baseAmount) != TYPE_INT or baseAmount <= 0:
+		return { "success": false, "reason": "invalid_amount" }
+	if !bool(_attritionContext().get("applyAttrition", true)):
+		return { "success": false, "reason": "off_trail" }
+	var targets := []
+	for key in party.keys():
+		var member = party[key]
+		if !(member is Dictionary):
+			continue
+		var rate := maxi(1, int(member.get("injuryRate", DEFAULT_INJURY_RATE)))
+		var amount := baseAmount * rate
+		member["injuryDamage"] = int(member.get("injuryDamage", 0)) + amount
+		member["hp"] = effectiveMaxHp(member)
+		targets.append({
+			"member": str(key),
+			"amount": amount,
+			"injuryRate": rate,
+			"injuryDamage": int(member.get("injuryDamage", 0)),
+			"effectiveMxHp": int(member.get("hp", 1)),
+		})
+	partyChanged.emit("")
+	return { "success": true, "reason": "", "baseAmount": baseAmount, "targets": targets }
 
 
 ## Camp/recovery command: reduces journey injury for the whole party or one

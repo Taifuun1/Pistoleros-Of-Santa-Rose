@@ -134,6 +134,8 @@ func _testFixedOffer(vendorId: String, offer: Dictionary, itemCatalog, secretMap
 		var effect = definition.get("effect", {})
 		_check(str(effect.get("kind", "")) == "reveal_map", "%s: map declares a reveal effect" % label)
 		_check(secretMapData.hasMap(str(effect.get("mapId", ""))), "%s: map '%s' has authored reveal data" % [label, effect.get("mapId", "")])
+	elif itemType == "supply":
+		_check(ItemCatalogScript.supplyDefinitionErrors(definitionId, definition).is_empty(), "%s: supply definition passes schema lint" % label)
 	else:
 		_check(false, "%s: fixed offers cannot sell itemType '%s' without a full payload" % [label, itemType])
 

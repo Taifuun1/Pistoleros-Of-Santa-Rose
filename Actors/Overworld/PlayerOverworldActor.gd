@@ -33,7 +33,11 @@ func _ready():
 
 func get_input():
 	var input_direction = Input.get_vector("MOVE_LEFT", "MOVE_RIGHT", "MOVE_UP", "MOVE_DOWN")
-	velocity = Vector2(input_direction.x * speed, input_direction.y * speed / 1.4)
+	var speed_multiplier := _supply_speed_multiplier()
+	velocity = Vector2(
+		input_direction.x * speed * speed_multiplier,
+		input_direction.y * speed * speed_multiplier / 1.4
+	)
 	
 	if velocity == Vector2(0, 0):
 		# Stopping keeps the last animation's frame (the legacy pause).
@@ -71,6 +75,15 @@ func get_input():
 		_playAnimation("Move Side")
 		_setFlip(velocity.x < 0)
 
+## Effective wagon speed comes from the single Supply wagon tier lane and never
+## drops below the 85% base-speed floor.
+func _supply_speed_multiplier() -> float:
+	var supplies = get_node_or_null("/root/Supplies")
+	if supplies != null and supplies.has_method("getSpeedMultiplier"):
+		return maxf(0.85, float(supplies.getSpeedMultiplier()))
+	return 1.0
+
+
 ## Plays a registry state without restarting it every physics frame.
 ## Restarting it every frame would pin the wagon on its first frame.
 func _playAnimation(animationName: String) -> void:
@@ -107,12 +120,13 @@ func _physics_process(_delta):
 		_previous_position = position
 		_has_tracked_position = true
 		return
-	var delta_distance: float = position.distance_to(_previous_position)
+	var delta_position: Vector2 = position - _previous_position
+	var delta_distance: float = delta_position.length()
 	if delta_distance > MAXIMUM_TRACKED_STEP:
 		_previous_position = position
 		return
 	if delta_distance > 0.0:
-		OverworldEvents.add_distance(delta_distance)
+		OverworldEvents.add_distance(delta_position)
 	_previous_position = position
 
 
