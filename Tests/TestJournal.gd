@@ -577,8 +577,8 @@ func testCharacterControllerFocusHandoff() -> void:
 	check(characterTab.get_node("ContentMargin/ContentView/BodyColumns/LeftColumn/IdentityPanel").size.y <= 50.0, "the real Journal keeps the identity header compact, got %s" % characterTab.get_node("ContentMargin/ContentView/BodyColumns/LeftColumn/IdentityPanel").size)
 	check(characterTab.statsScroll.size.y >= 90.0, "the real Journal gives the stat scroller usable space, got %s" % characterTab.statsScroll.size)
 	check(characterTab._statCells.size() == 18, "the real Journal renders all 18 effective-value stat cells")
-	check(characterTab._statCells["maxHp"].get_meta("stat_icon").texture != null, "the real Journal fills stat cells with icon art")
-	check(str(characterTab._statCells["maxHp"].tooltip_text).contains("Base:") and str(characterTab._statCells["maxHp"].tooltip_text).contains("Effective:"), "the real Journal exposes stat tooltips")
+	check(characterTab._statCells["mxHp"].get_meta("stat_icon").texture != null, "the real Journal fills stat cells with icon art")
+	check(str(characterTab._statCells["mxHp"].tooltip_text).contains("Base:") and str(characterTab._statCells["mxHp"].tooltip_text).contains("Effective:"), "the real Journal exposes stat tooltips")
 	check(characterTab.find_child("EffectiveHeader", true, false) == null and characterTab.find_child("ConditionsHeader", true, false) == null and characterTab.find_child("ConditionRows", true, false) == null, "the real Journal omits Base/Effective headers and Conditions nodes")
 	await pressAction("ui_down")
 	check(get_viewport().gui_get_focus_owner() == characterTab._memberButtons["Walker Langley"], "D-pad down enters the member selector")
@@ -650,11 +650,11 @@ func testCharacterProductionRefresh() -> void:
 	var injuryBefore = int(walker.injuryDamage)
 	party.applyFleeCost("Walker Langley")
 	var expectedFight = party.getFightData("Walker Langley")
-	var expectedMaxHp = int(expectedFight.maxHp)
+	var expectedMaxHp = int(expectedFight.mxHp)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(int(walker.injuryDamage) > injuryBefore, "the production command changed the Party injury state")
-	check(_statEffective(characterTab, "maxHp") == str(expectedMaxHp), "the active character tab renders the post-command projection")
+	check(_statEffective(characterTab, "mxHp") == str(expectedMaxHp), "the active character tab renders the post-command projection")
 	check(characterTab.hpText.get_parsed_text() == "HP %d / %d" % [int(expectedFight.hp), expectedMaxHp], "identity HP uses the refreshed effective MxHP")
 
 	characterTab.statsScroll.scroll_vertical = 30
@@ -665,11 +665,11 @@ func testCharacterProductionRefresh() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	party.applyFleeCost("Walker Langley")
-	var expectedAfterHidden = int(party.getFightData("Walker Langley").maxHp)
+	var expectedAfterHidden = int(party.getFightData("Walker Langley").mxHp)
 	journal.selectTab("character")
 	await get_tree().process_frame
 	await get_tree().process_frame
-	check(_statEffective(characterTab, "maxHp") == str(expectedAfterHidden), "activation re-reads statistics instead of showing stale cached values")
+	check(_statEffective(characterTab, "mxHp") == str(expectedAfterHidden), "activation re-reads statistics instead of showing stale cached values")
 	check(characterTab.statsScroll.scroll_vertical == 0, "the compact stat grid stays fully visible after tab switching, got %d" % characterTab.statsScroll.scroll_vertical)
 
 	var stableParty: Dictionary = party.party.duplicate(true)

@@ -15,7 +15,7 @@ class FakeActor:
 	extends Node2D
 	var actorName = ""
 	var hp = 10
-	var maxHp = 20
+	var mxHp = 20
 	var items = []
 	var beltReservations = []
 
@@ -129,7 +129,7 @@ func testCombatConsumptionAndWriteBack() -> void:
 	fake.add_child(actor)
 	var target = FakeActor.new()
 	target.hp = 1
-	target.maxHp = 20
+	target.mxHp = 20
 	fake.add_child(target)
 	var resolver = ActionResolverScript.new()
 	resolver.init(fake)

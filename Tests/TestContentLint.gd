@@ -1608,6 +1608,10 @@ func _testLintHasTeeth() -> void:
 	_check(percentStat.size() == 1, "a percent path is not a flat stat modifier: %s" % [percentStat])
 	var validStat := _effectStatPathErrors({ "op": "apply_effect", "effect": "stat_modifier", "stat": "highTailin", "amount": 2 })
 	_check(validStat.is_empty(), "a supported flat stat path passes: %s" % [validStat])
+	var validRodeoStat := _effectStatPathErrors({ "op": "modify_stat", "stat": "mxHp", "amount": 2 })
+	_check(validRodeoStat.is_empty(), "Rodeo modify_stat uses the shared modifier validator: %s" % [validRodeoStat])
+	var badRodeoStat := _effectStatPathErrors({ "op": "modify_stat", "stat": "turnOrder", "amount": 2 })
+	_check(badRodeoStat.size() == 1, "excluded Rodeo stat paths are rejected: %s" % [badRodeoStat])
 
 	var badDisrupt := _disruptPositionErrors({ "op": "disrupt_position", "direction": "sideways", "amount": 0 })
 	_check(badDisrupt.size() == 2, "an unknown disrupt direction and a non-positive amount are rejected: %s" % [badDisrupt])
@@ -1681,6 +1685,10 @@ func _testReferenceIntegrity() -> void:
 			_validateEffectList("Class '%s' jammed" % entry.data.get("name", entry.file), jammed.get("effects", []), MOVE_EFFECT_OPS, effectTypes)
 	for entry in rodeos.entries:
 		_validateEffectList("Rodeo '%s'" % entry.data.get("name", entry.file), entry.data.get("effects", []), RODEO_EFFECT_OPS, effectTypes)
+		if str(entry.data.get("trigger", "")) != "fight_start":
+			for effect in entry.data.get("effects", []):
+				if effect is Dictionary and str(effect.get("op", "")) == "modify_stat" and str(effect.get("stat", "")) == "mxHp":
+					_check(false, "Rodeo '%s': mxHp modify_stat requires fight_start" % entry.data.get("name", entry.file))
 
 	for entry in actors.entries:
 		var actorLabel := str(entry.data.get("actorName", entry.file))
@@ -1889,7 +1897,8 @@ func _namesFor(records: Array) -> Dictionary:
 
 
 func _effectStatPathErrors(effect: Dictionary) -> Array:
-	if str(effect.get("effect", "")) != "stat_modifier":
+	var isStatEffect = str(effect.get("effect", "")) == "stat_modifier" or str(effect.get("op", "")) == "modify_stat"
+	if !isStatEffect:
 		return []
 	var error := CombatStatRegistryScript.validateStatModifierPath(str(effect.get("stat", "")))
 	return [error] if !error.is_empty() else []

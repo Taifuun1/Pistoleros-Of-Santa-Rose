@@ -446,7 +446,7 @@ func driveFight(shootout, maxTurns: int) -> Dictionary:
 			for actorName in registry[actorSide]:
 				var fighter = shootout.getActor(str(actorName))
 				if fighter != null:
-					remaining[str(actorName)] = { "hp": int(fighter.hp), "maxHp": int(fighter.maxHp) }
+					remaining[str(actorName)] = { "hp": int(fighter.hp), "mxHp": int(fighter.mxHp) }
 	return {
 		"guarded": turns >= maxTurns and not turnManager.battleOver,
 		"turns": turns,
@@ -516,7 +516,7 @@ func _readBaseline() -> Dictionary:
 		for actorName in remaining:
 			if remaining[actorName] is Dictionary:
 				(remaining[actorName] as Dictionary)["hp"] = int((remaining[actorName] as Dictionary).get("hp", 0))
-				(remaining[actorName] as Dictionary)["maxHp"] = int((remaining[actorName] as Dictionary).get("maxHp", 0))
+				(remaining[actorName] as Dictionary)["mxHp"] = int((remaining[actorName] as Dictionary).get("mxHp", 0))
 		run["remainingHealth"] = remaining
 		baseline[fixtureName] = run
 	return baseline

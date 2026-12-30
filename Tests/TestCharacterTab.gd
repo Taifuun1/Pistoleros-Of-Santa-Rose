@@ -153,7 +153,7 @@ func makeSnapshot() -> Dictionary:
 				"characterClass": "Gunslinger",
 				"downed": false,
 				"hp": 12,
-				"maxHp": 15,
+				"mxHp": 15,
 				"statRows": statRows(),
 				"modifiers": [
 					{
@@ -193,12 +193,12 @@ func makeSnapshot() -> Dictionary:
 				"characterClass": "Dust Whisperer",
 				"downed": true,
 				"hp": 0,
-				"maxHp": 8,
+				"mxHp": 8,
 				"statRows": statRows(),
 				"modifiers": [
 					{
 						"kind": "injury", "sourceId": "injury", "name": "Journey injury", "slot": "",
-						"effects": [{ "path": "maxHp", "label": "MxHP", "amount": -1, "format": "integer" }],
+						"effects": [{ "path": "mxHp", "label": "MxHP", "amount": -1, "format": "integer" }],
 						"shootoutsLeft": 0, "detail": "Town entry resets journey injuries; camp items reduce them.",
 					},
 					{
@@ -215,7 +215,7 @@ func makeSnapshot() -> Dictionary:
 
 func statRows() -> Array:
 	var specs = [
-		["Vitality", "maxHp", "MxHP", "integer", 12, 15],
+		["Vitality", "mxHp", "MxHP", "integer", 12, 15],
 		["Core", "stats.sixShootin", "Six Shootin'", "integer", 3, 3],
 		["Core", "stats.highTailin", "High Tailin'", "integer", 6, 7],
 		["Core", "stats.taffyin", "Taffyin'", "integer", 2, 2],
@@ -235,7 +235,7 @@ func statRows() -> Array:
 		["Loadout", "beltSpace", "Belt space", "integer", 1, 2],
 	]
 	var contributions = {
-		"maxHp": [
+		"mxHp": [
 			{ "kind": "injury", "sourceId": "injury", "name": "Journey injury", "amount": -1, "format": "integer", "detail": "Town entry resets journey injuries; camp items reduce them." },
 			{ "kind": "equipment", "sourceId": "duster_1", "name": "Test Duster", "amount": 4, "format": "integer", "detail": "" },
 		],
@@ -367,7 +367,7 @@ func testContentAndSelection() -> void:
 	check(tab.statRows.get_child_count() == 18 and tab._statCells.size() == 18, "all 18 effective-value cells are rendered, got %d" % tab.statRows.get_child_count())
 	check(tab.find_child("ColumnHeader", true, false) == null and tab.find_child("BaseHeader", true, false) == null and tab.find_child("EffectiveHeader", true, false) == null, "Base/Effective column headers are absent")
 	check(tab.find_child("ConditionsHeader", true, false) == null and tab.find_child("ConditionRows", true, false) == null, "Conditions header and rows are absent from the scene")
-	check(_statText("maxHp") == "15", "MxHP renders only its effective value")
+	check(_statText("mxHp") == "15", "MxHP renders only its effective value")
 	check(_statText("stats.highTailin") == "7", "changed core stats render only effective values")
 	check(_statText("stats.resistances.bleed") == "25%", "resistances render as whole percentages")
 	check(_statText("weapon.weapon") == "ri", "weapon family text is abbreviated to its first two letters in the grid")
@@ -380,7 +380,7 @@ func testContentAndSelection() -> void:
 		check(icon.texture != null, "stat cell has icon art: %s" % path)
 		check(icon.custom_minimum_size == Vector2(12, 12) and icon.texture.get_size() == Vector2(12, 12), "stat icon renders at native 12x12: %s" % path)
 		check(str(cell.tooltip_text).contains("Base:") and str(cell.tooltip_text).contains("Effective:"), "stat cell has a Base/Effective tooltip: %s" % path)
-	check(str(tab._statCells["maxHp"].tooltip_text).contains("Journey injury: -1") and str(tab._statCells["maxHp"].tooltip_text).contains("Test Duster: +4"), "MxHP tooltip lists injury and equipment contributions")
+	check(str(tab._statCells["mxHp"].tooltip_text).contains("Journey injury: -1") and str(tab._statCells["mxHp"].tooltip_text).contains("Test Duster: +4"), "MxHP tooltip lists injury and equipment contributions")
 	check(str(tab._statCells["stats.highTailin"].tooltip_text) == "High Tailin'\nBase: 6\nEffective: 7\nTest Duster: +1", "stat tooltip uses the documented name/Base/Effective/source format")
 	check(str(tab._statCells["stats.resistances.bleed"].tooltip_text).contains("Base: 0%") and str(tab._statCells["stats.resistances.bleed"].tooltip_text).contains("Test Duster: +25%"), "resistance tooltip formats fractions as percentages")
 	check(str(tab._statCells["weapon.baseDamage"].tooltip_text).contains("Test Rifle: +5") and str(tab._statCells["weapon.baseDamage"].tooltip_text).contains("Test Rifle: +4"), "weapon tooltip explains affix and base damage")
@@ -432,7 +432,7 @@ func testRodeoAndModifierStates() -> void:
 	snapshot.members[0].modifiers = [
 		{
 			"kind": "injury", "sourceId": "injury", "name": "Journey injury", "slot": "",
-			"effects": [{ "path": "maxHp", "label": "MxHP", "amount": -1, "format": "integer" }],
+			"effects": [{ "path": "mxHp", "label": "MxHP", "amount": -1, "format": "integer" }],
 			"shootoutsLeft": 0, "detail": "Town entry resets journey injuries; camp items reduce them.",
 		},
 		{
@@ -463,7 +463,7 @@ func testRodeoAndModifierStates() -> void:
 		{ "kind": "class", "name": "Broken", "effects": [{ "path": "x", "label": "X" }] },
 		{
 			"kind": "injury", "sourceId": "injury", "name": "Journey injury", "slot": "",
-			"effects": [{ "path": "maxHp", "label": "MxHP", "amount": 0, "format": "integer" }],
+			"effects": [{ "path": "mxHp", "label": "MxHP", "amount": 0, "format": "integer" }],
 			"shootoutsLeft": 0, "detail": "No MxHP lost yet",
 		},
 	]
@@ -785,7 +785,7 @@ func makeFiveMemberSnapshot() -> Dictionary:
 		member["modifiers"] = [
 			{
 				"kind": "injury", "sourceId": "injury", "name": "Journey injury", "slot": "",
-				"effects": [{ "path": "maxHp", "label": "MxHP", "amount": -1, "format": "integer" }],
+				"effects": [{ "path": "mxHp", "label": "MxHP", "amount": -1, "format": "integer" }],
 				"shootoutsLeft": 0, "detail": "Town entry resets journey injuries; camp items reduce them.",
 			},
 			base.modifiers[0].duplicate(true),

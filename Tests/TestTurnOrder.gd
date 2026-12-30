@@ -14,7 +14,7 @@ class FakeActor:
 	var actorName = ""
 	var stats = { "highTailin": 5 }
 	var hp = 10
-	var maxHp = 10
+	var mxHp = 10
 
 
 class FakeRodeoManager:

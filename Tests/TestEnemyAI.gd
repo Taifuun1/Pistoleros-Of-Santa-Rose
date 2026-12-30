@@ -9,6 +9,7 @@ const TargetingManagerScript = preload("res://Shootout/ShootoutTargetingManager.
 const EffectManagerScript = preload("res://Shootout/ShootoutEffectManager.gd")
 const ActionResolverScript = preload("res://Shootout/ShootoutActionResolver.gd")
 const CylinderManagerScript = preload("res://Shootout/ShootoutCylinderManager.gd")
+const StatCalculatorScript = preload("res://Globals/CharacterStatCalculator.gd")
 
 var failures = 0
 var fights = []
@@ -18,7 +19,7 @@ class FakeActor:
 	extends Node2D
 	var actorName = ""
 	var hp = 30
-	var maxHp = 50
+	var mxHp = 50
 	var stats = {
 		"sixShootin": 1,
 		"damage": { "lead": { "revolver": 1, "rifle": 1, "shotgun": 1 }, "explosive": {}, "lasso": 0 },
@@ -69,6 +70,38 @@ class FakeShootout:
 		return Vector2(column * 10, 0)
 	func spawnDamageNumber(_label, _color, _position):
 		pass
+	func getModifiedStat(actor, statName, baseValue):
+		return effectManager.getStatModifier(actor.name, statName, baseValue)
+	func _classDataForActor(actor):
+		if cylinderManager == null:
+			return {}
+		var classes = cylinderManager.get("classesData")
+		if !(classes is Dictionary):
+			return {}
+		var data = classes.get(actor.characterClass, {})
+		return data if data is Dictionary else {}
+	func getCombatStat(actor, statPath: String) -> int:
+		var key = StatCalculatorScript.modifier_stat_path(statPath)
+		var stats = actor.stats
+		if key == "sixShootin" or key == "highTailin" or key == "taffyin":
+			return maxi(1, int(getModifiedStat(actor, key, int(stats.get(key, -1)))))
+		if key.begins_with("damage.lead."):
+			var six = maxi(1, int(getModifiedStat(actor, "sixShootin", int(stats.get("sixShootin", -1)))))
+			return maxi(0, int(getModifiedStat(actor, key, StatCalculatorScript.lead_value(six))))
+		if key == "style":
+			var taffyin = maxi(1, int(getModifiedStat(actor, "taffyin", int(stats.get("taffyin", -1)))))
+			var defense = stats.get("defense", {})
+			var actorStyle = int(defense.get("style", 0)) if defense is Dictionary else 0
+			return int(getModifiedStat(actor, key, StatCalculatorScript.style_value(actorStyle, taffyin)))
+		if key == "sand":
+			var defense = stats.get("defense", {})
+			var actorSand = int(defense.get("sand", 0)) if defense is Dictionary else 0
+			return int(getModifiedStat(actor, key, StatCalculatorScript.sand_value(actorSand, _classDataForActor(actor))))
+		if key.begins_with("damage.explosive."):
+			var explosive = stats.get("damage", {}).get("explosive", {})
+			var amount = int(explosive.get(key.get_slice(".", 2), -1)) if explosive is Dictionary else -1
+			return maxi(0, int(getModifiedStat(actor, key, StatCalculatorScript.explosive_value(amount, _classDataForActor(actor)))))
+		return int(getModifiedStat(actor, key, StatCalculatorScript.derived_stat_base(key, stats, _classDataForActor(actor))))
 
 
 func _init() -> void:
@@ -153,6 +186,25 @@ func _run() -> void:
 	var scored = ctx.enemyAI.scoreActs("Killer", ctx.enemyAI.gatherLegalActs("Killer"))
 	_check(!scored.is_empty() and scored[0].type == "Moves" and scored[0].targetName == "Weakling", "the killable target is preferred, got %s" % [scored[0]])
 
+	print("\n--- Phase 2: AI estimates the live weapon pipeline without consuming effects ---")
+	ctx = makeFight()
+	ctx.fake.movesData = {
+		"Scaled Shot": { "name": "Scaled Shot", "category": "attack_ability", "side": "enemy", "damageScaling": 1.0,
+			"positions": { "actorUser": [1, 2, 3, 4], "targets": { "columns": [1, 2, 3, 4] } } },
+	}
+	var estimator = addActor(ctx, "Estimator", "enemy team", 1)
+	estimator.stats.sixShootin = 4
+	estimator.moves = ["Scaled Shot"]
+	var estimatedTarget = addActor(ctx, "EstimatedTarget", "player team", 1)
+	estimatedTarget.hp = 50
+	ctx.effectManager.applyEffect("Estimator", { "op": "apply_effect", "effect": "stat_modifier", "stat": "sixShootin", "amount": 4, "turns": 2 }, "Buffer")
+	ctx.effectManager.applyEffect("EstimatedTarget", { "op": "apply_effect", "effect": "mark", "extraDamage": 2 }, "Buffer")
+	ctx.effectManager.onRoundEnd()
+	_check(ctx.effectManager.getStatModifier("Estimator", "sixShootin", 4) == 8, "the modified Six Shootin' value is 8")
+	var estimatedScore = ctx.enemyAI.scoreMove({ "name": "Scaled Shot", "targetName": "EstimatedTarget", "targetNames": ["EstimatedTarget"] }, estimator)
+	_check(is_equal_approx(estimatedScore, 5.6), "AI estimates weapon 1 + Lead 4 + mark 2 = 7, at 0.8 = 5.6, got %s" % estimatedScore)
+	_check(ctx.effectManager.getEffects("EstimatedTarget", "mark").size() == 1 and ctx.effectManager.getEffects("EstimatedTarget", "mark")[0].state == "active", "AI estimation leaves the mark active and unconsumed")
+
 	print("\n--- Support archetype heals a wounded ally over attacking ---")
 	ctx = makeFight()
 	ctx.fake.itemsData = { "Paregoric": { "name": "Paregoric", "side": "player", "baseAmount": 5 } }
@@ -204,7 +256,7 @@ func _run() -> void:
 			"positions": { "targets": { "columns": [1, 2, 3, 4] } }, "effects": [] },
 	}
 	var sheriff = addActor(ctx, "Wyatt Garrett0", "enemy team", 1)
-	sheriff.maxHp = 26
+	sheriff.mxHp = 26
 	sheriff.hp = 26
 	sheriff.moves = ["Sharp Shot", "Duck Down"]
 	sheriff.ai = { "archetype": "damage", "pickFromTop": 1,
@@ -277,6 +329,7 @@ func _run() -> void:
 			"positions": { "targets": { "columns": [1, 2, 3, 4] } }, "effects": [] },
 	}
 	var brawler = addActor(ctx, "Brawler", "enemy team", 1)
+	brawler.weapon.baseDamage = 8
 	brawler.moves = ["Blast", "Duck Down"]
 	addActor(ctx, "Target", "player team", 1).hp = 50
 	var weighted = ctx.enemyAI.scoreActs("Brawler", ctx.enemyAI.gatherLegalActs("Brawler"))
@@ -341,6 +394,7 @@ func _run() -> void:
 	duel.fake.combatRng = RandomNumberGenerator.new()
 	duel.fake.combatRng.seed = probe
 	var duelist = addActor(duel, "Duelist", "enemy team", 1)
+	duelist.weapon.baseDamage = 8
 	duelist.moves = ["Blast", "Duck Down"]
 	addActor(duel, "DuelTarget", "player team", 1).hp = 50
 	var dustupAct = duel.enemyAI.chooseAct("Duelist")
@@ -374,6 +428,7 @@ func _run() -> void:
 			"positions": { "targets": { "columns": [1, 2, 3, 4] } }, "effects": [] },
 	}
 	var ratA = addActor(ctx, "RatA", "enemy team", 1)
+	ratA.weapon.baseDamage = 8
 	ratA.moves = ["Blast", "Duck Down"]
 	ratA.ai = { "archetype": "damage", "pickFromTop": 2 }
 	addActor(ctx, "RatTarget", "player team", 1)

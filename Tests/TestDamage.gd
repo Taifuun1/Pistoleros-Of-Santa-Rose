@@ -6,6 +6,7 @@ extends SceneTree
 const CylinderManagerScript = preload("res://Shootout/ShootoutCylinderManager.gd")
 const ActionResolverScript = preload("res://Shootout/ShootoutActionResolver.gd")
 const EffectManagerScript = preload("res://Shootout/ShootoutEffectManager.gd")
+const StatCalculatorScript = preload("res://Globals/CharacterStatCalculator.gd")
 
 var failures = 0
 var _owned_nodes: Array = []
@@ -15,7 +16,8 @@ class FakeActor:
 	extends Node2D
 	var actorName = ""
 	var hp = 50
-	var maxHp = 50
+	var mxHp = 50
+	var baseFightMxHp = 50
 	var stats = {
 		"sixShootin": 3,
 		"damage": {
@@ -53,6 +55,7 @@ class FakeShootout:
 	var cylinderManager = null
 	var rodeoManager = FakeRodeoManager.new()
 	var effectManager = FakeEffectManager.new()
+	var actionResolver = null
 	var movesData = {}
 	var damageNumbers = []
 	func getActor(actorName):
@@ -62,6 +65,45 @@ class FakeShootout:
 	func getModifiedStat(actor, statName, baseValue):
 		var value = rodeoManager.getStatModifier(actor, statName, baseValue)
 		return effectManager.getStatModifier(actor.name, statName, value)
+	func getEffectiveMxHp(actor) -> int:
+		return maxi(1, int(actor.baseFightMxHp) + int(getModifiedStat(actor, "mxHp", 0)))
+	func reconcileAllMxHp() -> void:
+		for actor in actors.values():
+			var previous = int(actor.mxHp)
+			var effective = getEffectiveMxHp(actor)
+			actor.mxHp = effective
+			if int(actor.hp) >= previous or int(actor.hp) > effective:
+				actor.hp = effective
+	func _classDataForActor(actor):
+		if cylinderManager == null:
+			return {}
+		var classes = cylinderManager.get("classesData")
+		if !(classes is Dictionary):
+			return {}
+		var data = classes.get(actor.characterClass, {})
+		return data if data is Dictionary else {}
+	func getCombatStat(actor, statPath: String) -> int:
+		var key = StatCalculatorScript.modifier_stat_path(statPath)
+		var stats = actor.stats if actor != null and actor.stats is Dictionary else {}
+		if key == "sixShootin" or key == "highTailin" or key == "taffyin":
+			return maxi(1, int(getModifiedStat(actor, key, int(stats.get(key, -1)))))
+		if key.begins_with("damage.lead."):
+			var six = maxi(1, int(getModifiedStat(actor, "sixShootin", int(stats.get("sixShootin", -1)))))
+			return maxi(0, int(getModifiedStat(actor, key, StatCalculatorScript.lead_value(six))))
+		if key == "style":
+			var taffyin = maxi(1, int(getModifiedStat(actor, "taffyin", int(stats.get("taffyin", -1)))))
+			var defense = stats.get("defense", {})
+			var actorStyle = int(defense.get("style", 0)) if defense is Dictionary else 0
+			return int(getModifiedStat(actor, key, StatCalculatorScript.style_value(actorStyle, taffyin)))
+		if key == "sand":
+			var defense = stats.get("defense", {})
+			var actorSand = int(defense.get("sand", 0)) if defense is Dictionary else 0
+			return int(getModifiedStat(actor, key, StatCalculatorScript.sand_value(actorSand, _classDataForActor(actor))))
+		if key.begins_with("damage.explosive."):
+			var explosive = stats.get("damage", {}).get("explosive", {})
+			var amount = int(explosive.get(key.get_slice(".", 2), -1)) if explosive is Dictionary else -1
+			return maxi(0, int(getModifiedStat(actor, key, StatCalculatorScript.explosive_value(amount, _classDataForActor(actor)))))
+		return int(getModifiedStat(actor, key, StatCalculatorScript.derived_stat_base(key, stats, _classDataForActor(actor))))
 
 
 func _init() -> void:
@@ -79,6 +121,8 @@ func makeFight() -> void:
 	_owned_nodes.append(fake)
 	resolver = ActionResolverScript.new()
 	resolver.init(fake)
+	fake.actionResolver = resolver
+	fake.movesData["WeaponTest"] = { "name": "WeaponTest", "category": "attack_ability", "side": "enemy", "damageScaling": 1.0 }
 	cylinderManager = CylinderManagerScript.new()
 	cylinderManager.shootout = fake
 	fake.cylinderManager = cylinderManager
@@ -91,6 +135,7 @@ func addActor(actorName: String, weaponType: String, weaponId: String, baseDamag
 	actor.weapon = { "type": weaponType, "weapon": weaponId, "baseDamage": baseDamage }
 	# Default Dictionary members are shared between class instances; duplicate first.
 	actor.stats = actor.stats.duplicate(true)
+	actor.stats.sixShootin = 20
 	actor.stats.defense = defense
 	_owned_nodes.append(actor)
 	fake.actors[actorName] = actor
@@ -105,10 +150,9 @@ func setCylinder(actorName: String, cylinder: Array, index: int = 0) -> void:
 	}
 
 
-func attackDamage(attacker, target, quality: int) -> int:
-	var hpBefore = target.hp
-	resolver.applyHitDamage(target, resolver.calculateAttackDamage(attacker, target, quality), quality)
-	return hpBefore - target.hp
+func attackDamage(attacker, target, quality: int, scaling := 1.0) -> int:
+	var move = { "name": "WeaponTest", "category": "attack_ability", "side": "enemy", "damageScaling": scaling }
+	return int(resolver.calculateMoveDamage(move, attacker, target, quality).damage)
 
 
 func _run() -> void:
@@ -117,9 +161,9 @@ func _run() -> void:
 	var shooter = addActor("Shooter", "lead", "revolver", 0, { "style": 0, "sand": 0 })
 	var target = addActor("Target", "lead", "revolver", 0, { "style": 4, "sand": 1 })
 	setCylinder("Shooter", [2, 3, 1, 0])
-	resolver.resolveAttack(shooter, target)   # first attack: Chamber 2 (Hit)
+	resolver.resolveMove("WeaponTest", shooter, target)
 	_check(target.hp == 44, "first attack: 10 * 100%% - max(4, 1) = 6, got %d damage" % (50 - target.hp))
-	resolver.resolveAttack(shooter, target)   # second attack: Chamber 3 (Critical)
+	resolver.resolveMove("WeaponTest", shooter, target)
 	_check(target.hp == 33, "second attack: 10 * 150%% - 4 = 11, got %d damage" % (50 - target.hp))
 
 	print("\n--- Weapon family rules ---")
@@ -147,22 +191,42 @@ func _run() -> void:
 	_check(attackDamage(shooter, tanky, 2) == 0, "defense can't push damage below 0")
 	_check(attackDamage(shooter, tanky, 3) == 0, "even a crit clamps at 0")
 
-	print("\n--- Explosive: class base, no defense interaction ---")
-	cylinderManager.classesData = { "Dust Whisperer": { "name": "Dust Whisperer", "explosiveBase": 3 } }
+	print("\n--- Phase 4: Explosive uses the higher Style/Sand defense ---")
+	cylinderManager.classesData = { "Dust Whisperer": { "name": "Dust Whisperer", "explosiveBase": 2 } }
 	var whisperer = addActor("Whisperer", "explosive", "gunpowder", 1, {})
 	whisperer.characterClass = "Dust Whisperer"
-	_check(attackDamage(whisperer, tanky, 2) == 6, "explosive: 1 base + 2 stat + 3 class, defense ignored")
+	var guardedExplosive = addActor("GuardedExplosive", "lead", "revolver", 0, { "style": 3, "sand": 1 })
+	_check(attackDamage(whisperer, guardedExplosive, 2) == 2, "explosive: weapon 1 + stat 2 + class 2 - max(3,1) = 2, got %d" % attackDamage(whisperer, guardedExplosive, 2))
+	_check(attackDamage(whisperer, tanky, 2) == 0, "Explosive defense floors damage instead of ignoring target defense")
+
+	print("\n--- Phase 0: direct-enemy class Sand is not merged ---")
+	cylinderManager.classesData["Class Sand Guard"] = { "name": "Class Sand Guard", "defense": { "sand": 5 } }
+	var classGuard = addActor("ClassGuard", "lead", "revolver", 0, { "style": 1, "sand": 1 })
+	classGuard.characterClass = "Class Sand Guard"
+	_check(attackDamage(shooter, classGuard, 2) == 4, "class Sand applies once: 10 - max(1, 1 + 5) = 4, got %d" % (50 - classGuard.hp))
 
 	print("\n--- Melee ---")
 	var rat = addActor("Rat", "melee", "scratch", 2, {})
 	_check(attackDamage(rat, tanky, 2) == 2, "melee uses weapon base damage, defense ignored")
 
-	print("\n--- Attack abilities skip family rules ---")
-	fake.movesData = { "Sharp": { "name": "Sharp", "category": "attack_ability", "baseAmount": 5, "scalingStat": "sixShootin", "statScaling": 0.25, "side": "enemy" } }
+	print("\n--- Attack abilities use the weapon pipeline ---")
+	fake.movesData["Sharp"] = { "name": "Sharp", "category": "attack_ability", "side": "enemy", "damageScaling": 1.0 }
 	setCylinder("Shooter", [2, 2])
 	var hpBefore = styleTarget.hp
 	resolver.resolveMove("Sharp", shooter, styleTarget)
-	_check(hpBefore - styleTarget.hp == 5, "ability amount not reduced by defense: 5, got %d" % (hpBefore - styleTarget.hp))
+	_check(hpBefore - styleTarget.hp == 2, "attack ability uses weapon family defense and Lead: 10 - 8 = 2, got %d" % (hpBefore - styleTarget.hp))
+	var scaled = resolver.calculateMoveDamage({ "damageScaling": 0.5 }, shooter, styleTarget, 2)
+	_check(int(scaled.damage) == 1 and is_equal_approx(float(scaled.afterFamilyDefense), 2.0) and is_equal_approx(float(scaled.afterDamageScaling), 1.0), "damageScaling multiplies after family defense")
+	var no_scaling = resolver.calculateMoveDamage({}, shooter, styleTarget, 2)
+	_check(int(no_scaling.damage) == 2, "missing damageScaling defaults to 1.0")
+
+	print("\n--- Phase 1: Six Shootin' modifiers reach Lead resolution ---")
+	var openTarget = addActor("OpenTarget", "lead", "revolver", 0, { "style": 0, "sand": 0 })
+	fake.effectManager.modifiers["sixShootin"] = 5
+	_check(attackDamage(shooter, openTarget, 2) == 12, "Six Shootin' 20 + 5 derives Lead 12 and resolves 12 damage")
+	fake.effectManager.modifiers["damage.lead.revolver"] = -20
+	_check(attackDamage(shooter, openTarget, 2) == 0, "direct Lead modifiers apply after derivation and floor at 0")
+	fake.effectManager.modifiers.clear()
 
 	print("\n--- Rodeo stat modifiers feed the pipeline ---")
 	fake.rodeoManager.modifiers["damage.lead.revolver"] = 2
@@ -181,6 +245,7 @@ func _run() -> void:
 	var realEffects = EffectManagerScript.new()
 	realEffects.init(fake)
 	fake.effectManager = realEffects
+	realEffects.statsChanged.connect(fake.reconcileAllMxHp)
 	var piercer = addActor("Piercer", "lead", "revolver", 0, { "style": 0, "sand": 0 })
 	var markedTarget = addActor("Marked", "lead", "revolver", 0, { "style": 0, "sand": 8 })
 	piercer.stats["damagePiercing"] = 5
@@ -196,6 +261,24 @@ func _run() -> void:
 	_check(attackDamage(piercer, markedTarget, 2) == 8, "an active mark lets damageVsMarked gear add flat damage: 2 + 6 = 8, got %d" % attackDamage(piercer, markedTarget, 2))
 	realEffects.cleanse("Marked", "mark", 1)
 	_check(attackDamage(piercer, markedTarget, 2) == 2, "without the mark the vs-marked gear adds nothing")
+
+	print("\n--- Phase 3: MxHP modifiers reconcile max and current HP ---")
+	var hpTarget = addActor("HpTarget", "lead", "revolver", 0, {})
+	realEffects.applyEffect("HpTarget", { "op": "apply_effect", "effect": "stat_modifier", "stat": "mxHp", "amount": 5, "turns": 2 }, "Buffer")
+	_check(hpTarget.mxHp == 55 and hpTarget.hp == 55, "positive mxHp modifier raises max and full current HP")
+	realEffects.applyEffect("HpTarget", { "op": "apply_effect", "effect": "stat_modifier", "stat": "mxHp", "amount": 3, "turns": 2 }, "Buffer")
+	_check(hpTarget.mxHp == 58 and hpTarget.hp == 58, "stacked mxHp modifiers add")
+	realEffects.onTurnEnd("HpTarget")
+	_check(hpTarget.mxHp == 58, "unexpired mxHp modifiers stay active")
+	realEffects.onTurnEnd("HpTarget")
+	_check(hpTarget.mxHp == 50 and hpTarget.hp == 50, "expired mxHp modifiers reconcile back to base")
+	realEffects.applyEffect("HpTarget", { "op": "apply_effect", "effect": "stat_modifier", "stat": "mxHp", "amount": -10 }, "Buffer")
+	_check(hpTarget.mxHp == 40 and hpTarget.hp == 40, "negative mxHp reduces max and full HP")
+	realEffects.applyEffect("HpTarget", { "op": "apply_effect", "effect": "stat_modifier", "stat": "mxHp", "amount": -100 }, "Buffer")
+	_check(hpTarget.mxHp == 1 and hpTarget.hp == 1, "effective MxHP floors at one")
+	realEffects.cleanse("HpTarget", "stat_modifier", 9)
+	_check(hpTarget.mxHp == 50 and hpTarget.hp == 50, "cleanse removes mxHp modifiers and restores base")
+	_check(hpTarget.baseFightMxHp == 50, "the fight-start MxHP base never changes")
 
 	_free_owned_nodes()
 	if failures == 0:

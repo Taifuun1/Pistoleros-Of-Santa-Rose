@@ -21,6 +21,7 @@ func _run() -> void:
 	var calculator = CharacterStatCalculatorScript.new()
 	testStatCatalog(calculator)
 	testStatContributionParity(calculator)
+	testDerivedStatDecisions(calculator)
 	testUnavailableValuesAndLegacyWeapon(calculator)
 	testNoPersistentKnockout(calculator)
 	testPartySnapshot()
@@ -44,17 +45,17 @@ func testStatCatalog(calculator) -> void:
 		"Explosive", "Explosive", "Explosive", "Offense", "Defense", "Defense",
 		"Resistances", "Resistances", "Weapon", "Weapon", "Loadout",
 	], "groups follow the documented display order")
-	_check(int(sheet.hp) == 12 and int(sheet.maxHp) == 15, "HP stays 12 while effective MxHP is 15")
-	_check(int(sheet.maxHp) == int(effective.maxHp), "sheet MxHP matches calculate()")
-	_check(_value(sheet, "maxHp", "base") == 12, "Base MxHP is the stored value without gear/injury")
-	_check(_value(sheet, "maxHp", "effective") == 15, "Effective MxHP includes gear and injury")
+	_check(int(sheet.hp) == 15 and int(sheet.mxHp) == 15, "HP equals effective MxHP outside Shootouts")
+	_check(int(sheet.mxHp) == int(effective.mxHp), "sheet MxHP matches calculate()")
+	_check(_value(sheet, "mxHp", "base") == 12, "Base MxHP is the stored value without gear/injury")
+	_check(_value(sheet, "mxHp", "effective") == 15, "Effective MxHP includes gear and injury")
 	_check(_value(sheet, "stats.sixShootin", "base") == 3 and _value(sheet, "stats.sixShootin", "effective") == 3, "Six Shootin' stays unchanged")
 	_check(_value(sheet, "stats.highTailin", "base") == 6 and _value(sheet, "stats.highTailin", "effective") == 7, "weapon High Tailin' appears only as Effective")
 	_check(_value(sheet, "stats.taffyin", "effective") == 2, "Taffyin' projects from member stats")
 	_check(_value(sheet, "stats.damage.lead.rifle", "effective") == 1, "Lead family stats are visible")
-	_check(_value(sheet, "stats.damage.explosive.shrapnel", "effective") == 1, "Explosive type stats are visible")
+	_check(_value(sheet, "stats.damage.explosive.shrapnel", "effective") == 3, "class Explosive base is included in Effective")
 	_check(_value(sheet, "stats.damage.lasso", "effective") == 0, "Lasso is part of the catalog")
-	_check(_value(sheet, "stats.defense.style", "base") == 2 and _value(sheet, "stats.defense.style", "effective") == 5, "gear Style adds to Effective")
+	_check(_value(sheet, "stats.defense.style", "base") == 3 and _value(sheet, "stats.defense.style", "effective") == 6, "Base/Effective Style include Taffyin' and gear: %s/%s" % [_value(sheet, "stats.defense.style", "base"), _value(sheet, "stats.defense.style", "effective")])
 	_check(_value(sheet, "stats.defense.sand", "base") == 1 and _value(sheet, "stats.defense.sand", "effective") == 3, "gear Sand adds to Effective")
 	_check(_row(sheet, "stats.resistances.bleed").format == "percent" and _value(sheet, "stats.resistances.bleed", "effective") == 0.0, "resistances use whole-percentage formatting")
 	_check(_value(sheet, "weapon.weapon", "base") == "" and _value(sheet, "weapon.weapon", "effective") == "rifle", "canonical members have no Base weapon and an Effective rifle")
@@ -65,17 +66,18 @@ func testStatCatalog(calculator) -> void:
 	var kinds = _modifierKinds(sheet)
 	_check(kinds == ["injury", "class", "equipment", "equipment", "equipment"], "modifiers are injury, class, then canonical equipment")
 	var injury = sheet.modifiers[0]
-	_check(injury.effects[0].path == "maxHp" and int(injury.effects[0].amount) == -1, "injury reports the MxHP penalty")
+	_check(injury.effects[0].path == "mxHp" and int(injury.effects[0].amount) == -1, "injury reports the MxHP penalty")
 	_check(str(injury.detail).contains("Town entry"), "injury explains recovery without exposing internal rates")
 	var classModifier = sheet.modifiers[1]
-	_check(classModifier.sourceId == "Gunslinger" and classModifier.effects[0].path == "class.explosiveBase" and int(classModifier.effects[0].amount) == 2, "class explosive base is a separate contribution")
+	_check(classModifier.sourceId == "Gunslinger" and classModifier.effects[0].path == "stats.damage.explosive.gunpowder" and int(classModifier.effects[0].amount) == 2, "class Explosive is attributed to each Explosive path")
+	_check(_value(sheet, "stats.damage.explosive.gunpowder", "effective") == 3, "class Explosive base is included in Effective")
 	var weaponModifier = sheet.modifiers[2]
 	_check(weaponModifier.slot == "weapon" and weaponModifier.name == "Test Weapon", "weapon modifier carries its slot and name")
 	_check(weaponModifier.effects.size() == 2 and weaponModifier.effects[0].path == "stats.highTailin" and int(weaponModifier.effects[0].amount) == 1, "weapon core stat is listed")
 	_check(weaponModifier.effects[1].path == "weapon.baseDamage" and int(weaponModifier.effects[1].amount) == 5, "only the matching family damage affix is listed")
 	var dusterModifier = sheet.modifiers[3]
 	_check(dusterModifier.effects.size() == 4, "duster lists its supported affixes only")
-	_check(_effectPaths(dusterModifier) == ["stats.defense.style", "stats.defense.sand", "maxHp", "stats.damageTakenReduction"], "duster effect order is deterministic")
+	_check(_effectPaths(dusterModifier) == ["stats.defense.style", "stats.defense.sand", "mxHp", "stats.damageTakenReduction"], "duster effect order is deterministic")
 	_check(!_allEffectPaths(sheet).has("stats.mxEn") and !_allEffectPaths(sheet).has("stats.turnOrder"), "excluded affixes are not presented as active")
 	_check(sheet.modifiers[4].slot == "belt" and sheet.modifiers[4].effects[0].path == "beltSpace", "belt space is a supported equipment modifier")
 
@@ -85,7 +87,7 @@ func testStatCatalog(calculator) -> void:
 	sheet.statRows[0]["base"] = 999
 	sheet.modifiers[0].effects[0]["amount"] = 999
 	var second = calculator.projectCharacter(member, _classes().Gunslinger)
-	_check(_value(second, "maxHp", "base") == 12 and int(second.modifiers[0].effects[0].amount) == -1, "each projection is a fresh deep copy")
+	_check(_value(second, "mxHp", "base") == 12 and int(second.modifiers[0].effects[0].amount) == -1, "each projection is a fresh deep copy")
 	_check(member.stats.highTailin == beforeHigh and member.equipment.weapon.stats.rifleDamage == beforeWeapon, "projection never mutates the source member")
 
 func testStatContributionParity(calculator) -> void:
@@ -96,7 +98,7 @@ func testStatContributionParity(calculator) -> void:
 	var sheet = calculator.projectCharacter(member, _classes().Gunslinger)
 	var expected = calculator.calculate(member, _classes().Gunslinger)
 	_check(member == memberBefore, "contribution projection never mutates the source member")
-	_check(_value(sheet, "maxHp", "base") == 12 and _value(sheet, "maxHp", "effective") == 15, "MxHP Base/Effective stay unchanged after adding contributions")
+	_check(_value(sheet, "mxHp", "base") == 12 and _value(sheet, "mxHp", "effective") == 15, "MxHP Base/Effective stay unchanged after adding contributions")
 	_check(_value(sheet, "stats.highTailin", "base") == 6 and _value(sheet, "stats.highTailin", "effective") == 7, "core Base/Effective stay unchanged")
 	_check(_value(sheet, "weapon.baseDamage", "base") == 0 and _value(sheet, "weapon.baseDamage", "effective") == 9, "weapon damage Base/Effective stay unchanged")
 	_check(_value(sheet, "weapon.weapon", "base") == "" and _value(sheet, "weapon.weapon", "effective") == "rifle", "weapon family stays unchanged")
@@ -116,10 +118,10 @@ func testStatContributionParity(calculator) -> void:
 				var contributionDelta: float = total - float(row.base)
 				_check(is_equal_approx(contributionDelta, expectedDelta), "contributions explain Base to Effective for %s (%s vs %s)" % [row.path, contributionDelta, expectedDelta])
 
-	var maxHp = _row(sheet, "maxHp")
-	_check(_contributionKinds(maxHp) == ["injury", "equipment"], "MxHP lists injury before equipment, got %s" % str(_contributionKinds(maxHp)))
-	_check(str(maxHp.contributions[0].name) == "Journey injury" and int(maxHp.contributions[0].amount) == -1 and str(maxHp.contributions[0].detail).contains("Town entry"), "MxHP injury contribution carries its signed amount and recovery detail")
-	_check(str(maxHp.contributions[1].name) == "Test Duster" and int(maxHp.contributions[1].amount) == 4, "MxHP equipment contribution names the duster")
+	var mxHp = _row(sheet, "mxHp")
+	_check(_contributionKinds(mxHp) == ["injury", "equipment"], "MxHP lists injury before equipment, got %s" % str(_contributionKinds(mxHp)))
+	_check(str(mxHp.contributions[0].name) == "Journey injury" and int(mxHp.contributions[0].amount) == -1 and str(mxHp.contributions[0].detail).contains("Town entry"), "MxHP injury contribution carries its signed amount and recovery detail")
+	_check(str(mxHp.contributions[1].name) == "Test Duster" and int(mxHp.contributions[1].amount) == 4, "MxHP equipment contribution names the duster")
 	var high = _row(sheet, "stats.highTailin")
 	_check(high.contributions.size() == 1 and str(high.contributions[0].name) == "Test Weapon" and int(high.contributions[0].amount) == 1, "High Tailin' maps its equipment modifier to the row")
 	var style = _row(sheet, "stats.defense.style")
@@ -140,8 +142,8 @@ func testStatContributionParity(calculator) -> void:
 	var belt = _row(sheet, "beltSpace")
 	_check(belt.contributions.size() == 1 and int(belt.contributions[0].amount) == 1 and str(belt.contributions[0].name) == "Test Belt", "belt space maps its equipment contribution")
 	var second = calculator.projectCharacter(member, _classes().Gunslinger)
-	_check(_row(second, "weapon.baseDamage").contributions == weaponDamage.contributions and _row(second, "maxHp").contributions == maxHp.contributions, "contribution order and contents are deterministic across projections")
-	_check(_value(sheet, "maxHp", "effective") == int(expected.maxHp), "contribution additions leave calculate() parity intact")
+	_check(_row(second, "weapon.baseDamage").contributions == weaponDamage.contributions and _row(second, "mxHp").contributions == mxHp.contributions, "contribution order and contents are deterministic across projections")
+	_check(_value(sheet, "mxHp", "effective") == int(expected.mxHp), "contribution additions leave calculate() parity intact")
 
 	var legacy = {
 		"hp": 12, "baseMaxHp": 12, "injuryDamage": 0, "injuryRate": 4,
@@ -181,16 +183,80 @@ func testStatContributionParity(calculator) -> void:
 	tab.free()
 
 
+func testDerivedStatDecisions(calculator) -> void:
+	print("\n--- Phase 1: D-01/D-02/D-07 derived stats and D-09 Event provenance ---")
+	_check(CharacterStatCalculatorScript.lead_value(5) == 2, "fractional Six Shootin' floors Lead")
+	_check(CharacterStatCalculatorScript.lead_value(4) == 2, "exact Six Shootin' maps two-for-one")
+	_check(CharacterStatCalculatorScript.lead_value(1) == 0, "minimum Six Shootin' can yield zero Lead")
+	_check(CharacterStatCalculatorScript.style_value(2, 5) == 4, "fractional Taffyin' floors Style")
+	_check(CharacterStatCalculatorScript.style_value(2, 3) == 3, "Taffyin' three adds one Style")
+	_check(CharacterStatCalculatorScript.style_value(1, 1) == 1, "minimum Taffyin' adds zero Style")
+	_check(CharacterStatCalculatorScript.style_value(2, 1) == 2, "negative-capable Base Style stays intact")
+	_check(CharacterStatCalculatorScript.sand_value(1, { "defense": { "sand": 2 } }) == 3, "actor and class Sand add")
+	_check(CharacterStatCalculatorScript.explosive_value(1, { "explosiveBase": 2 }) == 3, "actor and class Explosive add")
+	_check(CharacterStatCalculatorScript.derived_stat_base("stats.defense.style", { "taffyin": 1, "defense": { "style": 2 } }, {}) == 2, "Style can remain positive when Taffyin' contributes zero")
+	_check(CharacterStatCalculatorScript.style_value(-2, 1) == -2, "negative Style values are retained")
+	_check(CharacterStatCalculatorScript.sand_value(-2, {}) == -2, "negative Sand values are retained")
+	_check(CharacterStatCalculatorScript.lead_value(1) == 0 and CharacterStatCalculatorScript.explosive_value(-5, {}) == 0, "Lead and Explosive floor at zero")
+
+	var member = _member()
+	member.stats.damage.lead.rifle = 99
+	member.equipment.weapon.stats.rifleDamage = 0
+	member.equipment.weapon.baseDamage = 0
+	var classData = { "name": "Gunslinger", "beltSpace": 1, "explosiveBase": 2, "defense": { "sand": 2 } }
+	var sheet = calculator.projectCharacter(member, classData)
+	_check(_value(sheet, "stats.damage.lead.rifle", "base") == 1 and _value(sheet, "stats.damage.lead.rifle", "effective") == 1, "authored Lead is ignored; Six Shootin' derives all Lead families")
+	_check(_value(sheet, "stats.defense.style", "base") == 3 and _value(sheet, "stats.defense.style", "effective") == 6, "Base includes intrinsic derivation and Effective adds direct gear: %s/%s" % [_value(sheet, "stats.defense.style", "base"), _value(sheet, "stats.defense.style", "effective")])
+	_check(_value(sheet, "stats.defense.sand", "base") == 3 and _value(sheet, "stats.defense.sand", "effective") == 5, "Base includes class Sand and Effective adds gear: %s/%s" % [_value(sheet, "stats.defense.sand", "base"), _value(sheet, "stats.defense.sand", "effective")])
+	_check(_value(sheet, "stats.damage.explosive.gunpowder", "base") == 3 and _value(sheet, "stats.damage.explosive.gunpowder", "effective") == 3, "Base and Effective include class Explosive once")
+
+	var events = [
+		{ "stat": "sixShootin", "amount": 5, "definition_id": "steady_hands", "instance_id": "event:1", "remaining_shootouts": 2 },
+		{ "stat": "damage.lead.revolver", "amount": 2, "definition_id": "steady_hands", "instance_id": "event:1", "remaining_shootouts": 2 },
+		{ "stat": "taffyin", "amount": 2, "definition_id": "reinvigorated", "instance_id": "event:2", "remaining_shootouts": 4 },
+	]
+	var eventSheet = calculator.projectCharacter(member, classData, { "eventStatModifiers": events })
+	_check(_value(eventSheet, "stats.sixShootin", "effective") == 8, "Event Six Shootin' modifier reaches Effective")
+	_check(_value(eventSheet, "stats.damage.lead.revolver", "effective") == 6, "Lead derives from modified Six and adds direct Lead modifiers on top")
+	var revolver = _row(eventSheet, "stats.damage.lead.revolver")
+	_check(_contributionKinds(revolver) == ["core-derived", "event"], "Lead records converted Six Shootin' then direct Event modifier")
+	_check(int(revolver.contributions[0].amount) == 3 and int(revolver.contributions[1].amount) == 2, "Lead contributions show converted +3 and direct +2")
+	_check(str(revolver.contributions[0].detail).contains("Converted to"), "derived contribution explains its conversion")
+	var style = _row(eventSheet, "stats.defense.style")
+	_check(_value(eventSheet, "stats.defense.style", "effective") == 7, "Event Taffyin' changes effective Style, got %s" % _value(eventSheet, "stats.defense.style", "effective"))
+	_check(_contributionKinds(style) == ["core-derived", "equipment"], "Style records derived core change then direct equipment, got %s" % str(_contributionKinds(style)))
+	var eventModifiers = []
+	for modifierValue in eventSheet.modifiers:
+		if str(modifierValue.kind) == "event":
+			eventModifiers.append(modifierValue)
+	_check(eventModifiers.size() == 2, "active modifier section includes one row per Event instance")
+	_check(eventModifiers[0].effects.size() == 2 and eventModifiers[0].shootoutsLeft == 2, "Event modifier groups its stat entries and duration")
+	_check(!_contributionKinds(_row(eventSheet, "stats.highTailin")).has("event"), "Event modifier on another core stat does not leak to High Tailin'")
+
+	var mxEventSheet = calculator.projectCharacter(member, classData, { "eventStatModifiers": [
+		{ "stat": "mxHp", "amount": 3, "definition_id": "reinvigorated", "instance_id": "event:mx", "remaining_shootouts": 4 },
+	] })
+	_check(_value(mxEventSheet, "mxHp", "effective") == 18, "Event MxHP is added before the final journey-injury penalty")
+	_check(_contributionKinds(_row(mxEventSheet, "mxHp")) == ["injury", "event", "equipment"], "MxHP provenance orders injury, Event, then equipment")
+
+	var clampedSheet = calculator.projectCharacter(member, classData, { "eventStatModifiers": [
+		{ "stat": "sixShootin", "amount": -10, "definition_id": "stung", "instance_id": "event:3", "remaining_shootouts": 4 },
+	] })
+	_check(_value(clampedSheet, "stats.sixShootin", "effective") == 1, "core stat floors at one after a large negative Event")
+	var clampedRow = _row(clampedSheet, "stats.sixShootin")
+	_check(int(clampedRow.base) + int(clampedRow.contributions[0].amount) + int(clampedRow.contributions[1].amount) == int(clampedRow.effective), "clamp contribution keeps Base-to-Effective arithmetic explainable")
+
+
 func testUnavailableValuesAndLegacyWeapon(calculator) -> void:
 	print("\n--- Calculator: unknown sentinels, empty data and legacy weapons ---")
 	var sparse = { "hp": 5, "stats": {}, "equipment": {} }
 	var sheet = calculator.projectCharacter(sparse, {})
 	_check(sheet.statRows.size() == 18, "sparse members still project the full row catalog")
-	_check(_value(sheet, "stats.sixShootin", "base") == null and _value(sheet, "stats.sixShootin", "effective") == null, "unknown -1 core stats project as unavailable")
-	_check(_value(sheet, "stats.damage.lead.revolver", "effective") == null, "unknown family stats project as unavailable")
+	_check(_value(sheet, "stats.sixShootin", "base") == 1 and _value(sheet, "stats.sixShootin", "effective") == 1, "missing core stats floor at 1")
+	_check(_value(sheet, "stats.damage.lead.revolver", "effective") == 0, "Lead derives from the floored Six Shootin' base")
 	_check(_value(sheet, "stats.damage.lasso", "effective") == 0, "Lasso defaults to a legitimate zero")
-	_check(_value(sheet, "stats.defense.style", "base") == 0 and _value(sheet, "stats.resistances.bleed", "base") == 0.0, "missing defaults stay legitimate zeroes")
-	_check(_value(sheet, "maxHp", "base") == 5 and _value(sheet, "maxHp", "effective") == 5, "MxHP falls back to stored hp")
+	_check(_value(sheet, "stats.defense.style", "base") == 0 and _value(sheet, "stats.resistances.bleed", "base") == 0.0, "missing Taffyin' and resistance defaults stay legitimate zeroes")
+	_check(_value(sheet, "mxHp", "base") == 5 and _value(sheet, "mxHp", "effective") == 5, "MxHP falls back to stored hp")
 	_check(_value(sheet, "weapon.weapon", "base") == "" and _value(sheet, "weapon.baseDamage", "base") == 0, "empty canonical equipment has no weapon values")
 	_check(_value(sheet, "beltSpace", "base") == null and _value(sheet, "beltSpace", "effective") == null, "unknown class belt space is unavailable, not unlimited")
 
@@ -215,15 +281,15 @@ func testUnavailableValuesAndLegacyWeapon(calculator) -> void:
 	var clamped = _member()
 	clamped.hp = 99
 	sheet = calculator.projectCharacter(clamped, _classes().Gunslinger)
-	_check(int(sheet.hp) == 15 and int(sheet.maxHp) == 15, "current HP clamps to effective MxHP")
+	_check(int(sheet.hp) == 15 and int(sheet.mxHp) == 15, "current HP clamps to effective MxHP")
 	var below = _member()
 	below.injuryDamage = 2
 	sheet = calculator.projectCharacter(below, _classes().Gunslinger)
-	_check(int(sheet.maxHp) == 16 and int(sheet.modifiers[0].effects[0].amount) == 0, "injury below the threshold reports no MxHP loss")
+	_check(int(sheet.mxHp) == 16 and int(sheet.modifiers[0].effects[0].amount) == 0, "injury below the threshold reports no MxHP loss")
 	_check(str(sheet.modifiers[0].detail) == "No MxHP lost yet", "pre-threshold injury has a distinct detail")
 	var floored = _member()
 	floored.injuryDamage = 200
-	_check(int(calculator.projectCharacter(floored, _classes().Gunslinger).maxHp) == 1, "Effective MxHP floors at one")
+	_check(int(calculator.projectCharacter(floored, _classes().Gunslinger).mxHp) == 1, "Effective MxHP floors at one")
 	var clean = _member()
 	clean.injuryDamage = 0
 	_check(!_modifierKinds(calculator.projectCharacter(clean, _classes().Gunslinger)).has("injury"), "no injury modifier without journey damage")
@@ -250,7 +316,7 @@ func testPartySnapshot() -> void:
 	var walker = snapshot.members[0]
 	_check(walker.key == "Walker Langley" and walker.actorName == "Walker Langley", "stable member identity is projected")
 	_check(walker.characterClass == "Gunslinger" and !walker.downed, "class and downed state are projected")
-	_check(int(walker.hp) == 12 and int(walker.maxHp) == 12, "HP and MxHP come from the fight projection")
+	_check(int(walker.hp) == 12 and int(walker.mxHp) == 12, "HP and MxHP come from the fight projection")
 	_check(walker.statRows.size() == 18, "snapshot includes the full row catalog")
 	_check(_modifierKinds(walker) == ["class"], "only supported persistent modifiers are included")
 	_check(walker.rodeo != null and walker.rodeo.available and walker.rodeo.name == "Leaders Duck", "mixed-case Rodeo lookup resolves display metadata")
@@ -261,7 +327,7 @@ func testPartySnapshot() -> void:
 	snapshot.members[0].modifiers[0]["effects"][0]["amount"] = 999
 	snapshot.members[0].rodeo["name"] = "Mutated"
 	var fresh = party.getCharacterJournalSnapshot()
-	_check(_value(fresh.members[0], "maxHp", "base") == 12 and int(fresh.members[0].modifiers[0].effects[0].amount) == 2, "mutating a snapshot cannot corrupt later snapshots")
+	_check(_value(fresh.members[0], "mxHp", "base") == 12 and int(fresh.members[0].modifiers[0].effects[0].amount) == 2, "mutating a snapshot cannot corrupt later snapshots")
 	_check(fresh.members[0].rodeo.name == "Leaders Duck", "Rodeo display metadata is deeply copied")
 	party.party["Walker Langley"]["stats"]["sixShootin"] = 99
 	_check(_value(fresh.members[0], "stats.sixShootin", "base") == 3, "changing Party after a snapshot cannot mutate that snapshot")
@@ -456,8 +522,8 @@ func _weapon(family: String, baseDamage: int, stats: Dictionary) -> Dictionary:
 	}
 
 
-func _duster(itemName: String, maxHp: int, extraStats := {}) -> Dictionary:
-	var stats = { "style": 1, "sand": 1, "mxHp": maxHp }
+func _duster(itemName: String, mxHp: int, extraStats := {}) -> Dictionary:
+	var stats = { "style": 1, "sand": 1, "mxHp": mxHp }
 	for key in extraStats:
 		stats[key] = extraStats[key]
 	return {

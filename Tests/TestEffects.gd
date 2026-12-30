@@ -13,7 +13,8 @@ class FakeActor:
 	extends Node2D
 	var actorName = ""
 	var hp = 30
-	var maxHp = 30
+	var mxHp = 30
+	var baseFightMxHp = 30
 	var stats = { "resistances": { "bleed": 0.0, "poison": 0.0 } }
 	var characterClass = null
 
@@ -56,6 +57,7 @@ class FakeShootout:
 	var turnManager = FakeTurnManager.new()
 	var cylinderManager = FakeCylinderManager.new()
 	var damageNumbers = []
+	var manager = null
 	# Combat RNG seam: null keeps the global-RNG fallback paths hot.
 	var combatRng = null
 	func _init():
@@ -65,6 +67,15 @@ class FakeShootout:
 		return actors.get(actorName, null)
 	func spawnDamageNumber(label, _color, _position):
 		damageNumbers.append(str(label))
+	func getEffectiveMxHp(actor) -> int:
+		return maxi(1, int(actor.baseFightMxHp) + int(manager.getStatModifier(actor.name, "mxHp", 0)))
+	func reconcileAllMxHp() -> void:
+		for actor in actors.values():
+			var previous = int(actor.mxHp)
+			var effective = getEffectiveMxHp(actor)
+			actor.mxHp = effective
+			if int(actor.hp) >= previous or int(actor.hp) > effective:
+				actor.hp = effective
 
 
 func _init() -> void:
@@ -77,6 +88,8 @@ func makeManager() -> Dictionary:
 	_owned_nodes.append(fake)
 	var manager = EffectManagerScript.new()
 	manager.init(fake)
+	fake.manager = manager
+	manager.statsChanged.connect(fake.reconcileAllMxHp)
 	for actorName in ["Tank", "Weak", "Rat"]:
 		var actor = FakeActor.new()
 		actor.name = actorName
@@ -136,20 +149,33 @@ func _run() -> void:
 	manager.onTurnStart("Weak")
 	_check(fake.actors["Weak"].hp <= 0, "a bleed tick can drop the actor to zero for the death sweep")
 
-	print("\n--- Poison: stacks tick per Round and wear off ---")
+	print("\n--- Poison: one pooled stack, round-up ticks, shared duration ---")
 	ctx = makeManager()
 	fake = ctx.fake
 	manager = ctx.manager
-	manager.applyEffect("Weak", { "op": "apply_effect", "effect": "poison", "amount": 3 }, "Rat")
-	manager.applyEffect("Weak", { "op": "apply_effect", "effect": "poison", "amount": 2 }, "Rat")
+	manager.applyEffect("Weak", { "op": "apply_effect", "effect": "poison", "amount": 3, "rounds": 3 }, "Rat")
+	manager.applyEffect("Weak", { "op": "apply_effect", "effect": "poison", "amount": 2, "rounds": 2 }, "Rat")
+	var pool = manager.getEffects("Weak", "poison")
+	_check(pool.size() == 1 and int(pool[0].amount) == 5 and int(pool[0].roundsLeft) == 5, "Poison pools damage and additive duration into one stack")
+	fake.actors["Weak"].stats["resistances"]["poison"] = 0.5
 	manager.onRoundStart()
-	_check(fake.actors["Weak"].hp == 25, "both poison stacks tick at round start (5), got %d" % (30 - fake.actors["Weak"].hp))
+	_check(fake.actors["Weak"].hp == 27, "50%% resistance reduces total 5 and rounds 2.5 up to 3, got %d" % (30 - fake.actors["Weak"].hp))
 	manager.onRoundEnd()
+	pool = manager.getEffects("Weak", "poison")
+	_check(int(pool[0].amount) == 3 and int(pool[0].roundsLeft) == 4, "round-end wear-off and rounds countdown preserve the pool")
+	manager.cleanse("Weak", "poison", 1)
+	pool = manager.getEffects("Weak", "poison")
+	_check(pool.size() == 1 and int(pool[0].amount) == 1, "cleanse removes half rounded up, leaving one damage")
+	manager.cleanse("Weak", "poison", 1)
+	_check(manager.getEffects("Weak", "poison").is_empty(), "minimum-one cleanse removes the last damage")
+	fake.actors["Weak"].stats["resistances"]["poison"] = 1.0
+	manager.applyEffect("Weak", { "op": "apply_effect", "effect": "poison", "amount": 3, "rounds": 1 }, "Rat")
+	var hpBefore = fake.actors["Weak"].hp
 	manager.onRoundStart()
-	_check(fake.actors["Weak"].hp == 23, "after 35%% wear-off the stacks tick 1 + 1 = 2, got %d" % (25 - fake.actors["Weak"].hp))
+	_check(fake.actors["Weak"].hp == hpBefore, "100%% resistance yields zero round-start damage")
 	manager.onRoundEnd()
-	manager.onRoundStart()
-	_check(fake.actors["Weak"].hp == 23, "stacks below 1 are dropped and stop ticking")
+	_check(manager.getEffects("Weak", "poison").is_empty(), "Poison still expires at its preserved rounds count")
+	fake.actors["Weak"].stats["resistances"]["poison"] = 0.0
 
 	print("\n--- Poison duration ---")
 	ctx = makeManager()
@@ -199,13 +225,15 @@ func _run() -> void:
 	fake = ctx.fake
 	manager = ctx.manager
 	manager.applyEffect("Tank", { "op": "apply_effect", "effect": "piercing", "damageType": "style", "amount": 10, "turns": 1 }, "Tank")
-	_check(manager.applyOutgoingModifiers(fake.actors["Tank"], 6.0, 4.0) == 10.0, "piercing reclaims only the blocked amount (4), got %f" % manager.applyOutgoingModifiers(fake.actors["Tank"], 6.0, 4.0))
-	_check(manager.applyOutgoingModifiers(fake.actors["Tank"], 6.0, 0.0) == 6.0, "nothing blocked, nothing pierced")
-	manager.applyEffect("Tank", { "op": "apply_effect", "effect": "decrease", "amount": 2, "turns": 2 }, "Rat")
-	_check(manager.applyOutgoingModifiers(fake.actors["Tank"], 6.0, 0.0) == 4.0, "damage decrease subtracts flat")
+	_check(manager.applyOutgoingModifiers(fake.actors["Tank"], 6.0, 4.0, "style") == 10.0, "typed piercing reclaims only the blocked amount (4), got %f" % manager.applyOutgoingModifiers(fake.actors["Tank"], 6.0, 4.0, "style"))
+	_check(manager.applyOutgoingModifiers(fake.actors["Tank"], 6.0, 4.0, "lead") == 6.0, "mismatched typed piercing does not enter another damage pool")
+	_check(manager.applyOutgoingModifiers(fake.actors["Tank"], 6.0, 0.0, "style") == 6.0, "nothing blocked, nothing pierced")
+	manager.applyEffect("Tank", { "op": "apply_effect", "effect": "decrease", "damageType": "style", "amount": 2, "turns": 2 }, "Rat")
+	_check(manager.applyOutgoingModifiers(fake.actors["Tank"], 6.0, 0.0, "style") == 4.0, "matching typed damage decrease subtracts flat")
+	_check(manager.applyOutgoingModifiers(fake.actors["Tank"], 6.0, 0.0, "explosive") == 6.0, "mismatched typed decrease does not apply")
 	manager.onTurnEnd("Tank")
 	_check(manager.getEffects("Tank", "piercing").is_empty(), "piercing expires after its turns")
-	_check(manager.getEffects("Tank", "decrease").size() == 1, "decrease still has turns left")
+	_check(manager.getEffects("Tank", "decrease").size() == 1, "typed decrease still has turns left")
 	manager.onTurnEnd("Tank")
 	_check(manager.getEffects("Tank", "decrease").is_empty(), "decrease expires too")
 
@@ -266,6 +294,25 @@ func _run() -> void:
 	_check(manager.getStatModifier("Weak", "highTailin", 6) == 6, "all stat modifiers expire")
 	manager.applyEffect("Weak", { "op": "apply_effect", "effect": "stat_modifier", "stat": "damageTakenReduction", "amount": 10 }, "Rat")
 	_check(manager.getStatModifier("Weak", "highTailin", 6) == 6, "a percent path is rejected before it becomes a flat modifier")
+
+	print("\n--- Phase 3: mxHp modifiers reconcile, cleanse and source-death cleanup ---")
+	ctx = makeManager()
+	fake = ctx.fake
+	manager = ctx.manager
+	var mxTarget = fake.actors["Tank"]
+	manager.applyEffect("Tank", { "op": "apply_effect", "effect": "stat_modifier", "stat": "mxHp", "amount": 4, "turns": 2 }, "Buffer")
+	_check(mxTarget.mxHp == 34 and mxTarget.hp == 34, "mxHp effect raises max and current HP at full health, got %d/%d" % [mxTarget.hp, mxTarget.mxHp])
+	manager.applyEffect("Tank", { "op": "apply_effect", "effect": "stat_modifier", "stat": "mxHp", "amount": 2, "turns": 2 }, "Buffer")
+	_check(mxTarget.mxHp == 36 and mxTarget.hp == 36, "mxHp modifiers stack")
+	mxTarget.hp = 20
+	manager.applyEffect("Tank", { "op": "apply_effect", "effect": "stat_modifier", "stat": "mxHp", "amount": -100, "turns": 2 }, "Buffer")
+	_check(mxTarget.mxHp == 1 and mxTarget.hp == 1, "MxHP floors at 1 and current HP clamps to it")
+	manager.cleanse("Tank", "stat_modifier", 9)
+	_check(mxTarget.mxHp == 30 and mxTarget.hp == 30, "cleansing all mxHp modifiers restores base MxHP and full HP")
+	manager.applyEffect("Tank", { "op": "apply_effect", "effect": "stat_modifier", "stat": "mxHp", "amount": 5 }, "Rat")
+	_check(mxTarget.mxHp == 35, "source-owned mxHp modifier is active")
+	manager.unregisterActor("Rat")
+	_check(mxTarget.mxHp == 30 and mxTarget.hp == 30, "source death removes its mxHp modifier and reconciles")
 
 	print("\n--- Positioning disruption (commit 22) ---")
 	ctx = makeManager()
@@ -333,10 +380,19 @@ func _run() -> void:
 	_check(manager.applyOutgoingModifiers(fake.actors["Tank"], 6.0, 0.0) == 6.0, "equipment piercing without blocked damage reclaims nothing")
 	fake.actors["Tank"].stats["damagePiercing"] = 0
 
+	manager.applyEffect("Weak", { "op": "apply_effect", "effect": "mark", "extraDamage": 3 }, "Rat")
+	fake.actors["Tank"].stats["damageVsMarked"] = 4
+	_check(manager.applyIncomingModifiers(fake.actors["Weak"], 10.0, "explosive", false, fake.actors["Tank"]) == 14.0, "damageVsMarked applies to a primed mark without consuming it")
+	_check(manager.getEffects("Weak", "mark").size() == 1, "read-only incoming preview leaves the primed mark intact")
+	manager.commitIncomingEffects(fake.actors["Weak"], "explosive", fake.actors["Tank"])
+	_check(manager.getEffects("Weak", "mark").size() == 1, "primed mark is not consumed by a hit")
+	fake.actors["Tank"].stats["damageVsMarked"] = 0
+	manager.cleanse("Weak", "mark", 9)
+
 	fake.actors["Tank"].stats["damageVsMarked"] = 4
 	manager.applyEffect("Weak", { "op": "apply_effect", "effect": "damage_type_mark", "damageType": "lead", "extraDamage": 2 }, "Rat")
 	_check(manager.applyIncomingModifiers(fake.actors["Weak"], 10.0, "lead", true, fake.actors["Tank"]) == 16.0, "damageVsMarked gear adds flat damage against a marked target")
-	_check(manager.applyIncomingModifiers(fake.actors["Weak"], 10.0, "explosive", true, fake.actors["Tank"]) == 10.0, "an unmatched damage type gets no mark or vs-marked bonus")
+	_check(manager.applyIncomingModifiers(fake.actors["Weak"], 10.0, "explosive", true, fake.actors["Tank"]) == 14.0, "unmatched type gets no type-mark bonus, but damageVsMarked applies to all marks")
 	fake.actors["Tank"].stats["damageVsMarked"] = 0
 	_check(manager.applyIncomingModifiers(fake.actors["Weak"], 10.0, "lead", true, fake.actors["Tank"]) == 12.0, "without the gear only the mark's own bonus applies")
 

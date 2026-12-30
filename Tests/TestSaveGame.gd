@@ -39,6 +39,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	testPayloadAssembly()
+	testVendorFixedOfferSave()
 	testRoundTrip()
 	testMalformedRollback()
 	testMigration()
@@ -210,6 +211,44 @@ func testPayloadAssembly() -> void:
 	_check(payload.party.departedMembers.has("Manuel Cárdenas"), "the payload records the complete departed member store")
 
 	_release(context)
+
+
+func testVendorFixedOfferSave() -> void:
+	print("")
+	print("--- Vendor fixed offers in save validation ---")
+	var context := _makeContext()
+	context.party.money = 1000
+	var snapshot: Dictionary = context.vendors.getVendorSnapshot("test_gunsmith")
+	_check(snapshot.success and snapshot.offers.size() == 7, "the fixture exposes rolled gear and four fixed offers")
+	var oversell: Dictionary = context.vendors.buy("test_gunsmith", "gunpowder_stick", 9)
+	_check(!oversell.success and oversell.reason == "invalid_quantity", "fixed consumable oversell is rejected")
+	var gunpowderBuy: Dictionary = context.vendors.buy("test_gunsmith", "gunpowder_stick", 2)
+	_check(gunpowderBuy.success and gunpowderBuy.totalPrice == 70, "fixed consumables buy in stacks of up to remaining stock")
+	var lassoBuy: Dictionary = context.vendors.buy("test_gunsmith", "cowboy_lasso", 1)
+	_check(lassoBuy.success and lassoBuy.totalPrice == 120, "the generated Cowboy Lasso buys for its fixed price")
+	var payload: Dictionary = context.saveGame.exportPayload()
+	_check(context.saveGame.validatePayload(payload).success, "a payload with generated lasso and fixed consumable offers validates")
+	var target := _makeContext()
+	var commit: Dictionary = target.saveGame.commitPayload(payload)
+	_check(commit.success, "the fixed-offer payload commits: %s" % str(commit))
+	var restored: Dictionary = target.vendors.getVendorSnapshot("test_gunsmith")
+	var remaining := {}
+	for offer in restored.get("offers", []):
+		if str(offer.get("offerId", "")) == "gunpowder_stick":
+			remaining = offer
+	_check(int(remaining.get("stock", 0)) == 6 and str(remaining.get("item", {}).get("itemType", "")) == "consumable", "remaining fixed consumable stock survives save and restore")
+	var restoredLasso := {}
+	for item in target.party.inventory:
+		if item is Dictionary and str(item.get("definitionId", "")) == "cowboy_lasso":
+			restoredLasso = item
+	_check(str(restoredLasso.get("itemType", "")) == "weapon" and str(restoredLasso.get("rarity", "")) == "common" and (restoredLasso.get("grantedMoves", []) as Array).has("Lasso"), "the generated lasso weapon survives save validation with its Lasso grant")
+	var malformed: Dictionary = payload.duplicate(true)
+	for offer in malformed.vendors.stock["test_gunsmith"].offers:
+		if str(offer.get("offerId", "")) == "gunpowder_stick":
+			offer["stock"] = 0
+	_check(context.saveGame.validatePayload(malformed).reason == "invalid_state", "non-positive fixed stock is rejected by the save audit")
+	_release(context)
+	_release(target)
 
 
 func testRoundTrip() -> void:
@@ -721,7 +760,12 @@ func _makeVendors() -> Dictionary:
 		"test_gunsmith": {
 			"vendorId": "test_gunsmith", "kind": "gun", "displayName": "Test Gunsmith",
 			"parentLocationId": "Lazysprings", "zoneId": "wild_west", "roomScene": ROOM_SCENE,
-			"stock": { "mode": "rolled", "itemType": "weapon", "count": 3 },
+			"stock": { "mode": "rolled", "itemType": "weapon", "count": 3, "fixedOffers": [
+				{ "offerId": "gunpowder_stick", "definitionId": "gunpowder_stick", "stock": 8, "unitPrice": 35 },
+				{ "offerId": "liquid_skull_bottle", "definitionId": "liquid_skull_bottle", "stock": 8, "unitPrice": 40 },
+				{ "offerId": "shrapnel_kaboom", "definitionId": "shrapnel_kaboom", "stock": 8, "unitPrice": 45 },
+				{ "offerId": "cowboy_lasso", "definitionId": "cowboy_lasso", "stock": 1, "unitPrice": 120 },
+			] },
 		},
 		"test_bank": {
 			"vendorId": "test_bank", "kind": "bank", "displayName": "Test Bank",

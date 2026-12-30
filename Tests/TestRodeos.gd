@@ -17,7 +17,8 @@ class FakeActor:
 	var actorName = ""
 	var rodeo = null
 	var hp = 10
-	var maxHp = 10
+	var mxHp = 10
+	var baseFightMxHp = 10
 	var stats = { "highTailin": 6 }
 
 
@@ -34,12 +35,27 @@ class FakeShootout:
 	var turnManager = FakeTurnManager.new()
 	var actors = {}
 	var popups = []
+	var manager = null
 	func getActor(actorName):
 		return actors.get(actorName, null)
 	func getPositionForColumn(_actorSide, column):
 		return Vector2(column * 10, 0)
 	func spawnDamageNumber(label, _color, position):
 		popups.append({ "label": label, "position": position })
+	func getEffectiveMxHp(actor) -> int:
+		var delta = 0
+		for mod in manager.activeModifiers:
+			if mod.targetName == actor.name and mod.stat == "mxHp":
+				delta += int(mod.amount)
+		return maxi(1, int(actor.baseFightMxHp) + delta)
+	func reconcileAllMxHp() -> void:
+		for actorName in actors:
+			var actor = actors[actorName]
+			var previous = int(actor.mxHp)
+			var effective = getEffectiveMxHp(actor)
+			actor.mxHp = effective
+			if int(actor.hp) >= previous or int(actor.hp) > effective:
+				actor.hp = effective
 
 
 func _init() -> void:
@@ -53,6 +69,8 @@ func makeManager(partyLevel := 1) -> RefCounted:
 	manager.shootout = fake
 	manager.rodeosData = loadRodeosData()
 	manager.partyLevel = partyLevel
+	fake.manager = manager
+	manager.statsChanged.connect(fake.reconcileAllMxHp)
 	return manager
 
 
@@ -157,10 +175,21 @@ func _run() -> void:
 	var allyFront = addActor(manager, "AllyFront", null, 1)
 	var allyBehind = addActor(manager, "AllyBehind", null, 3)
 	manager.trigger("fight_start")
-	_check(allyFront.maxHp == 12, "ally in front should gain 2 maxHp, got %d" % allyFront.maxHp)
-	_check(allyBehind.maxHp == 10, "ally behind should not be buffed")
+	_check(allyFront.mxHp == 12 and allyFront.hp == 12, "ally in front should gain 2 mxHp and stay at full health, got %d/%d" % [allyFront.hp, allyFront.mxHp])
+	_check(allyBehind.mxHp == 10 and allyBehind.hp == 10, "ally behind should not be buffed")
+	_check(allyFront.baseFightMxHp == 10, "the fight-start MxHP base stays immutable")
 	manager.trigger("fight_end", { "winningSide": "enemy team" })
-	_check(allyFront.maxHp == 10, "maxHp buff should be reverted at fight end")
+	_check(allyFront.mxHp == 10 and allyFront.hp == 10, "mxHp buff should be reverted at fight end")
+
+	print("\n--- MxHP Rodeos reject non-fight-start triggers ---")
+	manager = makeManager()
+	manager.rodeosData["Bad MxHp"] = {
+		"name": "Bad MxHp", "trigger": "turn_start", "conditions": {},
+		"effects": [{ "op": "modify_stat", "stat": "mxHp", "amount": 5 }],
+	}
+	var badMxActor = addActor(manager, "BadMx0", "Bad MxHp", 1)
+	manager.trigger("turn_start", { "actor": badMxActor })
+	_check(badMxActor.mxHp == 10 and badMxActor.hp == 10, "mid-fight MxHP Rodeos are rejected instead of mutating HP")
 
 	print("\n--- Adjacent ally targeting ---")
 	manager = makeManager()
@@ -188,7 +217,8 @@ func _run() -> void:
 	print("\n--- Iron Nerve hardens the boss once when wounded (commit 21) ---")
 	manager = makeManager()
 	var wyatt = addActor(manager, "Wyatt0", "iron nerve", 1, "enemy team")
-	wyatt.maxHp = 26
+	wyatt.baseFightMxHp = 26
+	wyatt.mxHp = 26
 	wyatt.hp = 26
 	_check(manager.getRodeoDisplayName(wyatt) == "Iron Nerve", "Iron Nerve resolves, got %s" % manager.getRodeoDisplayName(wyatt))
 	manager.trigger("turn_end", { "actor": wyatt })

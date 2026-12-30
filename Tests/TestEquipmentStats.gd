@@ -31,8 +31,8 @@ func testCalculator(calculator) -> void:
 	var member = _member()
 	var classData = { "beltSpace": 1 }
 	var current = calculator.calculate(member, classData)
-	_check(current.maxHp == 15, "base 12 + 4 MxHP - 1 injury = 15, got %d" % current.maxHp)
-	_check(current.hp == 12, "current HP stays 12")
+	_check(current.mxHp == 15, "base 12 + 4 MxHP - 1 injury = 15, got %d" % current.mxHp)
+	_check(current.hp == 15, "current HP equals effective MxHP outside Shootouts")
 	_check(current.stats.sixShootin == 3, "Six Shootin' starts from base")
 	_check(current.stats.highTailin == 7, "weapon High Tailin' adds to base")
 	_check(current.stats.taffyin == 2, "Taffyin' starts from base")
@@ -48,29 +48,29 @@ func testCalculator(calculator) -> void:
 	var clamped = calculator.calculate(member, classData)
 	_check(clamped.hp == 15, "HP clamps down to effective MxHP")
 	member.hp = 5
-	_check(calculator.calculate(member, classData).hp == 5, "higher MxHP never heals current HP")
+	_check(calculator.calculate(member, classData).hp == 15, "outside Shootouts HP always equals effective MxHP")
 	member.hp = 12
 	var offTrail = calculator.calculate(member, classData, "", null, { "applyAttrition": false })
-	_check(offTrail.maxHp == 16 and offTrail.hp == 12, "Off-Trail projection ignores accumulated journey injury")
-	_check(calculator.calculate(member, classData).maxHp == 15, "On-Trail projection applies journey injury")
+	_check(offTrail.mxHp == 16 and offTrail.hp == 16, "Off-Trail projection ignores accumulated journey injury")
+	_check(calculator.calculate(member, classData).mxHp == 15, "On-Trail projection applies journey injury")
 	_check(member.injuryDamage == 4, "attrition context does not mutate source members")
 
 	var revolver = _weapon("revolver", 6, { "revolverDamage": 3, "rifleDamage": 50, "mxHp": 2 })
 	var projected = calculator.calculate(member, classData, "weapon", revolver)
 	_check(projected.weapon.weapon == "revolver" and projected.weapon.baseDamage == 9, "only matching family damage applies")
 	_check(str(projected.weapon.get("definitionId", "")) == "test_weapon", "the projected weapon keeps its base definition id")
-	_check(projected.maxHp == 17, "replacement weapon MxHP is previewed")
+	_check(projected.mxHp == 17, "replacement weapon MxHP is previewed")
 	var deltas = calculator.compare(current, projected)
 	_check(!_hasDelta(deltas, "weapon.baseDamage", 0), "same base damage is omitted from changed rows")
 	var familyRows = deltas.filter(func(row): return row.path == "weapon.weapon")
 	_check(familyRows.size() == 1 and familyRows[0].before == "rifle" and familyRows[0].after == "revolver", "weapon family change has its own row")
-	_check(deltas.filter(func(row): return row.path == "maxHp")[0].delta == 2, "MxHP delta is projected")
+	_check(deltas.filter(func(row): return row.path == "mxHp")[0].delta == 2, "MxHP delta is projected")
 
 	print("\n--- Calculator: legacy member without equipment ---")
 	var legacy = { "hp": 12, "baseMaxHp": 12, "injuryDamage": 4, "injuryRate": 4,
 		"stats": { "sixShootin": 3, "highTailin": 6 }, "weapon": { "type": "lead", "weapon": "rifle", "baseDamage": 4 } }
 	var legacyData = calculator.calculate(legacy, {})
-	_check(legacyData.maxHp == 11 and legacyData.hp == 11, "legacy injury behavior is preserved")
+	_check(legacyData.mxHp == 11 and legacyData.hp == 11, "legacy injury behavior is preserved")
 	_check(legacyData.stats.defense.style == 0 and legacyData.stats.damage.lead.revolver == -1, "missing stat containers get safe defaults")
 	_check(legacyData.weapon.weapon == "rifle" and legacyData.weapon.baseDamage == 4, "legacy weapon is preserved")
 	_check(legacyData.beltSpace == -1, "unknown class leaves belt space uncapped")
@@ -99,6 +99,29 @@ func testCalculator(calculator) -> void:
 		_check(_hasRow(affixDeltas, expectedPath), "compare surfaces the changed row %s" % expectedPath)
 	_check(!_hasRow(affixDeltas, "stats.highTailin"), "unchanged rows stay omitted")
 
+	print("\n--- Phase 4: Party weapon type comes from family config ---")
+	var lassoMember = _member()
+	lassoMember.equipment.weapon = _weapon("lasso", 3, {})
+	var lassoProjection = calculator.calculate(lassoMember, classData)
+	_check(lassoProjection.weapon.weapon == "lasso" and lassoProjection.weapon.type == "lasso", "lasso family projects lasso weapon type")
+	_check(lassoProjection.weapon.baseDamage == 3, "fixed Cowboy Lasso damage projects as base damage")
+
+	print("\n--- Phase 1: derived stats, class Sand/Explosive and preview parity ---")
+	var derivedClass = { "name": "Gunslinger", "beltSpace": 1, "defense": { "sand": 2 }, "explosiveBase": 3 }
+	var derivedMember = _member()
+	var derivedSheet = calculator.projectCharacter(derivedMember, derivedClass)
+	_check(_valueAt(derivedSheet, "stats.damage.lead.rifle", "base") == 1 and _valueAt(derivedSheet, "stats.damage.lead.rifle", "effective") == 1, "Six Shootin' 3 derives Lead 1 instead of authored Lead values")
+	_check(_valueAt(derivedSheet, "stats.defense.style", "base") == 3 and _valueAt(derivedSheet, "stats.defense.style", "effective") == 6, "Style derives from Taffyin' before direct gear")
+	_check(_valueAt(derivedSheet, "stats.defense.sand", "base") == 3 and _valueAt(derivedSheet, "stats.defense.sand", "effective") == 5, "class Sand is added once in Base and Effective")
+	_check(_valueAt(derivedSheet, "stats.damage.explosive.shrapnel", "base") == 4 and _valueAt(derivedSheet, "stats.damage.explosive.shrapnel", "effective") == 4, "class Explosive is added once in Base and Effective")
+	var styleMember = member.duplicate(true)
+	var styleWeapon = styleMember.equipment.weapon.duplicate(true)
+	styleWeapon.stats = { "rifleDamage": 5, "taffyin": 2 }
+	var projectedWithTaff = calculator.calculate(styleMember, classData, "weapon", styleWeapon)
+	var previewDeltas = calculator.compare(calculator.calculate(styleMember, classData), projectedWithTaff, { "sand": 0 })
+	_check(_hasRow(previewDeltas, "stats.highTailin") and _valueDelta(previewDeltas, "stats.taffyin") == 2, "preview shows direct core changes")
+	_check(_valueDelta(previewDeltas, "stats.defense.style") == 1, "preview compares derived Style after Taffyin' 2 becomes 4")
+
 
 func testParty() -> void:
 	var catalog = ItemCatalogScript.new()
@@ -111,13 +134,13 @@ func testParty() -> void:
 	_check(starterWalker.equipment.weapon.instanceId == "starter_walker_weapon", "starter weapon is a canonical gear instance")
 	_check(starterWalker.equipment.headwear == null and starterWalker.equipment.justins == null, "all empty slots are explicit")
 	var starterFight = starter.getFightData("Walker Langley")
-	_check(starterFight.weapon.weapon == "revolver" and starterFight.weapon.baseDamage == 4, "starter fight weapon is projected from the authored actor weapon")
+	_check(starterFight.weapon.weapon == "revolver" and starterFight.weapon.baseDamage == 9, "starter fight weapon is projected from the authored actor weapon")
 	_check(str(starterFight.weapon.get("definitionId", "")) == "cattleman", "starter fight weapon carries its authored weapon base id")
 	_check(starterFight.beltSpace == 1, "starter Gunslinger belt space is computed")
 	var snapshot = starter.getInventorySnapshot()
 	_check(snapshot.members.size() == 1, "snapshot includes party members")
 	_check(snapshot.members[0].equipment.weapon.instanceId == "starter_walker_weapon", "snapshot exposes deep equipment copies")
-	_check(snapshot.members[0].fightData.weapon.baseDamage == 4, "snapshot includes current fight projection")
+	_check(snapshot.members[0].fightData.weapon.baseDamage == 9, "snapshot includes current fight projection")
 	starter.free()
 
 	print("\n--- Party: preview and atomic equip into an empty slot ---")
@@ -135,24 +158,24 @@ func testParty() -> void:
 	var highId = highDuster.acceptedInstanceIds[0]
 	var preview = party.getEquipmentPreview("Walker Langley", highId)
 	_check(preview.success and preview.slot == "duster", "duster preview resolves its slot")
-	_check(preview.projected.maxHp == 22 and preview.current.maxHp == 12, "preview projects +10 MxHP without committing")
+	_check(preview.projected.mxHp == 22 and preview.current.mxHp == 12, "preview projects +10 MxHP without committing")
 	_check(preview.projected.equipment.duster.name == "Duster High", "preview includes the hypothetical item")
-	_check(_hasDelta(preview.deltas, "maxHp", 10), "preview reports the MxHP delta")
+	_check(_hasDelta(preview.deltas, "mxHp", 10), "preview reports the MxHP delta")
 	var result = party.equipItem("Walker Langley", highId)
 	_check(result.success and result.slot == "duster" and result.returnedInstanceId == "", "empty-slot equip succeeds")
 	_check(party.inventory.is_empty(), "equipping from an empty slot consumes the inventory entry")
 	_check(party.party["Walker Langley"].equipment.duster.instanceId == highId, "candidate becomes canonical equipment")
 	_check(inventorySignals.size() == 2 and equipmentSignals.size() == 1, "one inventory signal per mutation and one equipment signal")
 	var fightData = party.getFightData("Walker Langley")
-	_check(fightData.maxHp == preview.projected.maxHp, "committed stats match preview")
+	_check(fightData.mxHp == preview.projected.mxHp, "committed stats match preview")
 
 	print("\n--- Party: replacement, HP clamp and returned gear ---")
 	var walker = party.party["Walker Langley"]
-	walker.hp = fightData.maxHp
+	walker.hp = fightData.mxHp
 	var lowDuster = party.addItem(_duster("Duster Low", 0))
 	var lowId = lowDuster.acceptedInstanceIds[0]
 	preview = party.getEquipmentPreview("Walker Langley", lowId)
-	_check(preview.projected.maxHp == 12, "replacement preview drops MxHP to 12")
+	_check(preview.projected.mxHp == 12, "replacement preview drops MxHP to 12")
 	result = party.equipItem("Walker Langley", lowId)
 	_check(result.success and result.returnedInstanceId == highId, "replacement returns the old instance id")
 	_check(walker.equipment.duster.instanceId == lowId, "replacement installs the candidate")
@@ -254,8 +277,8 @@ func _weapon(family: String, baseDamage: int, stats: Dictionary) -> Dictionary:
 	}
 
 
-func _duster(itemName: String, maxHp: int, extraStats := {}) -> Dictionary:
-	var stats = { "style": 1, "sand": 1, "mxHp": maxHp }
+func _duster(itemName: String, mxHp: int, extraStats := {}) -> Dictionary:
+	var stats = { "style": 1, "sand": 1, "mxHp": mxHp }
 	for key in extraStats:
 		stats[key] = extraStats[key]
 	return {
@@ -286,6 +309,20 @@ func _withInstance(item: Dictionary, instanceId: String) -> Dictionary:
 	var result = item.duplicate(true)
 	result["instanceId"] = instanceId
 	return result
+
+
+func _valueAt(sheet: Dictionary, path: String, column: String):
+	for row in sheet.get("statRows", []):
+		if row.path == path:
+			return row.get(column, null)
+	return null
+
+
+func _valueDelta(rows: Array, path: String) -> int:
+	for row in rows:
+		if row.path == path:
+			return int(row.delta)
+	return 0
 
 
 func _hasRow(rows: Array, path: String) -> bool:

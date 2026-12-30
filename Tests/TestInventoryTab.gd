@@ -96,7 +96,7 @@ func _ready() -> void:
 		"beltValid": true,
 		"managementAllowed": true,
 		"deltas": [
-			{ "path": "maxHp", "label": "MxHP", "before": 12, "after": 16, "delta": 4 },
+			{ "path": "mxHp", "label": "MxHP", "before": 12, "after": 16, "delta": 4 },
 			{ "path": "stats.defense.style", "label": "Style", "before": 2, "after": 4, "delta": 2 },
 		],
 	}
@@ -165,7 +165,7 @@ func makeSnapshot() -> Dictionary:
 				"trousers": null, "justins": null,
 			},
 			"fightData": {
-				"hp": 12, "maxHp": 12, "beltSpace": 1,
+				"hp": 12, "mxHp": 12, "beltSpace": 1,
 				"stats": { "sixShootin": 3, "highTailin": 6, "taffyin": 2, "defense": { "style": 2, "sand": 1 } },
 			},
 			"belt": {
@@ -274,7 +274,7 @@ func testEquipAndComparison() -> void:
 		"success": true, "reason": "", "memberKey": "walker", "slot": "duster",
 		"beltValid": true, "managementAllowed": true,
 		"deltas": [
-			{ "path": "maxHp", "label": "MxHP", "before": 12, "after": 16, "delta": 4 },
+			{ "path": "mxHp", "label": "MxHP", "before": 12, "after": 16, "delta": 4 },
 			{ "path": "stats.defense.style", "label": "Style", "before": 2, "after": 4, "delta": 2 },
 		],
 	}

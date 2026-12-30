@@ -15,7 +15,7 @@ class FakeActor:
 	extends Node2D
 	var actorName = ""
 	var hp = 30
-	var maxHp = 30
+	var mxHp = 30
 	var stats = { "sixShootin": 3, "damage": { "lead": { "revolver": 4 } } }
 	var weapon = { "type": "lead", "weapon": "revolver" }
 	var characterClass = null
@@ -164,7 +164,8 @@ func _run() -> void:
 	manager8.cylinders["I"].cylinder = ["reload", 0]
 	_check(manager8.hitQuality("I") == "reload", "floor does not override special chambers")
 
-	print("\n--- resolveAttack quality pipeline ---")
+	print("\n--- attack-ability quality pipeline ---")
+	fake.movesData["Shot"] = { "name": "Shot", "category": "attack_ability", "side": "enemy", "damageScaling": 1.0 }
 	fake.rodeoManager = FakeRodeoManager.new()
 	var resolver = ActionResolverScript.new()
 	resolver.init(fake)
@@ -173,28 +174,28 @@ func _run() -> void:
 	var manager9 = makeManager(fake)
 	manager9.registerActor(attacker)
 	manager9.cylinders["Shooter"].cylinder = [0, 2, 3]
-	resolver.resolveAttack(attacker, target)
+	resolver.resolveMove("Shot", attacker, target)
 	_check(target.hp == 30, "Miss deals no damage")
 	_check(manager9.getChamberIndex("Shooter") == 1, "Miss still advances the cylinder")
 	_check(fake.damageNumbers.back().label == "Miss", "Miss label shown")
-	resolver.resolveAttack(attacker, target)
+	resolver.resolveMove("Shot", attacker, target)
 	_check(target.hp == 26, "Hit deals full stat damage (4)")
 	_check(fake.damageNumbers.back().color == "red", "Hit uses the hit color")
-	resolver.resolveAttack(attacker, target)
+	resolver.resolveMove("Shot", attacker, target)
 	_check(target.hp == 20, "Critical deals 150%% (4 * 1.5 = 6)")
 	_check(fake.damageNumbers.back().color == "yellow", "Critical uses the crit color")
-	_check(manager9.getChamberIndex("Shooter") == 0, "cylinder wrapped after three attacks")
+	_check(manager9.getChamberIndex("Shooter") == 0, "cylinder wrapped after three acts")
 
-	print("\n--- Special chambers in resolveAttack ---")
+	print("\n--- Special chambers in attack abilities ---")
 	manager9.cylinders["Shooter"].cylinder = ["reload", 2]
 	manager9.cylinders["Shooter"].chamberIndex = 0
-	resolver.resolveAttack(attacker, target)
+	resolver.resolveMove("Shot", attacker, target)
 	_check(target.hp == 20, "Reload spends the move without attacking")
 	_check(fake.damageNumbers.back().label == "Reload", "Reload label shown")
 	_check(manager9.getChamberIndex("Shooter") == 1, "Reload advances the cylinder")
 	manager9.cylinders["Shooter"].cylinder = ["jammed", 2]
 	manager9.cylinders["Shooter"].chamberIndex = 0
-	resolver.resolveAttack(attacker, target)
+	resolver.resolveMove("Shot", attacker, target)
 	_check(target.hp == 20, "Jammed fails the attack")
 	_check(fake.damageNumbers.back().label == "Jammed!", "Jammed label shown")
 
@@ -207,10 +208,10 @@ func _run() -> void:
 	manager9.cylinders["Shooter"].chamberIndex = 0
 	target.hp = 30
 	resolver.resolveMove("Sharp", attacker, target)
-	_check(target.hp == 25, "attack ability uses hit quality (5 * 1.0 = 5), got %d" % (30 - target.hp))
+	_check(target.hp == 26, "attack ability uses weapon pipeline and Hit quality (4), got %d" % (30 - target.hp))
 	_check(manager9.getChamberIndex("Shooter") == 1, "attack ability advances the cylinder")
 	resolver.resolveMove("Hype", attacker, target)
-	_check(target.hp == 22, "non-attack ability applies its flat amount, got %d" % target.hp)
+	_check(target.hp == 26, "non-attack ability does not deal direct baseAmount damage, got %d" % target.hp)
 	_check(manager9.getChamberIndex("Shooter") == 1, "non-attack ability does not advance the cylinder")
 
 	print("\n--- Equipment cylinderIncrease (commit 12) ---")

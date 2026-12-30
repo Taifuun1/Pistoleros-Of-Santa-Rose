@@ -8,6 +8,7 @@ const ActionResolverScript = preload("res://Shootout/ShootoutActionResolver.gd")
 const EffectManagerScript = preload("res://Shootout/ShootoutEffectManager.gd")
 const TurnManagerScript = preload("res://Shootout/ShootoutTurnManager.gd")
 const TargetingManagerScript = preload("res://Shootout/ShootoutTargetingManager.gd")
+const StatCalculatorScript = preload("res://Globals/CharacterStatCalculator.gd")
 
 var failures = 0
 var _owned_nodes: Array = []
@@ -17,7 +18,7 @@ class FakeActor:
 	extends Node2D
 	var actorName = ""
 	var hp = 30
-	var maxHp = 50
+	var mxHp = 50
 	var stats = { "sixShootin": 3, "damage": { "lead": { "revolver": 4 } } }
 	var weapon = { "type": "lead", "weapon": "revolver", "baseDamage": 0 }
 	var moves = []
@@ -45,6 +46,38 @@ class FakeShootout:
 		return Vector2(column * 10, 0)
 	func spawnDamageNumber(label, _color, _position):
 		damageNumbers.append(str(label))
+	func getModifiedStat(actor, statName, baseValue):
+		return effectManager.getStatModifier(actor.name, statName, baseValue)
+	func _classDataForActor(actor):
+		if cylinderManager == null:
+			return {}
+		var classes = cylinderManager.get("classesData")
+		if !(classes is Dictionary):
+			return {}
+		var data = classes.get(actor.characterClass, {})
+		return data if data is Dictionary else {}
+	func getCombatStat(actor, statPath: String) -> int:
+		var key = StatCalculatorScript.modifier_stat_path(statPath)
+		var stats = actor.stats
+		if key == "sixShootin" or key == "highTailin" or key == "taffyin":
+			return maxi(1, int(getModifiedStat(actor, key, int(stats.get(key, -1)))))
+		if key.begins_with("damage.lead."):
+			var six = maxi(1, int(getModifiedStat(actor, "sixShootin", int(stats.get("sixShootin", -1)))))
+			return maxi(0, int(getModifiedStat(actor, key, StatCalculatorScript.lead_value(six))))
+		if key == "style":
+			var taffyin = maxi(1, int(getModifiedStat(actor, "taffyin", int(stats.get("taffyin", -1)))))
+			var defense = stats.get("defense", {})
+			var actorStyle = int(defense.get("style", 0)) if defense is Dictionary else 0
+			return int(getModifiedStat(actor, key, StatCalculatorScript.style_value(actorStyle, taffyin)))
+		if key == "sand":
+			var defense = stats.get("defense", {})
+			var actorSand = int(defense.get("sand", 0)) if defense is Dictionary else 0
+			return int(getModifiedStat(actor, key, StatCalculatorScript.sand_value(actorSand, _classDataForActor(actor))))
+		if key.begins_with("damage.explosive."):
+			var explosive = stats.get("damage", {}).get("explosive", {})
+			var amount = int(explosive.get(key.get_slice(".", 2), -1)) if explosive is Dictionary else -1
+			return maxi(0, int(getModifiedStat(actor, key, StatCalculatorScript.explosive_value(amount, _classDataForActor(actor)))))
+		return int(getModifiedStat(actor, key, StatCalculatorScript.derived_stat_base(key, stats, _classDataForActor(actor))))
 
 
 class FakeCylinder:
@@ -189,7 +222,7 @@ func _run() -> void:
 	var bleeder = addActor(ctx, "Bleeder", "enemy team", 1)
 	var slashed = addActor(ctx, "Slashed", "player team", 2)
 	ctx.resolver.resolveMove("Bleeding Shot", bleeder, slashed)
-	_check(slashed.hp == 26, "an attack ability deals its hit damage, got %d" % slashed.hp)
+	_check(slashed.hp == 29, "an attack ability uses the equipped weapon pipeline, got %d" % slashed.hp)
 	_check(!ctx.effectManager.getEffects("Slashed", "bleed").is_empty(), "a hit applies the attack ability's on-hit effect")
 
 	print("\n--- Gunslinger production Moves are executable ---")
@@ -204,10 +237,10 @@ func _run() -> void:
 	var gunslinger = addActor(ctx, "Gunslinger", "player team", 1)
 	var outlaw = addActor(ctx, "Outlaw", "enemy team", 2)
 	ctx.resolver.resolveMove("Fan the Hammer", gunslinger, outlaw)
-	_check(outlaw.hp == 27, "Fan the Hammer deals its ability damage, got %d" % outlaw.hp)
+	_check(outlaw.hp == 29, "Fan the Hammer uses weapon base plus derived Lead, got %d" % outlaw.hp)
 	_check(ctx.fake.cylinderManager.modifiers.size() == 1 and str(ctx.fake.cylinderManager.modifiers[0].actor) == "Gunslinger", "Fan the Hammer loads the shooter's own Cylinder, got %s" % [ctx.fake.cylinderManager.modifiers])
 	ctx.resolver.resolveMove("Grazing Shot", gunslinger, outlaw)
-	_check(outlaw.hp == 25 and !ctx.effectManager.getEffects("Outlaw", "bleed").is_empty(), "Grazing Shot hits and leaves the target bleeding")
+	_check(outlaw.hp == 28 and !ctx.effectManager.getEffects("Outlaw", "bleed").is_empty(), "Grazing Shot hits through the weapon pipeline and leaves the target bleeding")
 	ctx.resolver.resolveMove("Dead Eye", gunslinger, gunslinger)
 	_check(ctx.effectManager.getStatModifier("Gunslinger", "damage.lead.revolver", 4) == 5, "Dead Eye raises the shooter's lead revolver damage")
 	ctx.effectManager.applyEffect("Gunslinger", { "op": "apply_effect", "effect": "bleed", "amount": 2 }, "Outlaw")
@@ -229,12 +262,13 @@ func _run() -> void:
 	enemyPistolero.stats = { "sixShootin": 4, "damage": { "lead": { "revolver": 1 } } }
 	var partyTarget = addActor(ctx, "PartyTarget", "player team", 2)
 	ctx.resolver.resolveMove("Draw", enemyPistolero, partyTarget)
-	_check(partyTarget.hp == 24, "Draw deals its base amount plus Six Shootin' scaling at Hit quality, got %d" % partyTarget.hp)
+	_check(partyTarget.hp == 28, "Draw uses weapon base plus derived Lead and ignores direct Six scaling, got %d" % partyTarget.hp)
 	var wildcat = addActor(ctx, "Wildcat", "enemy team", 2)
-	wildcat.stats = { "sixShootin": 0, "damage": {} }
+	wildcat.weapon = { "type": "melee", "weapon": "scratch", "baseDamage": 2 }
+	wildcat.stats = { "sixShootin": 1, "defense": {}, "damage": {} }
 	var clawTarget = addActor(ctx, "ClawTarget", "player team", 3)
 	ctx.resolver.resolveMove("Claw", wildcat, clawTarget)
-	_check(clawTarget.hp == 28, "Claw deals its melee ability damage, got %d" % clawTarget.hp)
+	_check(clawTarget.hp == 28, "Claw uses the melee weapon base damage, got %d" % clawTarget.hp)
 
 	print("\n--- Phase C2: production Items carry executable effect content ---")
 	ctx = makeFight()
@@ -378,6 +412,7 @@ func _run() -> void:
 	ctx = makeFight()
 	ctx.fake.movesData = { "Sweep": { "name": "Sweep", "category": "attack_ability", "baseAmount": 3, "side": "enemy" } }
 	var sweeper = addActor(ctx, "Sweeper", "enemy team", 1)
+	sweeper.weapon = { "type": "lead", "weapon": "revolver", "baseDamage": 2 }
 	var sweepA = addActor(ctx, "SweepA", "player team", 1)
 	var sweepB = addActor(ctx, "SweepB", "player team", 2)
 	ctx.fake.cylinderManager = FakeCylinder.new(2)
@@ -388,11 +423,49 @@ func _run() -> void:
 	ctx = makeFight()
 	ctx.fake.movesData = { "Sweep": { "name": "Sweep", "category": "attack_ability", "baseAmount": 3, "side": "enemy" } }
 	var duplicatingSweeper = addActor(ctx, "DuplicatingSweeper", "enemy team", 1)
+	duplicatingSweeper.weapon = { "type": "lead", "weapon": "revolver", "baseDamage": 2 }
 	var fragile = addActor(ctx, "Fragile", "player team", 1)
 	fragile.hp = 7
 	ctx.fake.cylinderManager = FakeCylinder.new(2)
 	ctx.resolver.resolveMoveTargets("Sweep", duplicatingSweeper, [fragile, fragile])
 	_check(fragile.hp == 1, "a target that appears twice takes both resolved hits (taunt-per-position rule)")
+
+	print("\n--- Phase 4: explosive belt items and Cowboy Lasso ---")
+	ctx = makeFight()
+	var itemPaths = ["GunpowderStick", "LiquidSkullBottle", "ShrapnelKaboom"]
+	for itemPath in itemPaths:
+		var holder = load("res://Data/Shootout/Items/%s.gd" % itemPath).new()
+		ctx.fake.itemsData[holder.data.name] = holder.data.duplicate(true)
+		holder.free()
+	var cowboyHolder = load("res://Data/Shootout/Moves/Lasso.gd").new()
+	ctx.fake.movesData["Lasso"] = cowboyHolder.data.duplicate(true)
+	cowboyHolder.free()
+	var bomber = addActor(ctx, "Bomber", "player team", 1)
+	bomber.items = ["GunpowderStick", "LiquidSkullBottle", "ShrapnelKaboom"]
+	var blastTarget = addActor(ctx, "BlastTarget", "enemy team", 1)
+	blastTarget.stats.defense = { "style": 2, "sand": 0 }
+	var secondTarget = addActor(ctx, "SecondTarget", "enemy team", 2)
+	secondTarget.stats.defense = { "style": 0, "sand": 0 }
+	var blastTargetHp = blastTarget.hp
+	ctx.resolver.resolveItemTargets("GunpowderStick", bomber, [blastTarget, secondTarget])
+	_check(blastTarget.hp == blastTargetHp - 4, "Gunpowder: 4 + Explosive 0 - 2 defense + 2 built-in piercing = 4, got %d" % (blastTargetHp - blastTarget.hp))
+	_check(secondTarget.hp == 26, "Gunpowder damages every enemy without Cylinder quality")
+	var liquidTarget = addActor(ctx, "LiquidTarget", "enemy team", 1)
+	var liquidHp = liquidTarget.hp
+	ctx.resolver.resolveItemTargets("LiquidSkullBottle", bomber, [liquidTarget])
+	_check(liquidTarget.hp == liquidHp and ctx.effectManager.getEffects("LiquidTarget", "poison").size() == 1, "Liquid Skull deals no direct damage and applies Poison")
+	var shrapnelTarget = addActor(ctx, "ShrapnelTarget", "enemy team", 4)
+	var shrapnelHp = shrapnelTarget.hp
+	ctx.resolver.resolveItemTargets("ShrapnelKaboom", bomber, [shrapnelTarget])
+	_check(shrapnelTarget.hp == shrapnelHp and ctx.effectManager.getEffects("ShrapnelTarget", "bleed").size() == 1, "Shrapnel Kaboom deals no direct damage and applies Bleed")
+	var lassoUser = addActor(ctx, "LassoUser", "player team", 4)
+	lassoUser.weapon = { "type": "lasso", "weapon": "lasso", "baseDamage": 3 }
+	lassoUser.stats.sixShootin = 99
+	var lassoTarget = addActor(ctx, "LassoSnare", "enemy team", 3)
+	lassoTarget.stats.defense = { "style": 20, "sand": 20 }
+	var lassoHp = lassoTarget.hp
+	ctx.resolver.resolveMove("Lasso", lassoUser, lassoTarget)
+	_check(lassoTarget.hp == lassoHp - 3, "Cowboy Lasso hits the first three columns for fixed weapon base 3 and ignores Style/Sand, got %d" % (lassoHp - lassoTarget.hp))
 
 	print("\n--- Positioning disruption (commit 22) ---")
 	var lassoHolder = load("res://Data/Shootout/Moves/LassoYank.gd").new()

@@ -23,7 +23,7 @@ class FakeActor:
 	extends Node2D
 	var actorName = ""
 	var hp = 10
-	var maxHp = 50
+	var mxHp = 50
 	var stats = { "highTailin": 5 }
 	var rodeo = null
 
@@ -58,12 +58,12 @@ func makeManager() -> Dictionary:
 	return { "fake": fake, "turnManager": turnManager }
 
 
-func addActor(ctx: Dictionary, nodeName: String, baseName: String, side: String, hp := 10, maxHp := 50) -> FakeActor:
+func addActor(ctx: Dictionary, nodeName: String, baseName: String, side: String, hp := 10, mxHp := 50) -> FakeActor:
 	var actor = FakeActor.new()
 	actor.name = nodeName
 	actor.actorName = baseName
 	actor.hp = hp
-	actor.maxHp = maxHp
+	actor.mxHp = mxHp
 	# Keep the actor in the tree so the test owns it like the real shootout does;
 	# an orphan Node2D would leak its CanvasItem RID at process exit.
 	ctx.fake.add_child(actor)
@@ -215,8 +215,8 @@ func winConditionErrors(condition: Dictionary, teams: Dictionary) -> Array:
 		if condition.has("amount"):
 			if int(condition.amount) <= 0:
 				errors.append("hp_below amount must be positive")
-		if condition.has("stat") and !(str(condition.stat) in ["hp", "maxHp"]):
-			errors.append("hp_below stat must be hp or maxHp")
+		if condition.has("stat") and !(str(condition.stat) in ["hp", "mxHp"]):
+			errors.append("hp_below stat must be hp or mxHp")
 		if condition.has("winner") and !SIDES.has(str(condition.winner)):
 			errors.append("hp_below winner must be a known side")
 		if !actors.has(str(condition.get("actorName", ""))):

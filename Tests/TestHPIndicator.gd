@@ -12,7 +12,7 @@ class FakeActor:
 
 	extends Node2D
 	var hp = 12
-	var maxHp = 12
+	var mxHp = 12
 
 
 func _init() -> void:
@@ -52,13 +52,13 @@ func _run() -> void:
 	_check(!indicator.isLowHp(5, 12), "HP above the threshold does not flag low HP")
 	_check(fill.modulate == Color.WHITE, "recovering above the threshold clears the tint")
 
-	actor.maxHp = 3
+	actor.mxHp = 3
 	actor.hp = 2
 	indicator.updateHealth()
 	_check(fill.region_rect.size.x == clampi(roundi(textureWidth * 2.0 / 3.0), 0, textureWidth), "a mid-fight MxHp change rescales the bar, got %d" % fill.region_rect.size.x)
 
 	actor.hp = 99
-	actor.maxHp = 12
+	actor.mxHp = 12
 	indicator.updateHealth()
 	_check(fill.region_rect.size.x == textureWidth, "overheal clamps the fill to the frame, got %d" % fill.region_rect.size.x)
 

@@ -15,7 +15,7 @@ class FakeActor:
 	extends Node2D
 	var actorName = ""
 	var hp = 10
-	var maxHp = 10
+	var mxHp = 10
 	var stats = { "highTailin": 5 }
 	var weapon = { "type": "lead", "weapon": "revolver", "baseDamage": 2 }
 	var characterClass = null
@@ -140,21 +140,21 @@ func _run() -> void:
 	ctx.turnManager.setActorPosition("Target", 3)
 	_check(!ctx.targeting.isValidTarget(longShot, "Target", "Shooter"), "target column outside the move's range is invalid")
 
-	print("\n--- Weapon ranges ---")
+	print("\n--- Basic Attack action is removed; weapon range helper remains ---")
 	ctx = makeFight()
 	addActor(ctx, "Revolver", "player team", 1, "revolver")
 	addActor(ctx, "Rifleman", "player team", 2, "rifle")
 	addActor(ctx, "Rat", "enemy team", 2, "scratch")
-	var attack = { "type": "Attack" }
-	_check(ctx.targeting.isValidTarget(attack, "Rat", "Revolver"), "revolver fires from 1 at 2")
-	_check(!ctx.targeting.isValidTarget(attack, "Rat", "Rifleman"), "rifle cannot fire from column 2")
+	var removedAttack = { "type": "Attack" }
+	_check(!ctx.targeting.isValidTarget(removedAttack, "Rat", "Revolver"), "the removed basic Attack act is never legal")
+	_check(ctx.targeting.weaponRangeCheck("Revolver", "Rat"), "revolver reaches column 2")
+	_check(!ctx.targeting.weaponRangeCheck("Rifleman", "Rat"), "rifle does not fire from column 2")
 	ctx.turnManager.setActorPosition("Rifleman", 3)
-	_check(ctx.targeting.isValidTarget(attack, "Rat", "Rifleman"), "rifle fires from column 3")
-	_check(!ctx.targeting.isValidTarget(attack, "Revolver", "Rifleman"), "attacks on allies are invalid")
+	_check(ctx.targeting.weaponRangeCheck("Rifleman", "Rat"), "rifle reaches from column 3")
 	ctx.turnManager.setActorPosition("Rat", 4)
-	_check(!ctx.targeting.isValidTarget(attack, "Rifleman", "Rat"), "scratch (melee) cannot attack from column 4")
+	_check(!ctx.targeting.weaponRangeCheck("Rat", "Rifleman"), "scratch cannot attack from column 4")
 	ctx.turnManager.setActorPosition("Rat", 2)
-	_check(!ctx.targeting.isValidTarget(attack, "Rifleman", "Rat"), "scratch (melee) cannot reach a column 3 target")
+	_check(!ctx.targeting.weaponRangeCheck("Rat", "Rifleman"), "scratch cannot reach a column 3 target")
 
 	print("\n--- Items target allies in any position ---")
 	ctx = makeFight()
@@ -247,13 +247,12 @@ func _run() -> void:
 	var perWeapon = addActor(ctx, "PerWeapon", "player team", 3, "revolver")
 	perWeapon.weapon = { "type": "lead", "weapon": "revolver", "definitionId": "long_revolver", "baseDamage": 2 }
 	addActor(ctx, "Target", "enemy team", 3, "revolver")
-	var perWeaponAttack = { "type": "Attack" }
-	_check(ctx.targeting.isValidTarget(perWeaponAttack, "Target", "PerWeapon"), "an authored definitionId uses that weapon's own ranges")
+	_check(ctx.targeting.weaponRangeCheck("PerWeapon", "Target"), "an authored definitionId uses that weapon's own ranges")
 	ctx = makeFight()
 	ctx.targeting.weaponRanges = { "revolver": { "actorUser": [1], "targets": [1] } }
 	addActor(ctx, "FamilyOnly", "player team", 3, "revolver")
 	addActor(ctx, "Target2", "enemy team", 3, "revolver")
-	_check(!ctx.targeting.isValidTarget(perWeaponAttack, "Target2", "FamilyOnly"), "a weapon without a definitionId falls back to its family ranges")
+	_check(!ctx.targeting.weaponRangeCheck("FamilyOnly", "Target2"), "a weapon without a definitionId falls back to its family ranges")
 
 	_free_owned_nodes()
 	if failures == 0:

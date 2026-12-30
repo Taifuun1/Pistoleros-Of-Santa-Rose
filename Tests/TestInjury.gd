@@ -15,7 +15,7 @@ class FakeActor:
 	extends Node2D
 	var actorName = ""
 	var hp = 30
-	var maxHp = 50
+	var mxHp = 50
 	var injuryDamage = 0
 	var stats = { "sixShootin": 3, "damage": { "lead": { "revolver": 4 } } }
 	var weapon = { "type": "lead", "weapon": "revolver", "baseDamage": 0 }
@@ -68,7 +68,7 @@ func _run() -> void:
 	print("\n--- Fight data starts at effective MxHp with no knockout state ---")
 	member.hp = 3
 	var fightData = party.getFightData("Walker Langley")
-	_check(fightData.maxHp == 11, "fight data carries the effective MxHp, got %d" % fightData.maxHp)
+	_check(fightData.mxHp == 11, "fight data carries the effective MxHp, got %d" % fightData.mxHp)
 	_check(fightData.hp == 11, "HP starts at effective MxHp, got %d" % fightData.hp)
 	_check(fightData.stats.sixShootin == 3, "no knockout debuff changes fight stats")
 	_check(member.hp == 3 and !member.has("knockoutDebuffs") and !member.has("downed"), "source member keeps no persistent knockout/downed state")

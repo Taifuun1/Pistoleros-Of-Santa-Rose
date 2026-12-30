@@ -125,15 +125,13 @@ func _run() -> void:
 	var protectedA = shootout.getActor(str(enemies[1]))
 	var protectedB = shootout.getActor(str(enemies[2]))
 	var tankHpBefore = tank.hp
-	# The per-hit amount follows the production Chamber the act will roll, so the
-	# check pins the redirect count instead of a weapon-dependent damage value.
-	var quality = shootout.cylinderManager.hitQuality(healer.name)
-	var expectedPerHit := maxi(0, roundi(3 * CylinderManagerScript.CHAMBER_DAMAGE_MULT[quality]))
 	shootout.effectManager.applyEffect(tank.name, {
 		"op": "apply_effect", "effect": "taunt",
 		"positions": [shootout.turnManager.getActorPosition(protectedA.name), shootout.turnManager.getActorPosition(protectedB.name)],
 		"rounds": 2,
 	}, tank.name)
+	var redirectedPreview = shootout.actionResolver.previewMoveDamage("multiStrike", healer, tank)
+	var expectedPerHit = int(redirectedPreview.damage)
 	var redirected = shootout.resolveActTargetSet("Moves", "multiStrike", healer, [protectedA, protectedB])
 	_check(redirected.size() == 2 and redirected[0] == tank and redirected[1] == tank, "both protected positions redirect to the taunt caster")
 	_check(tank.hp == tankHpBefore - expectedPerHit * 2, "the taunt caster takes one resolved hit per protected position, got %d" % (tankHpBefore - tank.hp))
@@ -150,9 +148,11 @@ func _run() -> void:
 	shootout.turnManager.turnOrder = [healer.name]
 	var protectedAHpBefore = protectedA.hp
 	var protectedBHpBefore = protectedB.hp
+	var expectedA = int(shootout.actionResolver.previewMoveDamage("multiStrike", healer, protectedA).damage)
+	var expectedB = int(shootout.actionResolver.previewMoveDamage("multiStrike", healer, protectedB).damage)
 	var struck = shootout.resolveActTargetSet("Moves", "multiStrike", healer, [protectedA, protectedB])
 	_check(struck.size() == 2, "the real pipeline resolves both multi-attack targets")
-	_check(protectedA.hp == protectedAHpBefore - 3 and protectedB.hp == protectedBHpBefore - 3, "both targets take the attack-ability damage")
+	_check(protectedA.hp == protectedAHpBefore - expectedA and protectedB.hp == protectedBHpBefore - expectedB, "both targets take their previewed weapon-pipeline damage")
 	_check(shootout.cylinderManager.getChamberIndex(healer.name) == 1, "the whole multi attack advances the Cylinder once")
 
 	# U9: the UI refresh follows the Cylinder advance, so the current-Chamber
@@ -176,6 +176,31 @@ func _run() -> void:
 	_check(shootout.getModifiedStat(allyB, "highTailin", displayBase) == displayBase + 2, "the shared helper returns the effect-modified stat")
 	var payload = shootout.actorStatsPayload(allyB)
 	_check(int(payload[1].get("HighTailin", 0)) == displayBase + 2, "the stats panel shows the effect-modified stat")
+
+	# Phase 1: production Party and direct-enemy reads use the shared derived-stat query.
+	var healerClass = shootout.cylinderManager.classesData.get(healer.characterClass, {})
+	var healerSix = shootout.getCombatStat(healer, "sixShootin")
+	var healerTaffyin = shootout.getCombatStat(healer, "taffyin")
+	_check(shootout.getCombatStat(healer, "damage.lead.revolver") == maxi(0, floori(float(healerSix) / 2.0)), "production Party Lead derives from modified Six Shootin'")
+	_check(shootout.getCombatStat(healer, "style") == int(healer.stats.defense.style) + floori(float(healerTaffyin) / 2.0), "production Party Style derives from modified Taffyin'")
+	_check(shootout.getCombatStat(healer, "sand") == int(healer.stats.defense.sand) + int(healerClass.get("defense", {}).get("sand", 0)), "production Party Sand includes class Sand once")
+	var healerExplosive = int(healer.stats.damage.explosive.shrapnel) + int(healerClass.get("explosiveBase", 0))
+	_check(shootout.getCombatStat(healer, "damage.explosive.shrapnel") == maxi(0, healerExplosive), "production Party Explosive includes class base once")
+	var enemyClass = shootout.cylinderManager.classesData.get(tank.characterClass, {})
+	var enemySand = int(tank.stats.defense.sand) + int(enemyClass.get("defense", {}).get("sand", 0))
+	_check(shootout.getCombatStat(tank, "sand") == enemySand, "production direct enemy Sand includes class Sand once")
+	var enemyStyle = int(tank.stats.defense.style) + floori(float(shootout.getCombatStat(tank, "taffyin")) / 2.0)
+	_check(shootout.getCombatStat(tank, "style") == enemyStyle, "production direct enemy Style derives from Taffyin'")
+
+	var allyMxBase = allyB.mxHp
+	var allyHpBase = allyB.hp
+	shootout.effectManager.applyEffect(allyB.name, {
+		"op": "apply_effect", "effect": "stat_modifier", "stat": "mxHp", "amount": 4, "turns": 2,
+	}, "Phase3Buffer")
+	_check(allyB.mxHp == allyMxBase + 4, "production MxHP commit reconciles max HP")
+	_check(allyB.hp == allyHpBase, "a damaged actor preserves missing HP when max increases mid-fight")
+	shootout.effectManager.cleanse(allyB.name, "stat_modifier", 9)
+	_check(allyB.mxHp == allyMxBase and allyB.hp == allyHpBase, "production MxHP expiry/cleanse reverts without changing immutable base")
 
 	# U2: while the Move picker is open, clicking a field actor commits the move
 	# to that actor's column instead of requiring the Forward/Backward icon.

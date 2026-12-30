@@ -38,6 +38,14 @@ func _run() -> void:
 	for offer in catalog.getFixedOffers("lazysprings_general"):
 		generalOfferIds.append(str(offer.get("offerId", "")))
 	_check(!generalOfferIds.has("canyon_cache_map") and generalOfferIds.has("frontier_cache_map"), "the obsolete Canyon Cache Map offer is removed")
+	var gunstoreOffers := {}
+	for offer in catalog.getFixedOffers("lazysprings_gunstore"):
+		gunstoreOffers[str(offer.get("definitionId", ""))] = offer
+	_check(gunstoreOffers.size() == 4, "the gunstore exposes four fixed offers alongside rolled gear")
+	_check(int(gunstoreOffers.get("gunpowder_stick", {}).get("stock", 0)) == 8 and int(gunstoreOffers.get("gunpowder_stick", {}).get("unitPrice", 0)) == 35, "Gunpowder Stick is stocked at 8 for 35")
+	_check(int(gunstoreOffers.get("liquid_skull_bottle", {}).get("stock", 0)) == 8 and int(gunstoreOffers.get("liquid_skull_bottle", {}).get("unitPrice", 0)) == 40, "Liquid Skull Bottle is stocked at 8 for 40")
+	_check(int(gunstoreOffers.get("shrapnel_kaboom", {}).get("stock", 0)) == 8 and int(gunstoreOffers.get("shrapnel_kaboom", {}).get("unitPrice", 0)) == 45, "Shrapnel Kaboom is stocked at 8 for 45")
+	_check(int(gunstoreOffers.get("cowboy_lasso", {}).get("stock", 0)) == 1 and int(gunstoreOffers.get("cowboy_lasso", {}).get("unitPrice", 0)) == 120, "Cowboy Lasso is stocked at 1 for 120")
 	_testItemCatalog(itemCatalog)
 	_testSecretMaps(secretMaps, itemCatalog, mapData)
 	_testEncounterPools(zoneCatalog)
@@ -189,6 +197,7 @@ func _testVendorFixtures(zoneCatalog, itemCatalog, secretMaps, mapData) -> void:
 	var dependencies = { "zoneCatalog": zoneCatalog, "itemCatalog": itemCatalog, "secretMapData": secretMaps, "mapData": mapData }
 	_check(catalog.validate(dependencies).is_empty(), "valid vendor fixtures pass lint: %s" % [catalog.validate(dependencies)])
 	_check(catalog.getFixedOffers("test_general").size() == 2, "fixed offers expose authored order")
+	_check(catalog.getFixedOffers("test_gunsmith").size() == 2, "rolled vendors expose their fixed offers")
 
 	var mutations = [
 		["unknown_zone", func(v): v["test_general"]["zoneId"] = "missing_zone"],
@@ -201,6 +210,10 @@ func _testVendorFixtures(zoneCatalog, itemCatalog, secretMaps, mapData) -> void:
 		["duplicate_offer", func(v): v["test_general"]["stock"]["offers"][1]["offerId"] = "paregoric"],
 		["unknown_item", func(v): v["test_general"]["stock"]["offers"][0]["definitionId"] = "missing_item"],
 		["bank_stock", func(v): v["test_bank"]["stock"] = { "mode": "fixed", "offers": [] }],
+		["fixed_offer_stock", func(v): v["test_gunsmith"]["stock"]["fixedOffers"][0]["stock"] = 0],
+		["fixed_offer_price", func(v): v["test_gunsmith"]["stock"]["fixedOffers"][0]["unitPrice"] = 0],
+		["fixed_offer_definition", func(v): v["test_gunsmith"]["stock"]["fixedOffers"][1]["definitionId"] = "missing_weapon"],
+		["fixed_offer_duplicate", func(v): v["test_gunsmith"]["stock"]["fixedOffers"][1]["offerId"] = "gunpowder_stick"],
 	]
 	for entry in mutations:
 		var mutated = fixture.duplicate(true)
@@ -234,7 +247,10 @@ func _validVendors() -> Dictionary:
 		"test_gunsmith": {
 			"vendorId": "test_gunsmith", "kind": "gun", "displayName": "Test Gunsmith",
 			"parentLocationId": "Lazysprings", "zoneId": "wild_west", "roomScene": ROOM_SCENE,
-			"stock": { "mode": "rolled", "itemType": "weapon", "count": 6 },
+			"stock": { "mode": "rolled", "itemType": "weapon", "count": 6, "fixedOffers": [
+				{ "offerId": "gunpowder_stick", "definitionId": "gunpowder_stick", "stock": 8, "unitPrice": 35 },
+				{ "offerId": "cowboy_lasso", "definitionId": "cowboy_lasso", "stock": 1, "unitPrice": 120 },
+			] },
 		},
 		"test_bank": {
 			"vendorId": "test_bank", "kind": "bank", "displayName": "Test Bank",
