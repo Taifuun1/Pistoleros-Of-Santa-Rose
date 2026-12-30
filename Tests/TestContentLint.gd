@@ -104,6 +104,7 @@ var failures := 0
 
 const AffixDataScript = preload("res://Data/Items/AffixData.gd")
 const LegendaryDataScript = preload("res://Data/Items/LegendaryData.gd")
+const CylinderPatternsScript = preload("res://Globals/CylinderPatterns.gd")
 
 
 func _init() -> void:
@@ -169,13 +170,31 @@ func _testAffixSupport() -> void:
 			poolEntries.append([affixName, str(affixData.prefixes[category][affixName])])
 	for affixName in affixData.suffixes:
 		poolEntries.append([affixName, str(affixData.suffixes[affixName])])
+	for statKey in affixData.stats:
+		if str(affixData.stats[statKey].get("kind", "")) == "pattern":
+			var patternErrors := _patternAffixErrors(str(statKey), affixData.stats[statKey])
+			_check(patternErrors.is_empty(), "pattern affix '%s' authors valid patterns and prices: %s" % [str(statKey), patternErrors])
+	var brokenPatternErrors := _patternAffixErrors("cylinderIncrease", {
+		"value": {
+			"common": [
+				{ "pattern": [1], "price": 4 },
+				{ "pattern": [9, 0], "price": 0 },
+				{ "pattern": ["reload", 0], "price": 5 },
+			],
+		},
+	})
+	_check(brokenPatternErrors.size() >= 4, "broken pattern fixtures trip the pattern affix lint: %s" % [brokenPatternErrors])
 	var legendaryStats := []
+	var legendaryPatternErrors := []
 	var legendaryData = LegendaryDataScript.new()
 	for legendaryKey in legendaryData.legendaries:
 		var stats = legendaryData.legendaries[legendaryKey].get("stats", {})
 		if stats is Dictionary:
 			for statKey in stats:
 				legendaryStats.append(str(statKey))
+				if str(statKey) == "cylinderIncrease" and !CylinderPatternsScript.isValidPattern(stats[statKey]):
+					legendaryPatternErrors.append("legendary '%s' has invalid cylinderIncrease pattern '%s'" % [str(legendaryKey), str(stats[statKey])])
+	_check(legendaryPatternErrors.is_empty(), "legendaries author canonical cylinderIncrease patterns: %s" % [legendaryPatternErrors])
 	var errors := _affixSupportErrors(decisions, poolEntries, legendaryStats)
 	_check(errors.is_empty(), "generation pools and legendaries roll only supported affixes: %s" % [errors])
 
@@ -185,6 +204,31 @@ func _testAffixSupport() -> void:
 		["lootGems"])
 	_check(brokenErrors.size() == 3, "broken fixtures trip the affix support lint: %s" % [brokenErrors])
 	_check(_affixSupportErrors(decisions, [["Cowboys", "sixShootin"]], []).is_empty(), "a supported pool entry passes")
+
+
+## Validates a pattern-kind affix table: per-rarity candidate pools with
+## canonical patterns (length 2-6, int values -3..3) and positive prices.
+func _patternAffixErrors(statKey: String, stat: Dictionary) -> Array:
+	var errors := []
+	var table = stat.get("value", null)
+	if !(table is Dictionary) or (table as Dictionary).is_empty():
+		return ["pattern affix '%s' authors no per-rarity choices" % statKey]
+	for rarityKey in table:
+		var choices = table[rarityKey]
+		if !(choices is Array) or (choices as Array).is_empty():
+			errors.append("pattern affix '%s' rarity '%s' needs at least one pattern" % [statKey, str(rarityKey)])
+			continue
+		for choice in choices:
+			if !(choice is Dictionary):
+				errors.append("pattern affix '%s' rarity '%s' choice must be a Dictionary" % [statKey, str(rarityKey)])
+				continue
+			var pattern = (choice as Dictionary).get("pattern", null)
+			if !CylinderPatternsScript.isValidPattern(pattern):
+				errors.append("pattern affix '%s' rarity '%s' has an invalid pattern '%s'" % [statKey, str(rarityKey), str(pattern)])
+			var price = (choice as Dictionary).get("price", null)
+			if typeof(price) != TYPE_INT or int(price) <= 0:
+				errors.append("pattern affix '%s' rarity '%s' needs a positive integer price" % [statKey, str(rarityKey)])
+	return errors
 
 
 ## Pure per-fixture checker so the lint can prove it rejects broken pools.

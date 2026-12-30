@@ -47,6 +47,11 @@ func _run() -> void:
 	Party.party["Gwyneth Remington"]["injuryDamage"] = 9
 	Party.departMember("Gwyneth Remington")
 	Party.party["Walker Langley"]["injuryDamage"] = 12
+	Party.party["Walker Langley"]["equipment"]["duster"] = {
+		"instanceId": "dirty_pattern_duster", "definitionId": "test_duster", "itemType": "equipment",
+		"slot": "duster", "name": "Dirty Pattern Duster", "baseName": "Dirty Pattern Duster", "quantity": 1,
+		"stats": { "cylinderIncrease": [1, 0, 1] },
+	}
 	# Dirty belt: the starter reservation is replaced by one on a dirty stack.
 	Party.party["Walker Langley"]["beltReservations"] = [{ "instanceId": "dirty_paregoric", "combatId": "Paregoric", "quantity": 1 }]
 	var questStarted: bool = Quests.startQuest("pistoleros_regroup")
@@ -98,6 +103,8 @@ func _run() -> void:
 	_check(Locations.isOnTrail() and Locations.trailDepartureId == 1, "a Trail is active before New Game")
 	_check(TrailExpedition.hasExpedition() and QuestFund.getFund("bank_robbery") == 12, "the quest fund and expedition are dirty before New Game")
 	_check(Discovery.exportState().revealedIds == ["Snowline Cache"], "a reveal exists before New Game")
+	_check(Party.getFightData("Walker Langley").stats.cylinderPatterns == [[1, 0, 1]], "a dirty equipment Cylinder pattern is projected before New Game")
+	_check(!Party.party["Walker Langley"].stats.has("cylinderPatterns"), "member base stats are not mutated by pattern projection")
 
 	# Enter the Overworld so the Journal can open, then open the modal.
 	sceneManager.change_scene("overworld")
@@ -138,6 +145,9 @@ func _run() -> void:
 	_check(int(Party.party["Walker Langley"]["injuryDamage"]) == 0, "New Game clears injuries")
 	_check(Party.formation == ["Walker Langley", null, null, null], "New Game restores the starter-only formation")
 	_check(Party.exportState().departedMembers.is_empty(), "New Game clears the archived member store")
+	var freshFightData: Dictionary = Party.getFightData("Walker Langley")
+	_check(freshFightData.stats.cylinderPatterns == [], "New Game leaves no lingering projected Cylinder patterns")
+	_check(!freshFightData.stats.has("cylinderIncrease"), "New Game projects no legacy scalar Cylinder stat")
 	var belt: Dictionary = Party.getBeltSnapshot("Walker Langley")
 	_check(belt.used == 1 and belt.entries[0].instanceId == "starter_paregoric", "New Game restores the starter belt reservation")
 

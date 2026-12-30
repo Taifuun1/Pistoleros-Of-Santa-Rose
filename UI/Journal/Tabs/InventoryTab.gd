@@ -628,7 +628,7 @@ func _renderComparison(deltas: Array) -> void:
 			continue
 		var row = rowValue as Dictionary
 		var line = TextScene.instantiate()
-		if str(row.get("path", "")) == "weapon.weapon":
+		if str(row.get("path", "")) == "weapon.weapon" or str(row.get("format", "")) in ["pattern", "text"]:
 			line.setRichTextLabel("%s: %s -> %s" % [row.label, row.before, row.after])
 		else:
 			line.setRichTextLabel("%s: %s -> %s (%+d)" % [row.label, row.before, row.after, int(row.get("delta", 0))])

@@ -47,7 +47,7 @@ var legendaries = {
 		"baseName": "Winchester Wild West",
 		"baseDamage": 9,
 		"sprite": "",
-		"stats": { "rifleDamage": 15, "cylinderIncrease": 2 },
+		"stats": { "rifleDamage": 15, "cylinderIncrease": [1, 0, 1] },
 		"lore": "A experimental revolving rifle. Mind your off hand.",
 	},
 	"buckshot": {

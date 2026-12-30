@@ -6,6 +6,7 @@ class_name InventoryRules
 ## state; Party commits a successful plan.
 
 const GEAR_TYPES = ["weapon", "equipment"]
+const CylinderPatternsScript = preload("res://Globals/CylinderPatterns.gd")
 const STACKABLE_TYPES = ["consumable", "resources", "map"]
 const EQUIPMENT_SLOTS = [
 	"weapon", "headwear", "bandana", "duster", "belt", "trousers", "justins",
@@ -160,6 +161,8 @@ func projectItem(item: Dictionary, catalog) -> Dictionary:
 		return {}
 	var projected = item.duplicate(true)
 	if GEAR_TYPES.has(item.get("itemType", "")):
+		if !CylinderPatternsScript.isItemPayloadValid(item):
+			return {}
 		projected["stackLimit"] = 1
 		projected["droppable"] = true
 		return projected
@@ -194,6 +197,8 @@ func _normalizeItem(item: Dictionary, catalog) -> Dictionary:
 		if equipmentSlot(normalized) == "":
 			return {}
 		if typeof(normalized.get("stats", null)) != TYPE_DICTIONARY:
+			return {}
+		if !CylinderPatternsScript.isItemPayloadValid(normalized):
 			return {}
 		if itemType == "weapon":
 			if str(normalized.get("family", "")) == "":
@@ -236,6 +241,8 @@ func _isValidInventoryEntry(value, catalog) -> bool:
 
 func _isValidGearEntry(entry: Dictionary) -> bool:
 	if equipmentSlot(entry) == "" or typeof(entry.get("stats", null)) != TYPE_DICTIONARY:
+		return false
+	if !CylinderPatternsScript.isItemPayloadValid(entry):
 		return false
 	if entry.itemType == "weapon":
 		return str(entry.get("family", "")) != "" and typeof(entry.get("baseDamage", null)) == TYPE_INT

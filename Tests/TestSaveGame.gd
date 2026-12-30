@@ -210,6 +210,41 @@ func testPayloadAssembly() -> void:
 	_check(context.saveGame.validatePayload(disarmedArchive).reason == "invalid_state", "a disarmed archived member is rejected")
 	_check(payload.party.departedMembers.has("Manuel Cárdenas"), "the payload records the complete departed member store")
 
+	# Cylinder pattern payloads: canonical patterns and D-01 legacy scalars are
+	# accepted; malformed shapes are rejected atomically by the schema audit.
+	var patternPayload := payload.duplicate(true)
+	patternPayload.party.inventory.append(_patternGear("pattern_duster", [1, 0, 1]))
+	patternPayload.party.inventory.append(_patternGear("legacy_scalar_duster", 2))
+	_check(context.saveGame.validatePayload(patternPayload).success, "canonical pattern and D-01 legacy scalar items validate")
+	var target := _makeContext()
+	var patternCommit: Dictionary = target.saveGame.commitPayload(patternPayload)
+	_check(bool(patternCommit.get("success", false)), "pattern items commit through Party import: %s" % str(patternCommit))
+	var restoredPatterns := {}
+	for item in target.party.inventory:
+		if item is Dictionary and str(item.get("instanceId", "")) in ["pattern_duster", "legacy_scalar_duster"]:
+			restoredPatterns[str(item.instanceId)] = item.get("stats", {}).get("cylinderIncrease", null)
+	_check(restoredPatterns.get("pattern_duster", null) == [1, 0, 1], "imported pattern is preserved without rerolling, got %s" % str(restoredPatterns.get("pattern_duster", null)))
+	_check(restoredPatterns.get("legacy_scalar_duster", null) == 2, "legacy scalar survives import as descriptive data")
+	_release(target)
+
+	var badPatternLength := payload.duplicate(true)
+	badPatternLength.party.inventory.append(_patternGear("bad_pattern_length", [1]))
+	_check(context.saveGame.validatePayload(badPatternLength).reason == "invalid_state", "a pattern shorter than 2 is rejected")
+	var badPatternValue := payload.duplicate(true)
+	badPatternValue.party.inventory.append(_patternGear("bad_pattern_value", [4, 0]))
+	_check(context.saveGame.validatePayload(badPatternValue).reason == "invalid_state", "a pattern value outside -3..3 is rejected")
+	var badPatternType := payload.duplicate(true)
+	badPatternType.party.inventory.append(_patternGear("bad_pattern_type", ["reload", 0]))
+	_check(context.saveGame.validatePayload(badPatternType).reason == "invalid_state", "a pattern with a special-chamber string is rejected")
+	var badPatternFloat := payload.duplicate(true)
+	badPatternFloat.party.inventory.append(_patternGear("bad_pattern_float", [1.5, 0]))
+	_check(context.saveGame.validatePayload(badPatternFloat).reason == "invalid_state", "a non-integer pattern value is rejected")
+	var badAffixPattern := payload.duplicate(true)
+	var badAffixGear := _patternGear("bad_affix_pattern", [1, 0])
+	badAffixGear["prefix"] = { "name": "Deadeye's", "stat": "cylinderIncrease", "value": [9, 0] }
+	badAffixPattern.party.inventory.append(badAffixGear)
+	_check(context.saveGame.validatePayload(badAffixPattern).reason == "invalid_state", "a malformed pattern affix value is rejected")
+
 	_release(context)
 
 
@@ -346,6 +381,12 @@ func testMalformedRollback() -> void:
 	var driftedResult: Dictionary = context.saveGame.commitPayload(drifted)
 	_check(!driftedResult.success and driftedResult.reason == "invalid_item", "content drift is rejected by the domain importer: %s" % str(driftedResult))
 	_check(_capture(context) == baseline, "content drift leaves the session untouched")
+
+	var badPattern := payload.duplicate(true)
+	badPattern.party.inventory.append(_patternGear("bad_pattern_item", [9, 0]))
+	var badPatternResult: Dictionary = context.saveGame.commitPayload(badPattern)
+	_check(!badPatternResult.success and badPatternResult.reason == "invalid_state", "a malformed pattern payload is rejected atomically: %s" % str(badPatternResult))
+	_check(_capture(context) == baseline, "rejecting a malformed pattern payload leaves the session untouched")
 
 	# A later domain rejects its payload after Party committed: the commit is
 	# rolled back instead of half-applied.
@@ -668,6 +709,19 @@ func _wipeSlots() -> void:
 ## A full save-domain context: real Party/Quests/Cutscene/Locations/Vendors/
 ## Discovery/Overworld services wired exactly as production does, the production
 ## reveal data and manifest, a fixture shop catalog and an isolated save path.
+func _patternGear(instanceId: String, value) -> Dictionary:
+	return {
+		"instanceId": instanceId,
+		"definitionId": "test_duster",
+		"itemType": "equipment",
+		"slot": "duster",
+		"name": "Pattern Duster",
+		"baseName": "Pattern Duster",
+		"quantity": 1,
+		"stats": { "cylinderIncrease": value },
+	}
+
+
 func _makeContext() -> Dictionary:
 	var itemCatalog = ItemCatalogScript.new()
 	var party = PartyScript.new()

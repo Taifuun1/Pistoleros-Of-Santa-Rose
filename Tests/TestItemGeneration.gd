@@ -5,6 +5,7 @@ extends Node
 
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const WeaponDataScript = preload("res://Data/Items/WeaponData.gd")
+const CylinderPatternsScript = preload("res://Globals/CylinderPatterns.gd")
 
 var failures = 0
 
@@ -176,10 +177,12 @@ func _run() -> void:
 	itemStats.displayItem(spritelessItem)
 	_check(itemStats.icon.texture != null and itemStats.icon.texture.resource_path == "res://Assets/Icons/PlaceholderIcon.png", "placeholder icon not used")
 
+	_testPatternPresentation(generator, itemStats)
 	itemStats.free()
 	_testInjectedRng(generator)
 
 	_testAffixEligibility(generator)
+	_testCylinderPatternAffixes(generator)
 
 	generator.free()
 	if failures == 0:
@@ -225,6 +228,113 @@ func _testAffixEligibility(generator) -> void:
 				rolledStats[rolledKey] = true
 				_check(registry.isGenerationEligible(rolledKey), "rolled affix stat '%s' is generation-eligible" % rolledKey)
 	_check(rolledStats.size() >= 8, "the sweep exercises a real affix spread, got %d stats" % rolledStats.size())
+## Cylinder pattern affixes: authored pools are canonical, rolls stay inside the
+## chosen rarity's pool, repeated seeds are deterministic, and returned patterns
+## are copies that never mutate authored data.
+func _testCylinderPatternAffixes(generator) -> void:
+	print("\n--- Cylinder pattern affix schema and generation ---")
+	var pools = generator.affixData.stats.get("cylinderIncrease", {}).get("value", {})
+	_check(pools is Dictionary and !(pools as Dictionary).is_empty(), "cylinderIncrease authors per-rarity pattern choices")
+	for rarityKey in ["common", "uncommon", "rare", "epic"]:
+		var choices = pools.get(rarityKey, null)
+		_check(choices is Array and !(choices as Array).is_empty(), "cylinderIncrease rarity '%s' has pattern choices" % rarityKey)
+		if !(choices is Array):
+			continue
+		for choice in choices:
+			var pattern = choice.get("pattern", null) if choice is Dictionary else null
+			_check(CylinderPatternsScript.isValidPattern(pattern), "cylinderIncrease %s candidate '%s' is a canonical pattern" % [rarityKey, str(pattern)])
+			_check(choice is Dictionary and int(choice.get("price", 0)) > 0, "cylinderIncrease %s candidate '%s' has a positive authored price" % [rarityKey, str(pattern)])
+			if CylinderPatternsScript.isValidPattern(pattern):
+				_check(generator.affixData.patternPrice("cylinderIncrease", pattern) == int(choice.get("price", -1)), "authored price lookup resolves %s" % str(pattern))
+	_check(generator.affixData.patternPrice("cylinderIncrease", [3, 3]) == -1, "an unauthored pattern has no authored price")
+
+	for rarityKey in ["common", "uncommon", "rare", "epic"]:
+		var rngA = RandomNumberGenerator.new()
+		rngA.seed = 8080
+		var rngB = RandomNumberGenerator.new()
+		rngB.seed = 8080
+		var firstPattern = generator._rollAffixValue("cylinderIncrease", rarityKey, rngA)
+		var secondPattern = generator._rollAffixValue("cylinderIncrease", rarityKey, rngB)
+		_check(firstPattern == secondPattern, "identical rng seeds roll the same %s pattern, got %s vs %s" % [rarityKey, str(firstPattern), str(secondPattern)])
+		_check(CylinderPatternsScript.isValidPattern(firstPattern), "rolled %s pattern is canonical, got %s" % [rarityKey, str(firstPattern)])
+		var inPool := false
+		var choices = pools.get(rarityKey, [])
+		for choice in choices:
+			if choice is Dictionary and choice.get("pattern", null) == firstPattern:
+				inPool = true
+				break
+		_check(inPool, "rolled %s pattern belongs to that rarity's authored pool, got %s" % [rarityKey, str(firstPattern)])
+		if firstPattern is Array and !(firstPattern as Array).is_empty():
+			var original = (firstPattern as Array)[0]
+			(firstPattern as Array)[0] = 99
+			_check(((choices[0] as Dictionary).get("pattern", []) as Array)[0] != 99, "rolled pattern is a copy and never mutates the authored pool")
+			(firstPattern as Array)[0] = original
+			_check(absi(int(firstPattern[0])) <= 3, "restored pattern stays in range")
+
+	var patternSweep = RandomNumberGenerator.new()
+	patternSweep.seed = 20261230
+	var foundPatternAffix := 0
+	for i in 250:
+		var itemType = "weapon" if i % 2 == 0 else "equipment"
+		var rarity = ["common", "uncommon", "rare", "epic"][i % 4]
+		var item = generator.generateItem({ "itemType": itemType, "rarity": rarity, "rng": patternSweep })
+		for affixKey in ["prefix", "suffix"]:
+			var affix = item.get(affixKey, {})
+			if affix is Dictionary and str((affix as Dictionary).get("stat", "")) == "cylinderIncrease":
+				foundPatternAffix += 1
+				var value = (affix as Dictionary).get("value", null)
+				_check(CylinderPatternsScript.isValidPattern(value), "generated cylinderIncrease affix uses a pattern, got %s" % str(value))
+		if item.get("stats", {}).has("cylinderIncrease"):
+			var stored = item.stats.cylinderIncrease
+			_check(CylinderPatternsScript.storedValueIsValid(stored) and typeof(stored) != TYPE_INT, "generated weapon/equipment stats store a pattern, never a legacy scalar, got %s" % str(stored))
+	_check(foundPatternAffix > 0, "the seeded sweep rolls cylinderIncrease affixes, got %d" % foundPatternAffix)
+
+
+func _testPatternPresentation(generator, itemStats) -> void:
+	print("\n--- Cylinder pattern item presentation ---")
+	var patternItem = {
+		"itemType": "weapon",
+		"slot": "weapon",
+		"family": "revolver",
+		"familyNoun": "Revolver",
+		"baseDamage": 3,
+		"name": "Well-Kept Deadeye's Test Revolver",
+		"baseName": "Test Revolver",
+		"rarity": "rare",
+		"rarityName": "Well-Kept",
+		"sprite": "",
+		"prefix": { "name": "Deadeye's", "stat": "cylinderIncrease", "value": [1, 0, 1] },
+		"suffix": {},
+		"stats": { "cylinderIncrease": [1, 0, 1] },
+	}
+	itemStats.displayItem(patternItem)
+	var readable := false
+	var flatArtifact := false
+	for label in itemStats.modifierLabels:
+		if !label.visible:
+			continue
+		var text: String = label.get_parsed_text()
+		if text.contains("[1, 0, 1]") and text.contains("Cylinder pattern"):
+			readable = true
+		if text.contains("+") and text.contains("Cylinder") and text.contains("1"):
+			flatArtifact = true
+	_check(readable, "ItemStats shows the Cylinder pattern readably, got %s" % [itemStats.modifierLabels[0].get_parsed_text()])
+	_check(!flatArtifact, "ItemStats never shows the old flat '+N Cylinder increase' artifact")
+
+	var legacyItem = patternItem.duplicate(true)
+	legacyItem["name"] = "Trail-Worn Legacy Test Revolver"
+	legacyItem["rarity"] = "common"
+	legacyItem["rarityName"] = "Trail-Worn"
+	legacyItem["prefix"] = { "name": "Deadeye's", "stat": "cylinderIncrease", "value": 2 }
+	legacyItem["stats"] = { "cylinderIncrease": 2 }
+	itemStats.displayItem(legacyItem)
+	var legacyReadable := false
+	for label in itemStats.modifierLabels:
+		if label.visible and label.get_parsed_text().contains("Legacy value - inactive"):
+			legacyReadable = true
+	_check(legacyReadable, "ItemStats renders legacy scalar cylinderIncrease as inactive")
+
+
 func _testInjectedRng(generator) -> void:
 	print("\n--- Injected RNG determinism ---")
 	var firstRng = RandomNumberGenerator.new()

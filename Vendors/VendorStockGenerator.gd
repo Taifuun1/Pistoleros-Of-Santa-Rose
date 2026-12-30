@@ -11,6 +11,9 @@ var itemGenerator = null
 var pricing = null
 
 
+const CombatStatRegistryScript = preload("res://Globals/CombatStatRegistry.gd")
+
+
 func _init(vendorCatalog = null, generator = null, pricingRules = null) -> void:
 	catalog = vendorCatalog
 	itemGenerator = generator
@@ -55,6 +58,14 @@ func generateStock(vendorId: String, departureId: int, baseSeed: int) -> Diction
 		})
 		if !(item is Dictionary) or item.is_empty():
 			return _failure("generation_failed")
+		# New vendor stock only accepts the canonical pattern shape for pattern
+		# affixes; legacy scalar items remain valid on import/pricing paths.
+		for affixKey in ["prefix", "suffix"]:
+			var affix = item.get(affixKey, {})
+			if affix is Dictionary and !(affix as Dictionary).is_empty():
+				var statKey = str((affix as Dictionary).get("stat", ""))
+				if !CombatStatRegistryScript.isAffixValueValidForNewGear(statKey, (affix as Dictionary).get("value", null)):
+					return _failure("invalid_affix")
 		var quote = pricing.quoteGear(item)
 		if !quote.success:
 			return _failure(str(quote.reason))

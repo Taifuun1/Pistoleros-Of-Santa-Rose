@@ -6,6 +6,7 @@ extends RefCounted
 ## current Chamber, and decides hit quality for weapon attacks.
 
 const WeaponDataScript = preload("res://Data/Items/WeaponData.gd")
+const CylinderPatternsScript = preload("res://Globals/CylinderPatterns.gd")
 
 # Hit quality ids 0-3 (Miss, Graze, Hit, Critical Hit); strings are special
 # Chambers ("reload", "jammed") that bypass numeric quality entirely.
@@ -17,20 +18,18 @@ const CHAMBER_CRITICAL = 3
 # Damage multipliers per hit quality (placeholder values from Docs/Combat.md).
 const CHAMBER_DAMAGE_MULT = [0.0, 0.5, 1.0, 1.5]
 
-# Fallback when an actor has no Magazine data anywhere: a plain all-Hit cylinder.
+# Fallback when the equipped weapon has no usable Magazine: a plain all-Hit cylinder.
 const DEFAULT_CYLINDER = [2, 2, 2, 2]
 
 const MIN_CYLINDER_LENGTH = 2
 const MAX_CYLINDER_LENGTH = 6
-# Bounded equipment cylinderIncrease bonus.
-const MAX_EQUIPMENT_CHAMBERS = 3
 
 var shootout
 var classesData = {}
 var weaponMagazines = {}
 
 # actorName -> { cylinder, chamberIndex, characterMagazine, classMagazine,
-# weaponMagazine, modifier }
+# weaponMagazine, patternSources, modifier }
 var cylinders = {}
 
 
@@ -65,20 +64,21 @@ func registerActor(actor) -> void:
 			weaponMagazine = weaponMagazines[weaponId]
 		elif weaponFamily != "":
 			weaponMagazine = weaponMagazines.get(weaponFamily, null)
-	# Equipment cylinderIncrease affix: extra chambers appended to
-	# the rebuilt Cylinder, clamped to a small bounded bonus.
-	var extraChambers = 0
+	# Canonical projection lane: CharacterStatCalculator (and authored direct
+	# actors) supply pattern arrays on stats.cylinderPatterns. Legacy scalar
+	# stats.cylinderIncrease values are inactive per D-01.
+	var patternSources: Array = []
 	var actorStats = actor.get("stats")
 	if actorStats is Dictionary:
-		extraChambers = clampi(int((actorStats as Dictionary).get("cylinderIncrease", 0)), 0, MAX_EQUIPMENT_CHAMBERS)
+		patternSources = CylinderPatternsScript.normalizePatterns((actorStats as Dictionary).get("cylinderPatterns", null))
 	cylinders[actor.name] = {
 		"characterMagazine": characterMagazine if characterMagazine is Array else [],
 		"classMagazine": classMagazine if classMagazine is Array else [],
 		"weaponMagazine": weaponMagazine if weaponMagazine is Array else [],
+		"patternSources": patternSources,
 		"modifier": null,
 		"chamberIndex": 0,
 		"cylinder": [],
-		"extraChambers": extraChambers,
 	}
 	rebuild(actor.name)
 
@@ -165,36 +165,34 @@ func rebuild(actorName: String) -> void:
 	if !cylinders.has(actorName):
 		return
 	var entry = cylinders[actorName]
-	entry.cylinder = buildCylinder(entry.weaponMagazine, entry.classMagazine, entry.characterMagazine, entry.modifier)
-	# Equipment extra chambers repeat the last numeric Chamber so
-	# the Cylinder keeps its character and just cycles longer.
-	var extraChambers = int(entry.get("extraChambers", 0))
-	if extraChambers > 0:
-		var lastNumeric = CHAMBER_HIT
-		for i in range(entry.cylinder.size() - 1, -1, -1):
-			if entry.cylinder[i] is int:
-				lastNumeric = entry.cylinder[i]
-				break
-		for i in extraChambers:
-			entry.cylinder.append(lastNumeric)
+	entry.cylinder = buildCylinder(
+		entry.weaponMagazine,
+		entry.classMagazine,
+		entry.characterMagazine,
+		entry.get("patternSources", []),
+		entry.get("modifier", null)
+	)
 	if entry.chamberIndex >= entry.cylinder.size():
 		entry.chamberIndex = 0
 
 
-## Sums the three Magazines slot-by-slot (weapon > class > character priority
-## for special Chambers), clamps numerics to 0-3 and applies the optional
-## modifier ({ "chambers": "all" | [indices], "amount": int }).
-static func buildCylinder(weaponMagazine: Array, classMagazine: Array, characterMagazine: Array, modifier = null) -> Array:
-	var sources = [weaponMagazine, classMagazine, characterMagazine]
-	var hasContent = false
-	var length = MIN_CYLINDER_LENGTH
-	for source in sources:
-		if !source.is_empty():
-			hasContent = true
-		length = maxi(length, source.size())
-	length = clampi(length, MIN_CYLINDER_LENGTH, MAX_CYLINDER_LENGTH)
-	if !hasContent:
+## Builds the final Cylinder: the equipped weapon Magazine alone determines
+## length (2-6); class/character entries participate only inside that length.
+## cylinderIncrease patterns add numeric Chamber values at overlapping indices
+## and never extend the Cylinder or introduce/replace special Chambers. Numerics
+## clamp to 0-3 after the optional ordinary modifier is applied.
+static func buildCylinder(
+	weaponMagazine: Array,
+	classMagazine: Array,
+	characterMagazine: Array,
+	patternSources: Array = [],
+	modifier = null
+) -> Array:
+	if weaponMagazine.is_empty():
 		return DEFAULT_CYLINDER.duplicate()
+	var sources = [weaponMagazine, classMagazine, characterMagazine]
+	var patterns = CylinderPatternsScript.normalizePatterns(patternSources)
+	var length = clampi(weaponMagazine.size(), MIN_CYLINDER_LENGTH, MAX_CYLINDER_LENGTH)
 	var cylinder = []
 	for i in length:
 		var special = null
@@ -206,8 +204,14 @@ static func buildCylinder(weaponMagazine: Array, classMagazine: Array, character
 			if value is String:
 				if special == null:
 					special = value
-			else:
+			elif typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT:
 				numeric += int(value)
+		for pattern in patterns:
+			if i >= pattern.size():
+				continue
+			var contribution = pattern[i]
+			if typeof(contribution) == TYPE_INT or typeof(contribution) == TYPE_FLOAT:
+				numeric += int(contribution)
 		var finalValue
 		if special != null:
 			finalValue = special

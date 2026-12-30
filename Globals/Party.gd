@@ -14,6 +14,7 @@ signal equipmentChanged(memberKey: String)
 signal partyChanged(memberKey: String)
 
 const InventoryRulesScript = preload("res://Globals/InventoryRules.gd")
+const CylinderPatternsScript = preload("res://Globals/CylinderPatterns.gd")
 const CharacterStatCalculatorScript = preload("res://Globals/CharacterStatCalculator.gd")
 const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProjector.gd")
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
@@ -1724,6 +1725,8 @@ func equipItem(memberKey: String, instanceId: String) -> Dictionary:
 
 func _isValidEquipItem(item: Dictionary) -> bool:
 	if !(item.get("stats") is Dictionary):
+		return false
+	if !CylinderPatternsScript.isItemPayloadValid(item):
 		return false
 	if item.get("itemType") == "weapon":
 		return str(item.get("family", "")) != "" and typeof(item.get("baseDamage", null)) == TYPE_INT

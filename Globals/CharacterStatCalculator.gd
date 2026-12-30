@@ -9,6 +9,7 @@ class_name CharacterStatCalculator
 const CombatStatRegistryScript = preload("res://Globals/CombatStatRegistry.gd")
 const ModifierDataScript = preload("res://Data/Events/ModifierData.gd")
 const WeaponDataScript = preload("res://Data/Items/WeaponData.gd")
+const CylinderPatternsScript = preload("res://Globals/CylinderPatterns.gd")
 
 const LEAD_FAMILIES = ["revolver", "rifle", "shotgun"]
 const EXPLOSIVE_TYPES = ["gunpowder", "liquid", "shrapnel"]
@@ -175,6 +176,8 @@ func calculate(member: Dictionary, classData: Dictionary, replacementSlot := "",
 				stats[affix] += int(itemStats.get(affix, 0))
 		stats.defense.style += int(itemStats.get("style", 0))
 		stats.defense.sand += int(itemStats.get("sand", 0))
+		for pattern in CylinderPatternsScript.fromItemStats(itemStats):
+			stats["cylinderPatterns"].append((pattern as Array).duplicate())
 		_applySupportedAffixes(stats, itemStats)
 
 	# Attrition is injected: Off Trail ignores accumulated journey injury for
@@ -231,7 +234,7 @@ func _applySupportedAffixes(stats: Dictionary, itemStats: Dictionary) -> void:
 		# A negative base is the unknown-stat sentinel; equipment adds its own
 		# amount instead of adding onto -1.
 		stats.damage.explosive[path] = amount if current < 0 else current + amount
-	for affix in ["initiative", "damageVsMarked", "damagePiercing", "cylinderIncrease",
+	for affix in ["initiative", "damageVsMarked", "damagePiercing",
 			"damageTakenReduction", "damageTakenReductionTaunting",
 			"mxHpHealTauntingPerTurn", "lootGold", "lootItems"]:
 		stats[affix] += int(itemStats.get(affix, 0))
@@ -483,7 +486,7 @@ func compare(current: Dictionary, projected: Dictionary, classData: Dictionary =
 		{ "path": "stats.initiative", "label": "Initiative" },
 		{ "path": "stats.damageVsMarked", "label": "vs. Marked" },
 		{ "path": "stats.damagePiercing", "label": "Piercing" },
-		{ "path": "stats.cylinderIncrease", "label": "Cylinder" },
+		{ "path": "stats.cylinderPatterns", "label": "Cylinder pattern" },
 		{ "path": "stats.damageTakenReduction", "label": "Damage taken" },
 		{ "path": "stats.damageTakenReductionTaunting", "label": "Reduction taunting" },
 		{ "path": "stats.mxHpHealTauntingPerTurn", "label": "Heal taunting" },
@@ -495,6 +498,20 @@ func compare(current: Dictionary, projected: Dictionary, classData: Dictionary =
 	]:
 		var before
 		var after
+		if str(spec.path) == "stats.cylinderPatterns":
+			var beforePatterns = CylinderPatternsScript.normalizePatterns(_valueAt(current, "stats.cylinderPatterns"))
+			var afterPatterns = CylinderPatternsScript.normalizePatterns(_valueAt(projected, "stats.cylinderPatterns"))
+			if _patternsEqual(beforePatterns, afterPatterns):
+				continue
+			rows.append({
+				"path": spec.path,
+				"label": spec.label,
+				"before": CylinderPatternsScript.formatPatterns(beforePatterns),
+				"after": CylinderPatternsScript.formatPatterns(afterPatterns),
+				"delta": 0,
+				"format": "pattern",
+			})
+			continue
 		if str(spec.path).begins_with("stats.") and _is_derived_stat(str(spec.path)):
 			before = derived_persistent_value(str(spec.path), current.get("stats", {}), classData)
 			after = derived_persistent_value(str(spec.path), projected.get("stats", {}), classData)
@@ -647,7 +664,9 @@ func _itemEffects(slot: String, item: Dictionary) -> Array:
 		_appendEffect(effects, "stats.initiative", "Initiative", _intValue(stats.get("initiative", 0)))
 		_appendEffect(effects, "stats.damageVsMarked", "vs. Marked", _intValue(stats.get("damageVsMarked", 0)))
 		_appendEffect(effects, "stats.damagePiercing", "Piercing", _intValue(stats.get("damagePiercing", 0)))
-		_appendEffect(effects, "stats.cylinderIncrease", "Cylinder", _intValue(stats.get("cylinderIncrease", 0)))
+		var cylinderPatterns = CylinderPatternsScript.fromItemStats(stats)
+		if !cylinderPatterns.is_empty():
+			effects.append(_effect("stats.cylinderPatterns", "Cylinder pattern", CylinderPatternsScript.formatPatterns(cylinderPatterns), "text"))
 		_appendEffect(effects, "stats.damageTakenReduction", "Damage taken", _intValue(stats.get("damageTakenReduction", 0)))
 		_appendEffect(effects, "stats.damageTakenReductionTaunting", "Reduction taunting", _intValue(stats.get("damageTakenReductionTaunting", 0)))
 		_appendEffect(effects, "stats.mxHpHealTauntingPerTurn", "Heal taunting", _intValue(stats.get("mxHpHealTauntingPerTurn", 0)))
@@ -744,12 +763,25 @@ func _normalizedStats(statsValue) -> Dictionary:
 	}
 	# Supported equipment-only affixes default to zero so the
 	# aggregation and combat reads never touch a missing key.
-	for affix in ["initiative", "damageVsMarked", "damagePiercing", "cylinderIncrease",
+	for affix in ["initiative", "damageVsMarked", "damagePiercing",
 			"damageTakenReduction", "damageTakenReductionTaunting",
 			"mxHpHealTauntingPerTurn", "lootGold", "lootItems"]:
 		stats[affix] = int(stats.get(affix, 0))
+	# The authored affix key belongs to item payloads; project pattern sources
+	# through the canonical stats.cylinderPatterns lane and never a scalar.
+	stats.erase("cylinderIncrease")
+	stats["cylinderPatterns"] = CylinderPatternsScript.normalizePatterns(stats.get("cylinderPatterns", null))
 	stats["silenceImmunity"] = 1 if int(stats.get("silenceImmunity", 0)) > 0 else 0
 	return stats
+
+
+static func _patternsEqual(left: Array, right: Array) -> bool:
+	if left.size() != right.size():
+		return false
+	for index in left.size():
+		if left[index] != right[index]:
+			return false
+	return true
 
 
 static func _valueAt(data: Dictionary, path: String):

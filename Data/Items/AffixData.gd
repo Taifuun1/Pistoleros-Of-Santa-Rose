@@ -6,6 +6,39 @@
 ## "max" } }) and are rolled with the item's rarity (see
 ## Globals/ItemGeneration.gd _rollAffixValue()). Flag stats (silenceImmunity)
 ## are never rolled, so they use a single placeholder bound.
+##
+## cylinderIncrease is the one pattern-kind affix: each rarity authors a pool of
+## exact patterns { "pattern": Array(-3..3, length 2-6), "price": authored
+## vendor value }. Rarity selects both pattern identity and strength. Deadeye's,
+## of the High Roller and of the Dead Reckoning all share this cylinderIncrease
+## pool.
+
+const CYLINDER_PATTERN_CHOICES = {
+	"common": [
+		{ "pattern": [1, 0], "price": 4 },
+		{ "pattern": [0, 1], "price": 4 },
+		{ "pattern": [1, -1], "price": 3 },
+		{ "pattern": [-1, 1], "price": 3 },
+	],
+	"uncommon": [
+		{ "pattern": [1, 0, 1], "price": 9 },
+		{ "pattern": [0, 1, 0], "price": 6 },
+		{ "pattern": [1, -1, 1], "price": 7 },
+		{ "pattern": [-1, 1, 0], "price": 5 },
+	],
+	"rare": [
+		{ "pattern": [1, 1, -1, 1], "price": 14 },
+		{ "pattern": [2, 0, -1, 0], "price": 12 },
+		{ "pattern": [0, 2, -1, 1], "price": 12 },
+		{ "pattern": [1, -1, 1, 0], "price": 10 },
+	],
+	"epic": [
+		{ "pattern": [2, 0, 1, 0, 1, -1], "price": 20 },
+		{ "pattern": [1, 2, -1, 1, 0, 1], "price": 19 },
+		{ "pattern": [2, -1, 1, 1, 0], "price": 17 },
+		{ "pattern": [0, 2, 1, -1, 2], "price": 17 },
+	],
+}
 
 
 var statValues = {
@@ -63,12 +96,7 @@ var statValues = {
 		"rare": { "min": 20, "max": 25 },
 		"epic": { "min": 25, "max": 30 },
 	},
-	"cylinderIncrease": {
-		"common": { "min": 5, "max": 15 },
-		"uncommon": { "min": 10, "max": 20 },
-		"rare": { "min": 20, "max": 25 },
-		"epic": { "min": 25, "max": 30 },
-	},
+	"cylinderIncrease": CYLINDER_PATTERN_CHOICES,
 	"highTailin": {
 		"common": { "min": 5, "max": 15 },
 		"uncommon": { "min": 10, "max": 20 },
@@ -210,7 +238,7 @@ var stats = {
 	"lassoDamage": { "displayName": "Lasso damage increase", "kind": "flat", "value": statValues.lassoDamage, "category": "offense" },
 	"damageVsMarked": { "displayName": "Damage against marked", "kind": "flat", "value": statValues.damageVsMarked, "category": "offense" },
 	"damagePiercing": { "displayName": "Damage piercing", "kind": "flat", "value": statValues.damagePiercing, "category": "offense" },
-	"cylinderIncrease": { "displayName": "Cylinder increase", "kind": "flat", "value": statValues.cylinderIncrease, "category": "offense" },
+	"cylinderIncrease": { "displayName": "Cylinder pattern", "kind": "pattern", "value": statValues.cylinderIncrease, "category": "offense" },
 	"highTailin": { "displayName": "High Tailin'", "kind": "flat", "value": statValues.highTailin, "category": "utility" },
 	"sixShootin": { "displayName": "Six Shootin'", "kind": "flat", "value": statValues.sixShootin, "category": "utility" },
 	"taffyin": { "displayName": "Taffyin'", "kind": "flat", "value": statValues.taffyin, "category": "utility" },
@@ -299,3 +327,20 @@ const EXCLUDED_AFFIXES = [
 	"turnOrder", "mxEn", "lassoDamage", "lootGems", "liquidSkullDuration",
 	"poisonAffliction", "bleedAffliction", "negativeEffectDurationReduction",
 ]
+
+
+## Authored vendor price for a rolled pattern candidate, or -1 when the pattern
+## is not part of the authored pool.
+func patternPrice(statKey: String, pattern: Array) -> int:
+	var stat = stats.get(statKey, {})
+	var table = stat.get("value", {})
+	if !(table is Dictionary):
+		return -1
+	for rarityKey in table:
+		var choices = table[rarityKey]
+		if !(choices is Array):
+			continue
+		for choice in choices:
+			if choice is Dictionary and choice.get("pattern", null) == pattern:
+				return int(choice.get("price", -1))
+	return -1

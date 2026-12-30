@@ -8,6 +8,7 @@ extends NinePatchRect
 const PLACEHOLDER_ICON = "res://Assets/Icons/PlaceholderIcon.png"
 const AffixDataScript = preload("res://Data/Items/AffixData.gd")
 const CombatStatRegistryScript = preload("res://Globals/CombatStatRegistry.gd")
+const CylinderPatternsScript = preload("res://Globals/CylinderPatterns.gd")
 
 ## Maximum lines the item name may take; longer names are truncated with "..."
 ## so the name can't push the rest of the panel's content down.
@@ -309,8 +310,9 @@ func _affixCategoryColor(statKey: String) -> String:
 
 
 ## Formats a stat line with the keyword highlighted, e.g.
-## "+15% [keyword]Revolver damage[/keyword]".
-func _formatStatLine(statKey: String, value: int) -> String:
+## "+15% [keyword]Revolver damage[/keyword]" or
+## "[keyword][1, 0, 1] Cylinder pattern[/keyword]".
+func _formatStatLine(statKey: String, value) -> String:
 	var displayName = statKey
 	var kind = "flat"
 	if affixData.stats.has(statKey):
@@ -323,9 +325,18 @@ func _formatStatLine(statKey: String, value: int) -> String:
 	elif !bool(decision.get("generation", false)):
 		activeMarker = " (Inactive)"
 	var keyword = nameLabel.colorize(displayName + activeMarker, "keyword")
+	if kind == "pattern":
+		# D-01 legacy scalar values remain descriptive/inactive and never infer
+		# a pattern or render as a flat "+N" bonus.
+		if typeof(value) == TYPE_INT:
+			return "%s (Legacy value - inactive)" % keyword
+		var patterns = CylinderPatternsScript.normalizePatterns(value)
+		if patterns.is_empty():
+			return "%s (Inactive)" % keyword
+		return "%s %s" % [CylinderPatternsScript.formatPatterns(patterns), keyword]
 	match kind:
 		"percent":
-			return "+%d%% %s" % [value, keyword]
+			return "+%d%% %s" % [int(value), keyword]
 		"flag":
 			return keyword
-	return "+%d %s" % [value, keyword]
+	return "+%d %s" % [int(value), keyword]

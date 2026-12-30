@@ -19,7 +19,7 @@ The most important distinction is:
 
 > **A displayed or modifiable value is not necessarily an effective combat value.**
 
-> **Pending Cylinder correction:** The authoritative design is that the **equipped weapon Magazine determines Cylinder length** and equipment `cylinderIncrease` contributes a **Cylinder pattern** added to existing Chamber positions. Current `ShootoutCylinderManager` still uses the longest Magazine and appends last-quality Chambers for a flat `cylinderIncrease` integer; the affected rows below distinguish that current mismatch from the target rule. See [Cylinder Length and Pattern Fix Plan](../Iterative/Cylinder%20Length%20and%20Pattern%20Fix%20Plan.md).
+> **Cylinder correction (implemented):** the **equipped weapon Magazine determines Cylinder length** (clamped 2–6), and equipment `cylinderIncrease` contributes a **Cylinder pattern** added to existing Chamber positions through `stats.cylinderPatterns`. Character/class entries beyond the weapon length are ignored; patterns never append or lengthen. Legacy scalar `stats.cylinderIncrease` item values remain valid/sellable/descriptive with no inferred pattern (D-01). See [Cylinder Length and Pattern Fix Plan](../Iterative/Cylinder%20Length%20and%20Pattern%20Fix%20Plan.md).
 
 > **Historical audit notice:** Phases 1–6 are implemented as recorded at the top of this document. The detailed runtime-audit rows in §3–§9 retain the original pre-Phase-1 audit wording to document what changed and are **not** the current implementation for derived stats, attack-Move damage, `mxHp`, Explosive defense, new weapon/item content, inactive-stat presentation, or Phase 5 effect policies. Consult the resolved decisions below, the implementation plan, and updated tests for current behavior.
 
@@ -148,7 +148,7 @@ Runtime references: `Globals/CharacterStatCalculator.gd:51–138`; `Shootout/Sho
 
 | Field | Existing design definition | Current runtime behavior | Lifetime/limits/status |
 |---|---|---|---|
-| **Cylinder / Chambers** | Weapon Magazine determines the 2–6 Cylinder length; character/class Magazines contribute within that length; `cylinderIncrease` supplies a pattern added to existing Chamber positions, not extra length; numeric values clamp 0–3; quality is Miss/Graze/Hit/Critical at 0/50/100/150% ([Cylinders](Cylinders.md)) | Built at actor registration. Special-Chamber priority is weapon > class > character. Ordinary Cylinder modifiers re-derive from source Magazines and replace the previous modifier | **Pending correction:** current runtime takes max length across sources and appends copies of the last numeric Chamber for flat `cylinderIncrease`; target is weapon-authoritative length and pattern addition within that length |
+| **Cylinder / Chambers** | Weapon Magazine determines the 2–6 Cylinder length; character/class Magazines contribute within that length; `cylinderIncrease` supplies a pattern added to existing Chamber positions, not extra length; numeric values clamp 0–3; quality is Miss/Graze/Hit/Critical at 0/50/100/150% ([Cylinders](Cylinders.md)) | Built at actor registration. Special-Chamber priority is weapon > class > character. Equipped patterns collect into `stats.cylinderPatterns` and add at overlapping indices; ordinary Cylinder modifiers re-derive and replace the previous modifier after the pattern base | Weapon Magazine alone determines length; no usable weapon Magazine falls back to `[2,2,2,2]`. Character/class overflow is silently truncated (D-03); legacy scalar `cylinderIncrease` is inactive (D-01) |
 | **Belt space** — `beltSpace` | Class base plus Belt equipment caps the Items brought to combat | Projected by `CharacterStatCalculator`; direct enemies can use class data. Move grant cap is separately four | Integer; equipment lasts while equipped. Missing class data may use the legacy uncapped fallback, not a claimed unlimited design |
 | **Position immunity** — class `positionImmune` | Certain class identity prevents forced movement | Rejects `disrupt_position`; occupancy-aware ordinary movement is otherwise clamped to columns 1–4 | Fight/class property; not an equipment affix |
 | **Silence immunity** — equipment flag | Prevents Silence application | Refused before a Silence effect is stored | While equipped; positive flag only |
@@ -266,7 +266,7 @@ ordinary modified Chamber = clamp(base numeric + modifier.amount, 0, 3) for sele
 hitQuality = max(numeric Chamber, applicable always-on Rodeo quality floor)
 ```
 
-No weapon Magazine data falls back to `[2,2,2,2]` (length 4). `cylinderIncrease` patterns may be shorter or longer than the weapon Cylinder; only their overlapping indices contribute, and they never extend the Cylinder length. Ordinary modifiers do not change Reload/Jammed. Attack abilities advance; other actions do not. **Current implementation still uses the longest source Magazine and appends last-quality Chambers from an integer `cylinderIncrease`; this is the pending fix described above.**
+No weapon Magazine data falls back to `[2,2,2,2]` (length 4). `cylinderIncrease` patterns may be shorter or longer than the weapon Cylinder; only their overlapping indices contribute, and they never extend the Cylinder length. Ordinary modifiers do not change Reload/Jammed. Attack abilities advance; other actions do not. **Implemented:** `ShootoutCylinderManager.buildCylinder()` uses this contract, `CharacterStatCalculator` projects item `cylinderIncrease` patterns into `stats.cylinderPatterns` (never a scalar stat), and legacy scalar item values stay descriptive/inactive.
 
 ### 4.7 Bleed/Poison resistance
 
@@ -302,7 +302,7 @@ Equipment percentages add across the party's equipped item stats before entering
 | Triggered Rodeo stats | Matching flat amounts add; direct `maxHp` uses explicit reversal | Authored Turns or rest of fight; fight-end cleanup | `maxHp` is a special direct path, not generic `mxHp` |
 | Ordinary `stat_modifier` | Independent instances add matching supported flat integer paths | Authored Turns, ticked at target Turn end; source death removes them | Accepted `mxHp` currently has no consumer; percent paths are rejected |
 | Cylinder modifier | Replaces previous ordinary modifier; re-derives from Magazines | Until replaced or fight ends | Does not change special Chambers |
-| Equipment `cylinderIncrease` | One clamped registration-time bonus | Current fight/equipment projection | Appended after ordinary modifier rebuild; not a generic timed effect |
+| Equipment `cylinderIncrease` | Projected as a Cylinder pattern in `stats.cylinderPatterns`; adds to overlapping base Chambers without changing length | Current fight/equipment projection (`CharacterStatCalculator`); patterns copied into actor stats | Pattern values are ints −3..3, length 2–6; multiple sources sum then clamp 0–3; legacy scalar items stay inactive (D-01) |
 | Bleed/Poison/marks/control effects | Per-effect rules in §6 | Fight-scoped Turn/Round lifecycle | Not all are stat modifiers; healing/cleanse rules differ |
 | Loot modifiers | Rodeo flats add; multipliers multiply; equipment percentages add before composition | Fight reward transaction, consumed once | No Off-Trail reward application |
 | Future Supply modifiers | Must be an explicit new Party-owned source; no implementation yet | Defined by Supply Feature | Must not use transient Turn effects for Trail/Shootout-count buffs or redefine core-stat formulas |
@@ -362,7 +362,7 @@ All equipment effects below normally last while the item is equipped. “Basic a
 | `initiative` | Flat | Added to modified High Tailin' for turn order | Live, separate from High Tailin' |
 | `damageVsMarked` | Flat | Extra damage against an active/matching mark | Basic attacks/incoming-damage hook only |
 | `damagePiercing` | Flat | Adds to the actual-blocked piercing pool | Basic attacks/outgoing-damage hook only |
-| `cylinderIncrease` | **Target:** Cylinder pattern | Adds pattern values to existing Chamber positions within weapon-driven length; no append/length change. **Current pending bug:** flat integer appended copies of last numeric Chamber | Target: weapon length unchanged, overlap-only, numeric clamp 0–3 |
+| `cylinderIncrease` | Cylinder pattern | Adds pattern values to existing Chamber positions within weapon-driven length; no append/length change | Implemented: ints −3..3, length 2–6, overlap-only; multiple sources sum and clamp 0–3; legacy scalar inactive |
 | `negativeEffectPotencyReduction` | Whole percent | Adds to both Bleed and Poison resistance | `/100` conversion; final resistance clamp 0–1 |
 | `damageTakenReduction` | Whole percent | General incoming-damage reduction | Adds with Taunt reduction; total lane capped at 90% |
 | `damageTakenReductionTaunting` | Whole percent | Additional reduction while Taunting | Requires active Taunt; same 90% cap |

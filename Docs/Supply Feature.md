@@ -265,7 +265,7 @@ High Tailin' affects Shootout initiative, not wagon speed. Chuck does not add an
 | `stats.resistances.poison` | Normalized 0.0–1.0; same conversion/clamp | Reduces pooled Poison tick potency with round-up | Corn's +10% becomes +0.10 |
 | `weapon.baseDamage` | Authored rolled base + matching weapon-family affix | Starting weapon base before derived offense and quality | Weapon families project their own type (Lead families or Lasso) |
 | `beltSpace` | Class base plus equipped Belt field | Caps belt entries | Supply items do not use belts |
-| `Cylinder` / Chambers | Equipped weapon Magazine determines final Cylinder length (2–6); character/class Magazines add within that length; numeric values clamp 0–3; special Chambers retain priority | Miss/Graze/Hit/Critical multipliers 0/50/100/150%; `cylinderIncrease` contributes a Cylinder pattern to matching positions without changing length | Cigarettes still need special-Chamber/replacement decisions in §7.9. Current manager still uses old max-length/appended-Chamber behavior pending the Cylinder fix |
+| `Cylinder` / Chambers | Equipped weapon Magazine determines final Cylinder length (2–6); character/class Magazines add within that length; numeric values clamp 0–3; special Chambers retain priority | Miss/Graze/Hit/Critical multipliers 0/50/100/150%; `cylinderIncrease` contributes a Cylinder pattern via `stats.cylinderPatterns` to matching positions without changing length | Implemented; Cigarettes still need special-Chamber/replacement decisions in §7.9. Legacy scalar `cylinderIncrease` item values stay inactive/descriptive (D-01) |
 
 All current `attack_ability` Moves use the equipped-weapon pipeline. `previewMoveDamage`/`calculateMoveDamage` order is:
 
@@ -290,7 +290,7 @@ These are real equipment projection lanes, but not all are valid for ordinary jo
 | `initiative` | Flat integer | Separate authored initiative contribution in turn-order creation; distinct from High Tailin'. |
 | `damageVsMarked` | Flat integer | Incoming-damage bonus whenever the target has any primed, active, or damage-type mark. |
 | `damagePiercing` | Flat integer | Untyped: reclaims blocked damage up to the amount actually blocked for every attack type; typed timed effects only match their damage type. |
-| `cylinderIncrease` | Target: Cylinder pattern | Adds its pattern values to matching Chamber positions inside the weapon-defined Cylinder length; never appends or lengthens. Current pending bug: flat integer appends last-value Chambers. |
+| `cylinderIncrease` | Cylinder pattern | Adds its pattern values to matching Chamber positions inside the weapon-defined Cylinder length; never appends or lengthens. Implemented via `CharacterStatCalculator` → `stats.cylinderPatterns` → `ShootoutCylinderManager`; legacy scalar values are inactive (D-01). |
 | `damageTakenReduction` | Whole percent | Incoming-damage reduction, clamped by the damage-effect pipeline. |
 | `damageTakenReductionTaunting` | Whole percent | Incoming-damage reduction while taunting. |
 | `mxHpHealTauntingPerTurn` | Flat integer | Turn-start healing while taunting. |
@@ -442,7 +442,7 @@ Resolved Cigarette rules:
 
 - Chamber positions are **1-based**: even means Chambers 2, 4, 6 and uneven/odd means 1, 3, 5.
 - Numeric Chamber results clamp to 0–3 after modifications; they do not wrap.
-- Weapon Magazine length (2–6) is the final Cylinder length; Virginio therefore always has a second Chamber. Equipment `cylinderIncrease` adds a Cylinder pattern only to overlapping positions and does not append/extend length.
+- Weapon Magazine length (2–6) is the final Cylinder length; Virginio therefore always has a second Chamber. Equipment `cylinderIncrease` adds a Cylinder pattern only to overlapping positions and does not append/extend length; character/class entries beyond the weapon length are silently truncated (D-03).
 - Church Goers and any other quality floors use the **highest applicable floor**; floors do not stack additively and do not alter stored Chambers.
 - Cigarettes use a **separate Supply Cylinder layer**; ordinary in-fight Cylinder modifiers replace only their own layer and do not erase the Cigarette modifier.
 - Cigarette changes target numeric Chambers only. Behavior for Reload/Jammed special Chambers remains **TBD**.

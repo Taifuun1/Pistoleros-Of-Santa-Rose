@@ -291,6 +291,28 @@ func testEquipAndComparison() -> void:
 	check(providerEquipCalls().size() == 1 and providerEquipCalls()[0] == ["walker", "p_duster"], "Equip calls one command with stable ids")
 	check(tab.feedbackLabel.get_parsed_text() == "Equipped.", "successful equip reports its result")
 
+	provider.previewResult = {
+		"success": true, "reason": "", "memberKey": "walker", "slot": "duster",
+		"beltValid": true, "managementAllowed": true,
+		"deltas": [
+			{ "path": "stats.cylinderPatterns", "label": "Cylinder pattern", "before": "None", "after": "[1, 0, 1]", "delta": 0, "format": "pattern" },
+		],
+	}
+	await refreshTab()
+	tab._onInventoryItemPressed("p_duster")
+	check(tab.comparisonRows.get_child_count() == 1, "pattern comparison renders its changed row")
+	var patternRowText = tab.comparisonRows.get_child(0).get_parsed_text()
+	check(patternRowText.contains("Cylinder pattern") and patternRowText.contains("[1, 0, 1]") and patternRowText.contains("->"), "comparison shows a readable Cylinder pattern, got '%s'" % patternRowText)
+	check(!patternRowText.contains("+0") and !patternRowText.contains("cylinderIncrease"), "pattern comparison has no flat-stat delta artifact")
+	provider.previewResult = {
+		"success": true, "reason": "", "memberKey": "walker", "slot": "duster",
+		"beltValid": true, "managementAllowed": true,
+		"deltas": [
+			{ "path": "mxHp", "label": "MxHP", "before": 12, "after": 16, "delta": 4 },
+			{ "path": "stats.defense.style", "label": "Style", "before": 2, "after": 4, "delta": 2 },
+		],
+	}
+
 	provider.snapshot["managementAllowed"] = false
 	await refreshTab()
 	tab._onInventoryItemPressed("p_duster")

@@ -422,14 +422,23 @@ func _normalizeModifier(value) -> Dictionary:
 		var effect = effectValue as Dictionary
 		if !(effect.get("path", null) is String) or !(effect.get("label", null) is String):
 			continue
-		var amount = _numberOrNull(effect.get("amount", null))
-		if amount == null:
+		var effectFormat := str(effect.get("format", "integer"))
+		if !STAT_FORMATS.has(effectFormat):
 			continue
+		var amount
+		if effectFormat == "text":
+			amount = effect.get("amount", null)
+			if !(amount is String):
+				continue
+		else:
+			amount = _numberOrNull(effect.get("amount", null))
+			if amount == null:
+				continue
 		effects.append({
 			"path": str(effect.path),
 			"label": str(effect.label),
 			"amount": amount,
-			"format": str(effect.get("format", "integer")),
+			"format": effectFormat,
 		})
 	if effects.is_empty():
 		return {}
@@ -818,8 +827,10 @@ func _modifierText(modifier: Dictionary) -> String:
 	var parts = []
 	for effectValue in modifier.effects:
 		var effect = effectValue as Dictionary
+		var effectFormat := str(effect.get("format", "integer"))
+		var rendered := _escape(str(effect.get("amount", ""))) if effectFormat == "text" else _signedAmount(effect.get("amount", 0), effectFormat)
 		parts.append("%s %s" % [
-			_signedAmount(effect.get("amount", 0), str(effect.get("format", "integer"))),
+			rendered,
 			_escape(str(effect.get("label", ""))),
 		])
 	var text = "%s: %s" % [_escape(str(modifier.get("name", ""))), ", ".join(parts)]

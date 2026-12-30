@@ -7,6 +7,7 @@ extends SceneTree
 const InventoryRulesScript = preload("res://Globals/InventoryRules.gd")
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const PartyScript = preload("res://Globals/Party.gd")
+const VendorPricingScript = preload("res://Data/Vendors/VendorPricing.gd")
 
 var failures = 0
 
@@ -74,6 +75,73 @@ func testRules(catalog, rules) -> void:
 	_check(rules.equipmentSlot(_weapon("cattleman", "Gun")) == "weapon", "weapon maps to the weapon slot")
 	_check(rules.equipmentSlot({ "itemType": "equipment", "slot": "duster" }) == "duster", "equipment uses its authored slot")
 	_check(rules.equipmentSlot({ "itemType": "equipment", "slot": "weapon" }) == "", "equipment cannot claim the weapon slot")
+
+	print("\n--- Rules: pattern and legacy cylinderIncrease validity ---")
+	var patternGear = _weapon("cattleman", "Pattern Gun")
+	patternGear["instanceId"] = "pattern_ok"
+	patternGear["stats"] = { "cylinderIncrease": [1, 0] }
+	patternGear["prefix"] = { "name": "Deadeye's", "stat": "cylinderIncrease", "value": [1, 0] }
+	plan = rules.planAdd([], [patternGear], 2, catalog, 1)
+	_check(plan.success and plan.inventory[0].stats.cylinderIncrease == [1, 0], "a canonical pattern gear item is valid")
+
+	var legacyScalarGear = _weapon("cattleman", "Legacy Gun")
+	legacyScalarGear["instanceId"] = "legacy_ok"
+	legacyScalarGear["stats"] = { "cylinderIncrease": 2 }
+	legacyScalarGear["prefix"] = { "name": "Deadeye's", "stat": "cylinderIncrease", "value": 2 }
+	plan = rules.planAdd([], [legacyScalarGear], 2, catalog, 1)
+	_check(plan.success, "D-01 legacy scalar gear remains valid and importable")
+
+	var dualPatternGear = _weapon("cattleman", "Dual Pattern Gun")
+	dualPatternGear["instanceId"] = "dual_pattern_ok"
+	dualPatternGear["stats"] = { "cylinderIncrease": [[1, 0], [0, 1]] }
+	plan = rules.planAdd([], [dualPatternGear], 2, catalog, 1)
+	_check(plan.success, "two authored patterns on one item stay valid")
+
+	for badCase in [
+		["short pattern", [1]],
+		["out-of-range pattern", [4, 0]],
+		["string pattern", ["reload", 0]],
+		["float pattern", [1.5, 0]],
+	]:
+		var badGear = _weapon("cattleman", "Bad %s" % str(badCase[0]))
+		badGear["instanceId"] = "bad_pattern"
+		badGear["stats"] = { "cylinderIncrease": badCase[1] }
+		plan = rules.planAdd([], [badGear], 2, catalog, 1)
+		_check(!plan.success and plan.reason == "invalid_item", "%s is rejected atomically: %s" % [str(badCase[0]), str(plan.reason)])
+	var badAffixGear = _weapon("cattleman", "Bad Affix Gun")
+	badAffixGear["instanceId"] = "bad_affix"
+	badAffixGear["stats"] = { "cylinderIncrease": [1, 0] }
+	badAffixGear["prefix"] = { "name": "Deadeye's", "stat": "cylinderIncrease", "value": [9, 0] }
+	plan = rules.planAdd([], [badAffixGear], 2, catalog, 1)
+	_check(!plan.success and plan.reason == "invalid_item", "a malformed pattern affix value is rejected atomically")
+
+	print("\n--- Pricing: authored pattern prices and D-01 legacy fallback ---")
+	var pricing = VendorPricingScript.new()
+	var baseValue = int(pricing.weaponData.baseValues.get("cattleman", 0))
+	var pricedPattern = {
+		"definitionId": "cattleman", "itemType": "weapon", "rarity": "common",
+		"prefix": { "name": "Deadeye's", "stat": "cylinderIncrease", "value": [1, 0] },
+		"suffix": {},
+		"stats": { "cylinderIncrease": [1, 0] },
+	}
+	var patternQuote: Dictionary = pricing.quoteGear(pricedPattern)
+	_check(baseValue > 0 and patternQuote.success and patternQuote.gearValue == baseValue + 4, "pricing uses the authored pattern price, got %s" % str(patternQuote))
+	var wrongRarityPattern = pricedPattern.duplicate(true)
+	wrongRarityPattern["rarity"] = "rare"
+	var rareQuote: Dictionary = pricing.quoteGear(wrongRarityPattern)
+	_check(rareQuote.success and rareQuote.gearValue == int(round(baseValue * 2.25)) + 4, "pricing uses the selected pattern's authored price, not rarity scalar bounds, got %s" % str(rareQuote))
+	var legacyQuoteItem = pricedPattern.duplicate(true)
+	legacyQuoteItem["prefix"]["value"] = 2
+	legacyQuoteItem["stats"] = { "cylinderIncrease": 2 }
+	var legacyQuote: Dictionary = pricing.quoteGear(legacyQuoteItem)
+	_check(legacyQuote.success and legacyQuote.gearValue == baseValue + 4, "legacy scalar stays sellable at the flat point fallback, got %s" % str(legacyQuote))
+	var unauthoredQuoteItem = pricedPattern.duplicate(true)
+	unauthoredQuoteItem["prefix"]["value"] = [3, 3]
+	unauthoredQuoteItem["stats"] = { "cylinderIncrease": [3, 3] }
+	_check(pricing.quoteGear(unauthoredQuoteItem).reason == "invalid_affix", "an unauthored pattern fails closed instead of inventing a price")
+	var malformedQuoteItem = pricedPattern.duplicate(true)
+	malformedQuoteItem["prefix"]["value"] = [9, 0]
+	_check(pricing.quoteGear(malformedQuoteItem).reason == "invalid_affix", "a malformed pattern affix fails pricing closed")
 
 
 func testParty(catalog) -> void:

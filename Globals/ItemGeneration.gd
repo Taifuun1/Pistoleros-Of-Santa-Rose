@@ -11,9 +11,9 @@ extends Node
 ## "itemType": "weapon", "family": "revolver"
 ## "baseName": "Cattleman", "baseDamage": 5,
 ## "rarity": "rare", "rarityName": "Well-Kept",
-## "prefix": { "name": "Deadeye's", "stat": "cylinderIncrease", "value": 2 },
+## "prefix": { "name": "Deadeye's", "stat": "cylinderIncrease", "value": [1, 0, 1] },
 ## "suffix": { "name": "of the Quickdraw", "stat": "highTailin", "value": 3 },
-## "stats": { "cylinderIncrease": 2, "highTailin": 3 },
+## "stats": { "cylinderIncrease": [1, 0, 1], "highTailin": 3 },
 ## "sprite": "res://Assets/Weapons/CattlemanRevolver.png",
 ## "zone": "anywhere",
 ## }
@@ -25,6 +25,7 @@ const LegendaryDataScript = preload("res://Data/Items/LegendaryData.gd")
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
 const CombatStatRegistryScript = preload("res://Globals/CombatStatRegistry.gd")
+const CylinderPatternsScript = preload("res://Globals/CylinderPatterns.gd")
 
 const RARITIES = {
 	"common": { "displayName": "Trail-Worn" },
@@ -265,7 +266,11 @@ func _rollRarityAndAffixes(item: Dictionary, options: Dictionary) -> void:
 	item["suffix"] = _rollAffix("suffix", rarityKey, rng)
 
 	for affix in [item["prefix"], item["suffix"]]:
-		item["stats"][affix["stat"]] = item["stats"].get(affix["stat"], 0) + affix["value"]
+		var statKey = str(affix["stat"])
+		if CombatStatRegistryScript.isPatternAffix(statKey):
+			CylinderPatternsScript.appendPatternToItemStats(item["stats"], statKey, affix["value"])
+		else:
+			item["stats"][statKey] = int(item["stats"].get(statKey, 0)) + int(affix["value"])
 
 func _rollAffix(affix: String, rarityKey: String, rng: RandomNumberGenerator = null) -> Dictionary:
 	var pool = {}
@@ -289,15 +294,25 @@ func _rollAffix(affix: String, rarityKey: String, rng: RandomNumberGenerator = n
 		"value": _rollAffixValue(statKey, rarityKey, rng),
 	}
 
-func _rollAffixValue(statKey: String, rarityKey: String, rng: RandomNumberGenerator = null) -> int:
+func _rollAffixValue(statKey: String, rarityKey: String, rng: RandomNumberGenerator = null):
 	var stat = affixData.stats[statKey]
 	if stat["kind"] == "flag":
 		return 1
 	# Roll bounds are either per-rarity ({ "common": {...},... }) or a flat
-	# { "min", "max" } dict.
+	# { "min", "max" } dict. Pattern affixes author exact candidates per rarity.
 	var bounds = stat["value"]
 	if bounds.has(rarityKey):
 		bounds = bounds[rarityKey]
+	if str(stat.get("kind", "")) == CombatStatRegistryScript.KIND_PATTERN:
+		if !(bounds is Array) or (bounds as Array).is_empty():
+			return []
+		var choice = (bounds as Array)[_randomIndex(rng, (bounds as Array).size())]
+		if !(choice is Dictionary):
+			return []
+		var pattern = (choice as Dictionary).get("pattern", null)
+		if CylinderPatternsScript.isValidPattern(pattern):
+			return (pattern as Array).duplicate()
+		return []
 	return _randomIntRange(rng, int(bounds["min"]), int(bounds["max"]))
 
 func _assembleName(item: Dictionary) -> void:

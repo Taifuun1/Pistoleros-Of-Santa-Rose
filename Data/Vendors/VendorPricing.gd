@@ -11,6 +11,7 @@ const EquipmentDataScript = preload("res://Data/Items/EquipmentData.gd")
 const LegendaryDataScript = preload("res://Data/Items/LegendaryData.gd")
 const AffixDataScript = preload("res://Data/Items/AffixData.gd")
 const CombatStatRegistryScript = preload("res://Globals/CombatStatRegistry.gd")
+const CylinderPatternsScript = preload("res://Globals/CylinderPatterns.gd")
 
 const RARITY_MULTIPLIERS = {
 	"common": 1.0,
@@ -112,8 +113,32 @@ func validateData() -> Array:
 		errors.append_array(_checkBaseValue("legendary", legendaryId, legendaryData.baseValues))
 	for statKey in affixData.stats:
 		var kind = str(affixData.stats[statKey].get("kind", ""))
-		if !AFFIX_KIND_POINT_VALUES.has(kind):
+		if kind == CombatStatRegistryScript.KIND_PATTERN:
+			errors.append_array(_patternAffixErrors(statKey, affixData.stats[statKey]))
+		elif !AFFIX_KIND_POINT_VALUES.has(kind):
 			errors.append("affix stat '%s' has unvalued kind '%s'" % [statKey, kind])
+	return errors
+
+
+func _patternAffixErrors(statKey: String, stat: Dictionary) -> Array:
+	var errors := []
+	var table = stat.get("value", null)
+	if !(table is Dictionary) or (table as Dictionary).is_empty():
+		return ["pattern affix '%s' authors no per-rarity choices" % statKey]
+	for rarityKey in table:
+		var choices = table[rarityKey]
+		if !(choices is Array) or (choices as Array).is_empty():
+			errors.append("pattern affix '%s' rarity '%s' needs at least one pattern" % [statKey, str(rarityKey)])
+			continue
+		for choice in choices:
+			if !(choice is Dictionary):
+				errors.append("pattern affix '%s' rarity '%s' choice must be a Dictionary" % [statKey, str(rarityKey)])
+				continue
+			if !CylinderPatternsScript.isValidPattern((choice as Dictionary).get("pattern", null)):
+				errors.append("pattern affix '%s' rarity '%s' has an invalid pattern" % [statKey, str(rarityKey)])
+			var price = (choice as Dictionary).get("price", null)
+			if typeof(price) != TYPE_INT or int(price) <= 0:
+				errors.append("pattern affix '%s' rarity '%s' needs a positive integer price" % [statKey, str(rarityKey)])
 	return errors
 
 
@@ -156,9 +181,21 @@ func _affixValue(item: Dictionary) -> Dictionary:
 		var kind = CombatStatRegistryScript.affixKind(statKey)
 		if kind == "":
 			return _failure("unknown_affix")
+		var value = affix.get("value", null)
+		if kind == CombatStatRegistryScript.KIND_PATTERN:
+			# D-01: legacy scalar values stay sellable/priced but inactive.
+			if typeof(value) == TYPE_INT:
+				total += absi(int(value)) * int(AFFIX_KIND_POINT_VALUES["flat"])
+				continue
+			if !CylinderPatternsScript.isValidPattern(value):
+				return _failure("invalid_affix")
+			var authoredPrice: int = int(affixData.patternPrice(statKey, value))
+			if authoredPrice < 0:
+				return _failure("invalid_affix")
+			total += authoredPrice
+			continue
 		if !AFFIX_KIND_POINT_VALUES.has(kind):
 			return _failure("unknown_affix_kind")
-		var value = affix.get("value", null)
 		if typeof(value) != TYPE_INT:
 			return _failure("invalid_affix")
 		total += absi(int(value)) * int(AFFIX_KIND_POINT_VALUES[kind])

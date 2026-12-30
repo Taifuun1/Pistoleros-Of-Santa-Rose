@@ -11,6 +11,9 @@ const SUPPORT_NONE := "unsupported"
 
 const KIND_FLAT := "flat"
 const KIND_PERCENT := "percent"
+const KIND_PATTERN := "pattern"
+
+const CylinderPatternsScript = preload("res://Globals/CylinderPatterns.gd")
 
 ## `stat` paths an authored effect may modify. Flat paths stack by adding their
 ## amount; percent paths are consumed by damage reduction, not raw addition.
@@ -60,7 +63,7 @@ const AFFIX_DECISIONS := {
 	"initiative": { "kind": KIND_FLAT, "generation": true, "consumer": "ShootoutTurnManager.createTurnOrder (one authored initiative effect)" },
 	"damageVsMarked": { "kind": KIND_FLAT, "generation": true, "consumer": "ShootoutEffectManager.applyIncomingModifiers (marked targets)" },
 	"damagePiercing": { "kind": KIND_FLAT, "generation": true, "consumer": "ShootoutEffectManager.applyOutgoingModifiers (capped at blocked)" },
-	"cylinderIncrease": { "kind": KIND_FLAT, "generation": true, "consumer": "ShootoutCylinderManager extra chambers" },
+	"cylinderIncrease": { "kind": KIND_PATTERN, "generation": true, "consumer": "CharacterStatCalculator stats.cylinderPatterns plus ShootoutCylinderManager base pattern addition" },
 	"damageTakenReduction": { "kind": KIND_PERCENT, "generation": true, "consumer": "ShootoutEffectManager.applyIncomingModifiers (percent, clamped)" },
 	"damageTakenReductionTaunting": { "kind": KIND_PERCENT, "generation": true, "consumer": "ShootoutEffectManager.applyIncomingModifiers while taunting" },
 	"mxHpHealTauntingPerTurn": { "kind": KIND_FLAT, "generation": true, "consumer": "ShootoutEffectManager.onTurnStart while taunting" },
@@ -90,6 +93,18 @@ static func isGenerationEligible(statKey: String) -> bool:
 
 static func affixKind(statKey: String) -> String:
 	return str(affixDecision(statKey).get("kind", ""))
+
+
+static func isPatternAffix(statKey: String) -> bool:
+	return affixKind(statKey) == KIND_PATTERN
+
+
+## New generation and vendor stock only accept the canonical pattern shape for
+## pattern affixes; legacy scalar payloads stay importable/priced under D-01.
+static func isAffixValueValidForNewGear(statKey: String, value) -> bool:
+	if !isPatternAffix(statKey):
+		return true
+	return CylinderPatternsScript.isValidPattern(value)
 
 
 static func hasPath(statPath: String) -> bool:

@@ -60,6 +60,7 @@ func _run() -> void:
 	_testGeneralPurchases()
 	_testRolledPurchases()
 	_testSales()
+	_testPatternPricingAndStock()
 	_testBank()
 	_testDepartureAndSnapshots()
 	_testNewspaperBoundary()
@@ -234,6 +235,47 @@ func _testSales() -> void:
 	_check(bareParty.completeSale("missing", 0).reason == "invalid_price", "nonpositive sale price fails")
 	bareParty.free()
 	_freeContext(context)
+
+
+func _testPatternPricingAndStock() -> void:
+	print("\n--- Cylinder pattern vendor stock and pricing ---")
+	var pricing = VendorPricingScript.new()
+	var baseValue = int(pricing.weaponData.baseValues.get("colt_paterson", 0))
+	var rarePattern = [1, 1, -1, 1]
+	var priced = {
+		"definitionId": "colt_paterson", "itemType": "weapon", "rarity": "rare",
+		"prefix": { "name": "Deadeye's", "stat": "cylinderIncrease", "value": rarePattern },
+		"suffix": {},
+		"stats": { "cylinderIncrease": rarePattern },
+	}
+	var quote = pricing.quoteGear(priced)
+	_check(baseValue > 0 and quote.success and quote.gearValue == int(round(baseValue * 2.25)) + 14, "rare pattern quote uses authored price 14, got %s" % str(quote))
+
+	var found = null
+	for seedValue in range(1, 120):
+		var candidate = _makeContext(seedValue, 1000)
+		var snapshot = candidate.vendors.getVendorSnapshot("test_gunsmith")
+		for offer in snapshot.get("offers", []):
+			var item = offer.get("item", {})
+			for affixKey in ["prefix", "suffix"]:
+				var affix = item.get(affixKey, {})
+				if affix is Dictionary and str(affix.get("stat", "")) == "cylinderIncrease":
+					found = { "context": candidate, "offer": offer }
+					break
+			if found != null:
+				break
+		if found != null:
+			break
+		_freeContext(candidate)
+	_check(found != null, "a seeded rolled vendor stock exposes a generated pattern item")
+	if found != null:
+		var stockContext = found.context
+		var offer = found.offer
+		var unitPrice = int(offer.unitPrice)
+		var result = stockContext.vendors.buy("test_gunsmith", offer.offerId, 1)
+		_check(result.success and result.totalPrice == unitPrice and stockContext.party.money == 1000 - unitPrice, "generated pattern stock purchases atomically at its stored price")
+		_check(stockContext.party.inventory.size() == 1 and stockContext.party.inventory[0].get("stats", {}).has("cylinderIncrease"), "purchased pattern item keeps its pattern payload")
+		_freeContext(stockContext)
 
 
 func _testBank() -> void:

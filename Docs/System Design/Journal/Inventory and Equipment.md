@@ -240,6 +240,8 @@ Weapon/equipment entries preserve all generated fields and add identity/quantity
 }
 ```
 
+`cylinderIncrease` is a Cylinder pattern affix (D-01/D-02/D-04): the authored item key stays for save compatibility but its value is a pattern of ints −3..3, length 2–6. A single pattern uses the shape above; an item that rolls `cylinderIncrease` on both affixes stores a list of patterns (`[[...], [...]]`) so each pattern stays in range. Legacy scalar `stats.cylinderIncrease: <integer>` values remain valid/importable/sellable/priceable but are inactive and never infer or append a pattern (D-01). `CharacterStatCalculator` projects equipment patterns into the canonical actor field `stats.cylinderPatterns: Array[Array]` (never a scalar `stats.cylinderIncrease`), and `ShootoutCylinderManager` adds overlapping indices without extending the weapon-defined Cylinder length. Save audit and Party import reject malformed pattern payloads atomically while preserving legacy scalar items.
+
 Equipment entries use `"itemType": "equipment"` and `"slot": "headwear"` (or another canonical armor slot) instead of `family`/`baseDamage`. Both gear kinds always have `quantity: 1`.
 
 `Party` assigns `item_<monotonic integer>` only when a new stack is accepted. Incoming `instanceId` values are discarded so external loot cannot duplicate identity. Merging into an existing stack retains that stack's id; overflow receives no newly allocated id. `instanceId` is the only UI command identity; array indexes are transient.

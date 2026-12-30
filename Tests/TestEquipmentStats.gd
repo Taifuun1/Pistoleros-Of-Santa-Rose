@@ -78,7 +78,7 @@ func testCalculator(calculator) -> void:
 	print("\n--- Calculator: commit-12 supported affixes ---")
 	var affixGear = _duster("Affix Duster", 0, {
 		"gunpowderDamage": 7, "liquidSkullDamage": 5, "shrapnelDamage": 3,
-		"initiative": 4, "damageVsMarked": 3, "damagePiercing": 2, "cylinderIncrease": 2,
+		"initiative": 4, "damageVsMarked": 3, "damagePiercing": 2, "cylinderIncrease": [1, 0, 1],
 		"damageTakenReduction": 10, "damageTakenReductionTaunting": 15,
 		"mxHpHealTauntingPerTurn": 2, "silenceImmunity": 1,
 		"lootGold": 25, "lootItems": 30, "negativeEffectPotencyReduction": 20,
@@ -87,7 +87,12 @@ func testCalculator(calculator) -> void:
 	affixMember.equipment.duster = affixGear
 	var affixStats = calculator.calculate(affixMember, classData).stats
 	_check(affixStats.damage.explosive.gunpowder == 8 and affixStats.damage.explosive.liquid == 6 and affixStats.damage.explosive.shrapnel == 4, "explosive damage affixes join the shared damage stats, got %s" % [affixStats.damage.explosive])
-	_check(affixStats.initiative == 4 and affixStats.damageVsMarked == 3 and affixStats.damagePiercing == 2 and affixStats.cylinderIncrease == 2, "flat combat affixes project onto their canonical stats")
+	_check(affixStats.initiative == 4 and affixStats.damageVsMarked == 3 and affixStats.damagePiercing == 2, "flat combat affixes project onto their canonical stats")
+	_check(affixStats.cylinderPatterns == [[1, 0, 1]], "cylinderIncrease projects into stats.cylinderPatterns, got %s" % [affixStats.cylinderPatterns])
+	_check(!affixStats.has("cylinderIncrease"), "no flat scalar cylinderIncrease stat is accumulated")
+	affixStats.cylinderPatterns[0][0] = 99
+	_check(affixGear.stats.cylinderIncrease == [1, 0, 1], "projected pattern arrays are copies and never mutate item data")
+	affixStats = calculator.calculate(affixMember, classData).stats
 	_check(affixStats.damageTakenReduction == 10 and affixStats.damageTakenReductionTaunting == 15 and affixStats.mxHpHealTauntingPerTurn == 2, "percent/heal affixes keep raw percent and flat values")
 	_check(affixStats.silenceImmunity == 1, "the silenceImmunity flag projects as 1")
 	_check(affixStats.lootGold == 25 and affixStats.lootItems == 30, "loot percents project for the fight loot merge")
@@ -95,9 +100,19 @@ func testCalculator(calculator) -> void:
 	_check(!affixStats.has("mxEn") and !affixStats.has("lassoDamage"), "excluded legacy affixes stay item text")
 	var affixCurrent = calculator.calculate(_member(), classData)
 	var affixDeltas = calculator.compare(affixCurrent, calculator.calculate(affixMember, classData))
-	for expectedPath in ["stats.damage.explosive.gunpowder", "stats.initiative", "stats.damageVsMarked", "stats.damagePiercing", "stats.cylinderIncrease", "stats.damageTakenReduction", "stats.resistances.bleed", "stats.silenceImmunity", "stats.lootGold", "stats.lootItems"]:
+	for expectedPath in ["stats.damage.explosive.gunpowder", "stats.initiative", "stats.damageVsMarked", "stats.damagePiercing", "stats.cylinderPatterns", "stats.damageTakenReduction", "stats.resistances.bleed", "stats.silenceImmunity", "stats.lootGold", "stats.lootItems"]:
 		_check(_hasRow(affixDeltas, expectedPath), "compare surfaces the changed row %s" % expectedPath)
+	_check(!_hasRow(affixDeltas, "stats.cylinderIncrease"), "compare never surfaces a flat cylinderIncrease row")
+	var patternRow = affixDeltas.filter(func(row): return row.path == "stats.cylinderPatterns")[0]
+	_check(str(patternRow.get("format", "")) == "pattern" and str(patternRow.before) == "None" and str(patternRow.after) == "[1, 0, 1]", "pattern compare row is readable, got %s" % [patternRow])
 	_check(!_hasRow(affixDeltas, "stats.highTailin"), "unchanged rows stay omitted")
+
+	print("\n--- Calculator: legacy scalar cylinderIncrease stays inactive ---")
+	var legacyPatternMember = _member()
+	legacyPatternMember.equipment.duster = _duster("Legacy Duster", 0, { "cylinderIncrease": 2 })
+	var legacyPatternStats = calculator.calculate(legacyPatternMember, classData).stats
+	_check(legacyPatternStats.cylinderPatterns == [], "legacy scalar never infers a pattern, got %s" % [legacyPatternStats.cylinderPatterns])
+	_check(!legacyPatternStats.has("cylinderIncrease"), "legacy scalar is not projected as a flat stat")
 
 	print("\n--- Phase 4: Party weapon type comes from family config ---")
 	var lassoMember = _member()
@@ -154,12 +169,13 @@ func testParty() -> void:
 	party.inventoryChanged.connect(func(): inventorySignals.append(true))
 	party.equipmentChanged.connect(func(_memberKey): equipmentSignals.append(true))
 
-	var highDuster = party.addItem(_duster("Duster High", 10))
+	var highDuster = party.addItem(_duster("Duster High", 10, { "cylinderIncrease": [1, 0, 1] }))
 	var highId = highDuster.acceptedInstanceIds[0]
 	var preview = party.getEquipmentPreview("Walker Langley", highId)
 	_check(preview.success and preview.slot == "duster", "duster preview resolves its slot")
 	_check(preview.projected.mxHp == 22 and preview.current.mxHp == 12, "preview projects +10 MxHP without committing")
 	_check(preview.projected.equipment.duster.name == "Duster High", "preview includes the hypothetical item")
+	_check(preview.projected.stats.cylinderPatterns == [[1, 0, 1]], "preview projects the equipment Cylinder pattern")
 	_check(_hasDelta(preview.deltas, "mxHp", 10), "preview reports the MxHP delta")
 	var result = party.equipItem("Walker Langley", highId)
 	_check(result.success and result.slot == "duster" and result.returnedInstanceId == "", "empty-slot equip succeeds")
@@ -168,6 +184,9 @@ func testParty() -> void:
 	_check(inventorySignals.size() == 2 and equipmentSignals.size() == 1, "one inventory signal per mutation and one equipment signal")
 	var fightData = party.getFightData("Walker Langley")
 	_check(fightData.mxHp == preview.projected.mxHp, "committed stats match preview")
+	_check(fightData.stats.cylinderPatterns == preview.projected.stats.cylinderPatterns, "committed Cylinder patterns match preview")
+	fightData.stats.cylinderPatterns[0][0] = 99
+	_check(party.party["Walker Langley"].equipment.duster.stats.cylinderIncrease == [1, 0, 1], "fight projection never mutates Party-owned pattern arrays")
 
 	print("\n--- Party: replacement, HP clamp and returned gear ---")
 	var walker = party.party["Walker Langley"]

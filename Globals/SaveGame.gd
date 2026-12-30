@@ -26,6 +26,7 @@ const TrailExpeditionScript = preload("res://Globals/TrailExpedition.gd")
 const InventoryRulesScript = preload("res://Globals/InventoryRules.gd")
 const ItemGenerationScript = preload("res://Globals/ItemGeneration.gd")
 const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProjector.gd")
+const CylinderPatternsScript = preload("res://Globals/CylinderPatterns.gd")
 
 ## Current file/domain format. Version 1 is the pre-service payload the vendor
 ## persistence audit pinned (Party money/inventory, vendor and discovery states
@@ -506,6 +507,8 @@ func _auditParty(partyState: Dictionary) -> Dictionary:
 			return _fail("invalid_state")
 		if typeof(quantity) != TYPE_INT or int(quantity) <= 0:
 			return _fail("invalid_state")
+		if !CylinderPatternsScript.isItemPayloadValid(entryValue):
+			return _fail("invalid_state")
 		carried[instanceId] = int(quantity)
 	var membersValue = partyState.get("members", null)
 	if !(membersValue is Dictionary) or (membersValue as Dictionary).is_empty():
@@ -587,6 +590,8 @@ func _auditParty(partyState: Dictionary) -> Dictionary:
 				return _fail("invalid_state")
 			var itemId := str((itemValue as Dictionary).get("instanceId", ""))
 			if itemId.is_empty() or used.has(itemId):
+				return _fail("invalid_state")
+			if !CylinderPatternsScript.isItemPayloadValid(itemValue):
 				return _fail("invalid_state")
 			used[itemId] = true
 		var reservationsValue = memberValue.get("beltReservations", null)

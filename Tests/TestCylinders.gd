@@ -97,6 +97,7 @@ func _run() -> void:
 	_check(manager.getCylinder("A") == [3, 0, 1], "Docs/Combat.md example: [1,0,2]+[0,1,-1]+[2,-1,0] = [3,0,1], got %s" % [manager.getCylinder("A")])
 
 	var manager2 = makeManager(fake)
+	manager2.weaponMagazines = { "revolver": [0, 0] }
 	var actor2 = addActor(fake, "B", [-3, -5])
 	manager2.registerActor(actor2)
 	_check(manager2.getCylinder("B") == [0, 0], "negative sums clamp to 0, got %s" % [manager2.getCylinder("B")])
@@ -105,10 +106,35 @@ func _run() -> void:
 	var actor3 = addActor(fake, "C", null)
 	actor3.weapon = { "type": "melee", "weapon": "scratch" }
 	manager3.registerActor(actor3)
-	_check(manager3.getCylinder("C") == [2, 2, 2, 2], "no magazine data anywhere falls back to the default all-Hit cylinder")
+	_check(manager3.getCylinder("C") == [2, 2, 2, 2], "no usable weapon Magazine falls back to the default all-Hit cylinder")
+	var fallbackWithSources = makeManager(fake)
+	fallbackWithSources.classesData = { "TestClass": { "name": "TestClass", "magazine": [1, 1, 1, 1] } }
+	var actor3b = addActor(fake, "C2", [1, 1, 1, 1], "TestClass")
+	actor3b.weapon = { "type": "melee", "weapon": "scratch" }
+	fallbackWithSources.registerActor(actor3b)
+	_check(fallbackWithSources.getCylinder("C2") == [2, 2, 2, 2], "class/character data cannot replace the all-Hit fallback when the weapon has no Magazine")
+
+	print("\n--- Weapon Magazine length is authoritative ---")
+	var managerLengths = makeManager(fake)
+	managerLengths.weaponMagazines = {
+		"short_weapon": [1, 0, 0],
+		"long_weapon": [0, 1, 0, 0, 0, 0],
+	}
+	managerLengths.classesData = { "TestClass": { "name": "TestClass", "magazine": [0, 1, -1, 3] } }
+	var truncated = addActor(fake, "Truncated", [1, 1, 1, 3], "TestClass")
+	truncated.weapon = { "type": "lead", "weapon": "short_weapon" }
+	managerLengths.registerActor(truncated)
+	_check(managerLengths.getCylinder("Truncated").size() == 3, "weapon 3 + class 4 + character 4 produces length 3, got %s" % [managerLengths.getCylinder("Truncated")])
+	_check(managerLengths.getCylinder("Truncated") == [2, 2, 0], "character/class index 3 is ignored (index 2 is 0+(-1)+1), got %s" % [managerLengths.getCylinder("Truncated")])
+	var extended = addActor(fake, "Extended", [1, 1], "TestClass")
+	extended.weapon = { "type": "lead", "weapon": "long_weapon" }
+	managerLengths.registerActor(extended)
+	_check(managerLengths.getCylinder("Extended").size() == 6, "weapon 6 + shorter sources produces length 6, got %s" % [managerLengths.getCylinder("Extended")])
+	_check(managerLengths.getCylinder("Extended") == [1, 3, 0, 3, 0, 0], "shorter sources still contribute up to their authored indices, got %s" % [managerLengths.getCylinder("Extended")])
 
 	print("\n--- Advance and wrap-around ---")
 	var manager4 = makeManager(fake)
+	manager4.weaponMagazines = { "revolver": [0, 0] }
 	var actor4 = addActor(fake, "D", [2, 3])
 	manager4.registerActor(actor4)
 	_check(manager4.currentChamber("D") == 2, "starts at the first chamber")
@@ -128,6 +154,7 @@ func _run() -> void:
 
 	print("\n--- Cylinder modifiers replace, never compound ---")
 	var manager6 = makeManager(fake)
+	manager6.weaponMagazines = { "revolver": [0, 0, 0] }
 	var actor6 = addActor(fake, "F", [1, 0, 2])
 	manager6.registerActor(actor6)
 	manager6.applyCylinderModifier("F", { "chambers": "all", "amount": 1 })
@@ -140,7 +167,7 @@ func _run() -> void:
 	_check(manager6.getCylinder("F") == [1, 0, 2], "clearing restores the summed cylinder")
 
 	var manager7 = makeManager(fake)
-	manager7.weaponMagazines = { "revolver": ["reload"] }
+	manager7.weaponMagazines = { "revolver": ["reload", 0] }
 	var actor7 = addActor(fake, "G", [1])
 	manager7.registerActor(actor7)
 	manager7.applyCylinderModifier("G", { "chambers": "all", "amount": 3 })
@@ -157,6 +184,7 @@ func _run() -> void:
 	rodeoManager.registerActor(gunslinger, "player team", 1)
 	_check(rodeoManager.getHitQualityFloor(gunslinger) == 2, "Natural Gunslinger floors hit quality at 2")
 	var manager8 = makeManager(fake)
+	manager8.weaponMagazines = { "revolver": [0, 0] }
 	manager8.registerActor(gunslinger)
 	_check(manager8.hitQuality("H") == 2, "floor raises a Miss chamber to Hit")
 	var specialActor = addActor(fake, "I", [1])
@@ -214,23 +242,55 @@ func _run() -> void:
 	_check(target.hp == 26, "non-attack ability does not deal direct baseAmount damage, got %d" % target.hp)
 	_check(manager9.getChamberIndex("Shooter") == 1, "non-attack ability does not advance the cylinder")
 
-	print("\n--- Equipment cylinderIncrease (commit 12) ---")
+	print("\n--- Equipment cylinderIncrease patterns ---")
 	var fake10 = FakeShootout.new()
 	root.add_child(fake10)
 	_owned_nodes.append(fake10)
 	var manager10 = makeManager(fake10)
+	manager10.weaponMagazines = { "revolver": [0, 0, 0] }
 	var plain = addActor(fake10, "PlainCyl", [1, 0, 2], "")
 	manager10.registerActor(plain)
-	var baseLength = manager10.getCylinder("PlainCyl").size()
+	_check(manager10.getCylinder("PlainCyl") == [1, 0, 2], "plain base cylinder is [1,0,2]")
 	var geared = addActor(fake10, "GearedCyl", [1, 0, 2], "")
-	geared.stats = { "sixShootin": 3, "damage": { "lead": { "revolver": 4 } }, "cylinderIncrease": 2 }
+	geared.stats = { "sixShootin": 3, "damage": { "lead": { "revolver": 4 } }, "cylinderPatterns": [[1, 0, 1]] }
 	manager10.registerActor(geared)
-	_check(manager10.getCylinder("GearedCyl").size() == baseLength + 2, "cylinderIncrease gear appends extra chambers, got size %d for base %d" % [manager10.getCylinder("GearedCyl").size(), baseLength])
-	_check(manager10.getCylinder("GearedCyl").slice(0, baseLength) == manager10.getCylinder("PlainCyl"), "the authored chambers are unchanged ahead of the extras")
-	var capped = addActor(fake10, "CappedCyl", [1, 0, 2], "")
-	capped.stats = { "cylinderIncrease": 99 }
-	manager10.registerActor(capped)
-	_check(manager10.getCylinder("CappedCyl").size() == baseLength + manager10.MAX_EQUIPMENT_CHAMBERS, "the equipment bonus clamps at a bounded chamber count")
+	_check(manager10.getCylinder("GearedCyl") == [2, 0, 3], "a Cylinder pattern adds to matching positions, got %s" % [manager10.getCylinder("GearedCyl")])
+	_check(manager10.getCylinder("GearedCyl").size() == manager10.getCylinder("PlainCyl").size(), "a pattern never changes Cylinder length")
+	var shortPattern = addActor(fake10, "ShortPatternCyl", [1, 0, 2], "")
+	shortPattern.stats = { "cylinderPatterns": [[1, 1]] }
+	manager10.registerActor(shortPattern)
+	_check(manager10.getCylinder("ShortPatternCyl") == [2, 1, 2], "a shorter pattern contributes only its authored indices, got %s" % [manager10.getCylinder("ShortPatternCyl")])
+	var longPattern = addActor(fake10, "LongPatternCyl", [1, 0, 2], "")
+	longPattern.stats = { "cylinderPatterns": [[1, 0, 1, 2, 2, 2]] }
+	manager10.registerActor(longPattern)
+	_check(manager10.getCylinder("LongPatternCyl") == [2, 0, 3], "a longer pattern is truncated to the weapon length, got %s" % [manager10.getCylinder("LongPatternCyl")])
+	_check(manager10.getCylinder("LongPatternCyl").size() == 3, "a longer pattern never extends Cylinder length")
+	var multiPattern = addActor(fake10, "MultiPatternCyl", [1, 0, 2], "")
+	multiPattern.stats = { "cylinderPatterns": [[1, 0, 0], [0, 1, 1]] }
+	manager10.registerActor(multiPattern)
+	_check(manager10.getCylinder("MultiPatternCyl") == [2, 1, 3], "multiple pattern sources sum and clamp 0-3, got %s" % [manager10.getCylinder("MultiPatternCyl")])
+	var legacyScalar = addActor(fake10, "LegacyScalarCyl", [1, 0, 2], "")
+	legacyScalar.stats = { "cylinderIncrease": 2 }
+	manager10.registerActor(legacyScalar)
+	_check(manager10.getCylinder("LegacyScalarCyl") == [1, 0, 2], "legacy scalar cylinderIncrease is inactive and never appends, got %s" % [manager10.getCylinder("LegacyScalarCyl")])
+	var modifiedPattern = addActor(fake10, "ModifiedPatternCyl", [1, 0, 2], "")
+	modifiedPattern.stats = { "cylinderPatterns": [[1, 1, 0]] }
+	manager10.registerActor(modifiedPattern)
+	modifiedPattern.stats["cylinderPatterns"] = [[1, 1, 0]]
+	manager10.applyCylinderModifier("ModifiedPatternCyl", { "chambers": "all", "amount": 1 })
+	_check(manager10.getCylinder("ModifiedPatternCyl") == [3, 2, 3], "ordinary modifier applies after pattern base, got %s" % [manager10.getCylinder("ModifiedPatternCyl")])
+
+	print("\n--- Patterns cannot introduce special Chambers ---")
+	var managerSpecial = makeManager(fake)
+	managerSpecial.weaponMagazines = { "revolver": ["reload", 1] }
+	var specialPatternActor = addActor(fake, "SpecialPatternCyl", [2, 0])
+	specialPatternActor.stats = { "cylinderPatterns": [[2, 2]] }
+	managerSpecial.registerActor(specialPatternActor)
+	_check(managerSpecial.getCylinder("SpecialPatternCyl") == ["reload", 3], "patterns only add numeric values and keep weapon special priority, got %s" % [managerSpecial.getCylinder("SpecialPatternCyl")])
+	var stringPatternActor = addActor(fake, "StringPatternCyl", [0, 0])
+	stringPatternActor.stats = { "cylinderPatterns": [["reload", 2]] }
+	managerSpecial.registerActor(stringPatternActor)
+	_check(managerSpecial.getCylinder("StringPatternCyl") == ["reload", 1], "a malformed string pattern source is ignored rather than injecting special Chambers, got %s" % [managerSpecial.getCylinder("StringPatternCyl")])
 
 	print("\n--- Per-weapon Magazines (Phase C3) ---")
 	var weaponData = load("res://Data/Items/WeaponData.gd").new()
