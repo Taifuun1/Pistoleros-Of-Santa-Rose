@@ -73,6 +73,19 @@ class FakeUseProvider:
 	var useResult: Dictionary = { "success": true, "reason": "", "mapId": "test_map", "revealedIds": ["Snowline Cache", "Buried cache"], "consumed": true }
 	var previewCalls: Array = []
 	var useCalls: Array = []
+	var supplyPreviewResult: Dictionary = {
+		"success": true, "reason": "", "definitionId": "whiskey", "itemName": "Whiskey",
+		"supplyKind": "drink", "targetScope": "member", "requiresTarget": true,
+		"targets": [
+			{ "key": "walker", "name": "Walker Langley" },
+			{ "key": "gwyneth", "name": "Gwyneth Remington" },
+		],
+		"selectedTarget": "walker", "effectLines": ["+2 Sand"],
+		"durationText": "Lasts 1 completed Shootout.", "consumeText": "One copy will be consumed.",
+	}
+	var supplyUseResult: Dictionary = { "success": true, "reason": "", "consumed": true }
+	var supplyPreviewCalls: Array = []
+	var supplyUseCalls: Array = []
 
 	func getMapUsePreview(instanceId: String) -> Dictionary:
 		previewCalls.append(instanceId)
@@ -81,6 +94,17 @@ class FakeUseProvider:
 	func useMap(instanceId: String) -> Dictionary:
 		useCalls.append(instanceId)
 		return useResult.duplicate(true)
+
+	func getSupplyUsePreview(instanceId: String, targetMemberKey := "") -> Dictionary:
+		supplyPreviewCalls.append([instanceId, targetMemberKey])
+		var result: Dictionary = supplyPreviewResult.duplicate(true)
+		if bool(result.get("requiresTarget", false)) and targetMemberKey != "":
+			result["selectedTarget"] = targetMemberKey
+		return result
+
+	func useSupply(instanceId: String, targetMemberKey := "") -> Dictionary:
+		supplyUseCalls.append([instanceId, targetMemberKey])
+		return supplyUseResult.duplicate(true)
 
 
 func _ready() -> void:
@@ -116,6 +140,7 @@ func _ready() -> void:
 	await testEquipAndComparison()
 	await testDropFlow()
 	await testMapUseFlow()
+	await testSupplyUseFlow()
 	await testBeltAction()
 	await testFocusAndLiveUpdates()
 	await testLongContentAndLayout()
@@ -443,6 +468,158 @@ func testMapUseFlow() -> void:
 	tab._onUsePressed()
 	tab._unhandled_input(cancelEvent)
 	check(!tab.useOverlay.visible, "ui_cancel closes the confirmation without a command")
+	provider.snapshot = makeSnapshot()
+
+
+func _supply_snapshot_with(extraItems: Array, extraMembers: Array = []) -> Dictionary:
+	var snapshot := makeSnapshot()
+	for item in extraItems:
+		snapshot["items"].append(item.duplicate(true))
+	for member in extraMembers:
+		snapshot["members"].append(member.duplicate(true))
+	return snapshot
+
+
+func _supply_item(instanceId: String, definitionId: String, kind: String, name: String) -> Dictionary:
+	var item := {
+		"instanceId": instanceId, "definitionId": definitionId, "itemType": "supply",
+		"supplyKind": kind, "quantity": 2, "stackLimit": 4, "droppable": true,
+		"name": name, "category": "supplies", "description": "",
+		"sprite": "",
+		"supplyTrack": "fettle", "priceTier": "cheap", "unitPrice": 5,
+		"autoUseUnits": [1, 1],
+		"activation": {
+			"kind": "leisure", "targetScope": "member",
+			"effects": [{ "stat": "sand", "amount": 2 }], "shootouts": 1,
+		},
+	}
+	if definitionId == "saloon_madam":
+		item["priceTier"] = "expensive"
+		item["unitPrice"] = 25
+		item["autoUseUnits"] = []
+		item["activation"] = {
+			"kind": "leisure", "targetScope": "party",
+			"effects": [{ "stat": "damage.lead.revolver", "amount": 4 }], "shootouts": 1,
+		}
+	elif definitionId == "wagon_tools":
+		item["supplyTrack"] = "none"
+		item["priceTier"] = "medium"
+		item["unitPrice"] = 10
+		item["autoUseUnits"] = []
+		item["activation"] = { "kind": "repair_wagon", "targetScope": "party", "repairLevels": 1 }
+	return item
+
+
+func testSupplyUseFlow() -> void:
+	print("\n--- Supply Use dispatch, target selection and disabled reasons ---")
+	var second_member: Dictionary = makeSnapshot()["members"][0].duplicate(true)
+	second_member["key"] = "gwyneth"
+	second_member["actorName"] = "Gwyneth Remington"
+	second_member["belt"] = { "beltSpace": 1, "used": 0, "entries": [] }
+	var whiskey_item := _supply_item("p_whiskey", "whiskey", "drink", "Whiskey")
+	provider.snapshot = _supply_snapshot_with([whiskey_item], [second_member])
+	useProvider.supplyPreviewCalls.clear()
+	useProvider.supplyUseCalls.clear()
+	useProvider.supplyPreviewResult = {
+		"success": true, "reason": "", "definitionId": "whiskey", "itemName": "Whiskey",
+		"supplyKind": "drink", "targetScope": "member", "requiresTarget": true,
+		"targets": [
+			{ "key": "walker", "name": "Walker Langley" },
+			{ "key": "gwyneth", "name": "Gwyneth Remington" },
+		],
+		"selectedTarget": "walker", "effectLines": ["+2 Sand"],
+		"durationText": "Lasts 1 completed Shootout.", "consumeText": "One copy will be consumed.",
+	}
+	await refreshTab()
+	tab._onInventoryItemPressed("p_whiskey")
+	check(tab.useButton.visible and !tab.useButton.disabled, "a Drink shows an enabled Use action")
+	var whiskeyDetail: String = tab.selectionLabel.get_parsed_text()
+	check(whiskeyDetail.contains("Track: Fettle") and whiskeyDetail.contains("Auto-use: 1-1") and whiskeyDetail.contains("Deliberate effect: +2 Sand"), "Supply detail shows track, auto-use range and deliberate effect")
+	check(whiskeyDetail.contains("Target: Chosen member") and whiskeyDetail.contains("Duration: 1 completed Shootout") and whiskeyDetail.contains("Price: 5") and whiskeyDetail.contains("Stack: 4"), "Supply detail shows target, duration, price and stack limit")
+	tab._onUsePressed()
+	check(tab.useOverlay.visible and !tab.canCloseTab(), "Supply Use opens a guarded confirmation")
+	check(useProvider.supplyPreviewCalls == [["p_whiskey", "walker"]], "opening previews the selected member")
+	check(tab.useTargetButtons.visible and tab._useTargetButtons.size() == 2, "Drinks/Cigarettes render member target buttons")
+	var initialLabel: String = tab.useItemLabel.get_parsed_text()
+	check(initialLabel.contains("Whiskey") and initialLabel.contains("+2 Sand") and initialLabel.contains("Walker Langley"), "confirmation shows item, effect and current target")
+	check(initialLabel.contains("One copy will be consumed") and initialLabel.contains("Lasts 1 completed Shootout"), "confirmation states consumption and duration")
+	check(useProvider.supplyUseCalls.is_empty(), "opening and previewing send no use command")
+
+	tab._onUseTargetPressed("gwyneth")
+	check(useProvider.supplyPreviewCalls.size() == 2 and useProvider.supplyPreviewCalls[1] == ["p_whiskey", "gwyneth"], "target change previews the new member")
+	check(useProvider.supplyUseCalls.is_empty(), "target change consumes nothing before confirmation")
+	check(tab.useItemLabel.get_parsed_text().contains("Gwyneth Remington"), "target change updates the confirmation target")
+	tab._onUseCancelled()
+	await get_tree().process_frame
+	check(!tab.useOverlay.visible and useProvider.supplyUseCalls.is_empty(), "cancel before confirmation consumes nothing")
+	check(tab.canCloseTab(), "cancel clears the Supply modal guard")
+
+	tab._onUsePressed()
+	tab._onUseTargetPressed("gwyneth")
+	tab._onUseConfirmed()
+	check(useProvider.supplyUseCalls == [["p_whiskey", "gwyneth"]], "confirm sends one use command with the selected member")
+	check(!tab.useOverlay.visible, "successful Supply use closes the confirmation")
+	check(tab.feedbackLabel.get_parsed_text().contains("Used Whiskey on Gwyneth Remington"), "successful use reports item and target")
+
+	var girlie_item := _supply_item("p_girlie", "saloon_madam", "girlie", "Saloon Madam")
+	provider.snapshot = _supply_snapshot_with([girlie_item], [second_member])
+	useProvider.supplyPreviewResult = {
+		"success": true, "reason": "", "definitionId": "saloon_madam", "itemName": "Saloon Madam",
+		"supplyKind": "girlie", "targetScope": "party", "requiresTarget": false,
+		"targets": [
+			{ "key": "walker", "name": "Walker Langley" },
+			{ "key": "gwyneth", "name": "Gwyneth Remington" },
+		],
+		"selectedTarget": "", "effectLines": ["+4 Revolver Lead", "+4 Rifle Lead", "+4 Shotgun Lead"],
+		"durationText": "Lasts 1 completed Shootout.", "consumeText": "One copy will be consumed.",
+	}
+	await refreshTab()
+	tab._onInventoryItemPressed("p_girlie")
+	tab._onUsePressed()
+	check(tab.useOverlay.visible and !tab.useTargetButtons.visible, "party Girlie needs no member selector")
+	var girlieLabel: String = tab.useItemLabel.get_parsed_text()
+	check(girlieLabel.contains("Targets: Walker Langley, Gwyneth Remington"), "Girlie confirmation lists every recruited member")
+	tab._onUseConfirmed()
+	check(useProvider.supplyUseCalls.back() == ["p_girlie", ""], "Girlie sends no single-member target")
+
+	var tools_item := _supply_item("p_tools", "wagon_tools", "tools", "Tools")
+	provider.snapshot = _supply_snapshot_with([tools_item], [second_member])
+	useProvider.supplyPreviewResult = {
+		"success": true, "reason": "", "definitionId": "wagon_tools", "itemName": "Tools",
+		"supplyKind": "tools", "targetScope": "none", "requiresTarget": false,
+		"targets": [], "selectedTarget": "", "effectLines": ["Repairs wagon 1 level"],
+		"durationText": "Repairs one wagon level.", "consumeText": "One copy will be consumed.",
+	}
+	await refreshTab()
+	tab._onInventoryItemPressed("p_tools")
+	check(tab.selectionLabel.get_parsed_text().contains("Deliberate effect: Repair one wagon damage level") and tab.selectionLabel.get_parsed_text().contains("Auto-use: Ineligible (deliberate use only)"), "Tools detail shows repair effect and activation-only auto-use policy")
+	tab._onUsePressed()
+	check(tab.useOverlay.visible and tab.useItemLabel.get_parsed_text().contains("Repairs wagon 1 level"), "Tools use confirmation shows its inventory effect")
+	tab._onUseConfirmed()
+	check(useProvider.supplyUseCalls.back() == ["p_tools", ""], "Tools use sends no target")
+
+	provider.snapshot = _supply_snapshot_with([whiskey_item], [second_member])
+	useProvider.supplyPreviewResult = { "success": false, "reason": "overworld" }
+	await refreshTab()
+	tab._onInventoryItemPressed("p_whiskey")
+	tab._onUsePressed()
+	check(!tab.useOverlay.visible, "disabled Leisure context never opens confirmation")
+	check(tab.feedbackLabel.get_parsed_text().contains("Leisure can only be used inside a Location."), "disabled context shows a readable reason")
+	var useCountBefore: int = useProvider.supplyUseCalls.size()
+	tab._onUsePressed()
+	check(!tab.useOverlay.visible and useProvider.supplyUseCalls.size() == useCountBefore, "a disabled context sends no command")
+
+	useProvider.supplyPreviewResult = { "success": true, "reason": "", "definitionId": "wagon_tools", "itemName": "Tools", "supplyKind": "tools", "targetScope": "none", "requiresTarget": false, "targets": [], "selectedTarget": "", "effectLines": ["Repairs wagon 1 level"], "durationText": "Repairs one wagon level.", "consumeText": "One copy will be consumed." }
+	useProvider.supplyUseResult = { "success": false, "reason": "no_tools" }
+	provider.snapshot = _supply_snapshot_with([tools_item], [second_member])
+	await refreshTab()
+	tab._onInventoryItemPressed("p_tools")
+	tab._onUsePressed()
+	tab._onUseConfirmed()
+	check(tab.useOverlay.visible and tab.feedbackLabel.get_parsed_text().contains("No Tools are carried"), "a failed Supply use maps to readable text and keeps confirmation open")
+	tab._onUseCancelled()
+	useProvider.supplyUseResult = { "success": true, "reason": "", "consumed": true }
+	await get_tree().process_frame
 	provider.snapshot = makeSnapshot()
 
 

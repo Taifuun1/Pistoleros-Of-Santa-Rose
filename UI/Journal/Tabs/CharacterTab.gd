@@ -449,6 +449,7 @@ func _normalizeModifier(value) -> Dictionary:
 		"slot": str(modifier.get("slot", "")),
 		"effects": effects,
 		"shootoutsLeft": int(_numberOrZero(modifier.get("shootoutsLeft", 0))),
+		"tilesLeft": _numberOrZero(modifier.get("tilesLeft", 0.0)),
 		"detail": str(modifier.get("detail", "")),
 	}
 
@@ -835,7 +836,12 @@ func _modifierText(modifier: Dictionary) -> String:
 		])
 	var text = "%s: %s" % [_escape(str(modifier.get("name", ""))), ", ".join(parts)]
 	var shootoutsLeft = int(modifier.get("shootoutsLeft", 0))
-	if shootoutsLeft > 0:
+	var tilesLeft = float(_numberOrZero(modifier.get("tilesLeft", 0.0)))
+	if tilesLeft > 0.0 and shootoutsLeft > 0:
+		text += " — %d tiles / %d Shootout%s left" % [int(ceil(tilesLeft)), shootoutsLeft, "" if shootoutsLeft == 1 else "s"]
+	elif tilesLeft > 0.0:
+		text += " — %d tiles left" % int(ceil(tilesLeft))
+	elif shootoutsLeft > 0:
 		text += " — %d Shootout%s left" % [shootoutsLeft, "" if shootoutsLeft == 1 else "s"]
 	var detail = str(modifier.get("detail", ""))
 	if !detail.is_empty():

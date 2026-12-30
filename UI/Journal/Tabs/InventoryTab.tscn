@@ -340,6 +340,18 @@ layout_mode = 2
 autowrap_mode = 3
 horizontal_alignment = 1
 
+[node name="UseTargetLabel" parent="UseOverlay/UseCenter/UsePanel/UseMargin/UseLayout" instance=ExtResource("4_text")]
+visible = false
+layout_mode = 2
+text = ""
+horizontal_alignment = 1
+
+[node name="UseTargetButtons" type="HBoxContainer" parent="UseOverlay/UseCenter/UsePanel/UseMargin/UseLayout"]
+visible = false
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 4
+
 [node name="UseActions" type="HBoxContainer" parent="UseOverlay/UseCenter/UsePanel/UseMargin/UseLayout"]
 layout_mode = 2
 alignment = 1

@@ -60,10 +60,27 @@ const REASON_TEXT = {
 	"invalid_target": "This map's destination is unavailable.",
 	"wrong_item_type": "That item cannot be used here.",
 	"command_in_progress": "Another action is already running.",
+	"off_trail": "Supplies can only be used while On Trail.",
+	"overworld": "Leisure can only be used inside a Location.",
+	"location_required": "Leisure can only be used inside a Location.",
+	"shootout": "Items cannot be used during a Shootout.",
+	"transitioning": "Wait for the scene transition to finish.",
+	"modal": "Another event is open.",
+	"missing_target": "Select a party member.",
+	"not_damaged": "The wagon is not damaged.",
+	"no_tools": "No Tools are carried.",
+	"not_usable": "That supply cannot be used here.",
+	"invalid_definition": "That item cannot be used.",
+	"invalid_context": "That item cannot be used here.",
+	"no_party": "No party members are available.",
+	"definition_mismatch": "That item changed before use.",
+	"invalid_state": "That item cannot be used right now.",
+	"consume_failed": "That item could no longer be consumed.",
 }
 
 const SUPPORTED_USE_ITEM_TYPE := "map"
 const SUPPORTED_USE_EFFECT := "reveal_map"
+const SUPPORTED_USE_SUPPLY_KINDS := ["drink", "cigarette", "girlie", "tools"]
 const STATE_USE_UNAVAILABLE := "That item has no use outside combat."
 
 ## Provider Node contract: isInventoryDataAvailable(), getInventorySnapshot(),
@@ -95,6 +112,10 @@ var _dropMaximum := 0
 var _dropInFlight := false
 var _useInstanceId := ""
 var _useInFlight := false
+var _useIsSupply := false
+var _usePreview: Dictionary = {}
+var _useTargetMemberKey := ""
+var _useTargetButtons: Dictionary = {}
 var _commandInProgress := false
 var _focusWasInside := false
 var _focusKind := ""
@@ -129,7 +150,10 @@ var _detailScrollValue := 0
 @onready var cancelDropButton: Button = $DropOverlay/DropCenter/DropPanel/DropMargin/DropLayout/DropActions/CancelButton
 @onready var confirmDropButton: Button = $DropOverlay/DropCenter/DropPanel/DropMargin/DropLayout/DropActions/ConfirmButton
 @onready var useOverlay: Control = $UseOverlay
+@onready var useTitle = $UseOverlay/UseCenter/UsePanel/UseMargin/UseLayout/UseTitle
 @onready var useItemLabel = $UseOverlay/UseCenter/UsePanel/UseMargin/UseLayout/UseItemLabel
+@onready var useTargetLabel = $UseOverlay/UseCenter/UsePanel/UseMargin/UseLayout/UseTargetLabel
+@onready var useTargetButtons = $UseOverlay/UseCenter/UsePanel/UseMargin/UseLayout/UseTargetButtons
 @onready var cancelUseButton: Button = $UseOverlay/UseCenter/UsePanel/UseMargin/UseLayout/UseActions/CancelUseButton
 @onready var confirmUseButton: Button = $UseOverlay/UseCenter/UsePanel/UseMargin/UseLayout/UseActions/ConfirmUseButton
 @onready var stateView: Control = $StateView
@@ -142,8 +166,10 @@ func _ready() -> void:
 	# Shared label scenes carry their own placeholder text ("ABOBA!"); every label
 	# that starts empty is cleared here so it cannot show through before the tab
 	# writes real content.
-	for label in [capacityText, emptyInventoryLabel, memberStatsLabel, selectionLabel, feedbackLabel, dropItemLabel, quantityLabel, useItemLabel]:
+	for label in [capacityText, emptyInventoryLabel, memberStatsLabel, selectionLabel, feedbackLabel, dropItemLabel, quantityLabel, useItemLabel, useTargetLabel]:
 		label.setRichTextLabel("")
+	useTargetLabel.visible = false
+	useTargetButtons.visible = false
 	_itemStats = ItemStatsScene.instantiate()
 	_itemStats.allowNameTruncation = false
 	# The card holds the placeholder too and only shows real item details.
@@ -486,6 +512,8 @@ func _renderDetail() -> void:
 func _renderInventoryDetail(item: Dictionary) -> void:
 	_showItemDetails(item)
 	var itemType = str(item.get("itemType", ""))
+	if itemType == "supply":
+		_appendSupplyDetails(item)
 	var isGear = itemType in ["weapon", "equipment"]
 	# Use appears only for items with a supported out-of-combat effect.
 	var useSupported := _isUseSupported(item)
@@ -587,6 +615,111 @@ func _onBeltPressed() -> void:
 	else:
 		var reason = str(result.get("reason", "data_unavailable")) if result is Dictionary else "data_unavailable"
 		feedbackLabel.setRichTextLabel(_reasonText(reason))
+
+
+const SUPPLY_TRACK_LABELS := {
+	"prog": "Prog",
+	"fettle": "Fettle",
+	"kilter": "Kilter",
+	"none": "None",
+}
+const SUPPLY_STAT_LABELS := {
+	"mxHp": "MxHP",
+	"sixShootin": "Six Shootin'",
+	"highTailin": "High Tailin'",
+	"taffyin": "Taffyin'",
+	"style": "Style",
+	"sand": "Sand",
+	"damage.lead.revolver": "Lead Revolver",
+	"damage.lead.rifle": "Lead Rifle",
+	"damage.lead.shotgun": "Lead Shotgun",
+	"resistances.bleed": "Bleed resistance",
+	"resistances.poison": "Poison resistance",
+}
+
+
+func _appendSupplyDetails(item: Dictionary) -> void:
+	var kind := str(item.get("supplyKind", ""))
+	var track := str(SUPPLY_TRACK_LABELS.get(str(item.get("supplyTrack", "none")), str(item.get("supplyTrack", "none"))))
+	var auto_units = item.get("autoUseUnits", [])
+	var auto_text := "Ineligible (deliberate use only)"
+	if auto_units is Array and (auto_units as Array).size() == 2:
+		auto_text = "%d-%d per successful trigger (%s)" % [
+			int((auto_units as Array)[0]), int((auto_units as Array)[1]), str(item.get("priceTier", "cheap")).capitalize()
+		]
+	var target_text := "None"
+	var duration_text := "Instant"
+	match kind:
+		"chuck":
+			target_text = "Party (cooked meal)"
+			duration_text = "Meal: 100 tiles or 4 Shootouts"
+		"drink", "cigarette":
+			target_text = "Chosen member"
+			duration_text = "1 completed Shootout"
+		"girlie":
+			target_text = "All recruited members"
+			duration_text = "1 completed Shootout"
+		"parts":
+			target_text = "None"
+			duration_text = "Automatic attrition only"
+		"tools":
+			target_text = "Wagon"
+			duration_text = "Instant (one wagon level)"
+		"camp":
+			target_text = "Party"
+			duration_text = "Camping flow (Cook commits the meal)"
+	var lines := [
+		"Track: %s" % track,
+		"Auto-use: %s" % auto_text,
+		"Deliberate effect: %s" % _supply_deliberate_effect(item, kind),
+		"Target: %s" % target_text,
+		"Duration: %s" % duration_text,
+		"Price: %d   Stack: %d" % [int(item.get("unitPrice", 0)), int(item.get("stackLimit", 1))],
+	]
+	selectionLabel.appendRichTextLabel("\n" + "\n".join(lines))
+
+
+func _supply_deliberate_effect(item: Dictionary, kind: String) -> String:
+	if kind == "parts":
+		return "None (automatic attrition only)"
+	if kind == "camp":
+		return "Open Camp to cook a freeform meal"
+	if kind == "tools":
+		return "Repair one wagon damage level"
+	var activation = item.get("activation", {})
+	if !(activation is Dictionary):
+		return "None"
+	if kind == "chuck":
+		var statKey := str(activation.get("stat", ""))
+		var amount := int(activation.get("amount", 0))
+		if statKey.begins_with("resistances."):
+			return "+%d%% %s in a meal" % [amount, str(SUPPLY_STAT_LABELS.get(statKey, statKey))]
+		return "+%d %s in a meal" % [amount, str(SUPPLY_STAT_LABELS.get(statKey, statKey.capitalize()))]
+	if kind == "cigarette":
+		var cylinder = activation.get("cylinder", {})
+		if !(cylinder is Dictionary):
+			return "Cylinder effect"
+		match str(cylinder.get("kind", "")):
+			"quality_floor":
+				return "All numeric Chambers have minimum %s" % ["Graze" if int(cylinder.get("floor", 1)) == 1 else "quality"]
+			"parity_shift":
+				return "%s Chambers +%d" % [str(cylinder.get("parity", "")).capitalize(), int(cylinder.get("amount", 0))]
+			"indexed_shift":
+				var shifts := []
+				for shift in cylinder.get("shifts", []):
+					if shift is Dictionary:
+						shifts.append("numeric Chamber %d: %+d" % [int(shift.get("index", 0)), int(shift.get("amount", 0))])
+				return "; ".join(shifts)
+			"numeric_roll":
+				return "Each numeric Chamber rolls 0-3 once at activation"
+	var effect_lines := []
+	var effects = activation.get("effects", [])
+	if effects is Array:
+		for effectValue in effects:
+			if effectValue is Dictionary:
+				var statKey := str(effectValue.get("stat", ""))
+				effect_lines.append("+%d %s" % [int(effectValue.get("amount", 0)), str(SUPPLY_STAT_LABELS.get(statKey, statKey.capitalize()))])
+	return ", ".join(effect_lines) if !effect_lines.is_empty() else "None"
 
 
 func _renderEquipmentDetail() -> void:
@@ -787,21 +920,27 @@ func _reasonText(reason: String) -> String:
 ## An item is usable when it carries a supported out-of-combat effect; nothing
 ## else in the catalog qualifies yet.
 func _isUseSupported(item: Dictionary) -> bool:
-	if str(item.get("itemType", "")) != SUPPORTED_USE_ITEM_TYPE:
-		return false
-	var effect = item.get("effect", null)
-	return effect is Dictionary and str(effect.get("kind", "")) == SUPPORTED_USE_EFFECT
+	var itemType := str(item.get("itemType", ""))
+	if itemType == SUPPORTED_USE_ITEM_TYPE:
+		var effect = item.get("effect", null)
+		return effect is Dictionary and str(effect.get("kind", "")) == SUPPORTED_USE_EFFECT
+	if itemType == "supply":
+		return SUPPORTED_USE_SUPPLY_KINDS.has(str(item.get("supplyKind", "")))
+	return false
 
 
-func _resolveItemUseProvider() -> Node:
+func _resolveItemUseProvider(item: Dictionary) -> Node:
 	if itemUseProvider != null:
 		return itemUseProvider
 	if !is_inside_tree():
 		return null
+	if str(item.get("itemType", "")) == "supply":
+		return get_tree().root.get_node_or_null("Supplies")
 	return get_tree().root.get_node_or_null("Discovery")
 
 
-## The confirmation names the map's reveals and states that one copy is spent.
+## Confirmation previews the item effect; maps reveal destinations, while
+## Supplies establish target/effects without consuming. Confirmation consumes.
 func _onUsePressed() -> void:
 	if _selectionSource != "inventory" or !_itemsById.has(_selectedInstanceId):
 		return
@@ -812,7 +951,13 @@ func _onUsePressed() -> void:
 	if !bool(_snapshot.get("managementAllowed", false)):
 		feedbackLabel.setRichTextLabel(REASON_TEXT["management_unavailable"])
 		return
-	var provider := _resolveItemUseProvider()
+	var provider := _resolveItemUseProvider(item)
+	if str(item.get("itemType", "")) == "supply":
+		if provider == null or !provider.has_method("getSupplyUsePreview") or !provider.has_method("useSupply"):
+			feedbackLabel.setRichTextLabel(STATE_UNAVAILABLE)
+			return
+		_openSupplyUse(item, provider)
+		return
 	if provider == null or !provider.has_method("useMap"):
 		feedbackLabel.setRichTextLabel(STATE_UNAVAILABLE)
 		return
@@ -820,6 +965,10 @@ func _onUsePressed() -> void:
 	if !(preview is Dictionary) or !bool(preview.get("success", false)):
 		feedbackLabel.setRichTextLabel(_reasonText(str(preview.get("reason", "data_unavailable")) if preview is Dictionary else "data_unavailable"))
 		return
+	_useIsSupply = false
+	_usePreview = {}
+	_clearUseTargets()
+	useTitle.setRichTextLabel("Use this map?")
 	_useInstanceId = _selectedInstanceId
 	_useInFlight = false
 	useItemLabel.setRichTextLabel("%s\nReveals: %s\nOne copy will be consumed." % [
@@ -828,6 +977,117 @@ func _onUsePressed() -> void:
 	])
 	useOverlay.visible = true
 	cancelUseButton.grab_focus()
+
+
+func _openSupplyUse(item: Dictionary, provider: Node) -> void:
+	var default_target := _selectedMemberKey
+	var preview: Dictionary = provider.getSupplyUsePreview(_selectedInstanceId, default_target)
+	if !bool(preview.get("success", false)) and str(preview.get("reason", "")) == "missing_target":
+		var targets: Array = preview.get("targets", []) if preview.get("targets", []) is Array else []
+		default_target = str(targets[0].get("key", "")) if !targets.is_empty() and targets[0] is Dictionary else ""
+		preview = provider.getSupplyUsePreview(_selectedInstanceId, default_target)
+	if !(preview is Dictionary) or !bool(preview.get("success", false)):
+		feedbackLabel.setRichTextLabel(_reasonText(str(preview.get("reason", "data_unavailable")) if preview is Dictionary else "data_unavailable"))
+		return
+	_useIsSupply = true
+	_usePreview = preview.duplicate(true)
+	_useInstanceId = _selectedInstanceId
+	_useInFlight = false
+	_useTargetMemberKey = str(preview.get("selectedTarget", ""))
+	if bool(preview.get("requiresTarget", false)) and _useTargetMemberKey == "":
+		var targets: Array = preview.get("targets", []) if preview.get("targets", []) is Array else []
+		_useTargetMemberKey = str(targets[0].get("key", "")) if !targets.is_empty() and targets[0] is Dictionary else ""
+	useTitle.setRichTextLabel("Use %s?" % str(item.get("name", "item")))
+	_populateUseTargets(preview)
+	_updateSupplyUseLabel(item)
+	useOverlay.visible = true
+	cancelUseButton.grab_focus()
+
+
+func _populateUseTargets(preview: Dictionary) -> void:
+	_clearUseTargets()
+	var requires_target := bool(preview.get("requiresTarget", false))
+	var targets: Array = preview.get("targets", []) if preview.get("targets", []) is Array else []
+	if !requires_target or targets.size() <= 1:
+		useTargetLabel.visible = false
+		useTargetButtons.visible = false
+		return
+	useTargetLabel.setRichTextLabel("Target")
+	useTargetLabel.visible = true
+	useTargetButtons.visible = true
+	var group := ButtonGroup.new()
+	for targetValue in targets:
+		if !(targetValue is Dictionary):
+			continue
+		var target: Dictionary = targetValue
+		var memberKey := str(target.get("key", ""))
+		if memberKey.is_empty():
+			continue
+		var button := Button.new()
+		button.text = str(target.get("name", memberKey)).get_slice(" ", 0)
+		button.tooltip_text = str(target.get("name", memberKey))
+		button.toggle_mode = true
+		button.button_group = group
+		button.button_pressed = memberKey == _useTargetMemberKey
+		button.custom_minimum_size = Vector2(44, 24)
+		button.pressed.connect(_onUseTargetPressed.bind(memberKey))
+		useTargetButtons.add_child(button)
+		_useTargetButtons[memberKey] = button
+
+
+func _onUseTargetPressed(memberKey: String) -> void:
+	if !useOverlay.visible or _useInFlight or !_useIsSupply:
+		return
+	if !_itemsById.has(_useInstanceId):
+		return
+	var item = _itemsById[_useInstanceId]
+	var provider := _resolveItemUseProvider(item)
+	if provider == null or !provider.has_method("getSupplyUsePreview"):
+		feedbackLabel.setRichTextLabel(STATE_UNAVAILABLE)
+		return
+	var preview = provider.getSupplyUsePreview(_useInstanceId, memberKey)
+	if !(preview is Dictionary) or !bool(preview.get("success", false)):
+		feedbackLabel.setRichTextLabel(_reasonText(str(preview.get("reason", "data_unavailable")) if preview is Dictionary else "data_unavailable"))
+		return
+	_useTargetMemberKey = memberKey
+	_usePreview = preview.duplicate(true)
+	_updateSupplyUseLabel(item)
+
+
+func _updateSupplyUseLabel(item: Dictionary) -> void:
+	var preview: Dictionary = _usePreview
+	var lines := []
+	lines.append(str(item.get("name", preview.get("itemName", ""))))
+	var effectLines := _stringList(preview.get("effectLines", []))
+	for line in effectLines:
+		if line != "":
+			lines.append(line)
+	var targetScope := str(preview.get("targetScope", "none"))
+	if targetScope == "member":
+		lines.append("Use on: %s" % _target_name(preview, _useTargetMemberKey))
+	elif targetScope == "party":
+		var names := []
+		for targetValue in preview.get("targets", []):
+			if targetValue is Dictionary:
+				names.append(str(targetValue.get("name", targetValue.get("key", ""))))
+		lines.append("Targets: %s" % ", ".join(names))
+	lines.append("%s %s" % [str(preview.get("consumeText", "One copy will be consumed.")), str(preview.get("durationText", ""))])
+	useItemLabel.setRichTextLabel("\n".join(lines))
+
+
+func _target_name(preview: Dictionary, memberKey: String) -> String:
+	for targetValue in preview.get("targets", []):
+		if targetValue is Dictionary and str(targetValue.get("key", "")) == memberKey:
+			return str(targetValue.get("name", memberKey))
+	return memberKey
+
+
+func _clearUseTargets() -> void:
+	_clearChildren(useTargetButtons)
+	_useTargetButtons.clear()
+	useTargetLabel.visible = false
+	useTargetButtons.visible = false
+	useTargetLabel.setRichTextLabel("")
 
 
 func _stringList(values) -> Array:
@@ -842,7 +1102,28 @@ func _onUseConfirmed() -> void:
 	if _useInFlight or _useInstanceId == "":
 		return
 	_useInFlight = true
-	var provider := _resolveItemUseProvider()
+	var item = _itemsById.get(_useInstanceId, {})
+	var provider := _resolveItemUseProvider(item)
+	if _useIsSupply:
+		if provider == null or !provider.has_method("useSupply"):
+			feedbackLabel.setRichTextLabel(STATE_UNAVAILABLE)
+			_closeUseOverlay(true)
+			return
+		var target := _useTargetMemberKey if bool(_usePreview.get("requiresTarget", false)) else ""
+		var supplyResult = provider.useSupply(_useInstanceId, target)
+		if supplyResult is Dictionary and bool(supplyResult.get("success", false)):
+			var itemName := str(item.get("name", _usePreview.get("itemName", "item")))
+			var targetName := _target_name(_usePreview, target) if target != "" else ""
+			_closeUseOverlay(true)
+			if targetName != "":
+				feedbackLabel.setRichTextLabel("Used %s on %s." % [itemName, targetName])
+			else:
+				feedbackLabel.setRichTextLabel("Used %s." % itemName)
+		else:
+			var reason = str(supplyResult.get("reason", "data_unavailable")) if supplyResult is Dictionary else "data_unavailable"
+			feedbackLabel.setRichTextLabel(_reasonText(reason))
+			_useInFlight = false
+		return
 	if provider == null or !provider.has_method("useMap"):
 		feedbackLabel.setRichTextLabel(STATE_UNAVAILABLE)
 		_closeUseOverlay(true)
@@ -865,7 +1146,11 @@ func _onUseCancelled() -> void:
 func _closeUseOverlay(restoreFocus: bool) -> void:
 	useOverlay.visible = false
 	_useInFlight = false
+	_useIsSupply = false
+	_usePreview = {}
+	_useTargetMemberKey = ""
 	_useInstanceId = ""
+	_clearUseTargets()
 	if restoreFocus and is_inside_tree():
 		if _itemsById.has(_selectedInstanceId):
 			_selectionSource = "inventory"

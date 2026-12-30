@@ -1,0 +1,119 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://UI/Supplies/CampScreen.gd" id="1_camp"]
+[ext_resource type="Theme" path="res://Assets/UI/UI.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://UI/Tooltip/Tooltip.tscn" id="3_tooltip"]
+
+[node name="CampScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_camp")
+
+[node name="CampBar" type="HBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 320.0
+offset_bottom = 36.0
+theme_override_constants/separation = 6
+
+[node name="CampButton" type="Button" parent="CampBar"]
+custom_minimum_size = Vector2(64, 24)
+layout_mode = 2
+text = "Camp"
+
+[node name="FeedbackLabel" type="RichTextLabel" parent="CampBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+bbcode_enabled = false
+scroll_active = false
+
+[node name="CampPanel" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -280.0
+offset_top = -155.0
+offset_right = 280.0
+offset_bottom = 155.0
+
+[node name="CampMargin" type="MarginContainer" parent="CampPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 4
+
+[node name="CampLayout" type="VBoxContainer" parent="CampPanel/CampMargin"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="TitleLabel" type="Label" parent="CampPanel/CampMargin/CampLayout"]
+layout_mode = 2
+text = "Camp"
+horizontal_alignment = 1
+
+[node name="TargetLabel" type="RichTextLabel" parent="CampPanel/CampMargin/CampLayout"]
+layout_mode = 2
+bbcode_enabled = false
+scroll_active = false
+
+[node name="IngredientsScroll" type="ScrollContainer" parent="CampPanel/CampMargin/CampLayout"]
+custom_minimum_size = Vector2(0, 70)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="IngredientsList" type="VBoxContainer" parent="CampPanel/CampMargin/CampLayout/IngredientsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="UncappedLabel" type="RichTextLabel" parent="CampPanel/CampMargin/CampLayout"]
+layout_mode = 2
+bbcode_enabled = false
+scroll_active = false
+
+[node name="CapsLabel" type="RichTextLabel" parent="CampPanel/CampMargin/CampLayout"]
+layout_mode = 2
+bbcode_enabled = false
+scroll_active = false
+
+[node name="EffectsLabel" type="RichTextLabel" parent="CampPanel/CampMargin/CampLayout"]
+layout_mode = 2
+bbcode_enabled = false
+scroll_active = false
+
+[node name="DurationLabel" type="RichTextLabel" parent="CampPanel/CampMargin/CampLayout"]
+layout_mode = 2
+bbcode_enabled = false
+scroll_active = false
+
+[node name="ReasonsLabel" type="RichTextLabel" parent="CampPanel/CampMargin/CampLayout"]
+layout_mode = 2
+bbcode_enabled = false
+scroll_active = false
+
+[node name="Actions" type="HBoxContainer" parent="CampPanel/CampMargin/CampLayout"]
+layout_mode = 2
+alignment = 1
+
+[node name="CookButton" type="Button" parent="CampPanel/CampMargin/CampLayout/Actions"]
+custom_minimum_size = Vector2(72, 24)
+layout_mode = 2
+text = "Cook"
+
+[node name="CloseButton" type="Button" parent="CampPanel/CampMargin/CampLayout/Actions"]
+visible = false
+custom_minimum_size = Vector2(72, 24)
+layout_mode = 2
+text = "Close"
+
+[node name="Tooltip" parent="." instance=ExtResource("3_tooltip")]

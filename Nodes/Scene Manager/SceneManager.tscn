@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" path="res://UI/Journal/Journal.tscn" id="3_journal"]
 [ext_resource type="PackedScene" path="res://UI/Vendors/VendorMenu.tscn" id="4_vendormenu"]
 [ext_resource type="PackedScene" path="res://UI/Trail Status/TrailStatusIndicator.tscn" id="5_trailstatus"]
+[ext_resource type="PackedScene" path="res://UI/Supplies/SupplyHud.tscn" id="8_supplyhud"]
 [ext_resource type="PackedScene" path="res://UI/Debug/QuestDebugPanel.tscn" id="6_questdebug"]
 [ext_resource type="PackedScene" path="res://UI/Event/EventPopup.tscn" id="7_eventpopup"]
 
@@ -14,6 +15,11 @@ script = ExtResource("1_scenemanager")
 
 [node name="CurrentScene" type="Node" parent="."]
 process_mode = 1
+
+[node name="SupplyLayer" type="CanvasLayer" parent="."]
+layer = 4
+
+[node name="SupplyHud" parent="SupplyLayer" instance=ExtResource("8_supplyhud")]
 
 [node name="TrailStatusLayer" type="CanvasLayer" parent="."]
 layer = 4

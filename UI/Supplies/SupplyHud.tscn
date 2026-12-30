@@ -1,0 +1,116 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://UI/Supplies/SupplyHud.gd" id="1_hud"]
+[ext_resource type="Theme" path="res://Assets/UI/UI.tres" id="2_theme"]
+[ext_resource type="Texture2D" path="res://Assets/Icons/PlaceholderIcon.png" id="3_campicon"]
+[ext_resource type="PackedScene" path="res://UI/Tooltip/Tooltip.tscn" id="4_tooltip"]
+
+[node name="SupplyHud" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_hud")
+
+[node name="HudContent" type="VBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 360.0
+offset_bottom = 110.0
+theme_override_constants/separation = 4
+
+[node name="TrackList" type="VBoxContainer" parent="HudContent"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="ProgRow" type="HBoxContainer" parent="HudContent/TrackList"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ProgButton" type="Button" parent="HudContent/TrackList/ProgRow"]
+custom_minimum_size = Vector2(58, 24)
+layout_mode = 2
+focus_mode = 2
+flat = true
+text = "0"
+icon_alignment = 0
+expand_icon = true
+icon_max_width = 18
+
+[node name="ProgFeedbackHost" type="Control" parent="HudContent/TrackList/ProgRow"]
+custom_minimum_size = Vector2(86, 24)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="FettleRow" type="HBoxContainer" parent="HudContent/TrackList"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="FettleButton" type="Button" parent="HudContent/TrackList/FettleRow"]
+custom_minimum_size = Vector2(58, 24)
+layout_mode = 2
+focus_mode = 2
+flat = true
+text = "0"
+icon_alignment = 0
+expand_icon = true
+icon_max_width = 18
+
+[node name="FettleFeedbackHost" type="Control" parent="HudContent/TrackList/FettleRow"]
+custom_minimum_size = Vector2(86, 24)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="KilterRow" type="HBoxContainer" parent="HudContent/TrackList"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="KilterButton" type="Button" parent="HudContent/TrackList/KilterRow"]
+custom_minimum_size = Vector2(58, 24)
+layout_mode = 2
+focus_mode = 2
+flat = true
+text = "0"
+icon_alignment = 0
+expand_icon = true
+icon_max_width = 18
+
+[node name="KilterFeedbackHost" type="Control" parent="HudContent/TrackList/KilterRow"]
+custom_minimum_size = Vector2(86, 24)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="ActionRow" type="HBoxContainer" parent="HudContent"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="CampButton" type="Button" parent="HudContent/ActionRow"]
+custom_minimum_size = Vector2(64, 24)
+layout_mode = 2
+focus_mode = 2
+text = "Camp"
+
+[node name="CampQuantityButton" type="Button" parent="HudContent/ActionRow"]
+custom_minimum_size = Vector2(48, 24)
+layout_mode = 2
+focus_mode = 2
+flat = true
+text = "0"
+icon = ExtResource("3_campicon")
+icon_alignment = 0
+expand_icon = true
+icon_max_width = 18
+
+[node name="WagonTierButton" type="Button" parent="HudContent/ActionRow"]
+custom_minimum_size = Vector2(110, 24)
+layout_mode = 2
+focus_mode = 2
+flat = true
+text = "Undamaged"
+
+[node name="Tooltip" parent="." instance=ExtResource("4_tooltip")]
