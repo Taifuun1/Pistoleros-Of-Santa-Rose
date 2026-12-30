@@ -17,8 +17,8 @@ const MOVE_BUTTON_SIZE = Vector2(24, 24)
 const FORMATION_SIZE := 4
 const STAT_ICON_SIZE = Vector2(12, 12)
 const STAT_VALUE_WIDTH = 28.0
-const CONTRIBUTION_KINDS = ["injury", "class", "equipment", "weapon"]
-const MODIFIER_KINDS = ["injury", "knockout", "class", "equipment"]
+const CONTRIBUTION_KINDS = ["injury", "class", "equipment", "weapon", "core-derived", "event", "rodeo", "fight-effect"]
+const MODIFIER_KINDS = ["injury", "knockout", "class", "equipment", "event"]
 const STAT_FORMATS = ["integer", "percent", "text"]
 const MOVE_CAP := 4
 const MOVE_ORIGIN_LABELS = { "direct": "personal", "class": "class", "equipment": "equipment" }
@@ -274,8 +274,8 @@ func _normalizeMember(value) -> Dictionary:
 	if !(member.get("statRows", null) is Array) or !(member.get("modifiers", null) is Array):
 		return {}
 	var hp = _numberOrNull(member.get("hp", null))
-	var maxHp = _numberOrNull(member.get("maxHp", null))
-	if hp == null or maxHp == null:
+	var mxHp = _numberOrNull(member.get("mxHp", null))
+	if hp == null or mxHp == null:
 		return {}
 	var rows = []
 	for rowValue in member.statRows:
@@ -301,7 +301,7 @@ func _normalizeMember(value) -> Dictionary:
 		"characterClass": str(member.get("characterClass", "")),
 		"downed": bool(member.get("downed", false)),
 		"hp": int(hp),
-		"maxHp": int(maxHp),
+		"mxHp": int(mxHp),
 		"statRows": rows,
 		"modifiers": modifiers,
 		"rodeo": rodeo,
@@ -555,7 +555,7 @@ func _renderIdentity(member: Dictionary) -> void:
 		characterClassName = "Class unavailable"
 	classText.setRichTextLabel(_escape(characterClassName))
 	partyLevelText.setRichTextLabel("Party level %d" % int(_snapshot.get("level", 1)))
-	hpText.setRichTextLabel("HP %d / %d" % [int(member.hp), int(member.maxHp)])
+	hpText.setRichTextLabel("HP %d / %d" % [int(member.hp), int(member.mxHp)])
 
 
 func _renderStats(member: Dictionary) -> void:
@@ -647,7 +647,7 @@ func _renderDetails(member: Dictionary) -> void:
 		return
 	for modifierValue in member.modifiers:
 		var modifier = modifierValue as Dictionary
-		var colorKey = "status" if str(modifier.kind) == "injury" else ("offense" if str(modifier.kind) == "class" else "defense")
+		var colorKey = "status" if str(modifier.kind) == "injury" or str(modifier.kind) == "event" else ("offense" if str(modifier.kind) == "class" else "defense")
 		_addDetailRow(modifierRows, _modifierText(modifier), colorKey)
 
 

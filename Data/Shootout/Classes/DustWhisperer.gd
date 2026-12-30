@@ -19,7 +19,7 @@ var data = {
 	"futureAbilities": [],
 	"beltSpace": 5,
 	"defense": { "sand": 0 },
-	"explosiveBase": 3,
+	"explosiveBase": 2,
 	"jammed": {
 		"target": "self",
 		"effects": [

@@ -11,11 +11,6 @@ var data = {
 		"highTailin": 6,
 		"taffyin": 2,
 		"damage": {
-			"lead": {
-				"revolver": 1,
-				"rifle": 1,
-				"shotgun": 1
-			},
 			"explosive": {
 				"gunpowder": 1,
 				"liquid": 1,
@@ -34,6 +29,6 @@ var data = {
 		"type": "lead",
 		"weapon": "revolver",
 		"definitionId": "cattleman",
-		"baseDamage": 4
+		"baseDamage": 9
 	}
 }

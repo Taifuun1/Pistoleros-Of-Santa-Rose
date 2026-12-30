@@ -4,7 +4,6 @@ extends Node
 const TEAM_PLAYER = "player team"
 const TEAM_ENEMY = "enemy team"
 
-const ACT_TYPE_ATTACK = "Attack"
 const ACT_TYPE_MOVES = "Moves"
 const ACT_TYPE_ITEMS = "Items"
 const ACT_TYPE_REPOSITION = "Reposition"

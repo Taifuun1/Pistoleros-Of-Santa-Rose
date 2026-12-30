@@ -5,7 +5,7 @@ extends Node
 var data = {
 	"name": "Claw",
 	"category": "attack_ability",
-	"baseAmount": 2,
+	"damageScaling": 1.0,
 	"side": "enemy",
 	"positions": {
 		"type": "single",

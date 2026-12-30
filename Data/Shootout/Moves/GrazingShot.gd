@@ -8,7 +8,7 @@ var data = {
 	"name": "Grazing Shot",
 	"description": "Rake a wound open that keeps bleeding",
 	"category": "attack_ability",
-	"baseAmount": 2,
+	"damageScaling": 1.0,
 	"side": "enemy",
 	"positions": {
 		"type": "single",

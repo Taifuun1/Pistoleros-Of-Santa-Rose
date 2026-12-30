@@ -7,7 +7,7 @@ extends Node
 var data = {
 	"name": "Venom Shot",
 	"category": "attack_ability",
-	"baseAmount": 3,
+	"damageScaling": 1.0,
 	"side": "enemy",
 	"positions": {
 		"type": "single",

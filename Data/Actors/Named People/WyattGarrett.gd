@@ -15,18 +15,13 @@ var data = {
 		"highTailin": 6,
 		"taffyin": 4,
 		"damage": {
-			"lead": {
-				"revolver": 1,
-				"rifle": 1,
-				"shotgun": 1
-			},
 			"explosive": {
 				"gunpowder": 1,
 				"liquid": 1,
 				"shrapnel": 1
 			}
 		},
-		"defense": { "style": 3, "sand": 3 },
+		 "defense": { "style": 2, "sand": 2 },
 		"resistances": { "bleed": 0.0, "poison": 0.0 }
 	},
 	"rodeo": "iron nerve",
@@ -44,6 +39,6 @@ var data = {
 		"type": "lead",
 		"weapon": "revolver",
 		"definitionId": "colt_single_action_army",
-		"baseDamage": 4
+		"baseDamage": 9
 	}
 }

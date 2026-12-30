@@ -9,7 +9,7 @@ var data = {
 	"name": "Fan the Hammer",
 	"description": "Fire wild and load your own Cylinder a Chamber heavier",
 	"category": "attack_ability",
-	"baseAmount": 3,
+	"damageScaling": 1.0,
 	"side": "enemy",
 	"positions": {
 		"type": "single",

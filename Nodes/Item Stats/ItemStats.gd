@@ -7,6 +7,7 @@ extends NinePatchRect
 
 const PLACEHOLDER_ICON = "res://Assets/Icons/PlaceholderIcon.png"
 const AffixDataScript = preload("res://Data/Items/AffixData.gd")
+const CombatStatRegistryScript = preload("res://Globals/CombatStatRegistry.gd")
 
 ## Maximum lines the item name may take; longer names are truncated with "..."
 ## so the name can't push the rest of the panel's content down.
@@ -315,7 +316,13 @@ func _formatStatLine(statKey: String, value: int) -> String:
 	if affixData.stats.has(statKey):
 		displayName = affixData.stats[statKey]["displayName"]
 		kind = affixData.stats[statKey]["kind"]
-	var keyword = nameLabel.colorize(displayName, "keyword")
+	var activeMarker = ""
+	var decision = CombatStatRegistryScript.AFFIX_DECISIONS.get(statKey, null)
+	if !(decision is Dictionary):
+		activeMarker = " (Unsupported - inactive)"
+	elif !bool(decision.get("generation", false)):
+		activeMarker = " (Inactive)"
+	var keyword = nameLabel.colorize(displayName + activeMarker, "keyword")
 	match kind:
 		"percent":
 			return "+%d%% %s" % [value, keyword]

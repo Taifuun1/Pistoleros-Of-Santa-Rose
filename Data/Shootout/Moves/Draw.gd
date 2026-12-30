@@ -6,9 +6,7 @@ var data = {
 	"name": "Draw",
 	"description": "Draw and shoot",
 	"category": "attack_ability",
-	"baseAmount": 5,
-	"statScaling": 0.25,
-	"scalingStat": "sixShootin",
+	"damageScaling": 1.0,
 	"side": "enemy",
 	"positions": {
 		"type": "single",

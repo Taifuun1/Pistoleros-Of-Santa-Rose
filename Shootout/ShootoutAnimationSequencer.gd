@@ -159,9 +159,9 @@ func playActingAnimation(step: Dictionary) -> void:
 
 static func attackAnimationName(actor) -> String:
 	match actor.weapon.weapon:
-		"revolver":
+		"revolver", "lasso":
 			return "Shoot Revolver"
-		"rifle":
+		"rifle", "shotgun":
 			return "Shoot Rifle"
 	return "Melee"
 

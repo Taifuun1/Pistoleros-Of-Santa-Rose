@@ -26,6 +26,7 @@ static func project(memberKey: String, modifiers: Array) -> Array[Dictionary]:
 		if definition.is_empty():
 			continue
 		var instanceId := str(modifier.get("instance_id", ""))
+		var remainingShootouts := int(modifier.get("remaining_shootouts", 0))
 		for entryValue in definition.get("modifiers", []):
 			if !(entryValue is Dictionary):
 				continue
@@ -35,6 +36,7 @@ static func project(memberKey: String, modifiers: Array) -> Array[Dictionary]:
 				"amount": int(entry.get("amount", 0)),
 				"definition_id": str(modifier.get("definition_id", "")),
 				"instance_id": instanceId,
+				"remaining_shootouts": remainingShootouts,
 			})
 	return projected
 

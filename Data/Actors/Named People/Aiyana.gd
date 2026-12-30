@@ -14,11 +14,6 @@ var data = {
 		"highTailin": 5,
 		"taffyin": 2,
 		"damage": {
-			"lead": {
-				"revolver": 1,
-				"rifle": 1,
-				"shotgun": 1
-			},
 			"explosive": {
 				"gunpowder": 1,
 				"liquid": 1,
@@ -37,6 +32,6 @@ var data = {
 		"type": "lead",
 		"weapon": "revolver",
 		"definitionId": "colt_1851_navy",
-		"baseDamage": 4
+		"baseDamage": 9
 	}
 }

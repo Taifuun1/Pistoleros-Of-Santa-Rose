@@ -5,10 +5,18 @@
 # and `ranges`. `magazines`/`ranges` lookup maps are built in `_init()`:
 # per-weapon id entries plus the family fallbacks below.
 
+const FAMILY_WEAPON_TYPES = {
+	"revolver": "lead",
+	"rifle": "lead",
+	"shotgun": "lead",
+	"lasso": "lasso",
+}
+
 const FAMILY_FALLBACK_MAGAZINES = {
 	"revolver": [1, -1, 0],
 	"rifle": [0, 1, -1],
 	"shotgun": [-1, 0, 1],
+	"lasso": [1, 0, 0],
 	"scratch": [0, 0, 0],
 }
 
@@ -16,7 +24,7 @@ const FAMILY_FALLBACK_RANGES = {
 	"revolver": { "actorUser": [1, 2, 3], "targets": [1, 2, 3, 4] },
 	"rifle": { "actorUser": [3, 4], "targets": [1, 2, 3, 4] },
 	"shotgun": { "actorUser": [1, 2, 3], "targets": [1, 2, 3] },
-	"lasso": { "actorUser": [2, 3], "targets": [1, 2, 3] },
+	"lasso": { "actorUser": [1, 2, 3, 4], "targets": [1, 2, 3] },
 	"scratch": { "actorUser": [1, 2], "targets": [1, 2] },
 }
 
@@ -27,6 +35,10 @@ const RARITY_STAT_BONUS = { "common": 0, "uncommon": 1, "rare": 2, "epic": 3 }
 const REVOLVER_RANGES = { "actorUser": [1, 2, 3], "targets": [1, 2, 3, 4] }
 const RIFLE_RANGES = { "actorUser": [3, 4], "targets": [1, 2, 3, 4] }
 const SHOTGUN_RANGES = { "actorUser": [1, 2, 3], "targets": [1, 2, 3] }
+const LASSO_RANGES = { "actorUser": [1, 2, 3, 4], "targets": [1, 2, 3] }
+const COWBOY_LASSO_DAMAGE = 3
+const COWBOY_LASSO_BASE_VALUE = 35
+const DEFENSE_OFFSET_DAMAGE = { "revolver": 5, "rifle": 5, "shotgun": 5 }
 
 var weaponFamilies = {
 	"revolver": [
@@ -75,6 +87,9 @@ var weaponFamilies = {
 		{"id": "winchester_1893", "name": "Winchester 1893", "sprites": ["res://Assets/Weapons/Winchester1893Shotgun.png"], "baseStats": { "damage": { "min": 5, "max": 7 } }, "magazine": [-1, 0, 1], "ranges": SHOTGUN_RANGES},
 		{"id": "winchester_1897", "name": "Winchester 1897", "sprites": ["res://Assets/Weapons/Winchester1897Shotgun.png"], "baseStats": { "damage": { "min": 5, "max": 7 } }, "magazine": [-1, 1, 2], "ranges": SHOTGUN_RANGES},
 	],
+	"lasso": [
+		{"id": "cowboy_lasso", "name": "Cowboy Lasso", "sprites": ["res://Assets/Weapons/ColtWalkerRevolver.png"], "baseStats": { "damage": { "min": COWBOY_LASSO_DAMAGE, "max": COWBOY_LASSO_DAMAGE } }, "magazine": [1, 0, 0], "ranges": LASSO_RANGES, "grantedMoves": ["Lasso"]},
+	],
 }
 
 # Authored base value per rollable weapon id. VendorPricing requires an entry
@@ -118,7 +133,12 @@ var baseValues = {
 	"winchester_1887": 200,
 	"winchester_1893": 195,
 	"winchester_1897": 205,
+	"cowboy_lasso": COWBOY_LASSO_BASE_VALUE,
 }
+
+
+static func weaponTypeForFamily(weaponFamily: String) -> String:
+	return str(FAMILY_WEAPON_TYPES.get(weaponFamily, ""))
 
 ## Lookup maps for combat: per-weapon id entries plus the family fallbacks.
 var magazines = {}
@@ -130,6 +150,15 @@ func _init() -> void:
 		magazines[family] = FAMILY_FALLBACK_MAGAZINES[family].duplicate(true)
 	for family in FAMILY_FALLBACK_RANGES:
 		ranges[family] = FAMILY_FALLBACK_RANGES[family].duplicate(true)
+	for family in DEFENSE_OFFSET_DAMAGE:
+		var shift = int(DEFENSE_OFFSET_DAMAGE[family])
+		for base in weaponFamilies.get(family, []):
+			if !(base is Dictionary):
+				continue
+			var damage = base.get("baseStats", {}).get("damage", {})
+			if damage is Dictionary:
+				damage["min"] = int(damage.get("min", 0)) + shift
+				damage["max"] = int(damage.get("max", 0)) + shift
 	for family in weaponFamilies:
 		for base in weaponFamilies[family]:
 			if !(base is Dictionary):

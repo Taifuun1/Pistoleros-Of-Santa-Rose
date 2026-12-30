@@ -7,7 +7,9 @@ var walkingSpeed
 var runningSpeed
 
 var hp
-var maxHp
+var mxHp
+var baseFightMxHp = 1
+var journeyInjuryPenalty = 0
 
 var stats = {
 	"sixShootin": -1,
@@ -64,8 +66,10 @@ func init(actorData: Dictionary):
 	walkingSpeed = actorData.walkingSpeed
 	runningSpeed = actorData.runningSpeed
 	
-	hp = actorData.hp
-	maxHp = actorData.get("maxHp", actorData.hp)
+	baseFightMxHp = maxi(1, int(actorData.get("baseFightMxHp", actorData.get("mxHp", actorData.get("hp", 1)))))
+	journeyInjuryPenalty = maxi(0, int(actorData.get("journeyInjuryPenalty", 0)))
+	mxHp = maxi(1, baseFightMxHp - journeyInjuryPenalty)
+	hp = mxHp
 	
 	# Duplicated and defaulted so Shootout-time mutations never touch the source data.
 	stats = actorData.stats.duplicate(true)

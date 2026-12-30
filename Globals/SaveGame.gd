@@ -723,6 +723,10 @@ func _auditVendors(vendorsState: Dictionary, partyAudit: Dictionary) -> Dictiona
 			if offerId.is_empty() or offerIds.has(offerId):
 				return _fail("invalid_state")
 			offerIds[offerId] = true
+			if bool((offerValue as Dictionary).get("fixed", false)):
+				var remaining = (offerValue as Dictionary).get("stock", null)
+				if typeof(remaining) != TYPE_INT or int(remaining) <= 0 or str((offerValue as Dictionary).get("definitionId", "")) == "":
+					return _fail("invalid_state")
 	return { "success": true, "reason": "" }
 
 

@@ -46,7 +46,9 @@ func createTurnOrder() -> void:
 			# Initiative reads the shared stat helper (Rodeo first, effect second)
 			# so any modifier source stays in one place.
 			var highTailin: float
-			if shootout.has_method("getModifiedStat"):
+			if shootout.has_method("getCombatStat"):
+				highTailin = shootout.getCombatStat(actor, "highTailin")
+			elif shootout.has_method("getModifiedStat"):
 				highTailin = shootout.getModifiedStat(actor, "highTailin", actor.stats.highTailin)
 			else:
 				highTailin = shootout.rodeoManager.getStatModifier(actor, "highTailin", actor.stats.highTailin)
@@ -238,11 +240,11 @@ func actorBelowThreshold(condition: Dictionary) -> bool:
 		push_warning("ShootoutTurnManager: hp_below target '%s' is not in the fight." % baseName)
 		return false
 	var actor = entry.actor
-	var maxHp := maxi(1, int(actor.maxHp))
-	var value := maxHp if condition.get("stat", "hp") == "maxHp" else int(actor.hp)
+	var mxHp := maxi(1, int(actor.mxHp))
+	var value := mxHp if condition.get("stat", "hp") == "mxHp" else int(actor.hp)
 	if condition.has("amount"):
 		return value < int(condition.amount)
-	return float(value) / maxHp < float(condition.get("fraction", 0.5))
+	return float(value) / mxHp < float(condition.get("fraction", 0.5))
 
 
 func hpBelowWinner(condition: Dictionary) -> String:

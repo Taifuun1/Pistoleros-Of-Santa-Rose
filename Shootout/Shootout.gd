@@ -19,6 +19,7 @@ const LootGeneratorScript = preload("res://Globals/ItemGeneration.gd")
 const CombatLoadoutProjectorScript = preload("res://Globals/CombatLoadoutProjector.gd")
 const PartyEncounterProjectorScript = preload("res://Globals/PartyEncounterProjector.gd")
 const EventModifierProjectorScript = preload("res://Shootout/EventModifierProjector.gd")
+const StatCalculatorScript = preload("res://Globals/CharacterStatCalculator.gd")
 const HPIndicatorScene = preload("res://Nodes/HP Indicator/HPIndicator.tscn")
 
 # Let the act presentation settle before the next fighter moves.
@@ -114,6 +115,8 @@ func _ready() -> void:
 	cylinderManager.init(self)
 	effectManager = EffectManagerScript.new()
 	effectManager.init(self)
+	rodeoManager.statsChanged.connect(reconcileAllMxHp)
+	effectManager.statsChanged.connect(reconcileAllMxHp)
 	lootGenerator = LootGeneratorScript.new()
 	add_child(lootGenerator)
 	animationSequencer = AnimationSequencerScript.new()
@@ -236,6 +239,7 @@ func init(encounterData: Dictionary, autostart := true) -> void:
 	for actor in actorSpawnPlan(teams):
 		spawnActor(actor.side, actor.type, actor.name, actor.position, actor.indexedName)
 	rodeoManager.trigger(Shootout.RODEO_TRIGGER_FIGHT_START)
+	reconcileAllMxHp()
 	turnManager.createTurnOrder()
 	rodeoManager.trigger(Shootout.RODEO_TRIGGER_ROUND_START)
 	# Measurement drivers drive the production turn loop themselves
@@ -636,6 +640,7 @@ func _on_battle_ended(winningSide: String) -> void:
 	if focusManager != null:
 		focusManager.endAct()
 	rodeoManager.trigger(Shootout.RODEO_TRIGGER_FIGHT_END, { "winningSide": winningSide })
+	reconcileAllMxHp()
 	var results = {
 		"winningSide": winningSide,
 		"fled": fled,
@@ -784,6 +789,84 @@ func getModifiedStat(actor, statPath: String, baseValue):
 		value = get("effectManager").getStatModifier(actor.name, statPath, value)
 	return value
 
+
+func _classDataForActor(actor) -> Dictionary:
+	if actor == null or cylinderManager == null:
+		return {}
+	var classes = cylinderManager.get("classesData")
+	if !(classes is Dictionary):
+		return {}
+	var classKey = actor.characterClass
+	var classData = classes.get(classKey, {})
+	return classData if classData is Dictionary else {}
+
+
+func getEffectiveMxHp(actor) -> int:
+	if actor == null:
+		return 0
+	var baseValue = int(actor.get("baseFightMxHp")) if actor.get("baseFightMxHp") != null else int(actor.mxHp)
+	var injuryPenalty = int(actor.get("journeyInjuryPenalty")) if actor.get("journeyInjuryPenalty") != null else 0
+	var modifierDelta = int(getModifiedStat(actor, "mxHp", 0))
+	return maxi(1, baseValue + modifierDelta - injuryPenalty)
+
+
+func reconcileMxHp(actor) -> void:
+	if actor == null:
+		return
+	var previousMax = int(actor.mxHp)
+	var effective = getEffectiveMxHp(actor)
+	actor.mxHp = effective
+	if int(actor.hp) >= previousMax or int(actor.hp) > effective:
+		actor.hp = effective
+
+
+func reconcileAllMxHp() -> void:
+	if get("turnManager") == null:
+		return
+	var registry = turnManager.get("shootoutActors")
+	if !(registry is Dictionary):
+		return
+	for side in registry:
+		for actorName in registry[side]:
+			var actor = registry[side][actorName].get("actor")
+			if actor == null and has_method("getActor"):
+				actor = getActor(str(actorName))
+			reconcileMxHp(actor)
+
+
+func getCombatStat(actor, statPath: String) -> int:
+	if actor == null:
+		return 0
+	var key = StatCalculatorScript.modifier_stat_path(statPath)
+	var stats = actor.stats
+	if !(stats is Dictionary):
+		stats = {}
+	if key == "mxHp":
+		return getEffectiveMxHp(actor)
+	if key == "sixShootin" or key == "highTailin" or key == "taffyin":
+		return maxi(1, int(getModifiedStat(actor, key, int(stats.get(key, -1)))))
+	if key.begins_with("damage.lead."):
+		var six = maxi(1, int(getModifiedStat(actor, "sixShootin", int(stats.get("sixShootin", -1)))))
+		var lead = StatCalculatorScript.lead_value(six)
+		return maxi(0, int(getModifiedStat(actor, key, lead)))
+	if key == "style":
+		var taffyin = maxi(1, int(getModifiedStat(actor, "taffyin", int(stats.get("taffyin", -1)))))
+		var defense = stats.get("defense", {})
+		var actorStyle = int(defense.get("style", 0)) if defense is Dictionary else 0
+		return int(getModifiedStat(actor, key, StatCalculatorScript.style_value(actorStyle, taffyin)))
+	if key == "sand":
+		var defense = stats.get("defense", {})
+		var actorSand = int(defense.get("sand", 0)) if defense is Dictionary else 0
+		return int(getModifiedStat(actor, key, StatCalculatorScript.sand_value(actorSand, _classDataForActor(actor))))
+	if key.begins_with("damage.explosive."):
+		var classData = _classDataForActor(actor)
+		var explosive = stats.get("damage", {}).get("explosive", {})
+		var amount = int(explosive.get(key.get_slice(".", 2), -1)) if explosive is Dictionary else -1
+		var base = StatCalculatorScript.explosive_value(amount, classData)
+		return maxi(0, int(getModifiedStat(actor, key, base)))
+	return int(getModifiedStat(actor, key, StatCalculatorScript.derived_stat_base(key, stats, _classDataForActor(actor))))
+
+
 func actorStatsPayload(actor) -> Array:
 	return [
 		{
@@ -795,14 +878,14 @@ func actorStatsPayload(actor) -> Array:
 			"ChamberIndex": cylinderManager.getChamberIndex(actor.name)
 		},
 		{
-			"SixShootin": getModifiedStat(actor, "sixShootin", actor.stats.sixShootin),
-			"HighTailin": getModifiedStat(actor, "highTailin", actor.stats.highTailin),
-			"Taffyin": getModifiedStat(actor, "taffyin", actor.stats.taffyin),
-			"Revolver": getModifiedStat(actor, "damage.lead.revolver", actor.stats.damage.lead.revolver),
-			"Rifle": getModifiedStat(actor, "damage.lead.rifle", actor.stats.damage.lead.rifle),
-			"Shotgun": getModifiedStat(actor, "damage.lead.shotgun", actor.stats.damage.lead.shotgun),
-			"Style": getModifiedStat(actor, "style", actor.stats.get("defense", {}).get("style", 0)),
-			"Sand": getModifiedStat(actor, "sand", actor.stats.get("defense", {}).get("sand", 0))
+			"SixShootin": getCombatStat(actor, "sixShootin"),
+			"HighTailin": getCombatStat(actor, "highTailin"),
+			"Taffyin": getCombatStat(actor, "taffyin"),
+			"Revolver": getCombatStat(actor, "damage.lead.revolver"),
+			"Rifle": getCombatStat(actor, "damage.lead.rifle"),
+			"Shotgun": getCombatStat(actor, "damage.lead.shotgun"),
+			"Style": getCombatStat(actor, "style"),
+			"Sand": getCombatStat(actor, "sand")
 		}
 	]
 

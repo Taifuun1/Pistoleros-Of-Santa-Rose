@@ -6,6 +6,8 @@ extends RefCounted
 ## pair by archetype, and picks from the top with some randomness. Bosses can
 ## override scoring with data-driven priority scripts.
 
+const CylinderManagerScript = preload("res://Shootout/ShootoutCylinderManager.gd")
+
 # How many top-scored acts are candidates for the random pick when neither the
 # encounter kind nor the actor profile says otherwise (today's Dust-up width).
 const PICK_FROM_TOP = 2
@@ -62,9 +64,9 @@ func chooseScriptedAct(actorName: String) -> Dictionary:
 	return {}
 
 func rulePasses(when: Dictionary, actingActor) -> bool:
-	if when.has("hpBelow") and float(actingActor.hp) / actingActor.maxHp >= float(when.hpBelow):
+	if when.has("hpBelow") and float(actingActor.hp) / actingActor.mxHp >= float(when.hpBelow):
 		return false
-	if when.has("hpAbove") and float(actingActor.hp) / actingActor.maxHp <= float(when.hpAbove):
+	if when.has("hpAbove") and float(actingActor.hp) / actingActor.mxHp <= float(when.hpAbove):
 		return false
 	return true
 
@@ -256,13 +258,14 @@ func scoreMove(act: Dictionary, actingActor) -> float:
 		var target = getActor(str(targetName))
 		if target == null:
 			continue
-		if moveData.get("category", "") == "attack_ability" or moveData.get("baseAmount", 0) > 0:
-			var amount = int(moveData.get("baseAmount", 0))
-			if moveData.has("scalingStat"):
-				amount += int(moveData.statScaling * actingActor.stats[moveData.scalingStat])
-			score += float(amount) * 0.8
-			if amount >= target.hp:
-				score += KILL_BONUS * 0.5
+		if moveData.get("category", "") == "attack_ability":
+			var resolver = getManager("actionResolver")
+			if resolver != null and resolver.has_method("previewMoveDamage"):
+				var preview = resolver.previewMoveDamage(str(act.name), actingActor, target, CylinderManagerScript.CHAMBER_HIT)
+				var amount = int(preview.get("damage", 0))
+				score += float(amount) * 0.8
+				if amount >= target.hp:
+					score += KILL_BONUS * 0.5
 		for effect in moveData.get("effects", []):
 			score += effectScore(effect, actingActor, target)
 	return score
@@ -279,7 +282,7 @@ func scoreItem(act: Dictionary, actingActor) -> float:
 			# Heal-score by missing HP (design doc), so the support prefers the
 			# most wounded ally instead of tying every wounded target at the item
 			# amount. A multi-heal sums every affected ally.
-			score += float(target.maxHp - target.hp)
+			score += float(target.mxHp - target.hp)
 		for effect in itemData.get("effects", []):
 			score += effectScore(effect, actingActor, target)
 	return score
@@ -300,7 +303,7 @@ func effectScore(effect: Dictionary, actingActor, target) -> float:
 				"bleed", "poison", "mark", "silence", "damage_type_mark":
 					return 4.0 if getEffects(target.name, effect.effect).is_empty() else 1.0
 				"heal", "heal_over_time":
-					return float(target.maxHp - target.hp) * 0.8
+					return float(target.mxHp - target.hp) * 0.8
 				"taunt":
 					return 3.0 + woundedAllies(ownSide(actingActor.name))
 		"disrupt_position":
@@ -352,7 +355,7 @@ func woundedAllies(side: String) -> int:
 	var wounded = 0
 	for actorName in livingActors(side):
 		var actor = getActor(actorName)
-		if actor != null and float(actor.hp) / actor.maxHp < 0.5:
+		if actor != null and float(actor.hp) / actor.mxHp < 0.5:
 			wounded += 1
 	return wounded
 
@@ -361,8 +364,8 @@ func lowestHpName(side: String) -> String:
 	var bestFraction = 2.0
 	for actorName in livingActors(side):
 		var actor = getActor(actorName)
-		if actor != null and float(actor.hp) / actor.maxHp < bestFraction:
-			bestFraction = float(actor.hp) / actor.maxHp
+		if actor != null and float(actor.hp) / actor.mxHp < bestFraction:
+			bestFraction = float(actor.hp) / actor.mxHp
 			best = actorName
 	return best
 

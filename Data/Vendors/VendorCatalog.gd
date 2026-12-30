@@ -10,6 +10,7 @@ class_name VendorCatalog
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const SecretMapDataScript = preload("res://Data/Overworld/SecretMapData.gd")
 const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
+const WeaponDataScript = preload("res://Data/Items/WeaponData.gd")
 
 const KINDS = ["general", "gun", "equipment", "bank", "newspaper"]
 const FIXED_KINDS = ["general"]
@@ -43,7 +44,12 @@ var vendors = {
 		"parentLocationId": "Lazysprings",
 		"zoneId": "wild_west",
 		"roomScene": "res://Location/Vendors/Interiors/LazyspringsGunstore.tscn",
-		"stock": { "mode": "rolled", "itemType": "weapon", "count": 6 },
+		"stock": { "mode": "rolled", "itemType": "weapon", "count": 6, "fixedOffers": [
+			{ "offerId": "gunpowder_stick", "definitionId": "gunpowder_stick", "stock": 8, "unitPrice": 35 },
+			{ "offerId": "liquid_skull_bottle", "definitionId": "liquid_skull_bottle", "stock": 8, "unitPrice": 40 },
+			{ "offerId": "shrapnel_kaboom", "definitionId": "shrapnel_kaboom", "stock": 8, "unitPrice": 45 },
+			{ "offerId": "cowboy_lasso", "definitionId": "cowboy_lasso", "stock": 1, "unitPrice": 120 },
+		] },
 	},
 	"lazysprings_outfitter": {
 		"vendorId": "lazysprings_outfitter",
@@ -86,11 +92,21 @@ func getVendor(vendorId: String) -> Dictionary:
 func getFixedOffers(vendorId: String) -> Array:
 	if !vendors.has(vendorId):
 		return []
-	return vendors[vendorId].get("stock", {}).get("offers", []).duplicate(true)
+	var stock = vendors[vendorId].get("stock", {})
+	if !(stock is Dictionary):
+		return []
+	var offers = []
+	var catalogOffers = stock.get("offers", null)
+	if catalogOffers is Array:
+		offers.append_array(catalogOffers.duplicate(true))
+	var fixedOffers = stock.get("fixedOffers", null)
+	if fixedOffers is Array:
+		offers.append_array(fixedOffers.duplicate(true))
+	return offers
 
 
 ## Validates the catalog and its injected data dependencies. Recognized
-## dependency keys: zoneCatalog, itemCatalog, secretMapData, mapData.
+## dependency keys: zoneCatalog, itemCatalog, secretMapData, mapData, weaponData.
 func validate(dependencies := {}) -> Array:
 	var errors = []
 	var zoneCatalog = dependencies.get("zoneCatalog", null)
@@ -102,6 +118,9 @@ func validate(dependencies := {}) -> Array:
 	var secretMapData = dependencies.get("secretMapData", null)
 	if secretMapData == null:
 		secretMapData = SecretMapDataScript.new()
+	var weaponData = dependencies.get("weaponData", null)
+	if weaponData == null:
+		weaponData = WeaponDataScript.new()
 	var mapData = dependencies.get("mapData", null)
 
 	errors.append_array(zoneCatalog.validate())
@@ -128,11 +147,11 @@ func validate(dependencies := {}) -> Array:
 		var roomScene = str(vendor.get("roomScene", ""))
 		if !roomScene.begins_with("res://") or !ResourceLoader.exists(roomScene):
 			errors.append("vendor '%s': room scene does not exist" % vendorId)
-		errors.append_array(_validateStock(vendorId, kind, vendor.get("stock", null), itemCatalog, secretMapData))
+		errors.append_array(_validateStock(vendorId, kind, vendor.get("stock", null), itemCatalog, secretMapData, weaponData))
 	return errors
 
 
-func _validateStock(vendorId: String, kind: String, stock, itemCatalog, secretMapData) -> Array:
+func _validateStock(vendorId: String, kind: String, stock, itemCatalog, secretMapData, weaponData) -> Array:
 	var errors = []
 	var prefix = "vendor '%s' stock" % vendorId
 	if NO_STOCK_KINDS.has(kind):
@@ -147,7 +166,9 @@ func _validateStock(vendorId: String, kind: String, stock, itemCatalog, secretMa
 		if mode != "fixed":
 			errors.append("%s: %s vendors require mode 'fixed'" % [prefix, kind])
 			return errors
-		errors.append_array(_validateFixedOffers(prefix, stock, itemCatalog, secretMapData))
+		errors.append_array(_validateFixedOffers(prefix, stock.get("offers", null), itemCatalog, secretMapData, weaponData, false))
+		if stock.has("fixedOffers"):
+			errors.append_array(_validateFixedOffers(prefix + " fixedOffers", stock.get("fixedOffers", null), itemCatalog, secretMapData, weaponData, true))
 		return errors
 	if ROLLED_KINDS.has(kind):
 		if mode != "rolled":
@@ -160,14 +181,15 @@ func _validateStock(vendorId: String, kind: String, stock, itemCatalog, secretMa
 		var count = stock.get("count", null)
 		if typeof(count) != TYPE_INT or int(count) <= 0:
 			errors.append("%s: count must be a positive integer" % prefix)
+		if stock.has("fixedOffers"):
+			errors.append_array(_validateFixedOffers(prefix + " fixedOffers", stock.get("fixedOffers", null), itemCatalog, secretMapData, weaponData, true))
 		return errors
 	errors.append("%s: unsupported vendor kind '%s'" % [prefix, kind])
 	return errors
 
 
-func _validateFixedOffers(prefix: String, stock: Dictionary, itemCatalog, secretMapData) -> Array:
+func _validateFixedOffers(prefix: String, offers, itemCatalog, secretMapData, weaponData, requireStock: bool) -> Array:
 	var errors = []
-	var offers = stock.get("offers", null)
 	if !(offers is Array) or offers.is_empty():
 		errors.append("%s: fixed stock requires a non-empty offers Array" % prefix)
 		return errors
@@ -184,13 +206,19 @@ func _validateFixedOffers(prefix: String, stock: Dictionary, itemCatalog, secret
 			errors.append("%s: duplicate offerId '%s'" % [prefix, offerId])
 		seenOffers[offerId] = true
 		var definitionId = str(offer.get("definitionId", ""))
-		if definitionId == "" or !itemCatalog.hasDefinition(definitionId):
-			errors.append("%s offer '%s': unknown item definition" % [prefix, offerId])
-		elif itemCatalog.getDefinition(definitionId).get("itemType", "") == "map":
-			var mapId = str(itemCatalog.getDefinition(definitionId).get("effect", {}).get("mapId", ""))
+		var definition = itemCatalog.getDefinition(definitionId) if definitionId != "" else {}
+		if definition.is_empty():
+			if definitionId == "" or !requireStock or weaponData == null or weaponData.getWeaponBase(definitionId).is_empty():
+				errors.append("%s offer '%s': unknown item definition" % [prefix, offerId])
+		elif definition.get("itemType", "") == "map":
+			var mapId = str(definition.get("effect", {}).get("mapId", ""))
 			if !secretMapData.hasMap(mapId):
 				errors.append("%s offer '%s': map definition '%s' has no reveal data" % [prefix, offerId, mapId])
 		var unitPrice = offer.get("unitPrice", null)
 		if typeof(unitPrice) != TYPE_INT or int(unitPrice) <= 0:
 			errors.append("%s offer '%s': unitPrice must be a positive integer" % [prefix, offerId])
+		if requireStock:
+			var remaining = offer.get("stock", null)
+			if typeof(remaining) != TYPE_INT or int(remaining) <= 0:
+				errors.append("%s offer '%s': stock must be a positive integer" % [prefix, offerId])
 	return errors

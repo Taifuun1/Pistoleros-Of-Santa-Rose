@@ -2,6 +2,11 @@ class_name ShootoutRodeoManager
 extends RefCounted
 
 
+signal statsChanged
+
+const RODEO_POPUP_COLOR = "yellow"
+const RODEO_POPUP_OFFSET = Vector2(-4, -60)
+
 const TRIGGER_FIGHT_START = "fight_start"
 const TRIGGER_FIGHT_END = "fight_end"
 const TRIGGER_ROUND_START = "round_start"
@@ -13,12 +18,6 @@ const TRIGGER_ALWAYS = "always"
 const TEAM_PLAYER = "player team"
 const TEAM_ENEMY = "enemy team"
 
-# Stats that live directly on the actor node instead of inside actor.stats.
-const DIRECT_STATS = ["maxHp"]
-
-const RODEO_POPUP_COLOR = "yellow"
-const RODEO_POPUP_OFFSET = Vector2(-4, -60)
-
 var shootout
 var rodeosData = {}
 var partyLevel = 1
@@ -28,9 +27,6 @@ var rodeos = {}
 # Triggered modify_stat effects on the query pipeline:
 # { targetName, stat, amount, turnsLeft (-1 = rest of fight), source }
 var activeModifiers = []
-# modify_stat effects on DIRECT_STATS, reverted at fight end:
-# { targetName, stat, amount }
-var directStatReverts = []
 var lootModifiers = { "money": 0, "resources": 0 }
 var lootMultipliers = { "money": 1.0, "resources": 1.0 }
 
@@ -79,6 +75,7 @@ func unregisterActor(actorName: String) -> void:
 	activeModifiers = activeModifiers.filter(func(mod):
 		return mod.targetName != actorName and mod.source != actorName
 	)
+	statsChanged.emit()
 
 
 func findRodeoData(rodeoName: String):
@@ -184,9 +181,9 @@ func passesConditions(entry: Dictionary, ownerActor, context: Dictionary) -> boo
 		return false
 	if conditions.has("position") and !(getActorColumn(ownerActor.name, entry.side) in conditions.position):
 		return false
-	if conditions.has("hpBelow") and float(ownerActor.hp) / ownerActor.maxHp >= conditions.hpBelow:
+	if conditions.has("hpBelow") and float(ownerActor.hp) / ownerActor.mxHp >= conditions.hpBelow:
 		return false
-	if conditions.has("hpAbove") and float(ownerActor.hp) / ownerActor.maxHp <= conditions.hpAbove:
+	if conditions.has("hpAbove") and float(ownerActor.hp) / ownerActor.mxHp <= conditions.hpAbove:
 		return false
 	return true
 
@@ -291,24 +288,19 @@ func applyEffect(effect: Dictionary, targets: Array, sourceName: String) -> void
 
 func applyModifyStat(effect: Dictionary, targets: Array, sourceName: String) -> void:
 	for targetName in targets:
-		if effect.stat in DIRECT_STATS:
-			var actorNode = shootout.getActor(targetName)
-			if actorNode == null:
+		if str(effect.get("stat", "")) == "mxHp":
+			var sourceEntry = rodeos.get(sourceName, {})
+			if str(sourceEntry.get("data", {}).get("trigger", "")) != TRIGGER_FIGHT_START:
+				push_warning("ShootoutRodeoManager: mxHp Rodeos must use fight_start")
 				continue
-			actorNode.set(effect.stat, actorNode.get(effect.stat) + effect.get("amount", 0))
-			directStatReverts.append({
-				"targetName": targetName,
-				"stat": effect.stat,
-				"amount": effect.get("amount", 0)
-			})
-		else:
-			activeModifiers.append({
-				"targetName": targetName,
-				"stat": effect.stat,
-				"amount": effect.get("amount", 0),
-				"turnsLeft": -1 if effect.get("duration", "fight") == "fight" else int(effect.duration),
-				"source": sourceName
-			})
+		activeModifiers.append({
+			"targetName": targetName,
+			"stat": effect.stat,
+			"amount": effect.get("amount", 0),
+			"turnsLeft": -1 if effect.get("duration", "fight") == "fight" else int(effect.duration),
+			"source": sourceName
+		})
+		statsChanged.emit()
 
 
 func applyMovePosition(effect: Dictionary, targets: Array) -> void:
@@ -340,7 +332,7 @@ func applyHeal(effect: Dictionary, targets: Array) -> void:
 		var actorNode = shootout.getActor(targetName)
 		if actorNode == null:
 			continue
-		actorNode.hp = mini(actorNode.hp + int(effect.get("amount", 0)), actorNode.maxHp)
+		actorNode.hp = mini(actorNode.hp + int(effect.get("amount", 0)), actorNode.mxHp)
 
 
 func applyModifyLoot(effect: Dictionary) -> void:
@@ -374,22 +366,24 @@ func getStatModifier(actor, statName: String, baseValue):
 
 func tickModifiers(actorName: String) -> void:
 	var kept = []
+	var changed := false
 	for mod in activeModifiers:
 		if mod.targetName == actorName and mod.turnsLeft > 0:
+			changed = true
 			mod.turnsLeft -= 1
 			if mod.turnsLeft <= 0:
 				continue
 		kept.append(mod)
 	activeModifiers = kept
+	if changed:
+		statsChanged.emit()
 
 
 func cleanupFightModifiers() -> void:
-	for revert in directStatReverts:
-		var actorNode = shootout.getActor(revert.targetName)
-		if actorNode != null:
-			actorNode.set(revert.stat, actorNode.get(revert.stat) - revert.amount)
-	directStatReverts.clear()
+	var hadModifiers = !activeModifiers.is_empty()
 	activeModifiers.clear()
+	if hadModifiers:
+		statsChanged.emit()
 
 
 func consumeLootModifiers() -> Dictionary:

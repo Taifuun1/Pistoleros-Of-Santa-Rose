@@ -441,7 +441,7 @@ func getCharacterJournalSnapshot() -> Dictionary:
 		if key.is_empty() or !(member is Dictionary):
 			push_warning("Party: ignored invalid character member '%s'." % key)
 			continue
-		var projection = _statCalculator.projectCharacter(member, _classDataFor(member), _attritionContext())
+		var projection = _statCalculator.projectCharacter(member, _classDataFor(member), _journalContext(member))
 		if !(projection is Dictionary) or !(projection.get("statRows", null) is Array) or !(projection.get("modifiers", null) is Array):
 			push_warning("Party: ignored invalid character projection for '%s'." % key)
 			continue
@@ -453,8 +453,8 @@ func getCharacterJournalSnapshot() -> Dictionary:
 			# The field remains only for Journal compatibility.
 			"downed": false,
 			# HP is not carried between fights: the Journal shows effective max HP.
-			"hp": int(projection.get("maxHp", projection.get("hp", 0))),
-			"maxHp": int(projection.get("maxHp", 0)),
+			"hp": int(projection.get("mxHp", projection.get("hp", 0))),
+			"mxHp": int(projection.get("mxHp", 0)),
 			"statRows": projection.get("statRows", []).duplicate(true),
 			"modifiers": projection.get("modifiers", []).duplicate(true),
 			"rodeo": _projectRodeo(member.get("rodeo", null)),
@@ -1591,7 +1591,9 @@ func _fightDataFor(member: Dictionary) -> Dictionary:
 	var data := _calculateStats(member)
 	# Fighters always start a Shootout at effective max HP; HP is not carried
 	# between fights.
-	data["hp"] = int(data.get("maxHp", data.get("hp", 1)))
+	data["hp"] = int(data.get("mxHp", data.get("hp", 1)))
+	data["baseFightMxHp"] = int(data.get("baseMaxHp", data.get("mxHp", data.get("hp", 1))))
+	data["journeyInjuryPenalty"] = int(data.get("injuryPenalty", 0))
 	# The fight receives the resolved active loadout, never the raw selection.
 	var loadout = CombatLoadoutProjectorScript.project(member, _classDataFor(member))
 	if !(loadout.dropped as Array).is_empty():
@@ -1646,10 +1648,11 @@ func getEquipmentPreview(memberKey: String, instanceId: String) -> Dictionary:
 	if slot == "" or !_isValidEquipItem(candidate):
 		return { "success": false, "reason": "not_equipment" }
 	var member = party[memberKey]
+	var classData = _classDataFor(member)
 	var current = _calculateStats(member)
 	var projected = _calculateStats(member, slot, candidate)
 	var beltValid = int(projected.get("beltSpace", -1)) < 0 or _memberReservationsReadonly(member).size() <= int(projected.beltSpace)
-	var loadout = CombatLoadoutProjectorScript.projectWithEquipment(member, _classDataFor(member), slot, candidate)
+	var loadout = CombatLoadoutProjectorScript.projectWithEquipment(member, classData, slot, candidate)
 	var moveValid := (loadout.dropped as Array).is_empty()
 	var reason := ""
 	if !beltValid:
@@ -1663,7 +1666,7 @@ func getEquipmentPreview(memberKey: String, instanceId: String) -> Dictionary:
 		"slot": slot,
 		"current": current,
 		"projected": projected,
-		"deltas": _statCalculator.compare(current, projected),
+		"deltas": _statCalculator.compare(current, projected, classData),
 		"beltValid": beltValid,
 		"moveValid": moveValid,
 		"moveLoadout": loadout,
@@ -1704,7 +1707,7 @@ func equipItem(memberKey: String, instanceId: String) -> Dictionary:
 	if oldItem is Dictionary:
 		inventory.insert(index, oldItem.duplicate(true))
 	equipment[slot] = candidate
-	member["hp"] = mini(int(member.get("hp", projected.maxHp)), int(projected.maxHp))
+	member["hp"] = mini(int(member.get("hp", projected.mxHp)), int(projected.mxHp))
 
 	inventoryChanged.emit()
 	equipmentChanged.emit(memberKey)
@@ -1732,6 +1735,12 @@ func _calculateStats(member: Dictionary, replacementSlot := "", replacementItem 
 	return _statCalculator.calculate(member, _classDataFor(member), replacementSlot, replacementItem, _attritionContext())
 
 
+func _journalContext(member: Dictionary) -> Dictionary:
+	var context := _attritionContext()
+	context["eventStatModifiers"] = EventModifierProjectorScript.project(str(member.get("actorName", "")), getEventModifierSnapshot())
+	return context
+
+
 ## Attrition is injected into the pure calculator (Docs/System Design/System
 ## Coherence.md): Party resolves the authoritative Trail state, the calculator
 ## never reads Locations. Missing Locations (headless fixtures) stays On Trail.
@@ -1757,7 +1766,7 @@ func _ensureStatCalculator() -> void:
 
 ## Effective max HP: base minus journey injuries, never below 1.
 func effectiveMaxHp(member: Dictionary) -> int:
-	return int(_calculateStats(member).get("maxHp", 1))
+	return int(_calculateStats(member).get("mxHp", 1))
 
 
 ## The member's data prepared for a fight: effective MxHp, HP set to that max,

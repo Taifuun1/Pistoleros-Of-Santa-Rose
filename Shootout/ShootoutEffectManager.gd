@@ -1,6 +1,8 @@
 class_name ShootoutEffectManager
 extends RefCounted
 
+signal statsChanged
+
 ## Combat effects (Docs/System Design/Shootout/Effects.md): bleed, poison,
 ## marks, damage-type marks, damage piercing/decrease, taunt and silence,
 ## plus the Cylinder effect type delegated to the cylinder manager.
@@ -41,6 +43,7 @@ func unregisterActor(actorName: String) -> void:
 				if instance.get("source", "") == actorName:
 					instance["expired"] = true
 		pruneExpired(otherName)
+	statsChanged.emit()
 
 
 ## Applies one effect dict (from move/item data or a Rodeo) to a target.
@@ -64,6 +67,8 @@ func applyEffect(targetName: String, effect: Dictionary, sourceName := "") -> vo
 			disruptPosition(targetName, effect, sourceName)
 		_:
 			push_warning("ShootoutEffectManager: unknown effect op '{op}'".format({ "op": effect.get("op", "") }))
+	if effect.get("op", "apply_effect") == "apply_effect" and str(effect.get("effect", "")) == "stat_modifier":
+		statsChanged.emit()
 
 
 ## Positioning disruption (Docs/Combat.md "Effects can disrupt
@@ -158,11 +163,19 @@ func applyAffliction(targetName: String, effect: Dictionary, sourceName: String)
 			# every two total stacks deal one damage before resistance.
 			ensureList(list, "bleed").append({ "stacks": maxi(1, int(effect.get("amount", 1))), "source": sourceName })
 		"poison":
-			ensureList(list, "poison").append({
-				"amount": int(effect.get("amount", 0)),
-				"roundsLeft": int(effect.get("rounds", -1)),
-				"source": sourceName
-			})
+			var stacks = ensureList(list, "poison")
+			var incomingAmount = int(effect.get("amount", 0))
+			var incomingRounds = int(effect.get("rounds", -1))
+			if stacks.is_empty():
+				stacks.append({ "amount": incomingAmount, "roundsLeft": incomingRounds, "source": sourceName })
+			else:
+				var pool = stacks[0]
+				pool.amount = int(pool.amount) + incomingAmount
+				if int(pool.roundsLeft) > 0 and incomingRounds > 0:
+					pool.roundsLeft = int(pool.roundsLeft) + incomingRounds
+				else:
+					pool.roundsLeft = -1
+				stacks.resize(1)
 		"mark":
 			# Marks don't stack: a new mark replaces the previous one.
 			list["mark"] = [{
@@ -245,10 +258,17 @@ func cleanse(targetName: String, effectType: String, amount := 1) -> void:
 			continue
 		if type == "bleed":
 			_removeBleedStacks(stacks, 1)
+		elif type == "poison":
+			var pool = stacks[0]
+			var removed = maxi(1, ceili(float(pool.amount) / 2.0))
+			pool.amount = maxi(0, int(pool.amount) - removed)
+			if int(pool.amount) <= 0:
+				stacks.pop_front()
 		else:
 			stacks.pop_front()
 		if stacks.is_empty():
 			list.erase(type)
+	statsChanged.emit()
 
 
 ## Removes up to `amount` combined bleed stacks, largest entry first, and drops
@@ -325,7 +345,7 @@ func onTurnStart(actorName: String) -> void:
 func onRoundStart() -> void:
 	for actorName in effects.keys():
 		for poison in getEffects(actorName, "poison"):
-			dealEffectDamage(actorName, int(round(poison.amount * (1.0 - resistance(actorName, "poison")))))
+			dealEffectDamage(actorName, maxi(0, ceili(int(poison.amount) * (1.0 - resistance(actorName, "poison")))))
 
 
 ## Round end: poison wears off, damage-type marks expire, marks prime or expire,
@@ -386,6 +406,7 @@ func pruneExpired(actorName: String) -> void:
 			list.erase(effectType)
 	if list.is_empty():
 		effects.erase(actorName)
+	statsChanged.emit()
 
 
 ## Flat combat stat modifier hook: sums authored stat_modifier instances for
@@ -461,13 +482,16 @@ func hasSilenceImmunity(targetName: String) -> bool:
 ## Outgoing damage hook: damage piercing adds back up to the amount actually
 ## blocked by defense (never more), damage decrease subtracts flat. The
 ## equipment damagePiercing affix joins the same capped pool.
-func applyOutgoingModifiers(actingActor, damage: float, blocked := 0.0) -> float:
-	var pierce = 0
+func applyOutgoingModifiers(actingActor, damage: float, blocked := 0.0, damageType := "", bonusPiercing := 0.0) -> float:
+	var pierce = int(bonusPiercing)
 	for piercing in getEffects(actingActor.name, "piercing"):
-		pierce += piercing.amount
+		if str(piercing.get("damageType", "")) == "" or str(piercing.damageType) == damageType:
+			pierce += piercing.amount
 	pierce += equipmentPiercing(actingActor)
 	var result = damage + minf(float(pierce), blocked)
 	for decrease in getEffects(actingActor.name, "decrease"):
+		if str(decrease.get("damageType", "")) != "" and str(decrease.damageType) != damageType:
+			continue
 		result -= decrease.amount
 	return maxf(0.0, result)
 
@@ -480,14 +504,12 @@ func applyOutgoingModifiers(actingActor, damage: float, blocked := 0.0) -> float
 ## clamped percent lane as the taunt's authored buff.
 func applyIncomingModifiers(targetActor, damage: float, damageType := "", consume := true, actingActor = null) -> float:
 	var result = damage
-	var targetIsMarked = false
+	var targetIsMarked = !getEffects(targetActor.name, "mark").is_empty() or !getEffects(targetActor.name, "damage_type_mark").is_empty()
 	for mark in getEffects(targetActor.name, "mark"):
 		if mark.state != "active":
 			continue
-		targetIsMarked = true
 		result += mark.extraDamage
 		if !consume:
-			# Dry run (enemy AI estimates): count the bonus, keep the mark.
 			break
 		mark["expired"] = true
 		for followUp in mark.get("effects", []):
@@ -495,15 +517,26 @@ func applyIncomingModifiers(targetActor, damage: float, damageType := "", consum
 		break
 	for typeMark in getEffects(targetActor.name, "damage_type_mark"):
 		if typeMark.damageType == damageType:
-			targetIsMarked = true
 			result += typeMark.extraDamage
 	if actingActor != null and targetIsMarked:
 		result += equipmentDamageVsMarked(actingActor)
 	var reductionPercent = tauntDamageReduction(targetActor.name) + equipmentDamageReduction(targetActor)
 	if reductionPercent > 0:
 		result = maxf(0.0, result * (1.0 - clampf(float(reductionPercent) / 100.0, 0.0, 0.9)))
-	pruneExpired(targetActor.name)
+	if consume:
+		pruneExpired(targetActor.name)
 	return result
+
+
+func commitIncomingEffects(targetActor, _damageType := "", _actingActor = null) -> void:
+	for mark in getEffects(targetActor.name, "mark"):
+		if mark.state != "active":
+			continue
+		mark["expired"] = true
+		for followUp in mark.get("effects", []):
+			applyEffect(targetActor.name, followUp, mark.get("source", ""))
+		break
+	pruneExpired(targetActor.name)
 
 
 ## Taunt redirect: attacks against a taunted position hit the taunt caster
@@ -589,7 +622,7 @@ func healActor(actorName: String, amount: int) -> void:
 	# shared cleanse path (Docs/System Design/System Coherence.md).
 	cleanse(actorName, "bleed", amount)
 	var before = int(actor.hp)
-	actor.hp = mini(actor.hp + amount, actor.maxHp)
+	actor.hp = mini(actor.hp + amount, actor.mxHp)
 	var healed = int(actor.hp) - before
 	if healed > 0:
 		shootout.spawnDamageNumber("+{amount}".format({ "amount": healed }), "green", actor.position + DAMAGE_NUMBER_OFFSET)

@@ -4,7 +4,7 @@ class_name CharacterStatArt
 const FALLBACK_PATH = "res://Assets/Icons/PlaceholderIcon.png"
 const FALLBACK = preload("res://Assets/Icons/PlaceholderIcon.png")
 const STAT_ICON_PATHS = {
-	"maxHp": "res://Assets/Icons/HP.png",
+	"mxHp": "res://Assets/Icons/HP.png",
 	"stats.sixShootin": "res://Assets/Icons/SixShootinIcon.png",
 	"stats.highTailin": "res://Assets/Icons/HighTailinIcon.png",
 	"stats.taffyin": "res://Assets/Icons/TaffyinIcon.png",

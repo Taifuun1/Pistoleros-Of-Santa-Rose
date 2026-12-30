@@ -7,6 +7,8 @@ class_name CharacterStatCalculator
 ## applied; other authored affixes remain item text.
 
 const CombatStatRegistryScript = preload("res://Globals/CombatStatRegistry.gd")
+const ModifierDataScript = preload("res://Data/Events/ModifierData.gd")
+const WeaponDataScript = preload("res://Data/Items/WeaponData.gd")
 
 const LEAD_FAMILIES = ["revolver", "rifle", "shotgun"]
 const EXPLOSIVE_TYPES = ["gunpowder", "liquid", "shrapnel"]
@@ -14,7 +16,7 @@ const EQUIPMENT_SLOTS = [
 	"weapon", "headwear", "bandana", "duster", "belt", "trousers", "justins",
 ]
 const STAT_LABELS = {
-	"maxHp": "MxHP",
+	"mxHp": "MxHP",
 	"sixShootin": "Six Shootin'",
 	"highTailin": "High Tailin'",
 	"taffyin": "Taffyin'",
@@ -27,7 +29,7 @@ const STAT_LABELS = {
 ## Ordered rows for the Journal character sheet. `sentinel` marks the existing
 ## -1 "unknown stat" value that the UI projects as unavailable rather than -1.
 const STAT_ROWS = [
-	{ "group": "Vitality", "path": "maxHp", "label": "MxHP", "format": "integer" },
+	{ "group": "Vitality", "path": "mxHp", "label": "MxHP", "format": "integer" },
 	{ "group": "Core", "path": "stats.sixShootin", "label": "Six Shootin'", "format": "integer", "sentinel": true },
 	{ "group": "Core", "path": "stats.highTailin", "label": "High Tailin'", "format": "integer", "sentinel": true },
 	{ "group": "Core", "path": "stats.taffyin", "label": "Taffyin'", "format": "integer", "sentinel": true },
@@ -47,6 +49,107 @@ const STAT_ROWS = [
 	{ "group": "Loadout", "path": "beltSpace", "label": "Belt space", "format": "integer" },
 ]
 
+const CORE_MINIMUM := 1
+
+
+static func core_value(stats: Dictionary, key: String, coreOverrides: Dictionary = {}) -> int:
+	var value = int(coreOverrides.get(key, stats.get(key, -1)))
+	return maxi(CORE_MINIMUM, value)
+
+
+static func lead_value(modifiedSixShootin: int) -> int:
+	return maxi(0, floori(float(modifiedSixShootin) / 2.0))
+
+
+static func style_value(actorStyle: int, modifiedTaffyin: int) -> int:
+	return actorStyle + floori(float(modifiedTaffyin) / 2.0)
+
+
+static func class_sand(classData: Dictionary) -> int:
+	var defense = classData.get("defense", {})
+	return int(defense.get("sand", 0)) if defense is Dictionary else 0
+
+
+static func class_explosive(classData: Dictionary) -> int:
+	return int(classData.get("explosiveBase", 0))
+
+
+static func sand_value(actorSand: int, classData: Dictionary) -> int:
+	return actorSand + class_sand(classData)
+
+
+static func explosive_value(actorExplosive: int, classData: Dictionary) -> int:
+	return maxi(0, maxi(0, actorExplosive) + class_explosive(classData))
+
+
+static func modifier_stat_path(statPath: String) -> String:
+	var key = statPath.trim_prefix("stats.")
+	if key == "defense.style":
+		return "style"
+	if key == "defense.sand":
+		return "sand"
+	return key
+
+
+static func derived_stat_base(statPath: String, stats: Dictionary, classData: Dictionary, coreOverrides: Dictionary = {}) -> int:
+	var key = modifier_stat_path(statPath)
+	if key == "sixShootin" or key == "highTailin" or key == "taffyin":
+		return core_value(stats, key, coreOverrides)
+	if key.begins_with("damage.lead."):
+		return lead_value(core_value(stats, "sixShootin", coreOverrides))
+	if key == "style":
+		var defense = stats.get("defense", {})
+		var actorStyle = int(defense.get("style", 0)) if defense is Dictionary else 0
+		return style_value(actorStyle, core_value(stats, "taffyin", coreOverrides))
+	if key == "sand":
+		var defense = stats.get("defense", {})
+		var actorSand = int(defense.get("sand", 0)) if defense is Dictionary else 0
+		return sand_value(actorSand, classData)
+	if key.begins_with("damage.explosive."):
+		var explosive = stats.get("damage", {}).get("explosive", {})
+		var amount = int(explosive.get(key.get_slice(".", 2), -1)) if explosive is Dictionary else -1
+		return explosive_value(amount, classData)
+	var value = _valueAt({"stats": stats}, "stats.%s" % key)
+	if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT:
+		return int(value)
+	var fallback = _valueAt({"stats": stats}, key)
+	return int(fallback) if typeof(fallback) == TYPE_INT or typeof(fallback) == TYPE_FLOAT else 0
+
+
+static func event_total(eventModifiers, statPath: String) -> int:
+	if !(eventModifiers is Array):
+		return 0
+	var key = modifier_stat_path(statPath)
+	var total := 0
+	for entryValue in eventModifiers:
+		if entryValue is Dictionary and modifier_stat_path(str(entryValue.get("stat", ""))) == key:
+			total += int(entryValue.get("amount", 0))
+	return total
+
+
+static func derived_persistent_value(statPath: String, stats: Dictionary, classData: Dictionary, eventModifiers = []) -> int:
+	var key = modifier_stat_path(statPath)
+	if key == "sixShootin" or key == "highTailin" or key == "taffyin":
+		var raw = int(stats.get(key, -1)) + event_total(eventModifiers, key)
+		return maxi(CORE_MINIMUM, raw)
+	if key.begins_with("damage.lead."):
+		var six = maxi(CORE_MINIMUM, int(stats.get("sixShootin", -1)) + event_total(eventModifiers, "sixShootin"))
+		return maxi(0, lead_value(six) + event_total(eventModifiers, key))
+	if key == "style":
+		var defense = stats.get("defense", {})
+		var actorStyle = int(defense.get("style", 0)) if defense is Dictionary else 0
+		var taffyin = maxi(CORE_MINIMUM, int(stats.get("taffyin", -1)) + event_total(eventModifiers, "taffyin"))
+		return style_value(actorStyle, taffyin) + event_total(eventModifiers, key)
+	if key == "sand":
+		var defense = stats.get("defense", {})
+		var actorSand = int(defense.get("sand", 0)) if defense is Dictionary else 0
+		return sand_value(actorSand, classData) + event_total(eventModifiers, key)
+	if key.begins_with("damage.explosive."):
+		var explosive = stats.get("damage", {}).get("explosive", {})
+		var amount = int(explosive.get(key.get_slice(".", 2), -1)) if explosive is Dictionary else -1
+		return maxi(0, explosive_value(amount, classData) + event_total(eventModifiers, key))
+	return derived_stat_base(key, stats, classData) + event_total(eventModifiers, key)
+
 
 func calculate(member: Dictionary, classData: Dictionary, replacementSlot := "", replacementItem = null, context := {}) -> Dictionary:
 	var result = member.duplicate(true)
@@ -55,7 +158,7 @@ func calculate(member: Dictionary, classData: Dictionary, replacementSlot := "",
 	var equipment = _equipmentWithReplacement(result.get("equipment", {}), replacementSlot, replacementItem)
 	result["equipment"] = equipment.duplicate(true)
 
-	var maxHpBonus = 0
+	var mxHpBonus = 0
 	for slot in equipment:
 		var item = equipment[slot]
 		if !(item is Dictionary):
@@ -67,7 +170,7 @@ func calculate(member: Dictionary, classData: Dictionary, replacementSlot := "",
 		# and combat read the same affix names.
 		for affix in CombatStatRegistryScript.FLAT_EQUIPMENT_AFFIXES:
 			if affix == "mxHp":
-				maxHpBonus += int(itemStats.get(affix, 0))
+				mxHpBonus += int(itemStats.get(affix, 0))
 			else:
 				stats[affix] += int(itemStats.get(affix, 0))
 		stats.defense.style += int(itemStats.get("style", 0))
@@ -77,12 +180,14 @@ func calculate(member: Dictionary, classData: Dictionary, replacementSlot := "",
 	# Attrition is injected: Off Trail ignores accumulated journey injury for
 	# the effective MxHP projection. The calculator never reads Locations.
 	var injuryDamage = int(result.get("injuryDamage", 0)) if bool(context.get("applyAttrition", true)) else 0
-	var baseMaxHp = maxi(1, int(result.get("baseMaxHp", result.get("maxHp", result.get("hp", 1)))) + maxHpBonus)
+	var baseMaxHp = maxi(1, int(result.get("baseMaxHp", result.get("mxHp", result.get("hp", 1)))) + mxHpBonus)
 	var injuryRate = maxi(1, int(result.get("injuryRate", 4)))
-	var maxHp = maxi(1, baseMaxHp - int(floor(float(injuryDamage) / injuryRate)))
+	var injuryPenalty = int(floor(float(injuryDamage) / injuryRate))
+	var mxHp = maxi(1, baseMaxHp - injuryPenalty)
 	result["baseMaxHp"] = baseMaxHp
-	result["maxHp"] = maxHp
-	result["hp"] = mini(int(result.get("hp", maxHp)), maxHp)
+	result["injuryPenalty"] = injuryPenalty
+	result["mxHp"] = mxHp
+	result["hp"] = mxHp
 
 	var weaponItem = equipment.get("weapon", null)
 	if weaponItem is Dictionary:
@@ -90,7 +195,7 @@ func calculate(member: Dictionary, classData: Dictionary, replacementSlot := "",
 		var weaponStats = weaponItem.get("stats", {})
 		var familyDamage = int(weaponStats.get(family + "Damage", 0)) if weaponStats is Dictionary else 0
 		result["weapon"] = {
-			"type": "lead",
+			"type": _weaponType(family),
 			"weapon": family,
 			"baseDamage": int(weaponItem.get("baseDamage", 0)) + familyDamage,
 			"definitionId": str(weaponItem.get("definitionId", "")),
@@ -143,8 +248,10 @@ func _applySupportedAffixes(stats: Dictionary, itemStats: Dictionary) -> void:
 func projectCharacter(member: Dictionary, classData: Dictionary, context := {}) -> Dictionary:
 	var effective = calculate(member, classData, "", null, context)
 	var baseStats = _normalizedStats(member.get("stats", {}))
+	var effectiveStats = effective.get("stats", {})
+	var eventModifiers = context.get("eventStatModifiers", [])
 	var baseWeapon = _baseWeapon(member)
-	var modifiers = _projectModifiers(member, classData, effective)
+	var modifiers = _projectModifiers(member, classData, effective, eventModifiers)
 	var weaponContributions = _weaponContributions(member)
 	var rows = []
 	for specValue in STAT_ROWS:
@@ -153,9 +260,10 @@ func projectCharacter(member: Dictionary, classData: Dictionary, context := {}) 
 		var baseValue = null
 		var effectiveValue = null
 		match path:
-			"maxHp":
+			"mxHp":
 				baseValue = _storedBaseMaxHp(member)
-				effectiveValue = _intValue(effective.get("maxHp", 0))
+				var persistentBaseMxHp = _intValue(effective.get("baseMaxHp", effective.get("mxHp", 0)))
+				effectiveValue = maxi(1, persistentBaseMxHp + event_total(eventModifiers, "mxHp") - _intValue(effective.get("injuryPenalty", 0)))
 			"weapon.weapon":
 				baseValue = str(baseWeapon.get("weapon", ""))
 				effectiveValue = str(_effectiveWeapon(effective).get("weapon", ""))
@@ -166,9 +274,16 @@ func projectCharacter(member: Dictionary, classData: Dictionary, context := {}) 
 				baseValue = _baseBeltSpace(classData)
 				var effectiveBelt = _intValue(effective.get("beltSpace", -1))
 				effectiveValue = effectiveBelt if effectiveBelt >= 0 else null
-			_:
+			"stats.resistances.bleed", "stats.resistances.poison":
 				baseValue = _projectStatValue(_valueAt({"stats": baseStats}, path), spec)
 				effectiveValue = _projectStatValue(_valueAt(effective, path), spec)
+			_:
+				baseValue = derived_stat_base(path, baseStats, classData)
+				if _is_derived_stat(path):
+					effectiveValue = derived_persistent_value(path, effectiveStats, classData, eventModifiers)
+				else:
+					effectiveValue = derived_stat_base(path, effectiveStats, classData) + event_total(eventModifiers, path)
+		var contributions = _statContributions(path, baseValue, effectiveValue, modifiers, weaponContributions)
 		rows.append({
 			"group": str(spec.get("group", "")),
 			"path": path,
@@ -176,20 +291,29 @@ func projectCharacter(member: Dictionary, classData: Dictionary, context := {}) 
 			"base": baseValue,
 			"effective": effectiveValue,
 			"format": str(spec.get("format", "integer")),
-			"contributions": _statContributions(path, modifiers, weaponContributions),
+			"contributions": contributions,
 		})
 	return {
 		"hp": _intValue(effective.get("hp", 0)),
-		"maxHp": _intValue(effective.get("maxHp", 0)),
+		"mxHp": _intValue(effective.get("mxHp", 0)),
 		"statRows": rows,
 		"modifiers": modifiers,
 	}
 
 
-func _statContributions(path: String, modifiers: Array, weaponContributions: Array) -> Array:
+func _is_derived_stat(path: String) -> bool:
+	var key = modifier_stat_path(path)
+	return key == "sixShootin" or key == "highTailin" or key == "taffyin" \
+		or key.begins_with("damage.lead.") or key == "style" or key == "sand" \
+		or key.begins_with("damage.explosive.")
+
+
+func _statContributions(path: String, baseValue, effectiveValue, modifiers: Array, weaponContributions: Array) -> Array:
 	var contributions := []
 	for modifierValue in modifiers:
 		var modifier = modifierValue as Dictionary
+		if str(modifier.get("kind", "")) == "class":
+			continue
 		for effectValue in modifier.get("effects", []):
 			var effect = effectValue as Dictionary
 			if str(effect.get("path", "")) != path:
@@ -214,6 +338,41 @@ func _statContributions(path: String, modifiers: Array, weaponContributions: Arr
 			"format": str(contribution.get("format", "integer")),
 			"detail": str(contribution.get("detail", "")),
 		})
+	if (baseValue is int or baseValue is float) and (effectiveValue is int or effectiveValue is float):
+		var key = modifier_stat_path(path)
+		var derivedSource := ""
+		if key.begins_with("damage.lead."):
+			derivedSource = "sixShootin"
+		elif key == "style":
+			derivedSource = "taffyin"
+		if !derivedSource.is_empty():
+			var directTotal := 0
+			for contribution in contributions:
+				directTotal += int(contribution.get("amount", 0))
+			var derivedAmount = int(effectiveValue) - int(baseValue) - directTotal
+			if derivedAmount != 0:
+				contributions.insert(0, {
+					"kind": "core-derived",
+					"sourceId": derivedSource,
+					"name": STAT_LABELS[derivedSource],
+					"amount": derivedAmount,
+					"format": "integer",
+					"detail": "Converted to %s" % STAT_LABELS.get(key, str(path).get_slice(".", -1)),
+				})
+		var total := int(baseValue)
+		for contribution in contributions:
+			if str(contribution.get("format", "integer")) != "text":
+				total += int(contribution.get("amount", 0))
+		var remainder = int(effectiveValue) - total
+		if remainder != 0:
+			contributions.append({
+				"kind": "core-derived",
+				"sourceId": "minimum",
+				"name": "Minimum",
+				"amount": remainder,
+				"format": "integer",
+				"detail": "Clamped to the stat's minimum",
+			})
 	return contributions
 
 
@@ -270,7 +429,7 @@ func _projectStatValue(value, spec: Dictionary):
 
 
 func _storedBaseMaxHp(member: Dictionary):
-	for key in ["baseMaxHp", "maxHp", "hp"]:
+	for key in ["baseMaxHp", "mxHp", "hp"]:
 		var value = member.get(key, null)
 		if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT:
 			return int(value)
@@ -307,10 +466,10 @@ func _intValue(value, fallback := 0) -> int:
 
 ## Fixed-row comparison in display order. Unchanged rows are omitted so this is
 ## the "changed stats" list; current summaries render the full projection.
-func compare(current: Dictionary, projected: Dictionary) -> Array:
+func compare(current: Dictionary, projected: Dictionary, classData: Dictionary = {}) -> Array:
 	var rows = []
 	for spec in [
-		{ "path": "maxHp", "label": "MxHP" },
+		{ "path": "mxHp", "label": "MxHP" },
 		{ "path": "stats.sixShootin", "label": "Six Shootin'" },
 		{ "path": "stats.highTailin", "label": "High Tailin'" },
 		{ "path": "stats.taffyin", "label": "Taffyin'" },
@@ -334,8 +493,14 @@ func compare(current: Dictionary, projected: Dictionary) -> Array:
 		{ "path": "stats.lootGold", "label": "Loot gold" },
 		{ "path": "stats.lootItems", "label": "Loot items" },
 	]:
-		var before = _valueAt(current, spec.path)
-		var after = _valueAt(projected, spec.path)
+		var before
+		var after
+		if str(spec.path).begins_with("stats.") and _is_derived_stat(str(spec.path)):
+			before = derived_persistent_value(str(spec.path), current.get("stats", {}), classData)
+			after = derived_persistent_value(str(spec.path), projected.get("stats", {}), classData)
+		else:
+			before = _valueAt(current, spec.path)
+			after = _valueAt(projected, spec.path)
 		if before == after:
 			continue
 		rows.append({ "path": spec.path, "label": spec.label, "before": before, "after": after, "delta": after - before })
@@ -352,7 +517,7 @@ func compare(current: Dictionary, projected: Dictionary) -> Array:
 	return rows
 
 
-func _projectModifiers(member: Dictionary, classData: Dictionary, effective: Dictionary) -> Array:
+func _projectModifiers(member: Dictionary, classData: Dictionary, effective: Dictionary, eventModifiers = []) -> Array:
 	var modifiers = []
 	var injury = _injuryModifier(member, effective)
 	if !injury.is_empty():
@@ -360,34 +525,89 @@ func _projectModifiers(member: Dictionary, classData: Dictionary, effective: Dic
 	var classModifier = _classModifier(member, classData)
 	if !classModifier.is_empty():
 		modifiers.append(classModifier)
+	for eventModifier in _projectEventModifiers(eventModifiers):
+		modifiers.append(eventModifier)
 	modifiers.append_array(_equipmentModifiers(member))
 	return modifiers
+
+
+func _projectEventModifiers(eventModifiers) -> Array:
+	var modifiers := []
+	if !(eventModifiers is Array):
+		return modifiers
+	var byInstance := {}
+	var order := []
+	for entryValue in eventModifiers:
+		if !(entryValue is Dictionary):
+			continue
+		var entry: Dictionary = entryValue
+		var instanceId = str(entry.get("instance_id", ""))
+		if instanceId == "":
+			continue
+		if !byInstance.has(instanceId):
+			var definitionId = str(entry.get("definition_id", ""))
+			byInstance[instanceId] = {
+				"kind": "event",
+				"sourceId": instanceId,
+				"name": ModifierDataScript.displayName(definitionId),
+				"slot": "",
+				"effects": [],
+				"shootoutsLeft": int(entry.get("remaining_shootouts", 0)),
+				"detail": "",
+			}
+			order.append(instanceId)
+		var statKey = str(entry.get("stat", ""))
+		var path = "mxHp" if statKey == "mxHp" else "stats.%s" % modifier_stat_path(statKey)
+		byInstance[instanceId].effects.append(_effect(
+			path,
+			_eventStatLabel(statKey),
+			int(entry.get("amount", 0)),
+			"percent" if statKey.begins_with("resistances.") else "integer"
+		))
+	for instanceId in order:
+		modifiers.append(byInstance[instanceId])
+	return modifiers
+
+
+func _eventStatLabel(statKey: String) -> String:
+	var key = modifier_stat_path(statKey)
+	if key.begins_with("damage.lead."):
+		return "%s Lead" % key.get_slice(".", 2).capitalize()
+	if key.begins_with("damage.explosive."):
+		return "%s Explosive" % key.get_slice(".", 2).capitalize()
+	return str(STAT_LABELS.get(key, key.capitalize()))
 
 
 func _injuryModifier(member: Dictionary, effective: Dictionary) -> Dictionary:
 	if _intValue(member.get("injuryDamage", 0)) <= 0:
 		return {}
-	var maxHp = _intValue(effective.get("maxHp", 0))
-	var gearBase = _intValue(effective.get("baseMaxHp", maxHp))
-	var amount = maxHp - gearBase
+	var amount = -_intValue(effective.get("injuryPenalty", 0))
 	var detail = "No MxHP lost yet" if amount == 0 else "Town entry resets journey injuries; camp items reduce them."
 	return _makeModifier(
 		"injury", "injury", "Journey injury", "",
-		[_effect("maxHp", STAT_LABELS["maxHp"], amount)], 0, detail
+		[_effect("mxHp", STAT_LABELS["mxHp"], amount)], 0, detail
 	)
 
 
 func _classModifier(member: Dictionary, classData: Dictionary) -> Dictionary:
-	var amount = _intValue(classData.get("explosiveBase", 0))
-	if amount == 0:
-		return {}
 	var className = str(classData.get("name", member.get("characterClass", "")))
 	if className.is_empty():
 		className = "Class"
-	return _makeModifier(
-		"class", className, className, "",
-		[_effect("class.explosiveBase", "Explosive base", amount)], 0, ""
-	)
+	var effects := []
+	var sand := class_sand(classData)
+	if sand != 0:
+		effects.append(_effect("stats.defense.sand", STAT_LABELS["sand"], sand))
+	var explosive := class_explosive(classData)
+	if explosive != 0:
+		for damageType in EXPLOSIVE_TYPES:
+			effects.append(_effect(
+				"stats.damage.explosive.%s" % damageType,
+				"%s Explosive" % damageType.capitalize(),
+				explosive
+			))
+	if effects.is_empty():
+		return {}
+	return _makeModifier("class", className, className, "", effects, 0, "")
 
 
 func _equipmentModifiers(member: Dictionary) -> Array:
@@ -420,7 +640,7 @@ func _itemEffects(slot: String, item: Dictionary) -> Array:
 		_appendEffect(effects, "stats.taffyin", STAT_LABELS["taffyin"], _intValue(stats.get("taffyin", 0)))
 		_appendEffect(effects, "stats.defense.style", STAT_LABELS["style"], _intValue(stats.get("style", 0)))
 		_appendEffect(effects, "stats.defense.sand", STAT_LABELS["sand"], _intValue(stats.get("sand", 0)))
-		_appendEffect(effects, "maxHp", STAT_LABELS["maxHp"], _intValue(stats.get("mxHp", 0)))
+		_appendEffect(effects, "mxHp", STAT_LABELS["mxHp"], _intValue(stats.get("mxHp", 0)))
 		_appendEffect(effects, "stats.damage.explosive.gunpowder", "Gunpowder", _intValue(stats.get("gunpowderDamage", 0)))
 		_appendEffect(effects, "stats.damage.explosive.liquid", "Liquid", _intValue(stats.get("liquidSkullDamage", 0)))
 		_appendEffect(effects, "stats.damage.explosive.shrapnel", "Shrapnel", _intValue(stats.get("shrapnelDamage", 0)))
@@ -455,7 +675,7 @@ func _appendEffect(effects: Array, path: String, label: String, amount: int) -> 
 
 
 func _statPath(stat: String) -> String:
-	return "maxHp" if stat == "maxHp" else "stats.%s" % stat
+	return "mxHp" if stat == "mxHp" else "stats.%s" % stat
 
 
 func _effect(path: String, label: String, amount, format := "integer") -> Dictionary:
@@ -479,6 +699,10 @@ func _equipmentWithReplacement(equipmentValue, replacementSlot: String, replacem
 	if replacementSlot != "":
 		equipment[replacementSlot] = replacementItem.duplicate(true) if replacementItem is Dictionary else null
 	return equipment
+
+
+static func _weaponType(weaponFamily: String) -> String:
+	return WeaponDataScript.weaponTypeForFamily(weaponFamily)
 
 
 func _normalizedStats(statsValue) -> Dictionary:
@@ -528,7 +752,7 @@ func _normalizedStats(statsValue) -> Dictionary:
 	return stats
 
 
-func _valueAt(data: Dictionary, path: String):
+static func _valueAt(data: Dictionary, path: String):
 	var current = data
 	for part in path.split("."):
 		if !(current is Dictionary):

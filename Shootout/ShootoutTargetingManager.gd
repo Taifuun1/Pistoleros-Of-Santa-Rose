@@ -6,7 +6,6 @@ const WeaponDataScript = preload("res://Data/Items/WeaponData.gd")
 
 const TEAM_PLAYER = "player team"
 const TEAM_ENEMY = "enemy team"
-const ACT_TYPE_ATTACK = "Attack"
 const ACT_TYPE_MOVES = "Moves"
 const ACT_TYPE_ITEMS = "Items"
 const TARGET_TYPE_SINGLE = "single"
@@ -29,8 +28,6 @@ func isValidTarget(act: Dictionary, targetActorName: String, actingActorName: St
 	if actingSide == "" or targetSide == "":
 		return false
 	match act.type:
-		ACT_TYPE_ATTACK:
-			return actingSide != targetSide and weaponRangeCheck(actingActorName, targetActorName)
 		ACT_TYPE_MOVES:
 			var moveData = getDataSet("movesData")
 			return targetSide == getActSide(moveData, act.get("name", ""), actingActorName) and actRangeCheck(act, actingActorName, targetActorName, moveData)
@@ -51,7 +48,7 @@ func getDataSet(dataSet: String) -> Dictionary:
 	return {}
 
 
-## The authored data entry backing an act, or null for basic Attacks/unknown ids.
+## The authored data entry backing an act, or null for unknown ids.
 func getActData(act: Dictionary) -> Variant:
 	match str(act.get("type", "")):
 		ACT_TYPE_MOVES:
@@ -101,8 +98,6 @@ func expandTargets(act: Dictionary, primaryTargetName: String, actingActorName: 
 
 ## True when the act's authored side is the side opposite the acting actor.
 func targetsOpposingSide(act: Dictionary, actingActorName: String) -> bool:
-	if str(act.get("type", "")) == ACT_TYPE_ATTACK:
-		return true
 	var dataSet = getDataSet(actDataSetName(act))
 	var targetSide = getActSide(dataSet, str(act.get("name", "")), actingActorName)
 	return targetSide != "" and targetSide != turnManager.sideOfActor(actingActorName)

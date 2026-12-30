@@ -14,11 +14,6 @@ var data = {
 		"highTailin": 4,
 		"taffyin": 3,
 		"damage": {
-			"lead": {
-				"revolver": 1,
-				"rifle": 1,
-				"shotgun": 1
-			},
 			"explosive": {
 				"gunpowder": 1,
 				"liquid": 1,
@@ -43,6 +38,6 @@ var data = {
 		"type": "lead",
 		"weapon": "rifle",
 		"definitionId": "remington_rolling_block",
-		"baseDamage": 2
+		"baseDamage": 7
 	}
 }

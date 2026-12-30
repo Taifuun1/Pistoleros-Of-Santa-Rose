@@ -448,7 +448,7 @@ func _renderMemberSummary() -> void:
 	var beltText = "unlimited" if beltSpace < 0 else str(beltSpace)
 	var beltUsed = int(_selectedMember().get("belt", {}).get("used", 0))
 	memberStatsLabel.setRichTextLabel("HP %d/%d | Six %d | High %d | Taffy %d | Style %d | Sand %d | Belt %d/%s" % [
-		int(fightData.get("hp", 0)), int(fightData.get("maxHp", 0)),
+		int(fightData.get("hp", 0)), int(fightData.get("mxHp", 0)),
 		int(stats.get("sixShootin", 0)) if stats is Dictionary else 0,
 		int(stats.get("highTailin", 0)) if stats is Dictionary else 0,
 		int(stats.get("taffyin", 0)) if stats is Dictionary else 0,

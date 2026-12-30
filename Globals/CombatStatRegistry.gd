@@ -50,7 +50,7 @@ const AFFIX_DECISIONS := {
 	"taffyin": { "kind": KIND_FLAT, "generation": true, "consumer": "CharacterStatCalculator core stat" },
 	"style": { "kind": KIND_FLAT, "generation": true, "consumer": "CharacterStatCalculator defense; ShootoutActionResolver family rule" },
 	"sand": { "kind": KIND_FLAT, "generation": true, "consumer": "CharacterStatCalculator defense; ShootoutActionResolver family rule" },
-	"mxHp": { "kind": KIND_FLAT, "generation": true, "consumer": "CharacterStatCalculator max HP" },
+	"mxHp": { "kind": KIND_FLAT, "generation": true, "consumer": "CharacterStatCalculator MxHP projection; Shootout reconciliation" },
 	"revolverDamage": { "kind": KIND_FLAT, "generation": true, "consumer": "CharacterStatCalculator weapon base damage" },
 	"rifleDamage": { "kind": KIND_FLAT, "generation": true, "consumer": "CharacterStatCalculator weapon base damage" },
 	"shotgunDamage": { "kind": KIND_FLAT, "generation": true, "consumer": "CharacterStatCalculator weapon base damage" },
