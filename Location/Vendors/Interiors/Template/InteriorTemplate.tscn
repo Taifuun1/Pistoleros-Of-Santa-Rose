@@ -8,7 +8,7 @@
 [ext_resource type="Texture2D" path="res://Assets/Equipment/JacketShortBlue.png" id="6_qksok"]
 [ext_resource type="Texture2D" path="res://Assets/Icons/JacketIcon.png" id="7_2abwj"]
 [ext_resource type="Texture2D" path="res://Assets/Weapons/WinchesterRifle.png" id="8_s6fgv"]
-[ext_resource type="Texture2D" path="res://Assets/Supplies/SackOfBarley.png" id="9_ubdwg"]
+[ext_resource type="Texture2D" path="res://Assets/Comestibles/SackOfBarley.png" id="9_ubdwg"]
 [ext_resource type="PackedScene" path="res://Location/Entities/Vendor/VendorActor.tscn" id="10_sdwr1"]
 [ext_resource type="Script" path="res://Location/Entities/Vendor/VendorActor.gd" id="11_21xll"]
 

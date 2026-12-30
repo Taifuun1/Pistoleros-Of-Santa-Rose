@@ -25,6 +25,7 @@ const EQUIP := "res://Assets/Equipment/"
 const ICONS := "res://Assets/Icons/"
 const WEAP := "res://Assets/Weapons/"
 const SUPPLIES := "res://Assets/Supplies/"
+const COMESTIBLES := "res://Assets/Comestibles/"
 const VENDOR := "res://Location/Entities/Vendor/VendorActor.tscn"
 const PLAYER := "res://Actors/Location/PlayerLocationActor.tscn"
 
@@ -316,7 +317,7 @@ func _run() -> void:
 	_mount_auto("WallRifle", [
 		[WEAP + "WinchesterRifle.png", Vector2(66, -66), 0.5],
 	])
-	_mount_floor_prop("FloorSack", SUPPLIES + "SackOfBarley.png", 1.0, Vector2(96, 12))
+	_mount_floor_prop("FloorSack", COMESTIBLES + "SackOfBarley.png", 1.0, Vector2(96, 12))
 
 	var exit_marker := Marker2D.new()
 	exit_marker.name = "ExitMarker"

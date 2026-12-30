@@ -19,6 +19,7 @@ const EQUIP := "res://Assets/Equipment/"
 const ICONS := "res://Assets/Icons/"
 const WEAP := "res://Assets/Weapons/"
 const SUPPLIES := "res://Assets/Supplies/"
+const COMESTIBLES := "res://Assets/Comestibles/"
 const TOOLS := "res://Assets/Tools/"
 const POLE := "res://Assets/Indoor Objects/WoodPolePart.png"
 
@@ -345,8 +346,8 @@ func _build_props() -> void:
 		[TOOLS + "Glue.png", Vector2(198, -44), 0.5],
 		[TOOLS + "Secateurs.png", Vector2(190, -38), 0.5],
 	])
-	_mount_floor_prop("FloorSack", SUPPLIES + "SackOfBarley.png", 1.0, Vector2(60, 6))
-	_mount_floor_prop("FloorSalt", SUPPLIES + "SackOfSalt.png", 1.0, Vector2(96, 12))
+	_mount_floor_prop("FloorSack", COMESTIBLES + "SackOfBarley.png", 1.0, Vector2(60, 6))
+	_mount_floor_prop("FloorSalt", COMESTIBLES + "SackOfSalt.png", 1.0, Vector2(96, 12))
 	_mount_floor_prop("FloorPot", TOOLS + "CoffeePot.png", 0.5, Vector2(144, 12))
 
 
