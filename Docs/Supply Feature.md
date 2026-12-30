@@ -1,8 +1,10 @@
 # Supply Feature
 
-**Status: consolidated first-iteration design; not implemented.** This document combines the Supplies backlog and the resolved review answers. Values marked **TBD** still need a design or balance decision. Statements about current code are integration references, not claims that Supplies already work.
+**Status: consolidated first-iteration design; not implemented.** This document combines the Supplies backlog and all resolved review answers. Statements about current code are integration references, not claims that Supplies already work.
 
 Core-stat formulas, actual runtime status, and the prerequisite Supply implementation closure are governed by [Stats and Modifiers](System%20Design/Shootout/Stats%20and%20Modifiers.md) and its [implementation plan](System%20Design/Iterative/Stats%20and%20Modifiers%20Implementation%20Plan.md). Phases 0–6 are implemented and the full unfiltered suite passes 122/122; Supply implementation is unblocked. This document's §7 covers Supply integration rather than choosing alternative core-stat formulas.
+
+The phased code-level implementation is in [Supply Feature Implementation Plan](System%20Design/Iterative/Supply%20Feature%20Implementation%20Plan.md).
 
 This is the canonical Supplies design. The older Food/Drink/Sleep/Leisure attrition and character-recipe notes in [Pistoleros of Santa Rose](Pistoleros%20of%20Santa%20Rose.md) are idea material only. In particular, there is no Sleep supply and camping does not use character-owned recipes.
 
@@ -261,7 +263,7 @@ High Tailin' affects Shootout initiative, not wagon speed. Chuck does not add an
 | `stats.damage.lasso` | Displayed/defaulted, not a character-stat offense path | Lasso attacks use weapon base damage only and ignore Style/Sand | A Saloon Madam Lasso bonus requires a new decided mechanic |
 | `stats.defense.style` | `actor Base Style + floor(modified Taffyin' / 2)` + direct modifiers; may be negative | Revolvers/Explosives subtract max(Style, Sand); Rifles add Style and subtract Sand; Shotguns add Sand and subtract Style | Cider/Gin/Sarsaparilla/Salt and Kilter target this value |
 | `stats.defense.sand` | Actor Base Sand + class Sand + direct modifiers; may be negative | Same family rules as Style | Apple Jack/Sarsaparilla/Whiskey/Barley and Kilter target this value |
-| `stats.resistances.bleed` | Normalized 0.0–1.0; equipment whole percent is divided by 100; combat clamps at tick | Reduces Bleed tick potency | Carrot's `1` value still needs unit confirmation |
+| `stats.resistances.bleed` | Normalized 0.0–1.0; equipment whole percent is divided by 100; combat clamps at tick | Reduces Bleed tick potency | Carrot contributes +10 percentage points (+0.10 normalized) |
 | `stats.resistances.poison` | Normalized 0.0–1.0; same conversion/clamp | Reduces pooled Poison tick potency with round-up | Corn's +10% becomes +0.10 |
 | `weapon.baseDamage` | Authored rolled base + matching weapon-family affix | Starting weapon base before derived offense and quality | Weapon families project their own type (Lead families or Lasso) |
 | `beltSpace` | Class base plus equipped Belt field | Caps belt entries | Supply items do not use belts |
@@ -354,21 +356,21 @@ Current journey-modifier definitions, Event-authored scopes/durations, replaceme
 
 Current combat stores resistance as a normalized fraction and clamps at tick time. Equipment authors whole percentage points and converts them by `/100`.
 
-Use this fill table to settle every Supply resistance value:
+Resolved Supply resistance values:
 
-| Source | Authored text | Normalized result if using percentage points | Decision/value to fill |
+| Source | Authored text | Normalized result | Decision |
 |---|---|---:|---|
-| Carrot | `1 Bleed resistance` | +0.01 if “1” means +1 percentage point | +10 percentage points |
-| Corn | `10% Poison resistance` | +0.10 | +10 percentage points, decided by the original text |
+| Carrot | `1 Bleed resistance` (legacy wording) | +0.10 | **+10 percentage points Bleed resistance** |
+| Corn | `10% Poison resistance` | +0.10 | +10 percentage points Poison resistance |
 | Multiple sources | Add percentage-point contributions before conversion | `clamp(total, 0.0, 1.0)` at the combat resistance read | Leave clamping to the final combat tick read |
 
-Do not author raw negative or whole percentage-point values directly into normalized resistance without conversion; the tick clamp would turn `-3` into zero rather than the intended `-0.03`. Kilter’s -3/-6/-9 are flat Style/Sand penalties, not Bleed/Poison resistance penalties.
+Convert whole percentage-point Supply bonuses with `/100` before combining with normalized actor/equipment values. Do not author whole percentage-point values directly into normalized resistance. Kilter’s -3/-6/-9 are flat Style/Sand penalties, not Bleed/Poison resistance penalties.
 
 ### 7.5 Supply stacking and recast decisions
 
 The following policy table is intentionally explicit so the remaining choices can be filled without searching other documents.
 
-| Interaction | Current/default behavior where one exists | Supply decision to fill |
+| Interaction | Current/default behavior where one exists | Resolved policy |
 |---|---|---|
 | Equipment + Supply flat stats | Equipment already aggregates before combat | Add supply contributions to the projected stat; no replacement by default |
 | Event journey modifier + Supply flat stat | Event instances sum | Add rather than replace; supply has its own duration/source identity |
@@ -445,22 +447,22 @@ Resolved Cigarette rules:
 - Weapon Magazine length (2–6) is the final Cylinder length; Virginio therefore always has a second Chamber. Equipment `cylinderIncrease` adds a Cylinder pattern only to overlapping positions and does not append/extend length; character/class entries beyond the weapon length are silently truncated (D-03).
 - Church Goers and any other quality floors use the **highest applicable floor**; floors do not stack additively and do not alter stored Chambers.
 - Cigarettes use a **separate Supply Cylinder layer**; ordinary in-fight Cylinder modifiers replace only their own layer and do not erase the Cigarette modifier.
-- Cigarette changes target numeric Chambers only. Behavior for Reload/Jammed special Chambers remains **TBD**.
+- Cigarettes modify **numeric Chambers only**. Reload and Jammed are special Chambers, are not regular numeric Chambers, and never interact with Cigarette modifiers.
 - Random Cylinder results are rolled once at activation, stored with the buff, and restored exactly on Save/Continue. They are not rerolled per attack, per Round, at fight setup, or on reload.
 
-| Cigarette | Resolved base effect | Remaining decision |
+| Cigarette | Resolved base effect | Special/numeric behavior |
 |---|---|---|
-| Church Goers | Every numeric Chamber has minimum Graze (1); combined with higher floors via maximum | Special-Chamber behavior |
-| Gold Rush | +2 to every even Chamber (2, 4, 6) | Special-Chamber behavior |
-| Good Samaritan | +2 to every odd/uneven Chamber (1, 3, 5) | Special-Chamber behavior |
-| Virginio | First Chamber +3, second Chamber -3 | Special-Chamber behavior |
-| Wild West | Random increase/decrease for every Chamber | **TBD:** independent per-Chamber minimum/maximum roll and whether zero is allowed |
+| Church Goers | Every numeric Chamber has minimum Graze (1); combined with higher floors via maximum | Reload/Jammed unaffected |
+| Gold Rush | +2 to every even numeric Chamber (2, 4, 6) | Reload/Jammed unaffected |
+| Good Samaritan | +2 to every odd/uneven numeric Chamber (1, 3, 5) | Reload/Jammed unaffected |
+| Virginio | First numeric Chamber +3, second numeric Chamber -3 | Reload/Jammed unaffected |
+| Wild West | Each numeric Chamber independently rolls to any numeric result 0–3 (Miss through Critical), including zero | Reload/Jammed unaffected; one activation-time roll per Chamber saved with the buff |
 
-Wild West per-Chamber range: **TBD: minimum ___ / maximum ___; zero allowed: yes/no**.
+Wild West per-Chamber roll: **0–3 inclusive, independent, zero allowed**.
 
 ## 8. Supply data tables
 
-These are the first-iteration authoring tables. Definition ids are stable snake_case ids; display names remain presentation, not lookup keys.
+These are the first-iteration authoring tables. Definition ids are stable snake_case ids; display names remain presentation, not lookup keys. Production item sprites use existing files under `Assets/`; `WagonParts.png` is the shared fallback for Tools until a unique tool sprite exists.
 
 Common rules:
 
@@ -470,25 +472,25 @@ Common rules:
 - `Store stock / Trail` is per general store and restocks on explicit Trail departure. Ordinary supplies are unlimited; Camp is two.
 - `Auto-use units` is the inclusive deterministic range consumed when a Cheap/Medium definition participates in an automatic trigger. `—` means ineligible. **Expensive items must be `—`** and can only be consumed through deliberate activation (including Camp’s Camp button).
 - Every eligible consumed unit removes one point from its derived HUD total.
-- Sprite paths are content fields to fill; missing production art must use an intentional fallback rather than a fabricated item.
+- Production item sprites live under `Assets/Comestibles`, `Assets/Supplies`, and `Assets/Items`. Definition paths below are `res://` paths and validation requires them to resolve; HUD track icons are `Assets/Icons/Prog.png`, `Fettle.png`, and `Kilter.png`.
 
 ### 8.1 Chuck and Camp data
 
 | Definition id | Display name | Track | Price tier | Unit price | Stack limit | Store stock / Trail | Auto-use units | Sprite |
 |---|---|---|---|---:|---:|---:|---:|---|
-| `apple` | Apple | Prog | Cheap | 3 | 8 | Unlimited | 1-3 | TBD |
-| `bread` | Bread | Prog | Cheap | 3 | 8 | Unlimited | 1-3 | TBD |
-| `beans` | Beans | Prog | Cheap | 3 | 8 | Unlimited | 1-3 | TBD |
-| `cabbage` | Cabbage | Prog | Cheap | 3 | 8 | Unlimited | 1-3 | TBD |
-| `carrot` | Carrot | Prog | Cheap | 6 | 6 | Unlimited | 1-2 | TBD |
-| `corn` | Corn | Prog | Cheap | 6 | 6 | Unlimited | 1-2 | TBD |
-| `ham` | Ham | Prog | Medium | 8 | 4| Unlimited | 1-2 | TBD |
-| `peach` | Peach | Prog | Medium | 8 | 4 | Unlimited | 1-2 | TBD |
-| `spam` | SPAM | Prog | Medium | 8 | 4 | Unlimited | 1-2 | TBD |
-| `tomato` | Tomato | Prog | Medium | 8 | 4 | Unlimited | 1-2 | TBD |
-| `barley` | Barley | Prog | Medium | 8 | 3 | Unlimited | 1 | TBD |
-| `salt` | Salt | Prog | Medium | 8 | 3 | Unlimited | 1 | TBD |
-| `camp` | Camp | None | Expensive | 20 | **1** | **2** | — | TBD |
+| `apple` | Apple | Prog | Cheap | 3 | 8 | Unlimited | 1-3 | `res://Assets/Comestibles/Apple.png` |
+| `bread` | Bread | Prog | Cheap | 3 | 8 | Unlimited | 1-3 | `res://Assets/Comestibles/Bread.png` |
+| `beans` | Beans | Prog | Cheap | 3 | 8 | Unlimited | 1-3 | `res://Assets/Comestibles/BeanCan.png` |
+| `cabbage` | Cabbage | Prog | Cheap | 3 | 8 | Unlimited | 1-3 | `res://Assets/Comestibles/Cabbage.png` |
+| `carrot` | Carrot | Prog | Cheap | 6 | 6 | Unlimited | 1-2 | `res://Assets/Comestibles/Carrot.png` |
+| `corn` | Corn | Prog | Cheap | 6 | 6 | Unlimited | 1-2 | `res://Assets/Comestibles/Corn.png` |
+| `ham` | Ham | Prog | Medium | 8 | 4| Unlimited | 1-2 | `res://Assets/Comestibles/Ham.png` |
+| `peach` | Peach | Prog | Medium | 8 | 4 | Unlimited | 1-2 | `res://Assets/Comestibles/Peach.png` |
+| `spam` | SPAM | Prog | Medium | 8 | 4 | Unlimited | 1-2 | `res://Assets/Comestibles/SPAM.png` |
+| `tomato` | Tomato | Prog | Medium | 8 | 4 | Unlimited | 1-2 | `res://Assets/Comestibles/Tomato.png` |
+| `barley` | Barley | Prog | Medium | 8 | 3 | Unlimited | 1 | `res://Assets/Comestibles/SackOfBarley.png` |
+| `salt` | Salt | Prog | Medium | 8 | 3 | Unlimited | 1 | `res://Assets/Comestibles/SackOfSalt.png` |
+| `camp` | Camp | None | Expensive | 20 | **1** | **2** | — | `res://Assets/Comestibles/Meal1.png` |
 
 Meal effects, all subject to the §7.6 caps:
 
@@ -498,7 +500,7 @@ Meal effects, all subject to the §7.6 caps:
 | Bread | +1 Six Shootin' |
 | Beans | +1 Taffyin' |
 | Cabbage | +1 High Tailin' |
-| Carrot | Original: +1 Bleed resistance; final percentage value TBD in §7.4 |
+| Carrot | +10 percentage points Bleed resistance |
 | Corn | +10 percentage points Poison resistance |
 | Ham | +2 MxHP |
 | Peach | +2 Six Shootin' |
@@ -516,11 +518,11 @@ All Drinks target one selected recruited member, activate only On Trail in Locat
 
 | Definition id | Display name | Price tier | Unit price | Stack limit | Store stock / Trail | Auto-use units | Effect | Sprite |
 |---|---|---|---:|---:|---:|---:|---|---|
-| `apple_jack` | Apple Jack | Expensive | 15 | 1 | Unlimited | **—** | +4 Sand (high) | TBD |
-| `cider` | Cider | Cheap | 5 | 4 | Unlimited | 1 | +2 Style (low) | TBD |
-| `gin` | Gin | Expensive | 15 | 1 | Unlimited | **—** | +4 Style (high) | TBD |
-| `sarsaparilla` | Sarsaparilla | Medium | 12 | 2 | Unlimited | 1 | +3 Style and +3 Sand (medium) | TBD |
-| `whiskey` | Whiskey | Cheap | 5 | 4 | Unlimited | 1 | +2 Sand (low) | TBD |
+| `apple_jack` | Apple Jack | Expensive | 15 | 1 | Unlimited | **—** | +4 Sand (high) | `res://Assets/Supplies/Applejack.png` |
+| `cider` | Cider | Cheap | 5 | 4 | Unlimited | 1 | +2 Style (low) | `res://Assets/Supplies/Cider.png` |
+| `gin` | Gin | Expensive | 15 | 1 | Unlimited | **—** | +4 Style (high) | `res://Assets/Supplies/Gin.png` |
+| `sarsaparilla` | Sarsaparilla | Medium | 12 | 2 | Unlimited | 1 | +3 Style and +3 Sand (medium) | `res://Assets/Supplies/Sarsaparilla.png` |
+| `whiskey` | Whiskey | Cheap | 5 | 4 | Unlimited | 1 | +2 Sand (low) | `res://Assets/Supplies/Whiskey.png` |
 
 The Drink Style/Sand values are resolved: Apple Jack +4 Sand, Cider +2 Style, Gin +4 Style, Sarsaparilla +3 Style/+3 Sand, Whiskey +2 Sand. They are flat defense-stat contributions, not percentages.
 
@@ -530,13 +532,13 @@ All Cigarettes target one selected recruited member, activate only On Trail in L
 
 | Definition id | Display name | Price tier | Unit price | Stack limit | Store stock / Trail | Auto-use units | Effect | Sprite |
 |---|---|---|---:|---:|---:|---:|---|---|
-| `church_goers` | Church Goers | Medium | 8 | 5 | Unlimited | 1-2 | Numeric Chambers at least Graze | TBD |
-| `gold_rush` | Gold Rush | Medium | 8 | 5 | Unlimited | 1-2 | +2 to even Chambers | TBD |
-| `good_samaritan` | Good Samaritan | Medium | 8 | 5 | Unlimited | 1-2 | +2 to odd/uneven Chambers | TBD |
-| `virginio` | Virginio | Medium | 8 | 5 | Unlimited | 1-2 | First Chamber +3, second -3 | TBD |
-| `wild_west` | Wild West | Medium | 8 | 5 | Unlimited | 1-2 | Random TBD-range change per Chamber | TBD |
+| `church_goers` | Church Goers | Medium | 8 | 5 | Unlimited | 1-2 | Numeric Chambers at least Graze | `res://Assets/Supplies/ChurchGoersCigaretters.png` |
+| `gold_rush` | Gold Rush | Medium | 8 | 5 | Unlimited | 1-2 | +2 to even Chambers | `res://Assets/Supplies/GoldRush.png` |
+| `good_samaritan` | Good Samaritan | Medium | 8 | 5 | Unlimited | 1-2 | +2 to odd/uneven Chambers | `res://Assets/Supplies/GoodSamaritansCigarettes.png` |
+| `virginio` | Virginio | Medium | 8 | 5 | Unlimited | 1-2 | First Chamber +3, second -3 | `res://Assets/Supplies/VirginioCigarettes.png` |
+| `wild_west` | Wild West | Medium | 8 | 5 | Unlimited | 1-2 | Each numeric Chamber independently rolls 0-3 | `res://Assets/Supplies/WildWestCigarettes.png` |
 
-Use the common Cylinder rules and open decisions in §7.9. Wild West's rolled result must be saved as part of the activated modifier.
+All Supply-specific choices are resolved. `Supply Feature.md` §12.2 is the canonical completion record; implementation begins from the [Supply Feature Implementation Plan](System%20Design/Iterative/Supply%20Feature%20Implementation%20Plan.md).
 
 ### 8.4 Girlie data
 
@@ -544,10 +546,10 @@ All Girlies target every recruited member, activate only On Trail in Locations, 
 
 | Definition id | Display name | Price tier | Unit price | Stack limit | Store stock / Trail | Auto-use units | Effect | Sprite |
 |---|---|---|---:|---:|---:|---:|---|---|
-| `bare_ankle` | Bare Ankle | Medium | 12 | 1 | Unlimited | 1 | +2 Rifle damage | TBD |
-| `curvy_cowgirl` | Curvy Cowgirl | Medium | 12 | 1 | Unlimited | 1 | +2 Revolver damage | TBD |
-| `rough_rider` | Rough Rider | Medium | 12 | 1 | Unlimited | 1 | +2 Shotgun damage | TBD |
-| `saloon_madam` | Saloon Madam | Expensive | 25 | 1 | Unlimited | **—** | +4 to Revolver, Rifle, and Shotgun Lead | TBD |
+| `bare_ankle` | Bare Ankle | Medium | 12 | 1 | Unlimited | 1 | +2 Rifle damage | `res://Assets/Supplies/BareAnkle.png` |
+| `curvy_cowgirl` | Curvy Cowgirl | Medium | 12 | 1 | Unlimited | 1 | +2 Revolver damage | `res://Assets/Supplies/CurvyCowgirl.png` |
+| `rough_rider` | Rough Rider | Medium | 12 | 1 | Unlimited | 1 | +2 Shotgun damage | `res://Assets/Supplies/RoughRider.png` |
+| `saloon_madam` | Saloon Madam | Expensive | 25 | 1 | Unlimited | **—** | +4 to Revolver, Rifle, and Shotgun Lead | `res://Assets/Supplies/SaloonMadam.png` |
 
 The first three map to `damage.lead.rifle`, `damage.lead.revolver`, and `damage.lead.shotgun` respectively, not directly to `weapon.baseDamage`.
 
@@ -555,8 +557,8 @@ The first three map to `damage.lead.rifle`, `damage.lead.revolver`, and `damage.
 
 | Definition id | Display name | Track | Price tier | Unit price | Stack limit | Store stock / Trail | Auto-use units | Deliberate effect | Sprite |
 |---|---|---|---|---:|---:|---:|---:|---|---|
-| `wagon_parts` | Parts | Kilter | Medium | 5 | 4 | Unlimited | 1-2 | None; automatic attrition only | TBD |
-| `wagon_tools` | Tools | None | Medium | 10 | 2 | Unlimited | — | Repair one wagon-damage level | TBD |
+| `wagon_parts` | Parts | Kilter | Medium | 5 | 4 | Unlimited | 1-2 | None; automatic attrition only | `res://Assets/Supplies/WagonParts.png` |
+| `wagon_tools` | Tools | None | Medium | 10 | 2 | Unlimited | — | Repair one wagon-damage level | `res://Assets/Supplies/WagonParts.png` |
 
 Parts and Tools are separate definitions. Carrying Tools must never increase the Kilter number or substitute for Parts during automatic consumption.
 
@@ -733,7 +735,7 @@ Production validation must reject:
 11. Camp consumes exactly one Camp on button press. Cook consumes exact ingredients and grants the capped meal once, without HP/injury recovery.
 12. Meal duration expires on the earlier of 100 valid Overworld tiles or 4 completed Shootouts; Town clears all remaining Supply buffs.
 13. Same/different-item recasts follow the §7.5 choices, with no duplication from double-click, held input, scene return, or repeated result signals.
-14. Wild West rolls once at activation and restores the same result after Save/Continue.
+14. Wild West independently rolls each numeric Chamber to 0–3 including zero at activation and restores the same results after Save/Continue.
 15. Trail Return keeps all supply items and never converts them with minigame resources. Abandon Trail preserves non-quest supplies.
 16. Vamoose's Town route performs one recovery/reset; its non-Town checkpoint route does not invent a Town reset.
 17. Save/Continue restores wagon damage, active buffs/targets/durations, RNG/cadence, Camp stock, and item stacks exactly, then recomputes HUD totals.
@@ -743,7 +745,7 @@ Production validation must reject:
 21. Expensive supplies—including Apple Jack, Gin, and Saloon Madam—never enter automatic consumption, never reduce by attrition, and never appear in Prog/Fettle automatic totals or zero-stock checks. They remain usable as deliberate activations.
 22. Cheap/Medium auto-use ranges resolve deterministically, spend cheapest-first, and incomplete cheap stock cascades to the next eligible item without triggering a zero penalty.
 
-### 12.2 Remaining decisions
+### 12.2 Resolved decisions
 
 **Stats prerequisite: satisfied.** Phases 0–6 are implemented and the full unfiltered suite passes 122/122. Supply-specific choices now resolved in §§7–8:
 
@@ -754,12 +756,11 @@ Production validation must reject:
 - Saloon Madam’s three Lead weapon families.
 - Chuck has no Overworld-speed contribution this iteration.
 - Price tiers, prices, stack limits, Cheap/Medium auto-use ranges, Drink values, and Expensive activation-only policy.
+- Carrot gives +10 percentage points Bleed resistance.
+- Reload/Jammed special Chambers do not interact with Cigarette modifiers.
+- Wild West independently rolls each numeric Chamber to 0–3 including zero.
+- Production Supply sprites are authored under `Assets/`; tables expose their `res://` paths, with `WagonParts.png` serving as the Tools fallback and HUD icons under `Assets/Icons/`.
 
-Remaining open items:
-
-- §7.4: whether Carrot’s `1 Bleed resistance` means +1 percentage point; final tick clamp is otherwise resolved.
-- §7.9: whether Cigarettes affect Reload/Jammed special Chambers (currently an explicit exception decision).
-- §7.9: Wild West’s per-Chamber minimum/maximum roll and whether zero is allowed.
-- §8: production sprite paths for all supplies (art/content completion, not gameplay logic).
+No Supply gameplay, balance, content, or art decisions remain open. Implementation is complete across Phases 0–5; the complete unfiltered `RunAll` passes 133/133.
 
 All other core-loop, stacking, cap, Kilter, Saloon Madam, and automatic-attrition rules above are decided design rather than implementation status.
