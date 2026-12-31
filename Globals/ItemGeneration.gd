@@ -434,6 +434,15 @@ func generateLoot(table: Dictionary, modifiers := {}, rng: RandomNumberGenerator
 					push_warning("ItemGeneration: unknown consumable definition '{definitionId}'".format({ "definitionId": consumableId }))
 					continue
 				loot.items.append(itemCatalog.makeStackable(consumableId, 1))
+			"supply":
+				var supplyId = str(entry.get("definitionId", ""))
+				var supply = itemCatalog.getDefinition(supplyId)
+				if supply.is_empty() or supply.get("itemType", "") != "supply":
+					push_warning("ItemGeneration: unknown supply definition '{definitionId}'".format({ "definitionId": supplyId }))
+					continue
+				var supplyAmount = maxi(0, int(entry.get("amount", 1)))
+				if supplyAmount > 0:
+					loot.items.append(itemCatalog.makeStackable(supplyId, supplyAmount))
 			"weapon", "equipment":
 				var options = { "itemType": entry.kind, "zone": _resolvedGenerationZone(zoneId) }
 				if rng != null:

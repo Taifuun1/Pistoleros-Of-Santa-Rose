@@ -7,7 +7,7 @@ const LootGeneratorScript = preload("res://Globals/ItemGeneration.gd")
 const ItemGenerationScript = preload("res://Globals/ItemGeneration.gd")
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 
-const KNOWN_KINDS = ["consumable", "weapon", "equipment", "resources"]
+const KNOWN_KINDS = ["consumable", "supply", "weapon", "equipment", "resources"]
 const KNOWN_RARITIES = ["common", "uncommon", "rare", "epic"]
 const KNOWN_BANDS = ["early", "mid", "late"]
 
@@ -55,7 +55,7 @@ func _run() -> void:
 		for entry in table.get("entries", []):
 			_check(KNOWN_KINDS.has(entry.get("kind", "")), "%s: unknown kind %s" % [tableName, entry.get("kind", "")])
 			_check(int(entry.get("weight", 0)) > 0, "%s: entry weight must be positive" % tableName)
-			if entry.get("kind", "") in ["consumable", "resources"]:
+			if entry.get("kind", "") in ["consumable", "supply", "resources"]:
 				var definitionId = str(entry.get("definitionId", ""))
 				_check(catalog.hasDefinition(definitionId), "%s: unknown item definition %s" % [tableName, definitionId])
 				if catalog.hasDefinition(definitionId):
@@ -63,6 +63,8 @@ func _run() -> void:
 					_check(definition.itemType == entry.kind, "%s: definition type mismatch for %s" % [tableName, definitionId])
 					if entry.kind == "consumable":
 						_check(itemNames.has(definition.combatId), "%s: unknown combat item %s" % [tableName, definition.combatId])
+					if entry.kind in ["supply", "resources"]:
+						_check(typeof(entry.get("amount", 1)) == TYPE_INT and int(entry.get("amount", 1)) > 0, "%s: %s amount must be a positive integer" % [tableName, entry.kind])
 			for rarity in entry.get("rarity", []):
 				_check(KNOWN_RARITIES.has(rarity), "%s: unknown rarity %s" % [tableName, rarity])
 
@@ -124,6 +126,25 @@ func _run() -> void:
 	for item in resourceLoot.items:
 		_check(item.itemType == "resources" and item.definitionId == "test_resource", "resource identity lost: %s" % [item])
 		_check(item.quantity == 3, "resource amount 2 * 1.5 should be 3, got %s" % [item.quantity])
+
+	print("\n--- Supply entries produce catalog supply stacks ---")
+	var supplyTable = { "name": "T", "rolls": 3, "money": {}, "entries": [
+		{ "kind": "supply", "definitionId": "apple", "amount": 2, "weight": 1 }
+	] }
+	var supplyLoot = lootGenerator.generateLoot(supplyTable, {})
+	_check(supplyLoot.items.size() == 3, "three supply rolls produce three stacks")
+	for item in supplyLoot.items:
+		_check(item.itemType == "supply" and item.definitionId == "apple", "supply identity lost: %s" % [item])
+		_check(item.quantity == 2, "supply amount 2 is kept, got %s" % [item.quantity])
+	var defaultAmountTable = { "name": "T", "rolls": 1, "money": {}, "entries": [
+		{ "kind": "supply", "definitionId": "apple", "weight": 1 }
+	] }
+	var defaultSupplyLoot = lootGenerator.generateLoot(defaultAmountTable, {})
+	_check(defaultSupplyLoot.items.size() == 1 and defaultSupplyLoot.items[0].quantity == 1, "supply amount defaults to one")
+	var wrongSupplyTable = { "name": "T", "rolls": 1, "money": {}, "entries": [
+		{ "kind": "supply", "definitionId": "paregoric", "amount": 1, "weight": 1 }
+	] }
+	_check(lootGenerator.generateLoot(wrongSupplyTable, {}).items.is_empty(), "a non-supply definition is rejected by the supply kind")
 
 	print("\n--- Weapon entries honor their rarity pool ---")
 	var weaponTable = { "name": "T", "rolls": 5, "money": {}, "entries": [
