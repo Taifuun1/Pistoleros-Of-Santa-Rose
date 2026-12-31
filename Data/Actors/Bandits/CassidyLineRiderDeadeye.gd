@@ -4,7 +4,7 @@ extends Node
 # Cassidy Hills bandit: the anti-Sand rider. Hits hard from the
 # mid columns, keeps its own shots piercing and patrols the switchbacks.
 var data = {
-	"actorName": "Cassidy Rider",
+	"actorName": "Cassidy Hills Line Rider (Deadeye)",
 	"hp": 11,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,

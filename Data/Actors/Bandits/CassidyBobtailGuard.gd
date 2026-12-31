@@ -1,9 +1,12 @@
 extends Node
 
 
+# Cassidy Hills bandit: the anti-Style rifle guard that holds the
+# high ground over the silver claims. Afflicts from the back columns;
+# animations resolve through the registry.
 var data = {
-	"actorName": "Cassidy Guard (tough)",
-	"hp": 18,
+	"actorName": "Cassidy Hills Bobtail Guard",
+	"hp": 13,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,
 	"stats": {
@@ -29,8 +32,8 @@ var data = {
 	},
 	"characterClass": "Bobtail Guard",
 	"moves": ["Venom Shot", "Mark Target", "Cylinder Drop"],
-	"items": [],
-	"magazine": [1, 1, 1, 1],
+	"items": ["Paregoric", "Laudanum"],
+	"magazine": [0, 1, 0, 1],
 	"weapon": {
 		"type": "lead",
 		"weapon": "rifle",

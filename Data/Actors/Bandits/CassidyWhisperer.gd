@@ -5,7 +5,7 @@ extends Node
 # crew. Offense is the actor's own authored Sharp Shot; the class list is
 # utility-only (see Data/Shootout/Classes/DustWhisperer.gd).
 var data = {
-	"actorName": "Cassidy Whisperer",
+	"actorName": "Cassidy Hills Whisperer",
 	"hp": 10,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,

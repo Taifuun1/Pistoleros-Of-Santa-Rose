@@ -2,7 +2,7 @@ extends Node
 
 
 var data = {
-	"actorName": "Whiskey Bulldozer (weathered)",
+	"actorName": "Kipley Wilds Whiskey Bulldozer (weathered)",
 	"hp": 22,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,

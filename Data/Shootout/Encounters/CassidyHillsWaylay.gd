@@ -18,7 +18,7 @@ var data = {
 				"Cassidy Pistolero": {
 					"positions": [1, 2]
 				},
-				"Cassidy Guard": {
+				"Cassidy Bobtail Guard": {
 					"positions": [3]
 				}
 			}

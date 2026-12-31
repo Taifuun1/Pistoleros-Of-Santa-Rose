@@ -14,9 +14,9 @@ var data = {
 		{
 			"Bandits":
 			{
-				"Kipley Pistolero Lead Slinger": {"positions": [1, 2]},
-				"Kipley Bobtail Guard": {"positions": [3]},
-				"Kipley Line Rider": {"positions": [4]}
+				"Kipley Wilds Pistolero Lead Slinger": {"positions": [1, 2]},
+				"Kipley Wilds Bobtail Guard": {"positions": [3]},
+				"Kipley Wilds Line Rider": {"positions": [4]}
 			}
 		}
 	}

@@ -2,7 +2,7 @@ extends Node
 
 
 var data = {
-	"actorName": "Dust Whisperer (soft-spoken)",
+	"actorName": "Kipley Wilds Dust Whisperer (soft-spoken)",
 	"hp": 13,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,

@@ -2,7 +2,7 @@ extends Node
 
 
 var data = {
-	"actorName": "Pistolero",
+	"actorName": "Kipley Wilds Pistolero (leadslinger)",
 	"hp": 17,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,

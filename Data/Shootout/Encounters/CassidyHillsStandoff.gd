@@ -18,7 +18,7 @@ var data = {
 				"Cassidy Bulldozer": {
 					"positions": [1]
 				},
-				"Cassidy Rider": {
+				"Cassidy Line Rider": {
 					"positions": [2]
 				},
 				"Cassidy Whisperer": {

@@ -5,7 +5,7 @@ extends Node
 # Afflicts from the back columns; animations resolve through the shared
 # registry (Docs/System Design/Actor Animations.md).
 var data = {
-	"actorName": "Kipley Bobtail Guard",
+	"actorName": "Kipley Wilds Bobtail Guard",
 	"hp": 11,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,

@@ -5,7 +5,7 @@ extends Node
 # Gunslinger that works the hills above Twin Creek. Animations resolve through
 # the registry (Docs/System Design/Actor Animations.md).
 var data = {
-	"actorName": "Cassidy Pistolero",
+	"actorName": "Cassidy Hills Pistolero",
 	"hp": 12,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,

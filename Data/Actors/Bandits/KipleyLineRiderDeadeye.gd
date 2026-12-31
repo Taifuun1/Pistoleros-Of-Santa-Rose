@@ -2,7 +2,7 @@ extends Node
 
 
 var data = {
-	"actorName": "Line Rider (deadeye)",
+	"actorName": "Kipley Wilds Line Rider (deadeye)",
 	"hp": 16,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,

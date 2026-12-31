@@ -5,7 +5,7 @@ extends Node
 # Cassidy Hills crew. Holds the mine road at the front and buffs itself; the authored
 # rifle sheet decides the carried weapon.
 var data = {
-	"actorName": "Cassidy Bulldozer",
+	"actorName": "Cassidy Hills Bulldozer",
 	"hp": 16,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,

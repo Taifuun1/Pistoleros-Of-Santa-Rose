@@ -4,7 +4,7 @@ extends Node
 # Kipley Wilds bandit: the anti-Sand rider. Hits hard
 # from the mid columns and keeps its own shots piercing.
 var data = {
-	"actorName": "Kipley Line Rider",
+	"actorName": "Kipley Wilds Line Rider",
 	"hp": 10,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,

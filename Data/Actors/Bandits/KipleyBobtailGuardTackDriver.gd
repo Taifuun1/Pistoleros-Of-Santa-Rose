@@ -2,7 +2,7 @@ extends Node
 
 
 var data = {
-	"actorName": "Bobtail Guard (tack driver)",
+	"actorName": "Kipley Wilds Bobtail Guard (tack driver)",
 	"hp": 15,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,

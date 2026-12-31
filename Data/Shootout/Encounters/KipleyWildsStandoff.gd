@@ -15,13 +15,13 @@ var data = {
 	"teams": {
 		"enemy team": {
 			"Bandits": {
-				"Kipley Whiskey Bulldozer": {
+				"Kipley Wilds Whiskey Bulldozer": {
 					"positions": [1]
 				},
-				"Kipley Line Rider": {
+				"Kipley Wilds Line Rider": {
 					"positions": [2]
 				},
-				"Kipley Dust Whisperer": {
+				"Kipley Wilds Dust Whisperer": {
 					"positions": [3]
 				}
 			}

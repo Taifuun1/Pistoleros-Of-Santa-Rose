@@ -6,7 +6,7 @@ extends Node
 # decides the carried weapon (Docs/Combat.md's revolver-only note awaits the
 # art follow-up).
 var data = {
-	"actorName": "Kipley Whiskey Bulldozer",
+	"actorName": "Kipley Wilds Whiskey Bulldozer",
 	"hp": 15,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,

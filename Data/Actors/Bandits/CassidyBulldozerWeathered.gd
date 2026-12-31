@@ -2,7 +2,7 @@ extends Node
 
 
 var data = {
-	"actorName": "Cassidy Bulldozer (grizzled)",
+	"actorName": "Cassidy Hills Bulldozer (weathered)",
 	"hp": 24,
 	"walkingSpeed": 75,
 	"runningSpeed": 25,
