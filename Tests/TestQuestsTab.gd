@@ -7,6 +7,7 @@ extends Node
 ## provider Node, matching the tab's injectable-provider contract.
 
 const QuestsTabScene = preload("res://UI/Journal/Tabs/QuestsTab.tscn")
+const UiTestDriver = preload("res://Tests/Support/UiTestDriver.gd")
 
 var failures := 0
 var provider: FakeProvider
@@ -380,8 +381,8 @@ func testNavigationSignal() -> void:
 	await refreshTab()
 	var received: Array = []
 	tab.showOnMapRequested.connect(func(request: Dictionary) -> void: received.append(request))
-	tab._nextRows[0]["button"].pressed.emit()
-	check(received.size() == 1, "pressing Show on map emits one navigation request")
+	await UiTestDriver.click(get_tree(), tab._nextRows[0]["button"])
+	check(received.size() == 1, "pressing Show on map through a real click emits one navigation request")
 	if received.size() == 1:
 		check(received[0]["quest_id"] == "q_a", "the request carries quest_id")
 		check(received[0]["objective_id"] == "q_a_objective", "the request carries objective_id")

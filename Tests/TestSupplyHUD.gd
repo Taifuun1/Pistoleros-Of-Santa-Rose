@@ -8,6 +8,7 @@ extends Node
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const SupplyBalanceScript = preload("res://Data/Supplies/SupplyBalance.gd")
 const SupplyHudScene = preload("res://UI/Supplies/SupplyHud.tscn")
+const UiTestDriver = preload("res://Tests/Support/UiTestDriver.gd")
 
 
 class FakeSceneManager:
@@ -210,7 +211,7 @@ func _run() -> void:
 
 	print("\n--- Camp button, embedded CampScreen scrolling and active-meal disabled state ---")
 	var before_camp := int(Supplies.getHudSnapshot().campQuantity)
-	hud.campButton.pressed.emit()
+	await UiTestDriver.click(get_tree(), hud.campButton)
 	await get_tree().process_frame
 	_check(int(Supplies.getHudSnapshot().campQuantity) == before_camp - 1, "HUD Camp button consumes exactly one Camp")
 	_check(hud.campScreen != null and hud.campScreen.campPanel.visible, "HUD Camp button opens the camping screen immediately")
@@ -243,10 +244,12 @@ func _run() -> void:
 		_check(lastPlus.has_focus(), "keyboard/controller focus reaches the final ingredient control")
 		_check(scroll.get_global_rect().encloses(lastPlus.get_global_rect()), "the final ingredient row stays visible in the scroll viewport")
 	hud.campScreen._adjustSelection(apple_id, "apple", 1)
-	hud.campScreen.cookButton.pressed.emit()
+	await UiTestDriver.click(get_tree(), hud.campScreen.cookButton)
 	await get_tree().process_frame
 	_check(not Supplies.activeMeal.is_empty(), "embedded Cook commits the meal")
-	hud.campScreen.closeButton.pressed.emit()
+	await UiTestDriver.click(get_tree(), hud.campScreen.closeButton)
+	var focusAfterCampClose = get_viewport().gui_get_focus_owner()
+	_check(focusAfterCampClose == null or !hud.campScreen.campPanel.is_ancestor_of(focusAfterCampClose), "closing Camp leaves no focus trapped inside the hidden panel")
 	await get_tree().process_frame
 	hud.refresh()
 	_check(!hud.campScreen.campPanel.visible and not Supplies.activeMeal.is_empty(), "post-cook Close hides the panel and keeps the meal")
@@ -271,7 +274,7 @@ func _test_camp_flow_context_cleanup() -> void:
 	add_child(hud)
 	await get_tree().process_frame
 	hud.refresh()
-	hud.campButton.pressed.emit()
+	await UiTestDriver.click(get_tree(), hud.campButton)
 	await get_tree().process_frame
 	_check(hud.campScreen != null and hud.campScreen.campPanel.visible, "camping flow opens before the context change")
 	_check(Supplies.getCampAvailability().reason == "camp_in_progress", "camp flow is active before the context change")
@@ -281,7 +284,7 @@ func _test_camp_flow_context_cleanup() -> void:
 	_check(int(Supplies.getHudSnapshot().campQuantity) == 1, "leaving before Cook does not refund the consumed Camp")
 	fake_scene_manager.currentSceneKey = "overworld"
 	hud.refresh()
-	hud.campButton.pressed.emit()
+	await UiTestDriver.click(get_tree(), hud.campButton)
 	await get_tree().process_frame
 	_check(hud.campScreen.isFlowActive(), "a second camp can start after the abandoned flow was cleared")
 	hud.campScreen.free()

@@ -15,6 +15,34 @@ func _init() -> void:
 	call_deferred("_run")
 
 
+func _verify_zone_actors(service, zoneName: String, prefix: String, indexedId: String, guardName: String, rifleNames: Array) -> void:
+	var pistolero = service.forActor("Bandits", indexedId)
+	_check(pistolero != null, "the indexed %s spawn id resolves through the registry" % prefix)
+	if pistolero != null:
+		var frames: SpriteFrames = pistolero.get_node("AnimationSprite").sprite_frames
+		_check(frames.has_animation("Idle Revolver") and frames.get_frame_count("Idle Revolver") == 8, "the %s builds its revolver idle" % prefix)
+		_check(frames.has_animation("Shoot Revolver") and frames.get_frame_count("Shoot Revolver") == 11, "the %s builds its shared revolver draw" % prefix)
+		_check(is_equal_approx(pistolero.get_node("AnimationPlayer").get_animation("Shoot Revolver").length, 1.65), "the %s revolver draw keeps shared legacy timing" % zoneName)
+		pistolero.free()
+	var guard = service.forActor("Bandits", guardName)
+	_check(guard != null, "the %s resolves through the registry" % guardName)
+	if guard != null:
+		var guardFrames: SpriteFrames = guard.get_node("AnimationSprite").sprite_frames
+		_check(guardFrames.has_animation("Idle Rifle") and guardFrames.get_frame_count("Idle Rifle") == 8, "the %s builds its rifle idle" % guardName)
+		var rifle: Animation = guard.get_node("AnimationPlayer").get_animation("Shoot Rifle")
+		_check(rifle.track_get_key_count(0) == 10 and is_equal_approx(rifle.length, 1.0), "the %s plays the shared ten-entry rifle sequence" % guardName)
+		guard.free()
+	for rifleName in rifleNames:
+		var rifleActor = service.forActor("Bandits", rifleName)
+		_check(rifleActor != null, "the %s resolves through the registry" % rifleName)
+		if rifleActor != null:
+			var rifleFrames: SpriteFrames = rifleActor.get_node("AnimationSprite").sprite_frames
+			_check(rifleFrames.has_animation("Idle Rifle") and rifleFrames.has_animation("Shoot Rifle"), "the %s builds both authored rifle states" % rifleName)
+			rifleActor.free()
+	_check(service.idleForWeapon(prefix + "Guard", "rifle") == "Idle Rifle", "the %s Guard idle comes from idleByWeapon" % zoneName)
+	_check(service.idleForWeapon(prefix + "Pistolero", "revolver") == "Idle Revolver", "the %s Pistolero idle comes from idleByWeapon" % zoneName)
+
+
 func _check(condition: bool, message: String) -> void:
 	if condition:
 		print("PASS: ", message)
@@ -148,113 +176,15 @@ func _run() -> void:
 		_check(unregisteredOverworld == null, "an unregistered Overworld actor with no legacy scene resolves to null")
 		overworldRabbit.free()
 
-	print("\n--- Commit 20 registry actors ---")
-	var cassidy = service.forActor("Bandits", "Cassidy Pistolero0")
-	_check(cassidy != null, "the indexed Cassidy Pistolero spawn id resolves through the registry")
-	if cassidy != null:
-		var cassidyFrames: SpriteFrames = cassidy.get_node("AnimationSprite").sprite_frames
-		_check(cassidyFrames.has_animation("Idle Revolver") and cassidyFrames.get_frame_count("Idle Revolver") == 8, "the Cassidy Pistolero builds its revolver idle")
-		_check(cassidyFrames.has_animation("Shoot Revolver") and cassidyFrames.get_frame_count("Shoot Revolver") == 11, "the Cassidy Hills Draw Revolver sheet slices 11 frames")
-		_check(is_equal_approx(cassidy.get_node("AnimationPlayer").get_animation("Shoot Revolver").length, 1.65), "the Cassidy draw carries the shared legacy timing")
-		cassidy.free()
-	var cassidyGuard = service.forActor("Bandits", "Cassidy Guard")
-	_check(cassidyGuard != null, "the Cassidy Guard resolves through the registry")
-	if cassidyGuard != null:
-		var cassidyGuardFrames: SpriteFrames = cassidyGuard.get_node("AnimationSprite").sprite_frames
-		_check(cassidyGuardFrames.has_animation("Idle Rifle") and cassidyGuardFrames.get_frame_count("Idle Rifle") == 8, "the Cassidy Guard builds its rifle idle")
-		var cassidyRifle: Animation = cassidyGuard.get_node("AnimationPlayer").get_animation("Shoot Rifle")
-		_check(cassidyRifle.track_get_key_count(0) == 10 and is_equal_approx(cassidyRifle.length, 1.0), "the hills rifle fighter plays the shared ten-entry sequence")
-		cassidyGuard.free()
-	for rifleName in ["Cassidy Whisperer", "Cassidy Rider", "Cassidy Bulldozer"]:
-		var rifleActor = service.forActor("Bandits", rifleName)
-		_check(rifleActor != null, "the %s resolves through the registry" % rifleName)
-		if rifleActor != null:
-			var rifleFrames: SpriteFrames = rifleActor.get_node("AnimationSprite").sprite_frames
-			_check(rifleFrames.has_animation("Idle Rifle") and rifleFrames.has_animation("Shoot Rifle"), "the %s builds both authored rifle states" % rifleName)
-			rifleActor.free()
-	_check(service.idleForWeapon("CassidyGuard", "rifle") == "Idle Rifle", "the Cassidy Guard's idle comes from idleByWeapon")
-	_check(service.idleForWeapon("CassidyPistolero", "revolver") == "Idle Revolver", "the Cassidy Pistolero's idle comes from idleByWeapon")
-
-	print("\n--- Oakley Peak registry actors ---")
-	var oakleyPistolero = service.forActor("Bandits", "Oakley Pistolero0")
-	_check(oakleyPistolero != null, "the indexed Oakley Pistolero spawn id resolves through the registry")
-	if oakleyPistolero != null:
-		var oakleyPistoleroFrames: SpriteFrames = oakleyPistolero.get_node("AnimationSprite").sprite_frames
-		_check(oakleyPistoleroFrames.has_animation("Idle Revolver") and oakleyPistoleroFrames.get_frame_count("Idle Revolver") == 8, "the Oakley Pistolero builds its revolver idle")
-		_check(oakleyPistoleroFrames.has_animation("Shoot Revolver") and oakleyPistoleroFrames.get_frame_count("Shoot Revolver") == 11, "the Oakley Pistolero builds its shared revolver draw")
-		_check(is_equal_approx(oakleyPistolero.get_node("AnimationPlayer").get_animation("Shoot Revolver").length, 1.65), "the Oakley Peak revolver draw keeps the shared legacy timing")
-		oakleyPistolero.free()
-	var oakleyGuard = service.forActor("Bandits", "Oakley Guard")
-	_check(oakleyGuard != null, "the Oakley Guard resolves through the registry")
-	if oakleyGuard != null:
-		var oakleyGuardFrames: SpriteFrames = oakleyGuard.get_node("AnimationSprite").sprite_frames
-		_check(oakleyGuardFrames.has_animation("Idle Rifle") and oakleyGuardFrames.get_frame_count("Idle Rifle") == 8, "the Oakley Guard builds its rifle idle")
-		var oakleyRifle: Animation = oakleyGuard.get_node("AnimationPlayer").get_animation("Shoot Rifle")
-		_check(oakleyRifle.track_get_key_count(0) == 10 and is_equal_approx(oakleyRifle.length, 1.0), "the Oakley Guard plays the shared ten-entry rifle sequence")
-		oakleyGuard.free()
-	for oakleyRifleName in ["Oakley Whisperer", "Oakley Rider", "Oakley Bulldozer"]:
-		var oakleyRifleActor = service.forActor("Bandits", oakleyRifleName)
-		_check(oakleyRifleActor != null, "the %s resolves through the registry" % oakleyRifleName)
-		if oakleyRifleActor != null:
-			var oakleyRifleFrames: SpriteFrames = oakleyRifleActor.get_node("AnimationSprite").sprite_frames
-			_check(oakleyRifleFrames.has_animation("Idle Rifle") and oakleyRifleFrames.has_animation("Shoot Rifle"), "the %s builds both authored rifle states" % oakleyRifleName)
-			oakleyRifleActor.free()
-	_check(service.idleForWeapon("OakleyGuard", "rifle") == "Idle Rifle", "the Oakley Guard's idle comes from idleByWeapon")
-	_check(service.idleForWeapon("OakleyPistolero", "revolver") == "Idle Revolver", "the Oakley Pistolero's idle comes from idleByWeapon")
-
-	print("\n--- Urie Prairie registry actors ---")
-	var uriePistolero = service.forActor("Bandits", "Urie Pistolero0")
-	_check(uriePistolero != null, "the indexed Urie Pistolero spawn id resolves through the registry")
-	if uriePistolero != null:
-		var uriePistoleroFrames: SpriteFrames = uriePistolero.get_node("AnimationSprite").sprite_frames
-		_check(uriePistoleroFrames.has_animation("Idle Revolver") and uriePistoleroFrames.get_frame_count("Idle Revolver") == 8, "the Urie Pistolero builds its revolver idle")
-		_check(uriePistoleroFrames.has_animation("Shoot Revolver") and uriePistoleroFrames.get_frame_count("Shoot Revolver") == 11, "the Urie Pistolero builds its shared revolver draw")
-		_check(is_equal_approx(uriePistolero.get_node("AnimationPlayer").get_animation("Shoot Revolver").length, 1.65), "the Urie Prairie revolver draw keeps the shared legacy timing")
-		uriePistolero.free()
-	var urieGuard = service.forActor("Bandits", "Urie Guard")
-	_check(urieGuard != null, "the Urie Guard resolves through the registry")
-	if urieGuard != null:
-		var urieGuardFrames: SpriteFrames = urieGuard.get_node("AnimationSprite").sprite_frames
-		_check(urieGuardFrames.has_animation("Idle Rifle") and urieGuardFrames.get_frame_count("Idle Rifle") == 8, "the Urie Guard builds its rifle idle")
-		var urieRifle: Animation = urieGuard.get_node("AnimationPlayer").get_animation("Shoot Rifle")
-		_check(urieRifle.track_get_key_count(0) == 10 and is_equal_approx(urieRifle.length, 1.0), "the Urie Guard plays the shared ten-entry rifle sequence")
-		urieGuard.free()
-	for urieRifleName in ["Urie Whisperer", "Urie Rider", "Urie Bulldozer"]:
-		var urieRifleActor = service.forActor("Bandits", urieRifleName)
-		_check(urieRifleActor != null, "the %s resolves through the registry" % urieRifleName)
-		if urieRifleActor != null:
-			var urieRifleFrames: SpriteFrames = urieRifleActor.get_node("AnimationSprite").sprite_frames
-			_check(urieRifleFrames.has_animation("Idle Rifle") and urieRifleFrames.has_animation("Shoot Rifle"), "the %s builds both authored rifle states" % urieRifleName)
-			urieRifleActor.free()
-	_check(service.idleForWeapon("UrieGuard", "rifle") == "Idle Rifle", "the Urie Guard's idle comes from idleByWeapon")
-	_check(service.idleForWeapon("UriePistolero", "revolver") == "Idle Revolver", "the Urie Pistolero's idle comes from idleByWeapon")
-
-	print("\n--- Tillhill Marsh registry actors ---")
-	var tillhillPistolero = service.forActor("Bandits", "Tillhill Pistolero0")
-	_check(tillhillPistolero != null, "the indexed Tillhill Pistolero spawn id resolves through the registry")
-	if tillhillPistolero != null:
-		var tillhillPistoleroFrames: SpriteFrames = tillhillPistolero.get_node("AnimationSprite").sprite_frames
-		_check(tillhillPistoleroFrames.has_animation("Idle Revolver") and tillhillPistoleroFrames.get_frame_count("Idle Revolver") == 8, "the Tillhill Pistolero builds its revolver idle")
-		_check(tillhillPistoleroFrames.has_animation("Shoot Revolver") and tillhillPistoleroFrames.get_frame_count("Shoot Revolver") == 11, "the Tillhill Pistolero builds its shared revolver draw")
-		_check(is_equal_approx(tillhillPistolero.get_node("AnimationPlayer").get_animation("Shoot Revolver").length, 1.65), "the Tillhill Marsh revolver draw keeps the shared legacy timing")
-		tillhillPistolero.free()
-	var tillhillGuard = service.forActor("Bandits", "Tillhill Guard")
-	_check(tillhillGuard != null, "the Tillhill Guard resolves through the registry")
-	if tillhillGuard != null:
-		var tillhillGuardFrames: SpriteFrames = tillhillGuard.get_node("AnimationSprite").sprite_frames
-		_check(tillhillGuardFrames.has_animation("Idle Rifle") and tillhillGuardFrames.get_frame_count("Idle Rifle") == 8, "the Tillhill Guard builds its rifle idle")
-		var tillhillRifle: Animation = tillhillGuard.get_node("AnimationPlayer").get_animation("Shoot Rifle")
-		_check(tillhillRifle.track_get_key_count(0) == 10 and is_equal_approx(tillhillRifle.length, 1.0), "the Tillhill Guard plays the shared ten-entry rifle sequence")
-		tillhillGuard.free()
-	for tillhillRifleName in ["Tillhill Whisperer", "Tillhill Rider", "Tillhill Bulldozer"]:
-		var tillhillRifleActor = service.forActor("Bandits", tillhillRifleName)
-		_check(tillhillRifleActor != null, "the %s resolves through the registry" % tillhillRifleName)
-		if tillhillRifleActor != null:
-			var tillhillRifleFrames: SpriteFrames = tillhillRifleActor.get_node("AnimationSprite").sprite_frames
-			_check(tillhillRifleFrames.has_animation("Idle Rifle") and tillhillRifleFrames.has_animation("Shoot Rifle"), "the %s builds both authored rifle states" % tillhillRifleName)
-			tillhillRifleActor.free()
-	_check(service.idleForWeapon("TillhillGuard", "rifle") == "Idle Rifle", "the Tillhill Guard's idle comes from idleByWeapon")
-	_check(service.idleForWeapon("TillhillPistolero", "revolver") == "Idle Revolver", "the Tillhill Pistolero's idle comes from idleByWeapon")
+	print("\n--- Canonical Zone registry actors ---")
+	var zoneActorFixtures := [
+		["Cassidy Hills", "Cassidy", "Cassidy Pistolero0", "Cassidy Guard", ["Cassidy Whisperer", "Cassidy Rider", "Cassidy Bulldozer"]],
+		["Oakley Peak", "Oakley", "Oakley Pistolero0", "Oakley Guard", ["Oakley Whisperer", "Oakley Rider", "Oakley Bulldozer"]],
+		["Urie Prairie", "Urie", "Urie Pistolero0", "Urie Guard", ["Urie Whisperer", "Urie Rider", "Urie Bulldozer"]],
+		["Tillhill Marsh", "Tillhill", "Tillhill Pistolero0", "Tillhill Guard", ["Tillhill Whisperer", "Tillhill Rider", "Tillhill Bulldozer"]],
+	]
+	for fixture in zoneActorFixtures:
+		_verify_zone_actors(service, fixture[0], fixture[1], fixture[2], fixture[3], fixture[4])
 
 	print("\n--- Commit 21 boss and deputy registry actors ---")
 	var wyatt = service.forActor("Named People", "Wyatt Garrett0")

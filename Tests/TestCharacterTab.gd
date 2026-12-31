@@ -6,6 +6,9 @@ extends Node
 
 const CharacterTabScene = preload("res://UI/Journal/Tabs/CharacterTab.tscn")
 const PartyMemberArtScript = preload("res://UI/Journal/PartyMemberArt.gd")
+const CharacterStatArtScript = preload("res://UI/Journal/CharacterStatArt.gd")
+const CharacterStatCalculatorScript = preload("res://Globals/CharacterStatCalculator.gd")
+const UiTestDriver = preload("res://Tests/Support/UiTestDriver.gd")
 
 var failures := 0
 var provider: FakeProvider
@@ -374,6 +377,13 @@ func testContentAndSelection() -> void:
 	check(str(tab._statCells["weapon.weapon"].tooltip_text).contains("Effective: rifle"), "the weapon family tooltip keeps the full family name")
 	check(_statText("stats.damage.lasso") == "0", "legitimate zero stats render as zero")
 	check(_statText("beltSpace") == "2", "belt space cells show class plus gear")
+	for rowSpec in CharacterStatCalculatorScript.STAT_ROWS:
+		var statPath := str(rowSpec.path)
+		check(CharacterStatArtScript.STAT_ICON_PATHS.has(statPath), "every STAT_ROWS path has explicit art: %s" % statPath)
+		check(ResourceLoader.exists(CharacterStatArtScript.pathForStatPath(statPath)), "stat art file exists: %s" % statPath)
+		check(CharacterStatArtScript.textureForStatPath(statPath) != null and CharacterStatArtScript.textureForStatPath(statPath) != CharacterStatArtScript.FALLBACK, "known stat paths resolve authored non-fallback art: %s" % statPath)
+		check(CharacterStatArtScript.textureForStatPath(statPath).get_size() == Vector2(12, 12), "stat art uses a native 12x12 texture: %s" % statPath)
+	check(CharacterStatArtScript.textureForStatPath("unknown.path") == CharacterStatArtScript.FALLBACK, "unknown stat paths use the explicit fallback art")
 	for path in tab._statCells:
 		var cell: Control = tab._statCells[path]
 		var icon: TextureRect = cell.get_meta("stat_icon")
@@ -558,8 +568,8 @@ func testFormationRenderingAndCommands() -> void:
 	check(provider.snapshotCalls == callsBefore + 1, "formation success refreshes once through partyChanged")
 	check(tab._formationSlotButtons[0].text.is_empty() and tab._formationSlotButtons[0].icon != null, "occupied slots clear their number and show a portrait")
 
-	tab._memberButtons["bandit"].pressed.emit()
-	check(provider.formationCalls.size() == 1 and tab._selectedMemberKey == "bandit", "selecting a portrait remains inspection-only")
+	await UiTestDriver.click(get_tree(), tab._memberButtons["bandit"])
+	check(provider.formationCalls.size() == 1 and tab._selectedMemberKey == "bandit", "clicking a portrait remains inspection-only")
 
 
 func testFormationFailurePolicyAndFocus() -> void:
@@ -705,7 +715,7 @@ func testLongContentAndLayout() -> void:
 	var formationButton: Button = tab._formationSlotButtons[0]
 	check(memberButton.size.y == 24.0 and formationButton.size.y == 24.0, "member and formation buttons share the same 24px height, got %s vs %s" % [memberButton.size, formationButton.size])
 	check(memberButton.icon.get_size() == formationButton.icon.get_size(), "member and formation portraits use the same icon height, got %s vs %s" % [memberButton.icon.get_size(), formationButton.icon.get_size()])
-	check(topLevel.position.x >= topFormation.position.x + topFormation.size.x and topLevel.position.x + topLevel.size.x >= tab.size.x - 6.0, "Party level sits top-right: formation_end=%s level=%s level_size=%s tab_size=%s" % [topFormation.position.x + topFormation.size.x, topLevel.position, topLevel.size, tab.size])
+	check(topLevel.position.x >= topFormation.position.x + topFormation.size.x and topLevel.position.x + topLevel.size.x <= tab.size.x + 0.5, "Party level sits top-right without overflowing the tab: formation_end=%s level=%s level_size=%s tab_size=%s" % [topFormation.position.x + topFormation.size.x, topLevel.position, topLevel.size, tab.size])
 	var leftColumn = tab.get_node("ContentMargin/ContentView/BodyColumns/LeftColumn")
 	var rightColumn = tab.get_node("ContentMargin/ContentView/BodyColumns/RightColumn")
 	check(is_equal_approx(leftColumn.size_flags_stretch_ratio, 0.48) and is_equal_approx(rightColumn.size_flags_stretch_ratio, 0.52), "body columns declare 48/52 stretch ratios")

@@ -54,6 +54,9 @@ func _on_settings_pressed() -> void:
 	$CenterContainer.visible = false
 	var controls = $SettingsPanel/MarginContainer/VBoxContainer/SettingsControls
 	controls.refreshFromSettings()
+	var firstControl = controls.find_child("MusicVolumeSlider", true, false)
+	if firstControl is Control and firstControl.is_inside_tree():
+		firstControl.grab_focus()
 
 
 func _on_settings_back_pressed() -> void:
@@ -62,6 +65,9 @@ func _on_settings_back_pressed() -> void:
 	$SettingsPanel.visible = false
 	$CenterContainer.visible = true
 	$CenterContainer/VBoxContainer/Continue.disabled = !hasValidSave()
+	var settingsButton = $CenterContainer/VBoxContainer/Settings
+	if settingsButton is Control:
+		settingsButton.grab_focus()
 
 
 func _on_saves_pressed() -> void:
@@ -70,12 +76,18 @@ func _on_saves_pressed() -> void:
 	$SavesPanel.visible = true
 	$CenterContainer.visible = false
 	_refreshSlots()
+	var firstSlotAction = $SavesPanel/MarginContainer/VBoxContainer/Buttons/NewSave
+	if firstSlotAction is Control and firstSlotAction.is_inside_tree():
+		firstSlotAction.grab_focus()
 
 
 func _on_saves_back_pressed() -> void:
 	$SavesPanel.visible = false
 	$CenterContainer.visible = true
 	$CenterContainer/VBoxContainer/Continue.disabled = !hasValidSave()
+	var savesButton = $CenterContainer/VBoxContainer/Saves
+	if savesButton is Control:
+		savesButton.grab_focus()
 
 
 func _on_new_save_pressed() -> void:

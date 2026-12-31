@@ -21,7 +21,7 @@ var data = {
 		"defense": { "style": 1, "sand": 2 },
 		"resistances": { "bleed": 0.0, "poison": 0.0 }
 	},
-	"rodeo": null,
+	"rodeo": "camp caretaker",
 	"characterClass": "Bobtail Guard",
 	"moves": ["Venom Shot", "Mark Target", "Hold Steady"],
 	"items": ["Paregoric"],

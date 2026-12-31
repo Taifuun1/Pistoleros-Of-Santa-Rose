@@ -210,80 +210,32 @@ func _testPoolSelection() -> void:
 	_check(pools.selectEncounter("not_a_zone", rng, catalog).reason == "invalid_zone", "a non-canonical Zone fails closed")
 	_check(pools.selectEncounter("wild_west", null, catalog).reason == "invalid_rng", "selection requires an injected RNG")
 
-	print("\n--- Deterministic Kipley Wilds pool selection ---")
-	_check(pools.hasZone(KIPLEY_WILDS_ZONE), "the Kipley Wilds pool is authored")
-	var kipleyWildsFirst: Dictionary = pools.selectEncounter(KIPLEY_WILDS_ZONE, _seededRng(12345), catalog)
-	var kipleyWildsSecond: Dictionary = pools.selectEncounter(KIPLEY_WILDS_ZONE, _seededRng(12345), catalog)
-	_check(kipleyWildsFirst.success and kipleyWildsSecond.success, "valid Kipley Wilds pools select an encounter")
-	_check(kipleyWildsFirst.encounterPath == kipleyWildsSecond.encounterPath, "the same seed selects the same Kipley Wilds encounter")
-	_check(kipleyWildsFirst.encounterPath in [KIPLEY_WILDS_PATROL, KIPLEY_WILDS_WAYLAY, KIPLEY_WILDS_STANDOFF], "selection returns an authored Kipley Wilds encounter")
-	var kipleyWildsSeen := {}
-	var kipleyWildsRng := _seededRng(999)
-	for index in 90:
-		var kipleyWildsSelected: Dictionary = pools.selectEncounter(KIPLEY_WILDS_ZONE, kipleyWildsRng, catalog)
-		_check(kipleyWildsSelected.success, "pines random selection %d succeeds" % index)
-		kipleyWildsSeen[kipleyWildsSelected.encounterPath] = true
-	_check(kipleyWildsSeen.size() == 3, "all three weighted Kipley Wilds encounters can be selected, got %s" % [kipleyWildsSeen])
+	var zonePools := [
+		[KIPLEY_WILDS_ZONE, "Kipley Wilds", [KIPLEY_WILDS_PATROL, KIPLEY_WILDS_WAYLAY, KIPLEY_WILDS_STANDOFF]],
+		[CASSIDY_HILLS_ZONE, "Cassidy Hills", [CASSIDY_HILLS_PATROL, CASSIDY_HILLS_WAYLAY, CASSIDY_HILLS_STANDOFF]],
+		[OAKLEY_ZONE, "Oakley Peak", [OAKLEY_PATROL, OAKLEY_WAYLAY, OAKLEY_STANDOFF]],
+		[URIE_ZONE, "Urie Prairie", [URIE_PATROL, URIE_WAYLAY, URIE_STANDOFF]],
+		[TILLHILL_ZONE, "Tillhill Marsh", [TILLHILL_PATROL, TILLHILL_WAYLAY, TILLHILL_STANDOFF]],
+	]
+	for record in zonePools:
+		_verifyZonePoolSelection(pools, catalog, str(record[0]), str(record[1]), record[2])
 
-	print("\n--- Deterministic Cassidy Hills pool selection ---")
-	_check(pools.hasZone(CASSIDY_HILLS_ZONE), "the Cassidy Hills pool is authored")
-	var cassidyHillsFirst: Dictionary = pools.selectEncounter(CASSIDY_HILLS_ZONE, _seededRng(12345), catalog)
-	var cassidyHillsSecond: Dictionary = pools.selectEncounter(CASSIDY_HILLS_ZONE, _seededRng(12345), catalog)
-	_check(cassidyHillsFirst.success and cassidyHillsSecond.success, "valid Cassidy Hills pools select an encounter")
-	_check(cassidyHillsFirst.encounterPath == cassidyHillsSecond.encounterPath, "the same seed selects the same Cassidy Hills encounter")
-	_check(cassidyHillsFirst.encounterPath in [CASSIDY_HILLS_PATROL, CASSIDY_HILLS_WAYLAY, CASSIDY_HILLS_STANDOFF], "selection returns an authored Cassidy Hills encounter")
-	var cassidyHillsSeen := {}
-	var cassidyHillsRng := _seededRng(999)
-	for index in 90:
-		var cassidyHillsSelected: Dictionary = pools.selectEncounter(CASSIDY_HILLS_ZONE, cassidyHillsRng, catalog)
-		_check(cassidyHillsSelected.success, "Cassidy Hills random selection %d succeeds" % index)
-		cassidyHillsSeen[cassidyHillsSelected.encounterPath] = true
-	_check(cassidyHillsSeen.size() == 3, "all three weighted Cassidy Hills encounters can be selected, got %s" % [cassidyHillsSeen])
+func _verifyZonePoolSelection(pools, catalog, zoneId: String, label: String, expectedPaths: Array) -> void:
+	print("\n--- Deterministic %s pool selection ---" % label)
+	_check(pools.hasZone(zoneId), "the %s pool is authored" % label)
+	var first: Dictionary = pools.selectEncounter(zoneId, _seededRng(12345), catalog)
+	var second: Dictionary = pools.selectEncounter(zoneId, _seededRng(12345), catalog)
+	_check(first.success and second.success, "valid %s pools select an encounter" % label)
+	_check(first.encounterPath == second.encounterPath, "the same seed selects the same %s encounter" % label)
+	_check(first.encounterPath in expectedPaths, "selection returns an authored %s encounter" % label)
+	var seen := {}
+	var rng := _seededRng(999)
+	for _index in 90:
+		var selected: Dictionary = pools.selectEncounter(zoneId, rng, catalog)
+		_check(selected.success, "%s random selection succeeds" % label)
+		seen[selected.encounterPath] = true
+	_check(seen.size() == expectedPaths.size(), "all weighted %s encounters can be selected, got %s" % [label, seen])
 
-	print("\n--- Deterministic Oakley Peak pool selection ---")
-	_check(pools.hasZone(OAKLEY_ZONE), "the Oakley Peak pool is authored")
-	var oakleyFirst: Dictionary = pools.selectEncounter(OAKLEY_ZONE, _seededRng(12345), catalog)
-	var oakleySecond: Dictionary = pools.selectEncounter(OAKLEY_ZONE, _seededRng(12345), catalog)
-	_check(oakleyFirst.success and oakleySecond.success, "valid Oakley Peak pools select an encounter")
-	_check(oakleyFirst.encounterPath == oakleySecond.encounterPath, "the same seed selects the same Oakley Peak encounter")
-	_check(oakleyFirst.encounterPath in [OAKLEY_PATROL, OAKLEY_WAYLAY, OAKLEY_STANDOFF], "selection returns an authored Oakley Peak encounter")
-	var oakleySeen := {}
-	var oakleyRng := _seededRng(999)
-	for index in 90:
-		var oakleySelected: Dictionary = pools.selectEncounter(OAKLEY_ZONE, oakleyRng, catalog)
-		_check(oakleySelected.success, "Oakley random selection %d succeeds" % index)
-		oakleySeen[oakleySelected.encounterPath] = true
-	_check(oakleySeen.size() == 3, "all three weighted Oakley Peak encounters can be selected, got %s" % [oakleySeen])
-
-	print("\n--- Deterministic Urie Prairie pool selection ---")
-	_check(pools.hasZone(URIE_ZONE), "the Urie Prairie pool is authored")
-	var urieFirst: Dictionary = pools.selectEncounter(URIE_ZONE, _seededRng(12345), catalog)
-	var urieSecond: Dictionary = pools.selectEncounter(URIE_ZONE, _seededRng(12345), catalog)
-	_check(urieFirst.success and urieSecond.success, "valid Urie Prairie pools select an encounter")
-	_check(urieFirst.encounterPath == urieSecond.encounterPath, "the same seed selects the same Urie Prairie encounter")
-	_check(urieFirst.encounterPath in [URIE_PATROL, URIE_WAYLAY, URIE_STANDOFF], "selection returns an authored Urie Prairie encounter")
-	var urieSeen := {}
-	var urieRng := _seededRng(999)
-	for index in 90:
-		var urieSelected: Dictionary = pools.selectEncounter(URIE_ZONE, urieRng, catalog)
-		_check(urieSelected.success, "Urie random selection %d succeeds" % index)
-		urieSeen[urieSelected.encounterPath] = true
-	_check(urieSeen.size() == 3, "all three weighted Urie Prairie encounters can be selected, got %s" % [urieSeen])
-
-	print("\n--- Deterministic Tillhill Marsh pool selection ---")
-	_check(pools.hasZone(TILLHILL_ZONE), "the Tillhill Marsh pool is authored")
-	var tillhillFirst: Dictionary = pools.selectEncounter(TILLHILL_ZONE, _seededRng(12345), catalog)
-	var tillhillSecond: Dictionary = pools.selectEncounter(TILLHILL_ZONE, _seededRng(12345), catalog)
-	_check(tillhillFirst.success and tillhillSecond.success, "valid Tillhill Marsh pools select an encounter")
-	_check(tillhillFirst.encounterPath == tillhillSecond.encounterPath, "the same seed selects the same Tillhill Marsh encounter")
-	_check(tillhillFirst.encounterPath in [TILLHILL_PATROL, TILLHILL_WAYLAY, TILLHILL_STANDOFF], "selection returns an authored Tillhill Marsh encounter")
-	var tillhillSeen := {}
-	var tillhillRng := _seededRng(999)
-	for index in 90:
-		var tillhillSelected: Dictionary = pools.selectEncounter(TILLHILL_ZONE, tillhillRng, catalog)
-		_check(tillhillSelected.success, "Tillhill random selection %d succeeds" % index)
-		tillhillSeen[tillhillSelected.encounterPath] = true
-	_check(tillhillSeen.size() == 3, "all three weighted Tillhill Marsh encounters can be selected, got %s" % [tillhillSeen])
 
 func _testEventOutcomeDispatch() -> void:
 	print("\n--- Canonical Zone pools and event outcomes ---")

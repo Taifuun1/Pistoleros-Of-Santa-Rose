@@ -9,6 +9,7 @@ extends Node
 
 const MainMenuScene = preload("res://UI/Main Menu/MainMenu.tscn")
 const TestStorage = preload("res://Tests/Support/TestStorage.gd")
+const UiTestDriver = preload("res://Tests/Support/UiTestDriver.gd")
 
 var failures := 0
 var storage = null
@@ -43,13 +44,17 @@ func _run() -> void:
 	_check(!menu.get_node("SavesPanel").visible, "the slots overlay starts hidden")
 
 	print("\n--- The slots overlay lists and creates slots ---")
-	menu.get_node("CenterContainer/VBoxContainer/Saves").pressed.emit()
-	await get_tree().process_frame
-	_check(menu.get_node("SavesPanel").visible and !menu.get_node("CenterContainer").visible, "Saves opens the overlay over the menu")
+	var savesButton: Button = menu.get_node("CenterContainer/VBoxContainer/Saves")
+	await UiTestDriver.click(get_tree(), savesButton)
+	_check(await UiTestDriver.waitUntil(get_tree(), func(): return bool(menu.get_node("SavesPanel").visible), 2000), "Saves opens the overlay through a real click: %s" % UiTestDriver.lastWaitError)
+	var savesPanel := menu.get_node("SavesPanel") as Control
+	_check(UiTestDriver.visibleInViewport(savesPanel, get_viewport().get_visible_rect()), "the slots overlay stays contained in the 640x360 viewport")
+	_check(menu.get_node("SavesPanel").visible and !menu.get_node("CenterContainer").visible, "Saves opens the overlay through a real click")
 	_check(str(menu.get_node("SavesPanel/MarginContainer/VBoxContainer/Status").text).contains("No saves yet"), "an empty store explains itself")
 
-	menu.get_node("SavesPanel/MarginContainer/VBoxContainer/Buttons/NewSave").pressed.emit()
-	_check(str(SaveGame.activeSlot) == "slot1", "New Save selects a fresh slot id")
+	var newSaveButton: Button = menu.get_node("SavesPanel/MarginContainer/VBoxContainer/Buttons/NewSave")
+	await UiTestDriver.click(get_tree(), newSaveButton)
+	_check(str(SaveGame.activeSlot) == "slot1", "New Save selects a fresh slot id through a real click")
 	_check(str(menu.get_node("SavesPanel/MarginContainer/VBoxContainer/Status").text).contains("slot1"), "the status names the new slot")
 
 	print("\n--- A checkpoint makes the slot playable ---")
@@ -65,22 +70,24 @@ func _run() -> void:
 	_check(str(play.text) == "Play" and !play.disabled, "the row offers Play on a valid slot")
 
 	print("\n--- Play selects the slot for the Continue route ---")
-	play.pressed.emit()
+	await UiTestDriver.click(get_tree(), play)
 	await get_tree().process_frame
-	_check(str(SaveGame.activeSlot) == "slot1", "Play selects the slot as the Continue target")
+	_check(str(SaveGame.activeSlot) == "slot1", "Play selects the slot as the Continue target through a real click")
 
 	print("\n--- Delete needs a confirmation and then removes the slot ---")
-	delete.pressed.emit()
+	await UiTestDriver.click(get_tree(), delete)
 	_check(FileAccess.file_exists(storage.slotDirectory.path_join("slot1.json")), "the first press only arms the confirmation")
 	_check(str(delete.text).contains("Really delete"), "the armed button asks for confirmation")
-	delete.pressed.emit()
+	await UiTestDriver.click(get_tree(), delete)
 	_check(!FileAccess.file_exists(storage.slotDirectory.path_join("slot1.json")), "the confirmed press removes the slot file")
 	_check(str(SaveGame.activeSlot) == "", "deleting the active slot clears the selection")
 	_check(str(menu.get_node("SavesPanel/MarginContainer/VBoxContainer/Status").text).contains("Deleted save"), "the deletion is reported")
 
 	print("\n--- Back leaves a truthful menu ---")
-	menu.get_node("SavesPanel/MarginContainer/VBoxContainer/Buttons/Back").pressed.emit()
-	_check(!menu.get_node("SavesPanel").visible and menu.get_node("CenterContainer").visible, "Back returns to the menu")
+	var backButton: Button = menu.get_node("SavesPanel/MarginContainer/VBoxContainer/Buttons/Back")
+	await UiTestDriver.click(get_tree(), backButton)
+	_check(!menu.get_node("SavesPanel").visible and menu.get_node("CenterContainer").visible, "Back returns to the menu through a real click")
+	_check(get_viewport().gui_get_focus_owner() == savesButton, "closing Save Slots restores focus to the Saves button")
 	_check(menu.get_node("CenterContainer/VBoxContainer/Continue").disabled, "Continue stays disabled with no slot left")
 
 	menu.queue_free()

@@ -47,6 +47,7 @@ func _run() -> void:
 	testStorageGuard()
 	testPayloadAssembly()
 	testVendorFixedOfferSave()
+	testVendorDiscoveryLifecycle()
 	testRoundTrip()
 	testMalformedRollback()
 	testMigration()
@@ -332,6 +333,58 @@ func testVendorFixedOfferSave() -> void:
 	_check(context.saveGame.validatePayload(malformed).reason == "invalid_state", "non-positive fixed stock is rejected by the save audit")
 	_release(context)
 	_release(target)
+
+
+func testVendorDiscoveryLifecycle() -> void:
+	print("")
+	print("--- Vendor and discovery lifecycle through real SaveGame ---")
+	var context := _makeContext()
+	_dirtySession(context)
+	_check(context.discovery.isRevealed("Snowline Cache") and context.discovery.isRevealed("Causeway Cache"), "using a bought frontier map reveals both frontier caches")
+	_check(context.discovery.isMapFullyRevealed("frontier_cache_map"), "the used production map is fully revealed")
+	var offersBefore: Array = context.vendors.getVendorSnapshot("test_gunsmith").offers.duplicate(true)
+	context.locations.departForTrail()
+	var offersAfter: Array = context.vendors.getVendorSnapshot("test_gunsmith").offers.duplicate(true)
+	_check(!offersAfter.is_empty(), "a new Trail cycle keeps gunsmith stock available")
+	_check(bool(context.vendors.deposit("nonexistent_weapon").success) == false, "depositing an unknown instance fails without mutating the Bank")
+	var payload: Dictionary = context.saveGame.exportPayload()
+	_check(context.saveGame.save().success, "the populated vendor/discovery session saves")
+
+	var restored := _makeContext()
+	_check(restored.saveGame.loadSave().success, "a fresh context loads the saved vendor/discovery session")
+	_check(_capture(restored) == _capture(context), "vendor, discovery, Party, and departure state round-trip exactly")
+	_check(_withoutSavedAt(restored.saveGame.exportPayload()) == _withoutSavedAt(payload), "export/import/export is stable")
+	var baseline := _capture(restored)
+
+	for missingKey in ["vendors", "discovery", "locations", "party"]:
+		var partial := payload.duplicate(true)
+		partial.erase(missingKey)
+		var partialResult: Dictionary = restored.saveGame.commitPayload(partial)
+		_check(!bool(partialResult.get("success", true)) and str(partialResult.get("reason", "")) == "invalid_state", "a payload missing '%s' is rejected" % missingKey)
+		_check(_capture(restored) == baseline, "partial payload without '%s' leaves every domain untouched" % missingKey)
+	var missingDeparture := payload.duplicate(true)
+	missingDeparture.locations.erase("trailDepartureId")
+	var missingDepartureResult: Dictionary = restored.saveGame.commitPayload(missingDeparture)
+	_check(!bool(missingDepartureResult.get("success", true)) and str(missingDepartureResult.get("reason", "")) == "invalid_state", "a locations payload missing trailDepartureId is rejected")
+	_check(_capture(restored) == baseline, "a missing departure id leaves every domain untouched")
+	var badDeparture := payload.duplicate(true)
+	badDeparture.locations.trailDepartureId = "nope"
+	var departureResult: Dictionary = restored.saveGame.commitPayload(badDeparture)
+	_check(!bool(departureResult.get("success", true)) and str(departureResult.get("reason", "")) == "invalid_state", "a non-integer departure id is rejected by SaveGame")
+	_check(_capture(restored) == baseline, "an invalid departure payload leaves the session untouched")
+
+	var moneyBefore := int(restored.party.money)
+	var inventorySizeBefore: int = restored.party.inventory.size()
+	restored.vendors.resetForNewGame(4242)
+	restored.discovery.resetForNewGame()
+	restored.locations.resetTrailDepartures()
+	var fresh := _capture(restored)
+	_check(restored.vendors.exportState().stock.is_empty() and restored.vendors.exportState().bank.is_empty(), "vendor-domain reset clears rolled stock and the Bank")
+	_check(int(restored.vendors.exportState().baseSeed) == 4242 and int(restored.vendors.exportState().activeDepartureId) == 0, "vendor-domain reset installs the run seed and synchronizes the departure cycle")
+	_check(restored.discovery.exportState().revealedIds.is_empty() and int(restored.locations.trailDepartureId) == 0, "vendor-domain reset clears discovery reveals and the Trail departure")
+	_check(int(restored.party.money) == moneyBefore and restored.party.inventory.size() == inventorySizeBefore, "vendor/discovery domain resets do not touch Party state")
+	_release(context)
+	_release(restored)
 
 
 func testRoundTrip() -> void:

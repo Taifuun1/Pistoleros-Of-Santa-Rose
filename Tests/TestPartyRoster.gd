@@ -9,12 +9,6 @@ const ActorDefinitionsScript = preload("res://Globals/ActorDefinitions.gd")
 
 const STARTER := "Walker Langley"
 const RECRUITS := ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
-const MEMBER_RODEOS := {
-	"Gwyneth Remington": "backpocket check",
-	"Aiyana": "happy shot",
-	"Manuel Cárdenas": "camaradería",
-	"Morrison Branson": "camp caretaker",
-}
 
 var failures := 0
 var party: Node
@@ -104,8 +98,8 @@ func _testRecruits() -> void:
 		_check(str(member.get("characterClass", "")) == str(definition.get("characterClass", "")), "'%s' class matches the actor file" % memberKey)
 		_check(member.get("magazine") == definition.get("magazine"), "'%s' magazine matches the actor file" % memberKey)
 		var authoredRodeo = definition.get("rodeo", null)
-		var expectedRodeo := str(authoredRodeo) if authoredRodeo != null else str(MEMBER_RODEOS.get(memberKey, ""))
-		_check(str(member.get("rodeo", "")) == expectedRodeo, "'%s' carries its authored Rodeo, got '%s'" % [memberKey, member.get("rodeo", "")])
+		_check(authoredRodeo != null, "'%s' has authored Rodeo data and cannot fall back to a test table" % memberKey)
+		_check(str(member.get("rodeo", "")) == str(authoredRodeo), "'%s' carries its authored Rodeo, got '%s'" % [memberKey, member.get("rodeo", "")])
 		var weapon := _weaponOf(member)
 		var actorWeapon: Dictionary = definition.get("weapon", {})
 		_check(str(weapon.get("family", "")) == str(actorWeapon.get("weapon", "")), "'%s' starter weapon family matches the actor file, got '%s'" % [memberKey, weapon.get("family", "")])
@@ -114,6 +108,9 @@ func _testRecruits() -> void:
 		var fightMoves: Array = fightData.get("moves", [])
 		_check(!fightMoves.is_empty(), "'%s' fields a fight loadout" % memberKey)
 		_check(fightMoves == definition.get("moves", []), "'%s' fights with its authored Moves, got %s" % [memberKey, fightMoves])
+
+	var missingActorResult: Dictionary = party.recruitMember("Unknown Outlaw")
+	_check(!bool(missingActorResult.get("success", true)) and !party.party.has("Unknown Outlaw"), "recruiting an actor without authored data fails without adding a member")
 
 	print("\n--- Authored Moves are the direct grants ---")
 	_check((party.party["Manuel Cárdenas"].get("innateMoves", []) as Array).has("Sharp Shot"), "Manuel keeps his innate Sharp Shot")

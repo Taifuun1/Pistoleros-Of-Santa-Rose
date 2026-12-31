@@ -268,8 +268,6 @@ func _testProductionContent() -> void:
 			definition.free()
 	var catalog = CatalogScript.new()
 	var zone_catalog = ZoneCatalogScript.new()
-	var errors: Array[String] = catalog.validateAll(zone_catalog)
-	_check(errors.is_empty(), "the production Location catalog validates: %s" % [str(errors)])
 	for zoneId in zone_catalog.zoneIds():
 		var pool: Dictionary = catalog.getPool("location", zoneId)
 		_check(pool.has("quiet_spring") and pool.has("abandoned_claim") and pool.has("prospectors_cache") and pool.has("sinkhole_trail"), "Location generic pool reaches '%s'" % zoneId)

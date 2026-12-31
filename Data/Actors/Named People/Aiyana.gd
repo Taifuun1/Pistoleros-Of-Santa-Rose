@@ -23,7 +23,7 @@ var data = {
 		"defense": { "style": 2, "sand": 1 },
 		"resistances": { "bleed": 0.0, "poison": 0.0 }
 	},
-	"rodeo": null,
+	"rodeo": "happy shot",
 	"characterClass": "Gunslinger",
 	"moves": ["Sharp Shot", "Hold Steady"],
 	"items": ["Paregoric"],

@@ -5,6 +5,7 @@ extends Node
 ## commands, states and focus are deterministic. Run as TestInventoryTab.tscn.
 
 const InventoryTabScene = preload("res://UI/Journal/Tabs/InventoryTab.tscn")
+const UiTestDriver = preload("res://Tests/Support/UiTestDriver.gd")
 
 var failures := 0
 var provider: FakeProvider
@@ -31,6 +32,7 @@ class FakeProvider:
 	var reserveCalls: Array = []
 	var unreserveCalls: Array = []
 	var snapshotCalls := 0
+	var mutateSnapshotOnSuccess := false
 
 	func isInventoryDataAvailable() -> bool:
 		return available
@@ -45,10 +47,31 @@ class FakeProvider:
 
 	func equipItem(memberKey: String, instanceId: String) -> Dictionary:
 		equipCalls.append([memberKey, instanceId])
+		if mutateSnapshotOnSuccess and bool(equipResult.get("success", false)) and !snapshot.is_empty():
+			for index in (snapshot.get("items", []) as Array).size():
+				var item: Dictionary = snapshot.items[index]
+				if str(item.get("instanceId", "")) == instanceId:
+					(snapshot.items as Array).remove_at(index)
+					for member in snapshot.get("members", []):
+						if str(member.get("key", "")) == memberKey:
+							(member.equipment as Dictionary)[str(equipResult.get("slot", item.get("slot", "duster")))] = item
+					snapshot["used"] = (snapshot.items as Array).size()
+					break
 		return equipResult.duplicate(true)
 
 	func dropItem(instanceId: String, quantity: int) -> Dictionary:
 		dropCalls.append([instanceId, quantity])
+		if mutateSnapshotOnSuccess and bool(dropResult.get("success", false)) and !snapshot.is_empty():
+			for index in (snapshot.get("items", []) as Array).size():
+				var item: Dictionary = snapshot.items[index]
+				if str(item.get("instanceId", "")) == instanceId:
+					var remaining := int(item.get("quantity", 0)) - quantity
+					if remaining <= 0:
+						(snapshot.items as Array).remove_at(index)
+					else:
+						item["quantity"] = remaining
+					break
+			snapshot["used"] = (snapshot.items as Array).size()
 		return dropResult.duplicate(true)
 
 	func getBeltSnapshot(_memberKey: String) -> Dictionary:
@@ -139,6 +162,7 @@ func _ready() -> void:
 	await testSelectionFallback()
 	await testEquipAndComparison()
 	await testDropFlow()
+	await testRealInputCommandAndRefresh()
 	await testMapUseFlow()
 	await testSupplyUseFlow()
 	await testBeltAction()
@@ -393,6 +417,39 @@ func testDropFlow() -> void:
 	cancelEvent.pressed = true
 	tab._unhandled_input(cancelEvent)
 	check(!tab.dropOverlay.visible and providerDropCalls().size() == 1, "ui_cancel closes without a second command")
+
+
+func testRealInputCommandAndRefresh() -> void:
+	print("\n--- Real input command and provider refresh ---")
+	provider.mutateSnapshotOnSuccess = true
+	provider.snapshot = makeSnapshot()
+	provider.equipCalls.clear()
+	provider.equipResult = { "success": true, "slot": "duster", "returnedInstanceId": "" }
+	await refreshTab()
+	tab._onInventoryItemPressed("p_paregoric")
+	var beforeDisabledClick: int = provider.equipCalls.size()
+	await UiTestDriver.click(get_tree(), tab.equipButton)
+	check(provider.equipCalls.size() == beforeDisabledClick, "clicking the disabled Equip control sends no command")
+	tab._onInventoryItemPressed("p_duster")
+	await UiTestDriver.click(get_tree(), tab.equipButton)
+	check(provider.equipCalls.size() == beforeDisabledClick + 1, "a real Equip click sends one command")
+	await get_tree().process_frame
+	check(tab._inventoryButtons.has("p_duster") == false, "successful equip refreshes the view from the mutated provider snapshot")
+
+	provider.snapshot = makeSnapshot()
+	provider.dropCalls.clear()
+	provider.dropResult = { "success": true, "quantity": 1 }
+	await refreshTab()
+	tab._onInventoryItemPressed("p_paregoric")
+	await UiTestDriver.click(get_tree(), tab.dropButton)
+	check(tab.dropOverlay.visible, "a real Drop click opens the guarded confirmation")
+	await UiTestDriver.click(get_tree(), tab.confirmDropButton)
+	check(provider.dropCalls.size() == 1 and provider.dropCalls[0] == ["p_paregoric", 1], "a real Confirm click sends one drop command")
+	await get_tree().process_frame
+	check(!tab.dropOverlay.visible and tab.feedbackLabel.get_parsed_text() == "Dropped 1.", "drop confirmation closes and reports")
+	check(int(provider.snapshot.items[0].get("quantity", 0)) == 2, "the fake provider applied the drop mutation to its snapshot")
+	provider.mutateSnapshotOnSuccess = false
+	provider.snapshot = makeSnapshot()
 
 
 func testMapUseFlow() -> void:

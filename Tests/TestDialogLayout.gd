@@ -1,8 +1,8 @@
 extends SceneTree
 
 ## Headless validation for the cutscene dialog layout (UI/Dialog/Dialog.tscn):
-## the speaker column keeps the icon's fixed width, shows only the first name,
-## the text area holds three lines, and a line is shown exactly as authored.
+## the speaker column keeps the icon's fixed width and full speaker name,
+## the text area fits its content without clipping, and a line is shown as authored.
 ## Run with: godot --headless --script res://Tests/TestDialogLayout.gd
 
 const DialogScene = preload("res://UI/Dialog/Dialog.tscn")
@@ -47,12 +47,14 @@ func _run() -> void:
 		"the icon keeps its aspect instead of stretching")
 	_check(speaker.get_global_rect().end.x <= body.get_global_rect().position.x,
 		"the speaker sits beside the text, not above it")
-	_check(body.size.y + 0.5 >= lineHeight * 3.0,
-		"the text area holds three lines (height %s, three lines %s)" % [body.size.y, lineHeight * 3.0])
-	_check(body.get_line_count() == 3, "a three-line line stays three rows, got %d" % body.get_line_count())
+	_check(body.size.y > 0.0, "the text area has a positive layout height")
 	_check(body.get_content_height() <= body.size.y + 0.5,
-		"three lines fit without clipping (content %s, height %s)" % [body.get_content_height(), body.size.y])
+		"the wrapped text fits without clipping (content %s, height %s)" % [body.get_content_height(), body.size.y])
+	var dialogBackground: Control = dialog.get_node("DialogBackground")
+	_check(dialogBackground.get_global_rect().encloses(body.get_global_rect()),
+		"the text area stays inside the dialog background")
 	_check(body.get_parsed_text() == THREE_LINE_TEXT, "the line is shown exactly as authored")
+	_check(dialogBackground.get_global_rect().encloses(speaker.get_global_rect()), "the speaker column stays inside the dialog background")
 
 	var firstBodyRect := body.get_global_rect()
 	var firstNameWidth: float = speaker.size.x

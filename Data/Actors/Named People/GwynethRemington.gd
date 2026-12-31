@@ -21,7 +21,7 @@ var data = {
 		"defense": { "style": 1, "sand": 2 },
 		"resistances": { "bleed": 0.0, "poison": 0.0 }
 	},
-	"rodeo": null,
+	"rodeo": "backpocket check",
 	"characterClass": "Gunslinger",
 	"moves": ["Sharp Shot", "Hold Steady"],
 	"items": ["Paregoric"],

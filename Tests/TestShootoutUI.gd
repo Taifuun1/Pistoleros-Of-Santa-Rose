@@ -17,6 +17,7 @@ const TombmiteIcon = preload("res://Assets/Items/Tombmite.png")
 const TurnManagerScript = preload("res://Shootout/ShootoutTurnManager.gd")
 const TargetingManagerScript = preload("res://Shootout/ShootoutTargetingManager.gd")
 const ShootoutActScript = preload("res://Shootout/UI/ShootoutAct.gd")
+const UiTestDriver = preload("res://Tests/Support/UiTestDriver.gd")
 
 var failures = 0
 
@@ -220,10 +221,10 @@ func _run() -> void:
 	_check(overflowLoot.visible and overflowLoot.get_parsed_text().contains("3 Paregoric"), "end screen shows capacity overflow")
 	var continueButton = endScreen.find_child("ContinueButton", true, false)
 	_check(continueButton.text == "Leave overflow & continue", "overflow mode requires explicit leave action")
-	continueButton.pressed.emit()
-	_check(endSignals.size() == 1 and continueButton.disabled, "Continue acknowledges once")
-	continueButton.pressed.emit()
-	_check(endSignals.size() == 1, "repeated press cannot acknowledge twice")
+	await UiTestDriver.click(self, continueButton)
+	_check(endSignals.size() == 1 and continueButton.disabled, "Continue acknowledges once through a real click")
+	await UiTestDriver.click(self, continueButton)
+	_check(endSignals.size() == 1, "clicking the disabled Continue again cannot acknowledge twice")
 	ui.hideEndScreen()
 	_check(!endScreen.visible, "end screen hides after acknowledgment")
 	_check(endScreen.get_child_count() == hierarchyCount, "hiding results does not remove UI nodes")

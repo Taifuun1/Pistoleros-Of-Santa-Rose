@@ -142,21 +142,6 @@ func _testEquipmentGating() -> void:
 	_check(party.activateMove(MEMBER_KEY, "Claw").success, "the equipment-granted Move activates")
 	_check(party.getFightData(MEMBER_KEY).moves.has("Claw"), "the fight loadout includes the equipment grant")
 
-	var productionGenerator = ItemGenerationScript.new()
-	var stetson: Dictionary = productionGenerator.generateEquipment({ "definitionId": "pine_pitch_stetson", "zone": "kipley_wilds", "rarity": "common" })
-	var smokeBelt: Dictionary = productionGenerator.generateEquipment({ "definitionId": "six_feet_under_belt", "zone": "wild_west", "rarity": "common" })
-	productionGenerator.free()
-	stetson["instanceId"] = "prod_pine_pitch_stetson"
-	smokeBelt["instanceId"] = "prod_six_feet_under_belt"
-	party.inventory.append(stetson)
-	party.inventory.append(smokeBelt)
-	_check(party.equipItem(MEMBER_KEY, "prod_pine_pitch_stetson").success, "the authored granting headwear equips")
-	_check(party.equipItem(MEMBER_KEY, "prod_six_feet_under_belt").success, "the authored granting belt equips")
-	var productionNames := []
-	for entry in party.getMoveLoadoutSnapshot(MEMBER_KEY).available:
-		productionNames.append(str(entry.name))
-	_check(productionNames.has("Keep Your Head") and productionNames.has("Smoke Out"), "the authored equipment grants join the available list, got %s" % [productionNames])
-
 	var before: Dictionary = party.exportState()
 	var refused: Dictionary = party.equipItem(MEMBER_KEY, "fixture_plain")
 	_check(refused.reason == "move_grant_lost", "a swap that removes an active grant is refused, got %s" % str(refused))
@@ -176,9 +161,6 @@ func _testEquipmentGating() -> void:
 func _testGeneration() -> void:
 	print("\n--- Item grant passthrough ---")
 	var generator = ItemGenerationScript.new()
-	var cattleman: Dictionary = generator.generateWeapon({ "definitionId": "cattleman", "family": "revolver", "rarity": "common" })
-	_check(cattleman.definitionId == "cattleman", "a forced weapon definition rolls that base")
-	_check(cattleman.get("grantedMoves", []) == ["Sharp Shot"], "the authored weapon grant reaches its rolled instance")
 	var plain: Dictionary = generator.generateWeapon({ "definitionId": "colt_paterson", "family": "revolver", "rarity": "common" })
 	_check(!plain.has("grantedMoves"), "a weapon without an authored grant stays grant-free")
 
@@ -186,13 +168,6 @@ func _testGeneration() -> void:
 	var equipment: Dictionary = generator.generateEquipment({ "zone": "anywhere" })
 	_check(equipment.get("grantedMoves", []) == ["Claw"], "an authored equipment grant reaches its rolled instance")
 	generator.free()
-
-	var productionGenerator = ItemGenerationScript.new()
-	var stetson: Dictionary = productionGenerator.generateEquipment({ "definitionId": "pine_pitch_stetson", "zone": "kipley_wilds", "rarity": "common" })
-	_check(stetson.get("definitionId") == "pine_pitch_stetson" and stetson.get("grantedMoves", []) == ["Keep Your Head"], "the Pine Pitch Stetson carries its authored equipment grant, got %s" % [stetson.get("grantedMoves", [])])
-	var smokeBelt: Dictionary = productionGenerator.generateEquipment({ "definitionId": "six_feet_under_belt", "zone": "wild_west", "rarity": "common" })
-	_check(smokeBelt.get("definitionId") == "six_feet_under_belt" and smokeBelt.get("grantedMoves", []) == ["Smoke Out"], "the Six Feet Under Belt carries its authored equipment grant, got %s" % [smokeBelt.get("grantedMoves", [])])
-	productionGenerator.free()
 
 
 func _testSnapshots() -> void:

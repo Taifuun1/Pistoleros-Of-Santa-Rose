@@ -21,7 +21,7 @@ var data = {
 		 "defense": { "style": 0, "sand": 2 },
 		"resistances": { "bleed": 0.0, "poison": 0.0 }
 	},
-	"rodeo": null,
+	"rodeo": "camarader\u00eda",
 	"characterClass": "Bottle Courage Bulldozer",
 	"moves": ["Sharp Shot", "Bottle Up", "Duck Down"],
 	"items": ["Paregoric"],

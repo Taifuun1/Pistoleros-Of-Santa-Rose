@@ -10,6 +10,7 @@ const UserSettingsScript = preload("res://Globals/UserSettings.gd")
 const SettingsTabScene = preload("res://UI/Journal/Tabs/SettingsTab.tscn")
 const MainMenuScene = preload("res://UI/Main Menu/MainMenu.tscn")
 const TestStorage = preload("res://Tests/Support/TestStorage.gd")
+const UiTestDriver = preload("res://Tests/Support/UiTestDriver.gd")
 
 var failures := 0
 var storage = null
@@ -260,9 +261,11 @@ func testMainMenuSettings() -> void:
 	var revertButton: Button = controls.find_child("RevertButton", true, false)
 	var backButton: Button = menu.get_node("SettingsPanel/MarginContainer/VBoxContainer/Back")
 
-	settingsButton.pressed.emit()
-	await get_tree().process_frame
-	_check(panel.visible and !center.visible, "Settings opens the Main Menu settings overlay")
+	await UiTestDriver.click(get_tree(), settingsButton)
+	_check(await UiTestDriver.waitUntil(get_tree(), func(): return panel.visible, 2000), "Settings opens the Main Menu settings overlay through a real click: %s" % UiTestDriver.lastWaitError)
+	_check(panel.visible and !center.visible, "Settings opens the Main Menu settings overlay through a real click")
+	_check(UiTestDriver.visibleInViewport(panel, get_viewport().get_visible_rect()), "the Settings overlay stays inside the 640x360 viewport")
+	_check(get_viewport().gui_get_focus_owner() != null and panel.is_ancestor_of(get_viewport().gui_get_focus_owner()), "opening Settings moves focus into the overlay")
 	_check(is_equal_approx(slider.value, 1.0) and toggle.button_pressed, "the overlay starts from the persisted settings")
 
 	slider.value = 0.25
@@ -271,7 +274,7 @@ func testMainMenuSettings() -> void:
 	_check(is_equal_approx(float(settings.musicVolume), 0.25) and !bool(settings.fullscreen), "the overlay controls preview their values")
 	_check(!FileAccess.file_exists(_settingsPath()) and settings.hasPendingChanges(), "Main Menu previews without persisting")
 
-	revertButton.pressed.emit()
+	await UiTestDriver.click(get_tree(), revertButton)
 	await get_tree().process_frame
 	_check(is_equal_approx(float(settings.musicVolume), 1.0) and bool(settings.fullscreen), "Revert restores the applied settings")
 	_check(is_equal_approx(slider.value, 1.0) and toggle.button_pressed and !settings.hasPendingChanges(), "Revert restores the overlay controls")
@@ -279,18 +282,19 @@ func testMainMenuSettings() -> void:
 
 	slider.value = 0.6
 	await get_tree().process_frame
-	backButton.pressed.emit()
+	await UiTestDriver.click(get_tree(), backButton)
 	await get_tree().process_frame
-	_check(!panel.visible and center.visible, "Back returns to the Main Menu")
+	_check(!panel.visible and center.visible, "Back returns to the Main Menu through a real click")
+	_check(get_viewport().gui_get_focus_owner() == settingsButton, "closing Settings restores focus to the Settings button")
 	_check(is_equal_approx(float(settings.musicVolume), 1.0) and !settings.hasPendingChanges(), "Back discards unapplied preview changes")
 	_check(!FileAccess.file_exists(_settingsPath()), "Back does not persist preview changes")
 
-	settingsButton.pressed.emit()
+	await UiTestDriver.click(get_tree(), settingsButton)
 	await get_tree().process_frame
 	slider.value = 0.3
 	toggle.button_pressed = false
 	await get_tree().process_frame
-	applyButton.pressed.emit()
+	await UiTestDriver.click(get_tree(), applyButton)
 	await get_tree().process_frame
 	var persisted = UserSettingsScript.new()
 	persisted.configure({ "settingsPath": _settingsPath() })
@@ -300,7 +304,7 @@ func testMainMenuSettings() -> void:
 	_check(!settings.hasPendingChanges() and applyButton.disabled and revertButton.disabled, "Apply clears the Main Menu pending state")
 	persisted.free()
 
-	backButton.pressed.emit()
+	await UiTestDriver.click(get_tree(), backButton)
 	await get_tree().process_frame
 	menu.queue_free()
 	await get_tree().process_frame

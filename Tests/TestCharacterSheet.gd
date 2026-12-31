@@ -7,8 +7,6 @@ extends SceneTree
 const CharacterStatCalculatorScript = preload("res://Globals/CharacterStatCalculator.gd")
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const PartyScript = preload("res://Globals/Party.gd")
-const CharacterStatArtScript = preload("res://UI/Journal/CharacterStatArt.gd")
-const CharacterTabScene = preload("res://UI/Journal/Tabs/CharacterTab.tscn")
 
 var failures = 0
 
@@ -39,12 +37,11 @@ func testStatCatalog(calculator) -> void:
 	var classData = _classes().Gunslinger
 	var sheet = calculator.projectCharacter(member, classData)
 	var effective = calculator.calculate(member, classData)
-	_check(sheet.statRows.size() == 18, "the catalog has exactly 18 rows, got %d" % sheet.statRows.size())
-	_check(_groups(sheet) == [
-		"Vitality", "Core", "Core", "Core", "Lead", "Lead", "Lead",
-		"Explosive", "Explosive", "Explosive", "Offense", "Defense", "Defense",
-		"Resistances", "Resistances", "Weapon", "Weapon", "Loadout",
-	], "groups follow the documented display order")
+	var expectedPaths: Array = CharacterStatCalculatorScript.STAT_ROWS.map(func(spec): return str(spec.path))
+	var actualPaths: Array = sheet.statRows.map(func(row): return str(row.path))
+	var expectedGroups: Array = CharacterStatCalculatorScript.STAT_ROWS.map(func(spec): return str(spec.group))
+	_check(actualPaths == expectedPaths, "the catalog projects every STAT_ROWS entry in authored order, got %s" % [actualPaths])
+	_check(_groups(sheet) == expectedGroups, "groups follow the STAT_ROWS display order")
 	_check(int(sheet.hp) == 15 and int(sheet.mxHp) == 15, "HP equals effective MxHP outside Shootouts")
 	_check(int(sheet.mxHp) == int(effective.mxHp), "sheet MxHP matches calculate()")
 	_check(_value(sheet, "mxHp", "base") == 12, "Base MxHP is the stored value without gear/injury")
@@ -153,35 +150,6 @@ func testStatContributionParity(calculator) -> void:
 	var legacySheet = calculator.projectCharacter(legacy, _classes().Gunslinger)
 	_check(_row(legacySheet, "weapon.weapon").contributions.is_empty() and _row(legacySheet, "weapon.baseDamage").contributions.is_empty(), "legacy weapons keep Base values without duplicate weapon contributions")
 
-	var tab = CharacterTabScene.instantiate()
-	for specValue in CharacterStatCalculatorScript.STAT_ROWS:
-		var spec = specValue as Dictionary
-		var path = str(spec.path)
-		_check(CharacterStatArtScript.STAT_ICON_PATHS.has(path), "every STAT_ROWS path has explicit stat art: %s" % path)
-		_check(ResourceLoader.exists(CharacterStatArtScript.pathForStatPath(path)), "stat art file exists for %s" % path)
-		_check(CharacterStatArtScript.textureForStatPath(path) != null, "stat art resolves for %s" % path)
-		_check(CharacterStatArtScript.textureForStatPath(path) != CharacterStatArtScript.FALLBACK, "known stat paths do not silently use fallback art: %s" % path)
-		var tooltip = tab._statTooltip(_row(sheet, path))
-		_check(tooltip.begins_with(str(spec.label)), "stat tooltip starts with the stat name for %s" % path)
-		_check(tooltip.contains("Base:") and tooltip.contains("Effective:"), "stat tooltip includes Base and Effective for %s" % path)
-		_check(CharacterStatArtScript.textureForStatPath(path).get_size() == Vector2(12, 12), "stat art uses a native 12x12 texture: %s" % path)
-	var highTooltip = tab._statTooltip(high)
-	_check(highTooltip == "High Tailin'\nBase: 6\nEffective: 7\nTest Weapon: +1", "stat tooltip matches the documented layout, got:\n%s" % highTooltip)
-	var bleedTooltip = tab._statTooltip(bleed)
-	_check(bleedTooltip.contains("Base: 0%") and bleedTooltip.contains("Effective: 25%") and bleedTooltip.contains("Test Duster: +25%"), "resistance tooltip formats fractional Base, Effective and contribution as percentages: %s" % bleedTooltip)
-	var weaponTooltip = tab._statTooltip(weaponDamage)
-	_check(weaponTooltip.contains("Test Weapon: +5") and weaponTooltip.contains("Test Weapon: +4"), "weapon damage tooltip shows affix and base sources: %s" % weaponTooltip)
-	var familyTooltip = tab._statTooltip(weaponFamily)
-	_check(familyTooltip.contains("Base: None") and familyTooltip.contains("Effective: rifle") and familyTooltip.contains("Test Weapon: rifle"), "weapon family tooltip shows the text replacement source: %s" % familyTooltip)
-	var lassoTooltip = tab._statTooltip(_row(sheet, "stats.damage.lasso"))
-	_check(lassoTooltip.contains("No persistent modifiers"), "an unmodified stat tooltip says No persistent modifiers")
-	var sparse = calculator.projectCharacter({ "hp": 5, "stats": {}, "equipment": {} }, {})
-	var unavailable = _row(sparse, "beltSpace")
-	var unavailableTooltip = tab._statTooltip(unavailable)
-	_check(unavailableTooltip.contains("Base: —") and unavailableTooltip.contains("Effective: —"), "unavailable stat tooltip keeps em dashes instead of fabricating zeroes: %s" % unavailableTooltip)
-	_check(CharacterStatArtScript.textureForStatPath("unknown.path") == CharacterStatArtScript.FALLBACK, "unknown stat paths use the explicit fallback art")
-	tab.free()
-
 
 func testDerivedStatDecisions(calculator) -> void:
 	print("\n--- Phase 1: D-01/D-02/D-07 derived stats and D-09 Event provenance ---")
@@ -251,7 +219,7 @@ func testUnavailableValuesAndLegacyWeapon(calculator) -> void:
 	print("\n--- Calculator: unknown sentinels, empty data and legacy weapons ---")
 	var sparse = { "hp": 5, "stats": {}, "equipment": {} }
 	var sheet = calculator.projectCharacter(sparse, {})
-	_check(sheet.statRows.size() == 18, "sparse members still project the full row catalog")
+	_check(sheet.statRows.size() == CharacterStatCalculatorScript.STAT_ROWS.size(), "sparse members still project the full STAT_ROWS catalog")
 	_check(_value(sheet, "stats.sixShootin", "base") == 1 and _value(sheet, "stats.sixShootin", "effective") == 1, "missing core stats floor at 1")
 	_check(_value(sheet, "stats.damage.lead.revolver", "effective") == 0, "Lead derives from the floored Six Shootin' base")
 	_check(_value(sheet, "stats.damage.lasso", "effective") == 0, "Lasso defaults to a legitimate zero")
@@ -317,7 +285,7 @@ func testPartySnapshot() -> void:
 	_check(walker.key == "Walker Langley" and walker.actorName == "Walker Langley", "stable member identity is projected")
 	_check(walker.characterClass == "Gunslinger" and !walker.downed, "class and downed state are projected")
 	_check(int(walker.hp) == 12 and int(walker.mxHp) == 12, "HP and MxHP come from the fight projection")
-	_check(walker.statRows.size() == 18, "snapshot includes the full row catalog")
+	_check(walker.statRows.size() == CharacterStatCalculatorScript.STAT_ROWS.size(), "snapshot includes the full STAT_ROWS catalog")
 	_check(_modifierKinds(walker) == ["class"], "only supported persistent modifiers are included")
 	_check(walker.rodeo != null and walker.rodeo.available and walker.rodeo.name == "Leaders Duck", "mixed-case Rodeo lookup resolves display metadata")
 	_check(str(walker.rodeo.description).contains("Every other turn"), "Rodeo description is copied")
