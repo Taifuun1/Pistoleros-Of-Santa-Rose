@@ -5,6 +5,12 @@ Markdown file for listing issues that pop up.
 
 ## Open
 
+- Unresolved content/catalog reference gaps are exposed by `TestContentLint`, `TestEventCatalog`, `TestOverworldEvents`, `TestLoot`, `TestNewspaper`, `TestVendorData`, `TestVendorUI` and `TestPartyRoster`; resolve the authored definitions/references rather than weakening those checks.
+- `TestEncounters` times out instead of terminating within its bounded battle-turn contract.
+- `TestShootoutTurnTiming` still fails its real-scene two-fighter focus-staging setup; the reposition-slide timing check is passing.
+- `TestMoveGrantFlow` and `TestEncounterFlow` still expose production flow/setup failures around their launch paths.
+- Committed overworld map outputs are stale relative to the generator; `TestOverworldMapCli --check` fails until the outputs are regenerated and reviewed.
+- `TestEncounterMetrics`, `TestFlairs` and `TestMultiTargetFlow` expose stale or mismatched approved fixtures that require explicit review; ordinary test runs must not auto-record them.
 - ItemStats node should take up all the vertical space it can, at least in stores
 - Music
     - Music doesn't loop in the store
@@ -236,7 +242,7 @@ Markdown file for listing issues that pop up.
 
 - Fixed — Buying a map did not reveal its secret caches
     - The purchase correctly adds the map item; Inventory **Use** now has regression coverage for the intended consume-one → `Discovery` reveal path
-    - `TestVendorPersistence` buys the real `frontier_cache_map`, verifies the projected `reveal_map` effect, then asserts the Snowline and Causeway caches are revealed and the map is fully consumed; `TestInventoryTab` covers the confirmation UI and `TestDiscovery` covers the domain behavior
+    - `TestSaveGame` covers the real vendor/discovery save lifecycle (map purchase/reveal, Trail-cycle stock refresh, Bank deposit refusal, partial-payload rollback and vendor-domain reset without touching Party). `TestInventoryTab` covers the confirmation UI and `TestDiscovery` covers the domain behavior; the temporary test-local `TestVendorPersistence` coordinator was removed.
 
 - Closed by decision — Pre-gate saves are incompatible narrative state
     - The fail-closed `narrative_inconsistent` audit remains; the Main Menu now shows the rejection reason instead of silently disabling Continue

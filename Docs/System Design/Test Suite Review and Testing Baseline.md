@@ -2,7 +2,7 @@
 
 This document defines what automated tests should accomplish in this project and records the central-suite review performed on 2026-12-31. It is a scope and quality baseline, not a run log. Use [Testing](Testing.md) for invocation, discovery, subsystem ownership, and historical run results. Use [System coherence](System%20Coherence.md) for the domain contracts that the highest-value integration tests should protect.
 
-The review covered all 128 scripts in `Tests/`, including `RunAll.gd`, the two child-process `*Verify.gd` scripts, relevant scene wrappers, and the JSON baselines. It was a static review; the full suite was not executed. Several persistence tests can modify normal `user://` saves, so the isolation findings below should be resolved before using the unfiltered runner in a development profile. Historical pass counts in [Testing](Testing.md) do not supersede a defect visible in the reviewed source; reconfirm each finding when remediating it.
+The review covered all 128 scripts in `Tests/`, including `RunAll.gd`, the two child-process `*Verify.gd` scripts, relevant scene wrappers, and the JSON baselines. The findings below describe the pre-remediation state observed during that static review; storage isolation, fail-closed baselines, assertion repairs, balance decoupling, consolidation, real-input UI coverage, bounded waits, and parallel execution were implemented afterward as recorded in section 10. Historical pass counts in [Testing](Testing.md) do not supersede a defect visible in the reviewed source; reconfirm each finding when remediating it.
 
 ## 1. Purpose of the test suite
 
@@ -301,7 +301,11 @@ The review did not find a suite that should be broadly reduced to simple smoke t
 - `TestEventPopup`, `TestOverworldMapTab`, and `TestJournal`: feasible patterns for real headless keyboard, mouse, and controller interaction.
 - `TestPokerPresentation`, `TestShootoutUI`, and `TestSupplyHUD`: useful Control geometry, state, and layout checks despite their more brittle details.
 
-## 10. Recommended remediation order
+## 10. Remediation status and recommended order
+
+**Status (2026-12-31):** Phases 0-6 of the [improvement plan](Iterative/Test%20Suite%20Improvement%20Plan.md) have been implemented. Storage isolation, fail-closed baselines, mechanics/content separation, consolidation, real-input UI coverage, bounded waits/processes, and the parallel runner are in place. Two Phase 1 checks remain explicitly deferred: synthetic generator input fixtures for `TestOverworldMapCli`, and a true overflowing Supply HUD fixture for focus-driven scrolling. The clean unfiltered run executed 132 tests in 301.6s with 4 workers: 116 passed and 16 existing content/fixture/defect suites remain tracked in [Issues](../Issues.md) and [Testing](Testing.md).
+
+The original remediation order was:
 
 1. **Make the suite safe and executable:** fix the parse error and isolate all persistent storage before a full run.
 2. **Remove false confidence:** repair dead/permissive assertions, fail setup prerequisites immediately, guard dependent accesses, and replace the test-local persistence coordinator.

@@ -1,6 +1,6 @@
 # Test Suite Improvement Implementation Plan
 
-**Status: Phase 0 implemented and verified; Phase 1 implemented with two explicitly deferred checks (CLI synthetic chunk fixtures and a real overflowing Supply HUD fixture); parallel `RunAll` worker pool implemented and verified on sequential/parallel focused subsets; Phases 2-6 ready.** This plan converts the [test suite review and testing baseline](../Test%20Suite%20Review%20and%20Testing%20Baseline.md) into code-level changes. Agent-facing limits and acceptance rules live in [Tests/AGENTS.md](../../../Tests/AGENTS.md). Test invocation and current subsystem ownership remain in [Testing](../Testing.md).
+**Status: Phases 0-6 implemented and verified. Phase 1 retains two explicitly deferred checks (CLI synthetic chunk fixtures and a real overflowing Supply HUD fixture). The clean unfiltered 2026-12-31 run executed 132 tests in 301.6s with 4 workers: 116 passed and 16 existing content/fixture/defect suites remain tracked in [Issues](../../../Issues.md) and [Testing](../Testing.md).** This plan converts the [test suite review and testing baseline](../Test%20Suite%20Review%20and%20Testing%20Baseline.md) into code-level changes. Agent-facing limits and acceptance rules live in [Tests/AGENTS.md](../../../Tests/AGENTS.md). Test invocation and current subsystem ownership remain in [Testing](../Testing.md).
 
 **Parallel runner follow-up (implemented):** `Tests/RunAll.gd` now runs a bounded dynamic worker pool (`--jobs=N`, default `min(4, processor count)`), schedules slow tests first from a user-data timing profile, tracks independent per-child deadlines, writes logs under `user://test-runs/runall-<pid>/`, and reports summaries in original discovery order. Fixed settings, malformed-map, and Robbing output paths were moved to test-owned temporary roots. `--jobs=1` remains available for sequential debugging; focused sequential and parallel vendor subsets produced matching pass/fail results.
 
@@ -172,6 +172,8 @@ static func writeRequested(path: String, data: Dictionary) -> Dictionary
 
 ### Phase 2 — Separate mechanics from production balance
 
+**Status: implemented.** Mechanics fixtures and derived expectations now own combat, reward, AI, pricing, vendor, resource, quest, journey-modifier, item-generation, and content-count checks; exact production balance remains only in named content/characterization contracts. Focused affected suites were validated; pre-existing content failures are unchanged.
+
 #### 2.1 Combat and rewards
 
 - [ ] `TestQuestRewards.gd`: load `LegendaryData.legendaries.widowmaker` and assert the granted item preserves its authored name/type/stats, has `rarity == "legendary"`, and receives a Party instance id. Remove the copied `revolverDamage == 25` balance assertion.
@@ -203,7 +205,9 @@ static func writeRequested(path: String, data: Dictionary) -> Dictionary
 
 ### Phase 3 — Consolidate by failure signal
 
-- [ ] Port useful vendor/discovery snapshot rejection and reset cases from `TestVendorPersistence.gd` into `TestSaveGame.gd` using the real `SaveGame` coordinator, then delete `TestVendorPersistence.gd` and its `.uid`. Do not retain its local `exportPayload()`/`restorePayload()`.
+**Status: implemented.** `TestVendorPersistence` was removed after porting its unique lifecycle, partial-payload, and domain-reset coverage into the real `TestSaveGame`; Character UI assertions moved into `TestCharacterTab`; Move-grant production content is owned by `TestMoveGrantFlow`; Event validation runs once in `TestEventCatalog`; and Zone actor, encounter-pool, and newspaper cases are table-driven. Focused affected suites were validated; existing unrelated content failures remain.
+
+#### Port useful vendor/discovery rejection and reset cases from `TestVendorPersistence.gd` into `TestSaveGame.gd` using the real `SaveGame` coordinator, then delete `TestVendorPersistence.gd` and its `.uid`. Do not retain its local `exportPayload()`/`restorePayload()`.
 - [ ] `TestCharacterSheet.gd`: retain calculator/provenance/immutability checks. Move Control tooltip/art interaction assertions to `TestCharacterTab.gd`; derive row expectations from `STAT_ROWS` instead of repeating row counts/order at three sites.
 - [ ] `TestMoveGrantFlow.gd`: remove tooltip/art checks already owned by CharacterTab; preserve pressed → Party → Shootout wiring and atomic Move-swap coverage.
 - [ ] `TestMoveGrants.gd`: retain projection/command/gating/snapshot cases; keep production grant content in one of the two Move-grant suites, not both.
@@ -217,6 +221,8 @@ static func writeRequested(path: String, data: Dictionary) -> Dictionary
 **Exit:** each removed assertion has an equivalent or stronger named owner, and no whole suite is deleted solely for sharing fixtures with another suite.
 
 ### Phase 4 — Align UI tests with the defined UI scope
+
+**Status: implemented.** Added `Tests/Support/UiTestDriver.gd` and converted primary/close paths in Character, Inventory, Quests, Vendor, Settings, Save Slots, Supply/Camp, and Shootout UI to parsed input. Added disabled/background rejection, overlay focus entry/restoration, fake-provider mutation/refresh coverage, viewport assertions, and Dialog/Character layout corrections. No screenshot framework was added.
 
 #### 4.1 Add `Tests/Support/UiTestDriver.gd`
 
@@ -254,6 +260,8 @@ static func visibleInViewport(control: Control, viewport: Rect2) -> bool
 
 ### Phase 5 — Deterministic waits, process bounds, and cleanup
 
+**Status: implemented.** Scene/location wait helpers use millisecond deadlines, generated crossing timing no longer has a machine-sensitive upper bound, time-scale and generation seed overrides restore in cleanup, and `TestOverworldMapCli` spawns timed/logged children with preview outputs isolated under the test root. Remaining failures in the CLI `--check` fixture and Shootout focus staging are pre-existing content/scene issues.
+
 - [ ] Replace polling frame limits in Prologue/Save/Location suites with `UiTestDriver.waitUntil()` or a domain-specific condition wait with a real deadline.
 - [ ] `TestGeneratedLocationFlow.gd`: await fade/transition signals, assert configured duration/order, and use a generous hang timeout instead of a machine-sensitive `<= 3.5s` correctness bound.
 - [ ] `TestSupplyHUD`, `TestHerbPicking`, `TestMusicPlayer`, and Shootout timing suites: retain only waits that observe an actual timing contract; use completion signals for setup and cleanup.
@@ -265,6 +273,8 @@ static func visibleInViewport(control: Control, viewport: Rect2) -> bool
 **Exit:** hangs have bounded failures, timing assertions describe real contracts, and failed tests leave no global state or generated artifacts behind.
 
 ### Phase 6 — Final verification and documentation
+
+**Status: implemented.** Static audits found and removed the last tautological `_check(true)` in content lint; mutation spot-checks for damage fixture, slot path, inventory capacity, baseline version, and UI close route each failed their intended suite and were reverted. Committed baseline files remained unchanged. The clean unfiltered parallel run executed 132 tests in 301.6s with 116 passing and 16 existing failures recorded in [Testing](../Testing.md) and [Issues](../../../Issues.md).
 
 - [ ] Run focused suites after each file group, then the unfiltered command:
 
