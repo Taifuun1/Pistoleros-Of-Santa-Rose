@@ -23,9 +23,16 @@ const LOCATION_COUNT := 3
 ## north 8#16, south 8#18 and east 9#17, each near the border shared with the
 ## town's chunk. None shares the town chunk or another static Location's tiles.
 const ANCHORS := [
-	{ "chunk": Vector2i(8, 16), "tile": Vector2i(32, 58) },
-	{ "chunk": Vector2i(8, 18), "tile": Vector2i(32, 6) },
-	{ "chunk": Vector2i(9, 17), "tile": Vector2i(6, 32) },
+	{ "chunk": Vector2i(7, 17), "tile": Vector2i(30, 38) },
+	{ "chunk": Vector2i(7, 18), "tile": Vector2i(52, 40) },
+	{ "chunk": Vector2i(7, 19), "tile": Vector2i(58, 10) },
+	{ "chunk": Vector2i(8, 16), "tile": Vector2i(28, 8) },
+	{ "chunk": Vector2i(8, 16), "tile": Vector2i(1, 40) },
+	{ "chunk": Vector2i(8, 18), "tile": Vector2i(46, 30) },
+	{ "chunk": Vector2i(8, 18), "tile": Vector2i(28, 56) },
+	{ "chunk": Vector2i(9, 16), "tile": Vector2i(4, 62) },
+	{ "chunk": Vector2i(9, 17), "tile": Vector2i(12, 50) },
+	{ "chunk": Vector2i(9, 18), "tile": Vector2i(10, 15) },
 ]
 const DEFINITION_ID := "ClearwaterGroveExpedition"
 
