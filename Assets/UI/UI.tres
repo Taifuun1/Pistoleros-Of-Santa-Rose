@@ -1,13 +1,13 @@
 [gd_resource type="Theme" format=3 uid="uid://c40khsw7ty1da"]
 
-[ext_resource type="Texture2D" uid="uid://cm0u6twsskfjo" path="res://Assets/Icons/Unchecked.png" id="2_3lbhk"]
 [ext_resource type="FontFile" uid="uid://cji2py7y06jnr" path="res://Assets/UI/FFF Forward White 12px.fnt" id="2_7t46k"]
 [ext_resource type="Texture2D" uid="uid://c0tyiq7svf1t3" path="res://Assets/Icons/Arrow.png" id="2_u8erq"]
 [ext_resource type="FontFile" uid="uid://kll5quv5movw" path="res://Assets/UI/FFF Forward White 8px.fnt" id="3_8px"]
-[ext_resource type="Texture2D" uid="uid://s8hhi50vxciu" path="res://Assets/Icons/Checked.png" id="3_aqs7i"]
-[ext_resource type="Texture2D" uid="uid://teh2275ylplo" path="res://Assets/Icons/CheckedRadio.png" id="5_xoxrv"]
-[ext_resource type="Texture2D" uid="uid://nkb3fvilijfa" path="res://Assets/Icons/UncheckedDisabledRadio.png" id="6_7t46k"]
-[ext_resource type="Texture2D" uid="uid://dgl1bveaxhs3n" path="res://Assets/Icons/UncheckedRadio.png" id="7_vl36l"]
+[ext_resource type="Texture2D" uid="uid://s8hhi50vxciu" path="res://Assets/UI/Checked.png" id="4_7t46k"]
+[ext_resource type="Texture2D" uid="uid://cm0u6twsskfjo" path="res://Assets/UI/Unchecked.png" id="5_vl36l"]
+[ext_resource type="Texture2D" uid="uid://teh2275ylplo" path="res://Assets/UI/CheckedRadio.png" id="6_ximrv"]
+[ext_resource type="Texture2D" uid="uid://nkb3fvilijfa" path="res://Assets/UI/UncheckedDisabledRadio.png" id="7_mmhi8"]
+[ext_resource type="Texture2D" uid="uid://dgl1bveaxhs3n" path="res://Assets/UI/UncheckedRadio.png" id="8_yduj7"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_y61ul"]
 content_margin_left = 4.0
@@ -117,11 +117,11 @@ OptionButton/styles/pressed = SubResource("StyleBoxFlat_aqs7i")
 PanelContainer/styles/panel = SubResource("StyleBoxFlat_7bk0n")
 PopupMenu/colors/font_color = Color(1, 1, 1, 1)
 PopupMenu/font_sizes/font_size = 12
-PopupMenu/icons/checked = ExtResource("3_aqs7i")
-PopupMenu/icons/checked_disabled = ExtResource("2_3lbhk")
-PopupMenu/icons/radio_checked = ExtResource("5_xoxrv")
-PopupMenu/icons/radio_checked_disabled = ExtResource("6_7t46k")
-PopupMenu/icons/radio_unchecked = ExtResource("7_vl36l")
+PopupMenu/icons/checked = ExtResource("4_7t46k")
+PopupMenu/icons/checked_disabled = ExtResource("5_vl36l")
+PopupMenu/icons/radio_checked = ExtResource("6_ximrv")
+PopupMenu/icons/radio_checked_disabled = ExtResource("7_mmhi8")
+PopupMenu/icons/radio_unchecked = ExtResource("8_yduj7")
 PopupMenu/styles/panel = SubResource("StyleBoxFlat_u8erq")
 RichTextLabel/constants/line_separation = 0
 RichTextLabel/font_sizes/normal_font_size = 12

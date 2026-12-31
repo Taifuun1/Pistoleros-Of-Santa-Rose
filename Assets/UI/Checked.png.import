@@ -2,21 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://nkb3fvilijfa"
-path="res://.godot/imported/UncheckedDisabledRadio.png-c2d462e7dbcfebba46e5c957b8edc6a7.ctex"
+uid="uid://s8hhi50vxciu"
+path="res://.godot/imported/Checked.png-941cc106eac865aa16c2cc767738f440.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Icons/UncheckedDisabledRadio.png"
-dest_files=["res://.godot/imported/UncheckedDisabledRadio.png-c2d462e7dbcfebba46e5c957b8edc6a7.ctex"]
+source_file="res://Assets/UI/Checked.png"
+dest_files=["res://.godot/imported/Checked.png-941cc106eac865aa16c2cc767738f440.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -25,6 +26,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=false
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0
