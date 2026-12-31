@@ -229,8 +229,7 @@ func _testPregeneratedFlow() -> void:
 
 
 func _testGenericFlow() -> void:
-	print("
---- Generic Dictionary Location flow ---")
+	print("\n--- Generic Dictionary Location flow ---")
 	Locations.currentQuest = ""
 	var startPosition := Vector2(40, 0)
 	Locations.currentLocation = { "location": "Test/VendorNavigationTest", "playerPosition": startPosition }
