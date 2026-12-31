@@ -17,9 +17,10 @@ Markdown file for listing issues that pop up.
 - Shootout UI changes height when targeting an actor, because the class text takes a different amount of space, because of missing special characters
 - Bushes clip in front of the actor in Clearwater Grove, which shows the players feet from below the bush
 - Bushes seem to be not centered on their tiles, unclear in what way exactly, they seem all over the place
+- Remove bush hitboxes for generated locations
 - On trail marker needs to use theme and font, and the background needs a liftup
 - Journal tabs got misaligned at some point, they are too far apart, they were correct before
-- Texas Freedom ranch Shootout boots the player outside of   the Location to the Overworld
+- Texas Freedom ranch Shootout boots the player outside of the Location to the Overworld
     - After, the next cutscene plays when entering the Location again, or straight away, hard to know, since the player was directly on top of the Location, causing it to enter instantly
 - Special characters, like em-dash or á, don't have characters in the font, so they cannot be used in the game
     - Either suggest a fix to the font, or remove all broken characters from the game
@@ -27,13 +28,13 @@ Markdown file for listing issues that pop up.
 - Modifiers from Events are not shown anywhere
     - Shootout modifiers need to show an icon
     - Journal character tab needs to show an icon or text
-- No Events when not on Trail, check if true
+- No Events when not on Trail, check if this is true
 - The player gets stuck when opening and closing the generated location map
 - When transition from chunk to chunk in a generated location, the animation frame is frozen to the current running frame, use default idle instead
 - Use the generic tooltip for all Journal icons and texts that have a tooltip
     - In fact, check all scenes for missing generic tooltip, never use the default tooltip
 - Newspaper vendor shouldn't have an actor animation, just the floating newspaper icon
-- Remove the "Equipment can only equipped from inventory." texts, there's two of them
+- Remove both the "Equipment can only equipped from inventory." texts, there's two of them
 - Give party characters canonical starting equipment
     - Hardcoded weapons and partial equipment
     - Give an existing texture
@@ -43,7 +44,10 @@ Markdown file for listing issues that pop up.
 - Pistoleros Regroup shouldn't affect party level, Bank Robbery party level is 1, goes up from that quest onward
 - Generic loading should be used for all loading screens, ensure it uses the UI theme
 - Store buttons move up when buying an item, they need to stick to the bottom
-- Prog injury should show next to the supply indicators like the attrition popups
+- Prog injury and wagon damage should show next to the supply indicators like the attrition popups
+- Show what buffs the player will get and got before and after cooking a meal
+    - Show the icon for the stat, the amount to the right of it, and use the generic tooltip to show any additional information (if needed)
+    - Align the buffs vertically
 
 ## Fixed
 

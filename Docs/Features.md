@@ -6,7 +6,7 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
 
 ### Overworld
 - Locations and Towns have no proximity icon in the Overworld
-    - As the player approaches a Location or Town, fade in an icon above its Overworld tile
+    - As the player approaches a Location or Town, fade in an icon above its Overworld tile based on how close the player is
 
 ### Tutorial
 - Extend the playable Pistoleros Regroup prologue with a scripted Shootout teaching how Shootouts work, covering Moves, targeting, status effects and turn order
@@ -28,6 +28,7 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
 - Generate random Cylinder patterns for weapons
     - Each Chamber has a range of possible values
 - Add Cylinder patterns for characters and classes
+- Show Cylinder patterns in character Journal tab
 
 ### Miscellaneous
 - Flair should pick from a few random choices when no flair is defined in the encounter data
@@ -64,6 +65,10 @@ Forward-looking first-iteration backlog. Implemented systems and features with a
 - Losing a Shootout should not throw the party back to town
     - Instead, an amount of resources are taken from the inventory
 - Add Cylinder to character stats in the Journal
+    - Show the total Cylinder, with the different modifier Cylinders in the tooltip with their sources
+- Right-click an actor in a Shootout to bring up a character stat screen
+    - Important stats that don't fit in the regular Shootout UI should go here
+    - Rodeo at least
 
 ## Implemented or documented in detail
 
