@@ -9,13 +9,15 @@ extends Node
 const UserSettingsScript = preload("res://Globals/UserSettings.gd")
 const SettingsTabScene = preload("res://UI/Journal/Tabs/SettingsTab.tscn")
 const MainMenuScene = preload("res://UI/Main Menu/MainMenu.tscn")
-
-const SETTINGS_PATH := "user://settings_service_test.json"
+const TestStorage = preload("res://Tests/Support/TestStorage.gd")
 
 var failures := 0
+var storage = null
 
 
 func _ready() -> void:
+	storage = TestStorage.new("TestUserSettings")
+	DirAccess.make_dir_recursive_absolute(storage.root)
 	_wipeFile()
 	testDefaultsAndPersistence()
 	testClampingAndRejection()
@@ -25,6 +27,7 @@ func _ready() -> void:
 	await testSettingsTab()
 	await testMainMenuSettings()
 	_wipeFile()
+	storage.cleanup()
 
 	print("")
 	if failures == 0:
@@ -44,13 +47,18 @@ func _check(condition: bool, message: String) -> void:
 
 func _makeSettings() -> Node:
 	var settings = UserSettingsScript.new()
-	settings.configure({ "settingsPath": SETTINGS_PATH })
+	settings.configure({ "settingsPath": _settingsPath() })
 	return settings
 
 
+func _settingsPath() -> String:
+	return str(storage.path("settings.json"))
+
+
 func _wipeFile() -> void:
-	if FileAccess.file_exists(SETTINGS_PATH):
-		DirAccess.remove_absolute(SETTINGS_PATH)
+	var settingsPath := _settingsPath()
+	if FileAccess.file_exists(settingsPath):
+		DirAccess.remove_absolute(settingsPath)
 
 
 func testDefaultsAndPersistence() -> void:
@@ -60,13 +68,13 @@ func testDefaultsAndPersistence() -> void:
 	_check(is_equal_approx(float(settings.musicVolume), 1.0) and bool(settings.fullscreen), "a missing settings file yields the defaults")
 	_check(bool(settings.loadSettings().get("defaults", false)), "loading a missing file reports defaults")
 	_check(bool(settings.saveSettings().get("success", false)), "the first write succeeds")
-	_check(FileAccess.file_exists(SETTINGS_PATH) and !FileAccess.file_exists(SETTINGS_PATH + ".tmp"), "the write is atomic with no temp leftover")
+	_check(FileAccess.file_exists(_settingsPath()) and !FileAccess.file_exists(_settingsPath() + ".tmp"), "the write is atomic with no temp leftover")
 
 	settings.musicVolume = 0.3
 	settings.fullscreen = false
 	_check(bool(settings.saveSettings().get("success", false)), "the direct mutation persists through an explicit save")
 	var read = UserSettingsScript.new()
-	read.configure({ "settingsPath": SETTINGS_PATH })
+	read.configure({ "settingsPath": _settingsPath() })
 	_check(bool(read.loadSettings().get("success", false)), "a written file loads cleanly")
 	_check(is_equal_approx(float(read.musicVolume), 0.3) and !bool(read.fullscreen), "the round trip keeps volume and fullscreen")
 	_check(!bool(read.loadSettings().get("defaults", true)), "a written file no longer reports defaults")
@@ -89,7 +97,7 @@ func testClampingAndRejection() -> void:
 	_check(bool(settings.setFullscreen(false).get("success", false)), "a boolean fullscreen toggle persists")
 	settings.free()
 	var read = UserSettingsScript.new()
-	read.configure({ "settingsPath": SETTINGS_PATH })
+	read.configure({ "settingsPath": _settingsPath() })
 	read.loadSettings()
 	_check(is_equal_approx(float(read.musicVolume), 0.0) and !bool(read.fullscreen), "the clamped values persist")
 	read.free()
@@ -113,7 +121,7 @@ func testPreviewApplyRevert() -> void:
 	var preview: Dictionary = settings.previewMusicVolume(0.35)
 	_check(bool(preview.get("success", false)) and is_equal_approx(float(settings.musicVolume), 0.35), "preview updates the live volume")
 	_check(settings.hasPendingChanges(), "a preview is pending")
-	_check(!FileAccess.file_exists(SETTINGS_PATH), "preview does not write the settings file")
+	_check(!FileAccess.file_exists(_settingsPath()), "preview does not write the settings file")
 	_check(absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Master")) - linear_to_db(0.35)) < 0.01, "preview applies to the Master bus")
 	settings.revertPending()
 	_check(is_equal_approx(float(settings.musicVolume), 1.0) and !settings.hasPendingChanges(), "revert restores the persisted value")
@@ -122,7 +130,7 @@ func testPreviewApplyRevert() -> void:
 	var applied: Dictionary = settings.applyPending()
 	_check(bool(applied.get("success", false)) and !settings.hasPendingChanges(), "apply commits the previewed values")
 	var persisted = UserSettingsScript.new()
-	persisted.configure({ "settingsPath": SETTINGS_PATH })
+	persisted.configure({ "settingsPath": _settingsPath() })
 	persisted.loadSettings()
 	_check(is_equal_approx(float(persisted.musicVolume), 0.6) and !bool(persisted.fullscreen), "apply persists the previewed values")
 	persisted.free()
@@ -141,7 +149,7 @@ func testMalformedPayloads() -> void:
 		"bad_fullscreen_type": "{\"formatVersion\": 1, \"musicVolume\": 0.5, \"fullscreen\": 1}",
 	}
 	for caseName in cases:
-		var file := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+		var file := FileAccess.open(_settingsPath(), FileAccess.WRITE)
 		file.store_string(cases[caseName])
 		file.close()
 		var settings = _makeSettings()
@@ -174,7 +182,7 @@ func testSettingsTab() -> void:
 	_check(settings != null, "the UserSettings autoload is available")
 	if settings == null:
 		return
-	settings.configure({ "settingsPath": SETTINGS_PATH })
+	settings.configure({ "settingsPath": _settingsPath() })
 	settings.resetToDefaults()
 	_wipeFile()
 	var tab = SettingsTabScene.instantiate()
@@ -196,13 +204,13 @@ func testSettingsTab() -> void:
 	await get_tree().process_frame
 	_check(is_equal_approx(float(settings.musicVolume), 0.4), "moving the slider previews the volume")
 	_check(absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Master")) - linear_to_db(0.4)) < 0.01, "the slider preview drives the Master bus")
-	_check(!FileAccess.file_exists(SETTINGS_PATH), "the slider preview does not persist before Apply")
+	_check(!FileAccess.file_exists(_settingsPath()), "the slider preview does not persist before Apply")
 	_check(settings.hasPendingChanges() and !applyButton.disabled and !revertButton.disabled, "pending changes enable Apply and Revert")
 
 	revertButton.pressed.emit()
 	await get_tree().process_frame
 	_check(is_equal_approx(float(settings.musicVolume), 1.0) and is_equal_approx(slider.value, 1.0), "Revert restores the applied volume")
-	_check(!settings.hasPendingChanges() and !FileAccess.file_exists(SETTINGS_PATH), "Revert discards the preview without writing")
+	_check(!settings.hasPendingChanges() and !FileAccess.file_exists(_settingsPath()), "Revert discards the preview without writing")
 
 	slider.value = 0.4
 	toggle.button_pressed = false
@@ -211,9 +219,9 @@ func testSettingsTab() -> void:
 	applyButton.pressed.emit()
 	await get_tree().process_frame
 	var persisted = UserSettingsScript.new()
-	persisted.configure({ "settingsPath": SETTINGS_PATH })
+	persisted.configure({ "settingsPath": _settingsPath() })
 	persisted.loadSettings()
-	_check(FileAccess.file_exists(SETTINGS_PATH) and is_equal_approx(float(persisted.musicVolume), 0.4) and !bool(persisted.fullscreen), "Apply writes both values to disk")
+	_check(FileAccess.file_exists(_settingsPath()) and is_equal_approx(float(persisted.musicVolume), 0.4) and !bool(persisted.fullscreen), "Apply writes both values to disk")
 	persisted.free()
 	_check(!settings.hasPendingChanges() and applyButton.disabled and revertButton.disabled, "Apply clears the pending state")
 
@@ -236,7 +244,7 @@ func testMainMenuSettings() -> void:
 	var settings = get_node_or_null("/root/UserSettings")
 	if settings == null:
 		return
-	settings.configure({ "settingsPath": SETTINGS_PATH })
+	settings.configure({ "settingsPath": _settingsPath() })
 	settings.resetToDefaults()
 	_wipeFile()
 	var menu = MainMenuScene.instantiate()
@@ -261,13 +269,13 @@ func testMainMenuSettings() -> void:
 	toggle.button_pressed = false
 	await get_tree().process_frame
 	_check(is_equal_approx(float(settings.musicVolume), 0.25) and !bool(settings.fullscreen), "the overlay controls preview their values")
-	_check(!FileAccess.file_exists(SETTINGS_PATH) and settings.hasPendingChanges(), "Main Menu previews without persisting")
+	_check(!FileAccess.file_exists(_settingsPath()) and settings.hasPendingChanges(), "Main Menu previews without persisting")
 
 	revertButton.pressed.emit()
 	await get_tree().process_frame
 	_check(is_equal_approx(float(settings.musicVolume), 1.0) and bool(settings.fullscreen), "Revert restores the applied settings")
 	_check(is_equal_approx(slider.value, 1.0) and toggle.button_pressed and !settings.hasPendingChanges(), "Revert restores the overlay controls")
-	_check(!FileAccess.file_exists(SETTINGS_PATH), "Revert writes nothing")
+	_check(!FileAccess.file_exists(_settingsPath()), "Revert writes nothing")
 
 	slider.value = 0.6
 	await get_tree().process_frame
@@ -275,7 +283,7 @@ func testMainMenuSettings() -> void:
 	await get_tree().process_frame
 	_check(!panel.visible and center.visible, "Back returns to the Main Menu")
 	_check(is_equal_approx(float(settings.musicVolume), 1.0) and !settings.hasPendingChanges(), "Back discards unapplied preview changes")
-	_check(!FileAccess.file_exists(SETTINGS_PATH), "Back does not persist preview changes")
+	_check(!FileAccess.file_exists(_settingsPath()), "Back does not persist preview changes")
 
 	settingsButton.pressed.emit()
 	await get_tree().process_frame
@@ -285,9 +293,9 @@ func testMainMenuSettings() -> void:
 	applyButton.pressed.emit()
 	await get_tree().process_frame
 	var persisted = UserSettingsScript.new()
-	persisted.configure({ "settingsPath": SETTINGS_PATH })
+	persisted.configure({ "settingsPath": _settingsPath() })
 	persisted.loadSettings()
-	_check(panel.visible and FileAccess.file_exists(SETTINGS_PATH), "Apply keeps the overlay open and writes the settings")
+	_check(panel.visible and FileAccess.file_exists(_settingsPath()), "Apply keeps the overlay open and writes the settings")
 	_check(is_equal_approx(float(persisted.musicVolume), 0.3) and !bool(persisted.fullscreen), "Apply persists both Main Menu settings")
 	_check(!settings.hasPendingChanges() and applyButton.disabled and revertButton.disabled, "Apply clears the Main Menu pending state")
 	persisted.free()

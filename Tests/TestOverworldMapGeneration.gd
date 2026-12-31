@@ -84,7 +84,9 @@ func testReaderScripts() -> void:
 
 
 func testMalformedData() -> void:
-	var fixturePath := "user://malformed_overworld_chunk.tscn"
+	var fixtureDirectory := "user://test-runs/TestOverworldMapGeneration-%d" % OS.get_process_id()
+	DirAccess.make_dir_recursive_absolute(fixtureDirectory)
+	var fixturePath := fixtureDirectory.path_join("malformed_overworld_chunk.tscn")
 	var fixture := FileAccess.open(fixturePath, FileAccess.WRITE)
 	_check(fixture != null, "the malformed tile_data fixture opens")
 	if fixture == null:
@@ -99,6 +101,7 @@ func testMalformedData() -> void:
 	_check(read["cells"].is_empty(), "malformed tile_data returns no partial cells")
 	_check(read["locations"].is_empty() and read["spawnPoints"].is_empty(), "a malformed chunk does not instantiate its data script")
 	DirAccess.remove_absolute(fixturePath)
+	DirAccess.remove_absolute(fixtureDirectory)
 
 
 func testAuthoredPalette() -> void:

@@ -101,9 +101,14 @@ func finish() -> void:
 	var summary = "--- RobbingTest finished: %d passed, %d failed ---" % [testsPassed, testsFailed]
 	print(summary)
 	logLines.append(summary)
-	var file = FileAccess.open("res://Minigames/Gold Rush/Test/robbing_test_result.txt", FileAccess.WRITE)
+	var logDirectory := "user://test-runs/RobbingTest-%d" % OS.get_process_id()
+	DirAccess.make_dir_recursive_absolute(logDirectory)
+	var logPath := logDirectory.path_join("robbing_test_result.txt")
+	var file = FileAccess.open(logPath, FileAccess.WRITE)
 	if file != null:
 		for line in logLines:
 			file.store_line(line)
 		file.close()
+		DirAccess.remove_absolute(logPath)
+	DirAccess.remove_absolute(logDirectory)
 	get_tree().quit(1 if testsFailed > 0 else 0)
