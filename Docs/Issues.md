@@ -48,6 +48,7 @@ Markdown file for listing issues that pop up.
 - Show what buffs the player will get and got before and after cooking a meal
     - Show the icon for the stat, the amount to the right of it, and use the generic tooltip to show any additional information (if needed)
     - Align the buffs vertically
+- Selected party member in character tab in Journal is cut off from the bottom, or is stretching too tall
 
 ## Fixed
 
