@@ -16,6 +16,10 @@ const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const ItemGenerationScript = preload("res://Globals/ItemGeneration.gd")
 
 const ROOM_SCENE := "res://UI/Journal/Journal.tscn"
+const UiTestDriver = preload("res://Tests/Support/UiTestDriver.gd")
+const FIXTURE_START_MONEY := 200
+const FIXTURE_PAREGORIC_UNIT_PRICE := 20
+const FIXTURE_MAP_UNIT_PRICE := 75
 
 var failures := 0
 var sceneManager: Node
@@ -143,7 +147,8 @@ func _testLabelHeights() -> void:
 	var panel := shopMenu.get_node("Center/Panel") as Control
 	var panelMinimum := panel.get_combined_minimum_size()
 	_check(panelMinimum.x <= 640 and panelMinimum.y <= 360, "the panel fits the 640x360 viewport (%s)" % panelMinimum)
-	shopMenu.close()
+	_check(UiTestDriver.visibleInViewport(shopMenu.actionButton, get_viewport().get_visible_rect()), "long Vendor rows keep the primary action inside the viewport")
+	await UiTestDriver.click(get_tree(), shopMenu.closeButton)
 
 
 func _testModalPolicy() -> void:
@@ -179,7 +184,7 @@ func _testModalPolicy() -> void:
 	_check(!menu.isOpen and music.pushes == 2 and music.pops == 2, "ui_cancel closes and balances pause/music")
 	for _index in 3:
 		sceneManager.openVendor("lazysprings_general")
-		menu.closeButton.pressed.emit()
+		await UiTestDriver.click(get_tree(), menu.closeButton)
 	_check(!menu.isOpen and !get_tree().paused, "close button closes repeatedly without leaving pause behind")
 	_check(music.pushes == music.pops, "every open is matched by exactly one music pop")
 
@@ -226,7 +231,7 @@ func _makeVendorContext() -> Dictionary:
 	party.configureInventory(itemCatalog)
 	party.inventory = []
 	party._nextInstanceNumber = 1
-	party.money = 200
+	party.money = FIXTURE_START_MONEY
 	party.setInventoryManagementAllowed(true)
 	var itemGenerator = ItemGenerationScript.new()
 	var locations = FakeLocations.new()
@@ -248,8 +253,8 @@ func _makeCatalogVendors() -> Dictionary:
 			"vendorId": "test_general", "kind": "general", "displayName": "Test General",
 			"parentLocationId": "Lazysprings", "zoneId": "wild_west", "roomScene": ROOM_SCENE,
 			"stock": { "mode": "fixed", "offers": [
-				{ "offerId": "paregoric", "definitionId": "paregoric", "unitPrice": 20 },
-				{ "offerId": "frontier_cache_map", "definitionId": "frontier_cache_map", "unitPrice": 75 },
+		{ "offerId": "paregoric", "definitionId": "paregoric", "unitPrice": FIXTURE_PAREGORIC_UNIT_PRICE },
+		{ "offerId": "frontier_cache_map", "definitionId": "frontier_cache_map", "unitPrice": FIXTURE_MAP_UNIT_PRICE },
 			] },
 		},
 		"test_gunsmith": {
@@ -319,7 +324,7 @@ func _carriedWeaponCount() -> int:
 func _testShopPurchase() -> void:
 	print("\n--- Shop: fixed stackables, totals and failures ---")
 	_check(shopMenu.open("test_general"), "the general store opens")
-	_check(shopMenu.moneyLabel.text == "Money: 200", "the header shows Party money")
+	_check(shopMenu.moneyLabel.text == "Money: %d" % FIXTURE_START_MONEY, "the header shows Party money")
 	_check(shopMenu.capacityLabel.text == "0/24", "the header shows inventory capacity")
 	_check(!shopMenu.tabs.visible, "general stores show no Buy/Sell tabs")
 	_check(shopMenu.rowList.get_child_count() == 2, "both fixed offers are listed")
@@ -327,21 +332,21 @@ func _testShopPurchase() -> void:
 	_check(!shopMenu.actionButton.disabled, "the selected offer can be bought")
 	_check(shopMenu.quantityLabel.text == "1", "quantity starts at one")
 	_check(!shopMenu.incrementButton.disabled and shopMenu.decrementButton.disabled, "the stepper starts at its lower bound")
-	shopMenu.incrementButton.pressed.emit()
-	shopMenu.incrementButton.pressed.emit()
-	_check(shopMenu.quantityLabel.text == "3", "the stepper increments")
-	_check(shopMenu.totalLabel.text == "3 x 20 = 60", "the total multiplies the authoritative unit price")
-	shopMenu.actionButton.pressed.emit()
-	_check(context.party.money == 140, "buying three debits exactly 60")
+	await UiTestDriver.click(get_tree(), shopMenu.incrementButton)
+	await UiTestDriver.click(get_tree(), shopMenu.incrementButton)
+	_check(shopMenu.quantityLabel.text == "3", "the stepper increments through real mouse clicks")
+	_check(shopMenu.totalLabel.text == "3 x %d = %d" % [FIXTURE_PAREGORIC_UNIT_PRICE, 3 * FIXTURE_PAREGORIC_UNIT_PRICE], "the total multiplies the authoritative unit price")
+	await UiTestDriver.click(get_tree(), shopMenu.actionButton)
+	_check(context.party.money == FIXTURE_START_MONEY - 3 * FIXTURE_PAREGORIC_UNIT_PRICE, "buying three debits the fixture total")
 	_check(shopMenu.statusLabel.text == "Bought 3 for 60.", "the status reports the accepted purchase")
 	_check(context.party.inventory.size() == 1 and int(context.party.inventory[0].quantity) == 3, "the purchased stack lands in Party inventory")
-	_check(shopMenu.moneyLabel.text == "Money: 140", "the header refreshes after the purchase")
+	_check(shopMenu.moneyLabel.text == "Money: %d" % (FIXTURE_START_MONEY - 3 * FIXTURE_PAREGORIC_UNIT_PRICE), "the header refreshes after the purchase")
 
 	print("\n--- Shop: failure text and single-copy offers ---")
 	context.party.money = 0
 	shopMenu.refresh()
 	var beforeFailedBuy = _shopState()
-	shopMenu.actionButton.pressed.emit()
+	await UiTestDriver.click(get_tree(), shopMenu.actionButton)
 	_check(shopMenu.statusLabel.text == "Not enough money.", "insufficient money maps to readable status text")
 	_check(_shopState() == beforeFailedBuy, "a failed purchase changes no money, inventory or offers")
 	context.party.money = 500
@@ -350,9 +355,9 @@ func _testShopPurchase() -> void:
 	_check(!bool(mapRow.get("stackable", true)), "map offers are not stackable")
 	shopMenu._select("frontier_cache_map")
 	_check(shopMenu.quantityLabel.text == "1" and shopMenu.incrementButton.disabled, "single-copy offers lock the quantity to one")
-	_check(shopMenu.totalLabel.text == "75", "the single-copy total shows the unit price")
-	shopMenu.actionButton.pressed.emit()
-	_check(context.party.money == 425, "the map purchase debits its price")
+	_check(shopMenu.totalLabel.text == str(FIXTURE_MAP_UNIT_PRICE), "the single-copy total shows the fixture unit price")
+	await UiTestDriver.click(get_tree(), shopMenu.actionButton)
+	_check(context.party.money == 500 - FIXTURE_MAP_UNIT_PRICE, "the map purchase debits its fixture price")
 	var mapOffer = {}
 	for offer in context.vendors.getVendorSnapshot("test_general").get("offers", []):
 		if str(offer.get("offerId", "")) == "frontier_cache_map":
@@ -361,7 +366,11 @@ func _testShopPurchase() -> void:
 	shopMenu.refresh()
 	var mapControl = shopMenu._rowControl("frontier_cache_map")
 	_check(mapControl != null and mapControl.disabled, "the exhausted offer is listed disabled")
-	shopMenu.close()
+	var stateBeforeDisabledClick := _shopState()
+	if mapControl != null:
+		await UiTestDriver.click(get_tree(), mapControl)
+	_check(_shopState() == stateBeforeDisabledClick, "clicking the disabled exhausted offer is rejected without mutation")
+	await UiTestDriver.click(get_tree(), shopMenu.closeButton)
 
 
 func _testRolledStockAndSales() -> void:

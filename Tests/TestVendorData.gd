@@ -263,6 +263,32 @@ func _testPricing() -> void:
 	print("\n--- Vendor pricing ---")
 	var pricing = VendorPricingScript.new()
 	_check(pricing.validateData().is_empty(), "pricing data validates: %s" % [pricing.validateData()])
+	var baseValue := int(pricing.weaponData.baseValues.get("cattleman", 0))
+	var patternPrice := 4
+	_check(baseValue > 0, "the worked pattern-pricing example names an authored weapon base")
+	var patternInput := {
+		"definitionId": "cattleman", "itemType": "weapon", "rarity": "common",
+		"prefix": { "name": "Deadeye's", "stat": "cylinderIncrease", "value": [1, 0] },
+		"suffix": {}, "stats": { "cylinderIncrease": [1, 0] },
+	}
+	var patternQuote: Dictionary = pricing.quoteGear(patternInput)
+	_check(patternQuote.success and patternQuote.gearValue == baseValue + patternPrice, "pattern pricing adds the authored affix value to the weapon base, got %s" % str(patternQuote))
+	var rareInput := patternInput.duplicate(true)
+	rareInput["rarity"] = "rare"
+	var rareQuote: Dictionary = pricing.quoteGear(rareInput)
+	_check(rareQuote.success and rareQuote.gearValue == int(round(baseValue * 2.25)) + patternPrice, "rarity scales the base while keeping the authored pattern price, got %s" % str(rareQuote))
+	var legacyInput := patternInput.duplicate(true)
+	legacyInput["prefix"]["value"] = 2
+	legacyInput["stats"] = { "cylinderIncrease": 2 }
+	var patternLegacyQuote: Dictionary = pricing.quoteGear(legacyInput)
+	_check(patternLegacyQuote.success and patternLegacyQuote.gearValue == baseValue + patternPrice, "legacy scalar stays sellable at the flat point fallback, got %s" % str(patternLegacyQuote))
+	var unauthoredInput := patternInput.duplicate(true)
+	unauthoredInput["prefix"]["value"] = [3, 3]
+	unauthoredInput["stats"] = { "cylinderIncrease": [3, 3] }
+	_check(pricing.quoteGear(unauthoredInput).reason == "invalid_affix", "an unauthored pattern fails closed instead of inventing a price")
+	var malformedInput := patternInput.duplicate(true)
+	malformedInput["prefix"]["value"] = [9, 0]
+	_check(pricing.quoteGear(malformedInput).reason == "invalid_affix", "a malformed pattern affix fails pricing closed")
 	var generator = ItemGenerationScript.new()
 	for rarity in ["common", "uncommon", "rare", "epic"]:
 		var weapon = generator.generateWeapon({ "rarity": rarity, "family": "revolver" })

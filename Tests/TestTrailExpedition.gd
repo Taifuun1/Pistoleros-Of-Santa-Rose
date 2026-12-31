@@ -405,16 +405,18 @@ func _testHerbMinigamePayout() -> void:
 
 func _testFundObjectiveCompletion() -> void:
 	print("\n--- Fund objective completion on Trail Return ---")
+	var fundTarget: int = int(Quests.getQuestFundTarget(QUEST_ID))
+	_check(fundTarget > 0, "the authored Bank Robbery fund target is positive")
 	_check(_resetSession(), "the catalog reloads")
 	_startTrail()
 	_check(Quests.startQuest(QUEST_ID), "Bank Robbery starts for the fund objective")
 	for objectiveId in ["arrive_in_lazysprings", "plan_the_continental_robbery"]:
 		_check(Quests.completeObjective(QUEST_ID, objectiveId), "the fund objective test completes %s" % objectiveId)
 	_check(bool(TrailExpedition.startExpedition(QUEST_ID, 909, EXPEDITION_IDS).get("success", false)), "the first fund expedition seeds")
-	TrailExpedition.recordLoot(QUEST_ID, 199, "herb_picking")
+	TrailExpedition.recordLoot(QUEST_ID, fundTarget - 1, "herb_picking")
 	var below: Dictionary = TrailExpedition.confirmTrailReturn({ "townId": "Lazysprings" })
 	_check(bool(below.get("success", false)), "the 199-unit return converts")
-	_check(QuestFund.getFund(QUEST_ID) == 199, "the fund holds the converted units")
+	_check(QuestFund.getFund(QUEST_ID) == fundTarget - 1, "the fund holds the converted units one short of the reciprocal target")
 	_check(!Quests.isObjectiveCompleted(QUEST_ID, "raise_robbery_funds"), "a return below the target leaves the fund objective incomplete")
 	_check((below.get("fund_objectives", []) as Array).is_empty(), "no fund objective is reported below the target")
 
@@ -422,12 +424,13 @@ func _testFundObjectiveCompletion() -> void:
 	TrailExpedition.recordLoot(QUEST_ID, 1, "herb_picking")
 	var reached: Dictionary = TrailExpedition.confirmTrailReturn({ "townId": "Lazysprings" })
 	_check(bool(reached.get("success", false)), "the reaching return converts")
-	_check(QuestFund.getFund(QUEST_ID) == 200, "the fund reaches the authored 200 target")
+	_check(QuestFund.getFund(QUEST_ID) == fundTarget, "the fund reaches the reciprocal objective target")
 	_check(Quests.isObjectiveCompleted(QUEST_ID, "raise_robbery_funds"), "reaching the target completes raise_robbery_funds")
 	_check((reached.get("fund_objectives", []) as Array).has(QUEST_ID), "the conversion reports the completed fund objective")
+	var targetBeforeRepeat := int(QuestFund.getFund(QUEST_ID))
 	var repeated: Dictionary = TrailExpedition.confirmTrailReturn({ "townId": "Lazysprings" })
 	_check(!bool(repeated.get("success", true)), "the confirmed return cannot repeat")
-	_check(QuestFund.getFund(QUEST_ID) == 200, "a repeated confirmation pays nothing")
+	_check(QuestFund.getFund(QUEST_ID) == targetBeforeRepeat, "a repeated confirmation pays nothing")
 	Locations.enterTown("Lazysprings")
 
 
@@ -439,12 +442,14 @@ func _testBankReward() -> void:
 	for objectiveId in ["arrive_in_lazysprings", "plan_the_continental_robbery", "raise_robbery_funds", "get_horses_from_texas_freedom", "prepare_for_snakeflats", "travel_to_snakeflats"]:
 		_check(Quests.completeObjective(QUEST_ID, objectiveId), "the reward test completes %s" % objectiveId)
 	var moneyBefore: int = int(Party.money)
+	var expectedReward: int = int(Quests.getObjectiveRewardMoney(QUEST_ID, "rob_the_snakeflats_bank"))
+	_check(expectedReward > 0, "the Bank Robbery reward definition exposes a positive payout")
 	_check(Quests.completeObjective(QUEST_ID, "rob_the_snakeflats_bank"), "the bank robbery objective completes On Trail")
-	_check(int(Party.money) == moneyBefore + 500, "the bank robbery pays exactly 500 Party money, got %d" % (int(Party.money) - moneyBefore))
+	_check(int(Party.money) == moneyBefore + expectedReward, "the bank robbery pays its authored objective payout once, got %d" % (int(Party.money) - moneyBefore))
 	_check(!Quests.completeObjective(QUEST_ID, "rob_the_snakeflats_bank"), "a duplicate completion is rejected")
-	_check(int(Party.money) == moneyBefore + 500, "a duplicate completion pays nothing")
+	_check(int(Party.money) == moneyBefore + expectedReward, "a duplicate completion pays nothing")
 	_check(Quests.completeObjective(QUEST_ID, "escape_snakeflats"), "a later objective completes")
-	_check(int(Party.money) == moneyBefore + 500, "no other Bank Robbery objective pays money")
+	_check(int(Party.money) - moneyBefore == expectedReward, "no other Bank Robbery objective pays money")
 	Locations.enterTown("Lazysprings")
 
 

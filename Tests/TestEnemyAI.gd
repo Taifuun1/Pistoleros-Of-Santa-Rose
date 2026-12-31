@@ -256,8 +256,11 @@ func _run() -> void:
 			"positions": { "targets": { "columns": [1, 2, 3, 4] } }, "effects": [] },
 	}
 	var sheriff = addActor(ctx, "Wyatt Garrett0", "enemy team", 1)
-	sheriff.mxHp = 26
-	sheriff.hp = 26
+	var bossThreshold := float(productionRuleData.rules[0].when.get("hpBelow", 0.75))
+	var bossFixtureMaxHp := 20
+	var woundedBossHp := maxi(1, int(floor(float(bossFixtureMaxHp) * bossThreshold)) - 1)
+	sheriff.mxHp = bossFixtureMaxHp
+	sheriff.hp = bossFixtureMaxHp
 	sheriff.moves = ["Sharp Shot", "Duck Down"]
 	sheriff.ai = { "archetype": "damage", "pickFromTop": 1,
 		"weights": { "offense": 3.0, "support": 0.2, "defense": 0.2, "reposition": 0.2 },
@@ -266,9 +269,9 @@ func _run() -> void:
 	_check(ctx.enemyAI.chooseScriptedAct("Wyatt Garrett0").is_empty(), "the production script falls through while the boss is healthy")
 	var healthyChoice = ctx.enemyAI.chooseAct("Wyatt Garrett0")
 	_check(str(healthyChoice.get("name", "")) == "Sharp Shot", "the healthy boss falls through to scoring and shoots, got %s" % [healthyChoice])
-	sheriff.hp = 15
+	sheriff.hp = woundedBossHp
 	var scoredSheriff = ctx.enemyAI.scoreActs("Wyatt Garrett0", ctx.enemyAI.gatherLegalActs("Wyatt Garrett0"))
-	_check(str(scoredSheriff[0].get("name", "")) == "Sharp Shot", "scoring would still shoot at 15/26 HP, got %s" % [scoredSheriff[0]])
+	_check(str(scoredSheriff[0].get("name", "")) == "Sharp Shot", "scoring would still shoot at %d/%d HP, got %s" % [woundedBossHp, bossFixtureMaxHp, scoredSheriff[0]])
 	var scriptedSheriff = ctx.enemyAI.chooseAct("Wyatt Garrett0")
 	_check(str(scriptedSheriff.get("type", "")) == "Moves" and str(scriptedSheriff.get("name", "")) == "Duck Down", "the wounded boss priority rule beats scoring, got %s" % [scriptedSheriff])
 	_check(str(scriptedSheriff.get("targetName", "")) == "Wyatt Garrett0", "the script target resolves to the boss himself, got '%s'" % str(scriptedSheriff.get("targetName", "")))
@@ -277,10 +280,11 @@ func _run() -> void:
 		{ "when": { "hpBelow": 0.9 }, "act": { "type": "Moves", "name": "Sharp Shot", "targetName": "lowestHpEnemy" } },
 	] } }
 	sheriff.ai = { "script": "Two Rule Boss" }
-	sheriff.hp = 23
+	var twoRuleHp: int = ceili(float(bossFixtureMaxHp) * 0.8)
+	sheriff.hp = twoRuleHp
 	var fallthrough = ctx.enemyAI.chooseAct("Wyatt Garrett0")
 	_check(str(fallthrough.get("name", "")) == "Sharp Shot" and str(fallthrough.get("targetName", "")) == "ShotTarget", "a rule that does not pass falls through to the next rule, got %s" % [fallthrough])
-	sheriff.hp = 14
+	sheriff.hp = maxi(1, int(floor(float(bossFixtureMaxHp) * bossThreshold * 0.6)))
 	var firstMatch = ctx.enemyAI.chooseAct("Wyatt Garrett0")
 	_check(str(firstMatch.get("name", "")) == "Duck Down", "the first passing rule wins when several match, got %s" % [firstMatch])
 
@@ -418,10 +422,12 @@ func _run() -> void:
 	}
 	var lost = addActor(ctx, "Lost", "enemy team", 1)
 	lost.moves = ["Strike"]
-	lost.ai = { "script": "Missing Script" }
+	lost.ai = { "script": "Missing Script", "archetype": "damage", "pickFromTop": 1 }
 	addActor(ctx, "LostTarget", "player team", 1)
 	var fallbackAct = ctx.enemyAI.chooseAct("Lost")
-	_check(str(fallbackAct.get("type", "")) == "Reposition" and str(fallbackAct.get("direction", "")) == "backward", "an unknown script falls through to a concrete legal scored act, got %s" % [fallbackAct])
+	var fallbackType := str(fallbackAct.get("type", ""))
+	var legalFallback := (fallbackType == "Moves" and str(fallbackAct.get("name", "")) == "Strike") or (fallbackType == "Reposition" and str(fallbackAct.get("direction", "")) in ["forward", "backward"])
+	_check(legalFallback, "an unknown script falls through to a concrete legal scored act, got %s" % [fallbackAct])
 
 	print("\n--- Seeded combat RNG makes picks reproducible ---")
 	ctx = makeFight()

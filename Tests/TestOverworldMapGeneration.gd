@@ -414,7 +414,9 @@ func testRealDataBake() -> void:
 	var baked := baker.bake(chunkCells, chunkScripts, MapTileStyles.new())
 	var report: Dictionary = baked["report"]
 	_check(report["errors"].is_empty() and report["overlappingCells"].is_empty(), "real neighbouring chunks seam without overlapping cells")
-	_check(report["presentChunks"].size() == 4 and report["missingChunks"].size() == 284, "the full declared grid is reported around the real subset")
+	var presentCount := int(report["presentChunks"].size())
+	var expectedMissing := WorldData.CHUNK_GRID.get_area() - presentCount
+	_check(presentCount == 4 and report["missingChunks"].size() == expectedMissing, "the full declared grid reports every chunk outside the real subset, expected %d missing" % expectedMissing)
 	_check(report["cells"] == 4 * chunkTiles.x * chunkTiles.y, "the real subset contributes 16384 cells")
 	_check(baked["image"].get_size() == mapProjection.imageSize, "the real-data image matches the derived full-grid bounds")
 	_check(report["unknownStyles"].is_empty(), "the authored palette covers the real subset's tile keys")

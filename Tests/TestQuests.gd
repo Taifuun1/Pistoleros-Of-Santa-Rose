@@ -204,7 +204,7 @@ func testProductionCatalog() -> void:
 	if bankRobbery != null:
 		_check(bankRobbery.sort_order == 1, "Bank Robbery sorts after the tutorial")
 		_check(bankRobbery.validate().is_empty(), "the Bank Robbery definition validates: %s" % [bankRobbery.validate()])
-		_check(service.getQuestFundTarget("bank_robbery") == 200, "Bank Robbery authors the 200-unit fund")
+		_check(service.getQuestFundTarget("bank_robbery") == int(bankRobbery.fund_target), "the fund-target service exposes the authored field read-only")
 		_check(service.getFundObjectiveId("bank_robbery") == "raise_robbery_funds", "Bank Robbery authors raise_robbery_funds as its fund objective")
 		var bankObjectiveIds := []
 		for objective in bankRobbery.objectives:
@@ -228,8 +228,8 @@ func testProductionCatalog() -> void:
 		_check(bankRobbery.prerequisitesMet("prepare_for_snakeflats", afterPlan + ["raise_robbery_funds", "get_horses_from_texas_freedom"]), "the join opens when both branches complete")
 		var herbObjective := bankRobbery.objectiveById("raise_robbery_funds")
 		_check(herbObjective != null and herbObjective.map_target_id.is_empty(), "the generated Clearwater Grove expedition carries no map target")
-		_check(bankRobbery.fund_target == 200, "Bank Robbery authors the 200-unit quest fund target")
-		_check(service.getQuestFundTarget("bank_robbery") == 200, "the service exposes the authored fund target read-only")
+		_check(bankRobbery.fund_target == 200, "Bank Robbery authors the approved 200-unit quest fund target")
+		_check(service.getQuestFundTarget("bank_robbery") == int(bankRobbery.fund_target), "the service exposes the authored fund target read-only")
 		_check(service.getQuestFundTarget("pistoleros_regroup") == 0, "a quest without an authored fund reports a zero target")
 		_check(service.getQuestFundTarget("missing_quest") == 0, "an unknown quest reports a zero fund target")
 		_check(service.getObjectiveRewardMoney("bank_robbery", "rob_the_snakeflats_bank") == 500, "the bank robbery pays the authored 500")
@@ -240,7 +240,8 @@ func testProductionCatalog() -> void:
 		for objective in bankRobbery.objectives:
 			if int(objective.reward_money) != 0:
 				paidObjectives.append([objective.objective_id, int(objective.reward_money)])
-		_check(paidObjectives == [["rob_the_snakeflats_bank", 500]], "exactly one Bank Robbery objective carries a money reward, got %s" % [paidObjectives])
+		var authoredReward: int = int(service.getObjectiveRewardMoney("bank_robbery", "rob_the_snakeflats_bank"))
+		_check(paidObjectives == [["rob_the_snakeflats_bank", authoredReward]], "exactly one Bank Robbery objective carries the single authored money reward, got %s" % [paidObjectives])
 		for objective in bankRobbery.objectives:
 			if objective.map_target_id.is_empty():
 				continue

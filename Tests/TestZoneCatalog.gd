@@ -53,7 +53,10 @@ func _testGeography(catalog) -> void:
 	_check(catalog.zoneForChunk(Vector2i(11, 23)) == "tillhill_marsh", "swamp includes its far corner")
 	_check(catalog.zoneForChunk(Vector2i(99, 99)) == "kipley_wilds", "chunks outside the map use the default Zone")
 	_check(catalog.zoneForChunk(Vector2i(-1, -1)) == "kipley_wilds", "negative chunks use the default Zone")
-	_check(catalog.zoneIds().size() == 6, "six declared Zones")
+	var requiredZoneIds := ["cassidy_hills", "kipley_wilds", "oakley_peak", "tillhill_marsh", "urie_prairie", "wild_west"]
+	var actualZoneIds: Array = catalog.zoneIds().duplicate()
+	actualZoneIds.sort()
+	_check(actualZoneIds == requiredZoneIds, "the documented six-Zone canonical set is declared, got %s" % [actualZoneIds])
 	_check(catalog.hasZone("wild_west") and !catalog.hasZone("town"), "hasZone checks canonical ids only")
 	_check(catalog.displayName("cassidy_hills") == "Cassidy Hills", "display names come from ZoneData")
 	var grid := WorldData.CHUNK_GRID

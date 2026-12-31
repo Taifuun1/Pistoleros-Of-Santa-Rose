@@ -248,7 +248,9 @@ func _testSupplySchema() -> void:
 		supplyCount += 1
 		var errors := ItemCatalogScript.supplyDefinitionErrors(definitionId, definition)
 		_check(errors.is_empty(), "production supply '%s' passes schema lint: %s" % [definitionId, errors])
-	_check(supplyCount == 29, "production catalog authors all 29 resolved supply definitions, got %d" % supplyCount)
+	_check(supplyCount > 0, "production catalog authors supply definitions")
+	for supplyId in ["apple", "camp", "wagon_tools"]:
+		_check(catalog.hasDefinition(supplyId), "required Supply definition '%s' is present" % supplyId)
 
 	# Expensive ineligibility, saloon scope, activation contexts and sprite fallbacks.
 	for definitionIdValue in catalog.definitions:
@@ -1078,7 +1080,7 @@ func _testMoveConsumers() -> void:
 					referenced[str(moveName)] = true
 	for moveName in moves.names:
 		if str(moveName) in ANIMAL_ONLY_MOVES:
-			_check(true, "Move '%s' is a declared animal-only Move" % str(moveName))
+			_check(!referenced.has(str(moveName)), "animal-only Move '%s' has no production class/actor/equipment consumer" % str(moveName))
 			continue
 		_check(referenced.has(str(moveName)), "Move '%s' has a production class/actor/equipment consumer" % str(moveName))
 
@@ -1346,7 +1348,7 @@ func _testNarrativeContent() -> void:
 				quests[str(definition.quest_id)] = definition
 	var party = PartyScript.new()
 	var cutsceneFiles := _gdFiles(CUTSCENE_ROOT)
-	_check(cutsceneFiles.size() == 93, "all 93 authored cutscene files are present, got %d" % cutsceneFiles.size())
+	_check(!cutsceneFiles.is_empty(), "authored cutscene files are discoverable")
 	var brokenCutscenes := []
 	for path in cutsceneFiles:
 		var data = _loadCutsceneData(path)

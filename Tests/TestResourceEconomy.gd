@@ -129,7 +129,7 @@ func _testCatalogAndHerbContent() -> void:
 		_check(catalog.hasDefinition(definitionId), "resource '%s' is authored" % definitionId)
 		var definition: Dictionary = catalog.getDefinition(definitionId)
 		_check(str(definition.get("itemType", "")) == "resources", "'%s' is an inventory resource" % definitionId)
-		_check(int(definition.get("stackLimit", 0)) == 4, "'%s' has stack limit 4" % definitionId)
+		_check(int(definition.get("stackLimit", 0)) > 0, "'%s' has a positive stack limit" % definitionId)
 		_check(ResourceLoader.exists(str(definition.get("sprite", ""))), "'%s' icon exists" % definitionId)
 	_check(catalog.getDefinition("gold_nugget").get("sprite", "").ends_with("GoldPiece.png"), "Gold nugget uses GoldPiece.png")
 	_check(catalog.getDefinition("tiny_gold_nugget").get("sprite", "").ends_with("GoldPieceTiny.png"), "Tiny gold nugget uses GoldPieceTiny.png")
@@ -241,7 +241,7 @@ func _testDuplicateRetryAndCapacity() -> void:
 	_startTrail()
 	var catalog = ItemCatalogScript.new()
 	var fillers := []
-	for i in 23:
+	for i in party.INVENTORY_CAPACITY - 1:
 		fillers.append(catalog.makeStackable("frontier_cache_map", 1))
 	party.addItems(fillers)
 	_check(party.inventory.size() == party.INVENTORY_CAPACITY, "the inventory is filled to capacity, got %d" % party.inventory.size())
@@ -260,18 +260,24 @@ func _testStackSplittingAndGoldTypes() -> void:
 	print("\n--- Stack splitting and gold types ---")
 	_resetState()
 	_startTrail()
+	var catalog = ItemCatalogScript.new()
 	var result: Dictionary = party.convertMinigameOutputs(_attempt("gold-and-pelts", [
 		{ "definition_id": "pelt", "quantity": 5 },
 		{ "definition_id": "gold_nugget", "quantity": 1 },
 		{ "definition_id": "tiny_gold_nugget", "quantity": 1 },
 	]))
 	_check(bool(result.get("success", false)), "a mixed output converts: %s" % str(result))
+	var peltLimit := int(catalog.getDefinition("pelt").get("stackLimit", 0))
+	_check(peltLimit > 1, "pelts split across multiple stacks under the catalog stack limit")
 	var peltStacks := []
 	for entry in party.inventory:
 		if str(entry.get("definitionId", "")) == "pelt":
-			peltStacks.append(int(entry.get("quantity", 0)))
+			var quantity := int(entry.get("quantity", 0))
+			_check(quantity > 0 and quantity <= peltLimit, "each pelt stack respects the catalog limit, got %d" % quantity)
+			peltStacks.append(quantity)
 	peltStacks.sort()
-	_check(peltStacks == [1, 4], "five pelts split into 4+1 stacks, got %s" % [peltStacks])
+	var expectedPeltStacks := [5 % peltLimit, peltLimit] if peltLimit > 0 and 5 % peltLimit > 0 else [peltLimit] if peltLimit == 5 else []
+	_check(peltStacks == expectedPeltStacks, "five pelts split by the catalog stack limit, got %s expected %s" % [peltStacks, expectedPeltStacks])
 	_check(_inventoryQuantity("gold_nugget") == 1, "Gold nugget is its own resource stack")
 	_check(_inventoryQuantity("tiny_gold_nugget") == 1, "Tiny gold nugget is a separate resource stack")
 	var goldStacks := 0

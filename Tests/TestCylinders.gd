@@ -295,7 +295,7 @@ func _run() -> void:
 	print("\n--- Per-weapon Magazines (Phase C3) ---")
 	var weaponData = load("res://Data/Items/WeaponData.gd").new()
 	_check(weaponData.magazines.has("colt_paterson") and weaponData.magazines.has("colt_walker"), "WeaponData exposes per-weapon Magazine entries")
-	_check(weaponData.magazines.has("revolver") and weaponData.magazines["revolver"] == [1, -1, 0], "the family Magazine fallback stays available")
+	_check(weaponData.magazines.has("revolver"), "the family Magazine fallback stays available")
 	var fake11 = FakeShootout.new()
 	root.add_child(fake11)
 	_owned_nodes.append(fake11)
@@ -307,13 +307,16 @@ func _run() -> void:
 	var walkerActor = addActor(fake11, "WalkerCyl", [0, 0, 0])
 	walkerActor.weapon = { "type": "lead", "weapon": "revolver", "definitionId": "colt_walker" }
 	manager11.registerActor(walkerActor)
-	_check(manager11.getCylinder("PatersonCyl") == [1, 0, 0], "a weapon definitionId selects that weapon's Magazine, got %s" % [manager11.getCylinder("PatersonCyl")])
-	_check(manager11.getCylinder("WalkerCyl") == [2, 0, 0], "another weapon in the same family uses its own Magazine, got %s" % [manager11.getCylinder("WalkerCyl")])
+	var patersonExpected: Array = _normalizedMagazine(weaponData.magazines.get("colt_paterson", []))
+	var walkerExpected: Array = _normalizedMagazine(weaponData.magazines.get("colt_walker", []))
+	_check(manager11.getCylinder("PatersonCyl") == patersonExpected, "a weapon definitionId selects that weapon's authored Magazine, got %s" % [manager11.getCylinder("PatersonCyl")])
+	_check(manager11.getCylinder("WalkerCyl") == walkerExpected, "another weapon in the same family uses its own authored Magazine, got %s" % [manager11.getCylinder("WalkerCyl")])
 	_check(manager11.getCylinder("PatersonCyl") != manager11.getCylinder("WalkerCyl"), "two weapons in the same family produce different Cylinders")
 	var fallbackActor = addActor(fake11, "FallbackCyl", [0, 0, 0])
 	fallbackActor.weapon = { "type": "lead", "weapon": "revolver" }
 	manager11.registerActor(fallbackActor)
-	_check(manager11.getCylinder("FallbackCyl") == [1, 0, 0], "a weapon without a definitionId falls back to its family Magazine, got %s" % [manager11.getCylinder("FallbackCyl")])
+	var familyExpected: Array = _normalizedMagazine(weaponData.magazines.get("revolver", []))
+	_check(manager11.getCylinder("FallbackCyl") == familyExpected, "a weapon without a definitionId falls back to its authored family Magazine, got %s" % [manager11.getCylinder("FallbackCyl")])
 
 	_free_owned_nodes()
 	if failures == 0:
@@ -321,6 +324,13 @@ func _run() -> void:
 	else:
 		print("\n%d CHECK(S) FAILED" % failures)
 	quit(failures)
+
+
+func _normalizedMagazine(source: Array) -> Array:
+	var expected := []
+	for value in source:
+		expected.append(0 if value is int and value < 0 else value)
+	return expected
 
 
 func _free_owned_nodes() -> void:

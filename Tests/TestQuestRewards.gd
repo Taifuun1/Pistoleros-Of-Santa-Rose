@@ -8,6 +8,7 @@ extends Node
 const QuestObjectiveDefinitionScript = preload("res://Data/Quests/QuestObjectiveDefinition.gd")
 const QuestDefinitionScript = preload("res://Data/Quests/QuestDefinition.gd")
 const QuestCatalogScript = preload("res://Data/Quests/QuestCatalog.gd")
+const LegendaryDataScript = preload("res://Data/Items/LegendaryData.gd")
 const QUEST_ID := "reward_fixture"
 
 var failures := 0
@@ -43,10 +44,15 @@ func _testCombinedRewardsAndOffTrail() -> void:
 	_check(gold.size() == 1 and int(gold[0].get("quantity", 0)) == 3, "the resource reward stack is granted")
 	var legendaries := _entriesByDefinition("widowmaker")
 	_check(legendaries.size() == 1 and str(legendaries[0].get("name", "")) == "Widowmaker", "the legendary weapon reward is granted")
-	if legendaries.size() == 1:
+	var legendaryData = LegendaryDataScript.new()
+	var authoredLegendary: Dictionary = legendaryData.legendaries.get("widowmaker", {})
+	legendaryData.free()
+	_check(!authoredLegendary.is_empty(), "the fixture legendary has an authored definition")
+	if legendaries.size() == 1 and !authoredLegendary.is_empty():
 		var legendary: Dictionary = legendaries[0]
-		_check(str(legendary.get("itemType", "")) == "weapon" and str(legendary.get("rarity", "")) == "legendary", "the legendary keeps its authored gear identity")
-		_check(int(legendary.get("stats", {}).get("revolverDamage", 0)) == 25, "the legendary keeps its authored stats")
+		_check(str(legendary.get("name", "")) == str(authoredLegendary.get("name", "")), "the legendary keeps its authored name")
+		_check(str(legendary.get("itemType", "")) == str(authoredLegendary.get("itemType", "")) and str(legendary.get("rarity", "")) == "legendary", "the legendary keeps its authored gear identity and legendary rarity")
+		_check(legendary.get("stats", {}) == authoredLegendary.get("stats", {}), "the legendary preserves every authored stat without copying a balance literal")
 		_check(str(legendary.get("instanceId", "")).begins_with("item_"), "the legendary receives a Party instance id")
 	_check(Party.inventory.size() == 3, "all three reward payloads occupy their own entries, got %d" % Party.inventory.size())
 	_check(Quests.getQuestJournalEntries()[0].get("status", "") == "completed", "completing the objective completes the fixture quest")

@@ -33,6 +33,7 @@ func _run() -> void:
 	_check(manifest != null and !manifestById.is_empty(), "the committed map manifest lists its Locations")
 
 	var checked := 0
+	var lintedNames := []
 	for fileName in DirAccess.get_files_at("res://Overworld/Overworld Chunks"):
 		if !fileName.ends_with(".gd"):
 			continue
@@ -50,10 +51,14 @@ func _run() -> void:
 		var byCell := _readCells(reader, chunk, packed)
 		for locationName in data.locations:
 			checked += 1
+			lintedNames.append(str(locationName))
 			_checkLocation(locationName, data.locations[locationName], chunk, chunkTiles, byCell, tileSet, coordinates, manifestById)
 		data.free()
 
-	_check(checked == 11, "all eleven authored Locations are linted (found %d)" % checked)
+	var expectedNames: Array = manifestById.keys()
+	expectedNames.sort()
+	lintedNames.sort()
+	_check(checked > 0 and lintedNames == expectedNames, "every manifest-listed Location is linted, got %s expected %s" % [lintedNames, expectedNames])
 	coordinates.dispose()
 	if failures == 0:
 		print("\nALL CHECKS PASSED")

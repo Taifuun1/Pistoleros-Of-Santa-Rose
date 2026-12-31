@@ -121,16 +121,16 @@ func _testDodging() -> void:
 		dodging._collect_pelt(collectible)
 	_check(dodging.score == dodging.COLLECTIBLE_POINTS * 2 and dodging._pelt_count == 2, "Dodging awards points and pelts per collectible")
 
-	seed(777)
-	var expectedBonus: int = randi() % 4 + 2
-	seed(777)
+	var bonusMinimum := 2
+	var bonusMaximum := 5
+	var scoreBeforeHit: int = dodging.score
 	var projectile := Area2D.new()
 	projectile.set_meta("is_projectile", true)
 	dodging.add_child(projectile)
 	dodging._on_area_entered(projectile)
-	var expectedPoints: int = maxi(dodging.score + expectedBonus, 2)
+	var appliedScore := int(Locations.minigamePoints["Dodging"]) - pointsBefore
 	_check(dodging.game_over, "a projectile hit ends Dodging")
-	_check(int(Locations.minigamePoints["Dodging"]) == pointsBefore + expectedPoints, "Dodging adds its seeded hit score to session points")
+	_check(appliedScore >= maxi(scoreBeforeHit + bonusMinimum, 2) and appliedScore <= maxi(scoreBeforeHit + bonusMaximum, 2), "Dodging adds its collected score plus a hit bonus in the authored 2..5 range, got %d" % appliedScore)
 	_check(bool(dodging._lastConversionResult.get("success", false)), "Dodging converts its pelts On Trail")
 	_check(Party.getResourceQuantity("pelt") == 2, "Dodging grants its collected pelt count")
 	await get_tree().create_timer(2.2).timeout

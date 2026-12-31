@@ -115,41 +115,14 @@ func testRules(catalog, rules) -> void:
 	plan = rules.planAdd([], [badAffixGear], 2, catalog, 1)
 	_check(!plan.success and plan.reason == "invalid_item", "a malformed pattern affix value is rejected atomically")
 
-	print("\n--- Pricing: authored pattern prices and D-01 legacy fallback ---")
-	var pricing = VendorPricingScript.new()
-	var baseValue = int(pricing.weaponData.baseValues.get("cattleman", 0))
-	var pricedPattern = {
-		"definitionId": "cattleman", "itemType": "weapon", "rarity": "common",
-		"prefix": { "name": "Deadeye's", "stat": "cylinderIncrease", "value": [1, 0] },
-		"suffix": {},
-		"stats": { "cylinderIncrease": [1, 0] },
-	}
-	var patternQuote: Dictionary = pricing.quoteGear(pricedPattern)
-	_check(baseValue > 0 and patternQuote.success and patternQuote.gearValue == baseValue + 4, "pricing uses the authored pattern price, got %s" % str(patternQuote))
-	var wrongRarityPattern = pricedPattern.duplicate(true)
-	wrongRarityPattern["rarity"] = "rare"
-	var rareQuote: Dictionary = pricing.quoteGear(wrongRarityPattern)
-	_check(rareQuote.success and rareQuote.gearValue == int(round(baseValue * 2.25)) + 4, "pricing uses the selected pattern's authored price, not rarity scalar bounds, got %s" % str(rareQuote))
-	var legacyQuoteItem = pricedPattern.duplicate(true)
-	legacyQuoteItem["prefix"]["value"] = 2
-	legacyQuoteItem["stats"] = { "cylinderIncrease": 2 }
-	var legacyQuote: Dictionary = pricing.quoteGear(legacyQuoteItem)
-	_check(legacyQuote.success and legacyQuote.gearValue == baseValue + 4, "legacy scalar stays sellable at the flat point fallback, got %s" % str(legacyQuote))
-	var unauthoredQuoteItem = pricedPattern.duplicate(true)
-	unauthoredQuoteItem["prefix"]["value"] = [3, 3]
-	unauthoredQuoteItem["stats"] = { "cylinderIncrease": [3, 3] }
-	_check(pricing.quoteGear(unauthoredQuoteItem).reason == "invalid_affix", "an unauthored pattern fails closed instead of inventing a price")
-	var malformedQuoteItem = pricedPattern.duplicate(true)
-	malformedQuoteItem["prefix"]["value"] = [9, 0]
-	_check(pricing.quoteGear(malformedQuoteItem).reason == "invalid_affix", "a malformed pattern affix fails pricing closed")
-
 	print("\n--- Rules: Supply stacks and projection ---")
 	var supplyStack = { "definitionId": "apple", "itemType": "supply", "quantity": 2 }
 	var supplyPlan: Dictionary = rules.planAdd([], [supplyStack], 4, catalog, 1)
 	_check(supplyPlan.success and supplyPlan.inventory.size() == 1 and str(supplyPlan.inventory[0].itemType) == "supply", "Supply stacks enter inventory through the canonical stackable path")
 	if supplyPlan.success:
 		var projectedSupply: Dictionary = rules.projectItem(supplyPlan.inventory[0], catalog)
-		_check(str(projectedSupply.get("supplyKind", "")) == "chuck" and int(projectedSupply.get("unitPrice", 0)) == 3, "Supply projection carries kind and canonical price")
+		var appleDefinition: Dictionary = catalog.getDefinition("apple")
+		_check(str(projectedSupply.get("supplyKind", "")) == str(appleDefinition.get("supplyKind", "")) and int(projectedSupply.get("unitPrice", 0)) == int(appleDefinition.get("unitPrice", 0)), "Supply projection carries kind and catalog price without duplicating the literal")
 		_check(str(projectedSupply.get("activation", {}).get("stat", "")) == "mxHp", "Supply projection carries activation data")
 		projectedSupply["activation"]["amount"] = 99
 		_check(int(catalog.getDefinition("apple").get("activation", {}).get("amount", 0)) == 1, "Supply projection deep-copies activation data")
@@ -180,7 +153,7 @@ func testParty(catalog) -> void:
 	_check(result.acceptedInstanceIds == ["item_1"], "Party returns the allocated id")
 	_check(signalCount.size() == 1, "one successful batch emits one signal")
 	var snapshot = party.getInventorySnapshot()
-	_check(snapshot.capacity == 24 and snapshot.used == 1, "snapshot exposes capacity and used stacks")
+	_check(snapshot.capacity == party.INVENTORY_CAPACITY and snapshot.used == 1, "snapshot exposes capacity and used stacks")
 	_check(snapshot.items[0].name == "Paregoric" and snapshot.items[0].quantity == 2, "snapshot projects the stack")
 	snapshot.items[0]["quantity"] = 99
 	_check(party.getInventorySnapshot().items[0].quantity == 2, "snapshot does not expose mutable state")
@@ -241,7 +214,7 @@ func testParty(catalog) -> void:
 	_check(party.money == 7 and !result.success, "money applies independently of invalid items")
 	_check(result.reason == "invalid_item", "invalid loot item result is surfaced")
 
-	for index in 24:
+	for index in party.INVENTORY_CAPACITY:
 		party.inventory.append({
 			"instanceId": "full_%d" % index,
 			"definitionId": "paregoric",
@@ -252,8 +225,8 @@ func testParty(catalog) -> void:
 	_check(result.success and result.accepted.is_empty(), "full inventory accepts no more stacks")
 	_check(result.overflow.size() == 1 and result.overflow[0].quantity == 1, "full inventory reports overflow")
 	_check(result.overflow[0].name == "Paregoric" and result.money == 3, "overflow keeps display name and money result")
-	_check(party.inventory.size() == 24 and party.money == 10, "overflow does not exceed capacity or lose money")
-	_check(party.getInventorySnapshot().used == 24, "capacity reaches exactly 24 occupied stacks")
+	_check(party.inventory.size() == party.INVENTORY_CAPACITY and party.money == 10, "overflow does not exceed capacity or lose money")
+	_check(party.getInventorySnapshot().used == party.INVENTORY_CAPACITY, "capacity reaches exactly its occupied-stack limit")
 
 	party.inventory = []
 	party.money = 0

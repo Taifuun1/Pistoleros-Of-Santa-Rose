@@ -89,9 +89,19 @@ func _run() -> void:
 
 func _testGunstoreFixedOffers() -> void:
 	print("\n--- Gunstore fixed offers with rolled stock ---")
+	var catalog = VendorCatalogScript.new()
+	var vendorConfig: Dictionary = catalog.vendors.get("lazysprings_gunstore", {})
+	var expectedRolledCount := int((vendorConfig.get("stock", {}) as Dictionary).get("count", 0))
+	var fixedOffers: Array = (vendorConfig.get("stock", {}) as Dictionary).get("fixedOffers", [])
+	var authoredGunpowder := {}
+	for offer in fixedOffers:
+		if str(offer.get("definitionId", "")) == "gunpowder_stick":
+			authoredGunpowder = offer
+	var expectedUnitPrice := int(authoredGunpowder.get("unitPrice", 0))
+	var expectedInitialStock := int(authoredGunpowder.get("stock", 0))
 	var context = _makeGunstoreContext(2468, 2000)
 	var snapshot = context.vendors.getVendorSnapshot("lazysprings_gunstore")
-	_check(snapshot.success and snapshot.offers.size() == 9, "gunstore exposes six rolled and three fixed offers")
+	_check(snapshot.success and snapshot.offers.size() == expectedRolledCount + fixedOffers.size(), "gunstore exposes its authored rolled and fixed offer counts")
 	var rolledCount := 0
 	var fixedCount := 0
 	var fixedLasso := false
@@ -103,21 +113,24 @@ func _testGunstoreFixedOffers() -> void:
 			fixedCount += 1
 			if str(offer.get("definitionId", "")) == "cowboy_lasso":
 				fixedLasso = true
-	_check(rolledCount == 6, "rolled gear count is unchanged")
-	_check(fixedCount == 3 and !fixedLasso, "gunstore has only the three fixed explosive offers and no guaranteed Lasso")
+	_check(rolledCount == expectedRolledCount, "rolled gear count matches the catalog stock configuration")
+	_check(fixedCount == fixedOffers.size() and !fixedLasso, "gunstore exposes only its authored fixed offers and no guaranteed Lasso")
 	var gunpowder = _findOffer(snapshot.offers, "gunpowder_stick")
-	_check(str(gunpowder.get("definitionId", "")) == "gunpowder_stick" and int(gunpowder.get("stock", 0)) == 8 and int(gunpowder.get("unitPrice", 0)) == 35, "Gunpowder Stick starts at 8 for 35")
+	_check(expectedInitialStock > 0 and expectedUnitPrice > 0 and str(gunpowder.get("definitionId", "")) == "gunpowder_stick" and int(gunpowder.get("stock", 0)) == expectedInitialStock and int(gunpowder.get("unitPrice", 0)) == expectedUnitPrice, "Gunpowder Stick starts from its catalog stock and unit price")
 
 	var beforeOversell = _gunstoreState(context)
-	var oversell = context.vendors.buy("lazysprings_gunstore", "gunpowder_stick", 9)
+	var oversell = context.vendors.buy("lazysprings_gunstore", "gunpowder_stick", expectedInitialStock + 1)
 	_check(!oversell.success and oversell.reason == "invalid_quantity", "quantity above remaining fixed stock fails")
 	_check(_gunstoreState(context) == beforeOversell, "oversell leaves money, inventory and stock unchanged")
 
-	var gunpowderBuy = context.vendors.buy("lazysprings_gunstore", "gunpowder_stick", 3)
-	_check(gunpowderBuy.success and gunpowderBuy.totalPrice == 105 and context.party.money == 1895, "buying three Gunpowder Sticks costs 105")
-	_check(context.party.inventory.size() == 1 and str(context.party.inventory[0].definitionId) == "gunpowder_stick" and int(context.party.inventory[0].quantity) == 3, "purchased consumables stack through ItemCatalog")
+	var buyQuantity := mini(3, expectedInitialStock)
+	var gunpowderBuy = context.vendors.buy("lazysprings_gunstore", "gunpowder_stick", buyQuantity)
+	var expectedTotal := expectedUnitPrice * buyQuantity
+	_check(gunpowderBuy.success and gunpowderBuy.totalPrice == expectedTotal and context.party.money == 2000 - expectedTotal, "buying %d Gunpowder Sticks costs unit price times quantity (%d), got %s" % [buyQuantity, expectedTotal, str(gunpowderBuy)])
+	_check(context.party.inventory.size() == 1 and str(context.party.inventory[0].definitionId) == "gunpowder_stick" and int(context.party.inventory[0].quantity) == buyQuantity, "purchased consumables stack through ItemCatalog")
+	var remainingAfterBuy := expectedInitialStock - buyQuantity
 	var remaining = _findOffer(context.vendors.getVendorSnapshot("lazysprings_gunstore").offers, "gunpowder_stick")
-	_check(int(remaining.get("stock", 0)) == 5, "fixed consumable stock decrements by the bought quantity")
+	_check(int(remaining.get("stock", 0)) == remainingAfterBuy, "fixed consumable stock decrements by the bought quantity")
 
 	var exported = context.vendors.exportState()
 	var imported = _makeGunstoreContext(1111, 500)
@@ -125,7 +138,7 @@ func _testGunstoreFixedOffers() -> void:
 	_check(importResult.success, "exported fixed gunstock state imports")
 	var importedSnapshot = imported.vendors.getVendorSnapshot("lazysprings_gunstore")
 	_check(importedSnapshot.offers == context.vendors.getVendorSnapshot("lazysprings_gunstore").offers, "imported offers preserve remaining fixed stock and rolled offers")
-	var finalBuy = imported.vendors.buy("lazysprings_gunstore", "gunpowder_stick", 5)
+	var finalBuy = imported.vendors.buy("lazysprings_gunstore", "gunpowder_stick", remainingAfterBuy)
 	_check(finalBuy.success and _findOffer(imported.vendors.getVendorSnapshot("lazysprings_gunstore").offers, "gunpowder_stick").is_empty(), "remaining fixed stock can be bought down to zero after import")
 
 	var malformed = exported.duplicate(true)
@@ -140,7 +153,7 @@ func _testGunstoreFixedOffers() -> void:
 	for offer in next.offers:
 		if bool(offer.get("fixed", false)) and str(offer.get("definitionId", "")) == "cowboy_lasso":
 			nextFixedLasso = true
-	_check(next.offers != snapshot.offers and int(_findOffer(next.offers, "gunpowder_stick").get("stock", 0)) == 8 and !nextFixedLasso, "fixed gun offers reset with the departure cycle and no Lasso returns as fixed stock")
+	_check(next.offers != snapshot.offers and int(_findOffer(next.offers, "gunpowder_stick").get("stock", 0)) == expectedInitialStock and !nextFixedLasso, "fixed gun offers reset to catalog stock with the departure cycle and no Lasso returns as fixed stock")
 	_releaseGunstoreContext(context)
 	_releaseGunstoreContext(imported)
 

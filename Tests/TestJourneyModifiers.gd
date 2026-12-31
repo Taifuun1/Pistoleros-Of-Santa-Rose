@@ -211,15 +211,17 @@ func _testProjectionAndCombatReadOrder() -> void:
 	]))
 	var walkerData: Dictionary = Party.getFightData(WALKER)
 	var gwynethData: Dictionary = Party.getFightData(GWYNETH)
-	_check(EventModifierProjectorScript.totalFor(walkerData.eventStatModifiers, "damage.lead.revolver") == 2, "party and matching member instances stack on Walker")
-	_check(EventModifierProjectorScript.totalFor(gwynethData.eventStatModifiers, "damage.lead.revolver") == 2, "party scope applies to each selected Party fighter")
+	var steadyAmount := _modifierAmount("steady_hands", "damage.lead.revolver")
+	_check(steadyAmount != 0, "Steady Hands authors a non-zero revolver modifier")
+	_check(EventModifierProjectorScript.totalFor(walkerData.eventStatModifiers, "damage.lead.revolver") == steadyAmount * 2, "party and matching member instances stack the authored Steady Hands amount on Walker")
+	_check(EventModifierProjectorScript.totalFor(gwynethData.eventStatModifiers, "damage.lead.revolver") == steadyAmount * 2, "party scope applies the authored Steady Hands amount to each selected Party fighter")
 	var walkerBase: int = int(walkerData.stats.damage.lead.revolver)
 	var basePartyStats: Dictionary = Party._calculateStats(Party.party[WALKER])
 	_check(walkerBase == int(basePartyStats.stats.damage.lead.revolver), "journey projection does not mutate base stats")
 
 	var actor = ActorBaseScript.new()
 	actor.init(walkerData)
-	_check(actor.eventStatModifiers.size() == 2 and EventModifierProjectorScript.totalFor(actor.eventStatModifiers, "damage.lead.revolver") == 2, "the spawned actor carries only its projected event entries")
+	_check(actor.eventStatModifiers.size() == 2 and EventModifierProjectorScript.totalFor(actor.eventStatModifiers, "damage.lead.revolver") == steadyAmount * 2, "the spawned actor carries only its projected event entries")
 	var shootout = ShootoutScript.new()
 	var rodeo := FakeStatSource.new()
 	rodeo.delta = 1
@@ -228,7 +230,7 @@ func _testProjectionAndCombatReadOrder() -> void:
 	shootout.rodeoManager = rodeo
 	shootout.effectManager = effect
 	var modified = shootout.getModifiedStat(actor, "damage.lead.revolver", walkerBase)
-	_check(modified == walkerBase + 1 + 2 + 2, "stat reads apply Rodeo, then journey modifiers, then fight effects")
+	_check(modified == walkerBase + int(rodeo.delta) + steadyAmount * 2 + int(effect.delta), "stat reads apply Rodeo, then journey modifiers, then fight effects")
 	actor.free()
 	shootout.free()
 
@@ -368,6 +370,14 @@ func _seededRng(value: int) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = value
 	return rng
+
+
+func _modifierAmount(definitionId: String, statPath: String) -> int:
+	var definition: Dictionary = ModifierDataScript.getDefinition(definitionId)
+	for modifier in definition.get("modifiers", []):
+		if modifier is Dictionary and str(modifier.get("stat", "")) == statPath:
+			return int(modifier.get("amount", 0))
+	return 0
 
 
 func _modifier(definitionId: String, scope: String, member: String, shootouts: int, sourceId: String) -> Dictionary:

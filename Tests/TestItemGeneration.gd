@@ -19,12 +19,16 @@ func _run() -> void:
 	var generator = load("res://Globals/ItemGeneration.gd").new()
 	generator._loadData()
 
-	print("--- Rarity distribution over 1000 rolls ---")
+	print("--- Seeded rarity smoke over 1000 rolls ---")
 	var counts = {}
 	for i in 1000:
 		var rarity = generator.rollRarity()
 		counts[rarity] = counts.get(rarity, 0) + 1
-	print(counts)
+	var observedTotal := 0
+	for rarity in counts:
+		_check(["common", "uncommon", "rare", "epic"].has(str(rarity)), "seeded rarity roll returns a configured tier, got %s" % str(rarity))
+		observedTotal += int(counts[rarity])
+	_check(observedTotal == 1000 and counts.size() > 0, "seeded rarity smoke exercises configured tiers and returns a tier every roll, got %s" % str(counts))
 
 	print("\n--- Stable definition ids are unique and non-empty ---")
 	var weaponIds = {}
@@ -105,22 +109,14 @@ func _run() -> void:
 		_check(item["rarity"] == "legendary", "legendary rarity wrong: %s" % legendaryKey)
 		_check(item["definitionId"] == legendaryKey, "legendary definitionId mismatch: %s" % legendaryKey)
 		_check(item["quantity"] == 1, "legendary quantity must be one: %s" % legendaryKey)
-		_check(item["prefix"].is_empty() and item["suffix"].is_empty(), "legendary has affixes: %s" % legendaryKey)
+		_check(item["prefix"].is_empty() and item["suffix"].is_empty(), "legendary has no rolled affixes: %s" % legendaryKey)
 	_check(generator.generateLegendary("does_not_exist").is_empty(), "unknown legendary should return {}")
-
-	print("\n--- Random items (zone 'swamp') ---")
-	for i in 5:
-		var item = generator.generateItem({ "zone": "tillhill_marsh" })
-		print(item["name"])
 
 	print("\n--- Name format matches doc example shape ---")
 	var example = generator.generateWeapon({ "rarity": "rare", "family": "revolver" })
 	_check(" " in example["name"], "name should contain spaces")
-	if not example["prefix"].is_empty():
-		_check(example["name"].begins_with("Well-Kept " + example["prefix"]["name"]), "name should start with rarity + prefix")
-	if not example["suffix"].is_empty():
-		_check(example["name"].ends_with(example["suffix"]["name"]), "name should end with suffix")
-	print(example["name"])
+	_check(!example["prefix"].is_empty() and example["name"].begins_with("Well-Kept " + example["prefix"]["name"]), "rare weapon name starts with rarity + prefix, got %s" % example["name"])
+	_check(!example["suffix"].is_empty() and example["name"].ends_with(example["suffix"]["name"]), "rare weapon name ends with suffix, got %s" % example["name"])
 
 	print("\n--- Sprite rolling ---")
 	for i in 10:
@@ -385,8 +381,7 @@ func _checkItem(item: Dictionary, itemType: String, rarity: String) -> void:
 	_check(item.has("name") and item["name"] != "", "missing name")
 	_check(str(item.get("definitionId", "")) != "", "missing definitionId: %s" % item["name"])
 	_check(item.get("quantity", 0) == 1, "gear quantity must be one: %s" % item["name"])
-	var affixCount = int(not item["prefix"].is_empty()) + int(not item["suffix"].is_empty())
-	_check(affixCount == 2, "affix count %d != 2 for %s" % [affixCount, rarity])
+	_check(not (item.get("prefix", {}) as Dictionary).is_empty() and not (item.get("suffix", {}) as Dictionary).is_empty(), "gear fills both configured affix slots for %s" % rarity)
 
 
 func _check(condition: bool, message: String) -> void:
