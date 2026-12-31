@@ -358,18 +358,18 @@ func _testHerbMinigamePayout() -> void:
 	for caseValue in malformed:
 		var case: Array = caseValue
 		var refused: Dictionary = TrailExpedition.commitHerbHarvest(locationId, case[1])
-		_check(!bool(refused.get("success", true)), "%s is refused" % str(case[0]))
+		_check(!bool(refused.get("success", true)) and str(refused.get("reason", "")) in ["invalid_result", "wrong_quest", "wrong_session", "source_herb_mismatch", "invalid_quality", "invalid_quantity", "invalid_result_seed", "invalid_source", "unknown_source"], "%s is refused with a specific reason, got %s" % [str(case[0]), str(refused.get("reason", ""))])
 	_check(TrailExpedition.getPendingLootTotal(QUEST_ID) == pendingBefore, "malformed results queue no loot")
 	_check(!session.isHarvested(sourceId), "malformed results leave the source available")
 	var recordEntry: Dictionary = session.getChunkRecord(Vector2i.ZERO).interactables[sourceId]
 	recordEntry["type"] = "Flowers"
 	var notHerb: Dictionary = TrailExpedition.commitHerbHarvest(locationId, result)
-	_check(!bool(notHerb.get("success", true)), "a non-herb generated source is refused")
+	_check(!bool(notHerb.get("success", true)) and str(notHerb.get("reason", "")) == "not_herb", "a non-herb generated source is refused as not_herb")
 	recordEntry["type"] = "Herbs"
 	recordEntry["herbId"] = "scarlet_sage"
 	var unknownHerb: Dictionary = TrailExpedition.commitHerbHarvest(
 		locationId, _herbResultVariant(result, { "herbId": "scarlet_sage" }))
-	_check(!bool(unknownHerb.get("success", true)), "an unknown herb definition is refused")
+	_check(!bool(unknownHerb.get("success", true)) and str(unknownHerb.get("reason", "")) == "unknown_herb", "an unknown herb definition is refused as unknown_herb")
 	recordEntry["herbId"] = "golden_alexander"
 	_check(TrailExpedition.getPendingLootTotal(QUEST_ID) == pendingBefore, "an unknown herb queues no loot")
 	var unknownLocation: Dictionary = TrailExpedition.commitHerbHarvest("Unknown Trail", result)

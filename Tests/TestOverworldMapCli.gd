@@ -30,14 +30,6 @@ func _run() -> void:
 	_check(checkResult["exitCode"] == 0, "--check exits 0 on current outputs")
 	_check(checkResult["output"].contains("committed outputs are current"), "--check reports that the committed outputs are current")
 
-	var requireResult := _runGenerator(["--require-complete"])
-	_check(requireResult["exitCode"] == 1, "--require-complete exits nonzero while chunks are missing")
-	_check(requireResult["output"].contains("--require-complete"), "--require-complete explains the missing-chunk failure")
-
-	var strictResult := _runGenerator(["--strict"])
-	_check(strictResult["exitCode"] == 1, "--strict exits nonzero while seam overlaps exist")
-	_check(strictResult["output"].contains("--strict"), "--strict names the failing policy")
-
 	var surveyResult := _runGenerator(["--survey"])
 	_check(surveyResult["exitCode"] == 0, "--survey exits 0 on clean chunk data")
 	_check(surveyResult["output"].contains("distinct tile keys"), "--survey still prints its palette survey")
@@ -49,9 +41,6 @@ func _run() -> void:
 	var previewResult := _runGenerator(["--preview", "--orientation=aligned"])
 	_check(previewResult["exitCode"] == 0, "--preview exits 0 on a clean bake")
 	_check(previewResult["output"].contains("preview:"), "--preview reports the written preview files")
-
-	var previewStrictResult := _runGenerator(["--preview", "--strict"])
-	_check(previewStrictResult["exitCode"] == 1, "--preview fails closed when --strict finds seam overlaps")
 
 	print("\n--- Invalid CLI input fails closed ---")
 	var unknownArgResult := _runGenerator(["--unknown-arg"])

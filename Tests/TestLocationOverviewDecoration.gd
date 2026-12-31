@@ -5,10 +5,17 @@ extends SceneTree
 
 const BackgroundScript = preload("res://UI/Locations/LocationOverviewDecorativeBackground.gd")
 const Characterization = preload("res://Location/Location Generation/Test/GenerationCharacterization.gd")
+const BaselineFixture = preload("res://Tests/Support/BaselineFixture.gd")
 const OverworldTileset = preload("res://Tilesets/OverworldTileset.tres")
 const BASELINE_PATH := "res://Tests/LocationOverviewDecorationBaseline.json"
 const INSTANCE := "static:clearwater_grove"
 const OTHER_INSTANCE := "static:donnafolk_cave"
+
+class FakeGraph:
+	extends Control
+	signal viewChanged
+	var zoom := 0.4
+	var panWorld := Vector2(120, 80)
 
 var failures := 0
 
@@ -68,14 +75,21 @@ func _testSessionRegeneration() -> void:
 func _testNoTopologyInputs() -> void:
 	print("\n--- Decoration cannot expose chunk topology ---")
 	var first = BackgroundScript.new()
-	first.bind(null, INSTANCE)
-	var second = BackgroundScript.new()
-	second.bind(null, INSTANCE)
-	_check(first.decorationSnapshot() == second.decorationSnapshot(), "field identity depends only on the session id")
-	_check(first.decorationSnapshot().size() == second.decorationSnapshot().size(), "no discovery or layout input changes the tile selection samples")
-	_check(first.tileAtlasFor(Vector2i.ZERO) == second.tileAtlasFor(Vector2i.ZERO), "tile choices stay individually seeded")
+	var firstGraph = FakeGraph.new()
+	first.bind(firstGraph, INSTANCE)
+	var baseSnapshot := first.decorationSnapshot()
+	var baseTile := first.tileAtlasFor(Vector2i.ZERO)
+	var otherGraph = FakeGraph.new()
+	otherGraph.zoom = 2.5
+	otherGraph.panWorld = Vector2(-400, 900)
+	firstGraph.emit_signal("viewChanged")
+	first.bind(otherGraph, INSTANCE)
+	_check(first.decorationSnapshot() == baseSnapshot, "view changes and a different graph leave the session's tile selection unchanged")
+	_check(first.tileAtlasFor(Vector2i.ZERO) == baseTile, "individual tile choices do not read graph pan or zoom")
+	_check(first.regenerateCount == 1, "binding a changed topology with the same session does not regenerate decoration")
 	first.free()
-	second.free()
+	firstGraph.free()
+	otherGraph.free()
 
 
 func _testOverworldGroundTiles() -> void:
@@ -108,15 +122,24 @@ func _testCrossProcessBaseline() -> void:
 	var background = BackgroundScript.new()
 	background.bind(null, INSTANCE)
 	var canonical := Characterization.canonical(background.decorationSnapshot())
-	var stored := Characterization.readBaseline(BASELINE_PATH)
-	if stored.is_empty():
-		_check(Characterization.writeBaseline(BASELINE_PATH, {
+	var read := BaselineFixture.readRequired(BASELINE_PATH)
+	if BaselineFixture.updatesRequested():
+		var data := {
 			"formatVersion": 1,
 			"instanceId": INSTANCE,
 			"canonical": canonical,
-		}), "a missing decoration fixture is recorded")
-		print("RECORDED: ", BASELINE_PATH)
+		}
+		var write := BaselineFixture.writeRequested(BASELINE_PATH, data)
+		_check(write.success, "the decoration fixture is updated explicitly: %s" % str(write.reason))
+		if write.success:
+			print("UPDATED: ", BASELINE_PATH)
+		background.free()
 		return
+	_check(read.success, "the decoration fixture is readable: %s" % str(read.reason))
+	if !read.success:
+		background.free()
+		return
+	var stored: Dictionary = read.data
 	_check(int(stored.get("formatVersion", -1)) == 1, "the decoration fixture has a supported version")
 	_check(str(stored.get("instanceId", "")) == INSTANCE, "the decoration fixture names its session")
 	_check(str(stored.get("canonical", "")) == canonical, "the decoration matches its cross-process fixture")

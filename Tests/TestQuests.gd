@@ -67,11 +67,18 @@ func testValidation() -> void:
 	_check(validDefinition.objectiveIndex("missing") == -1, "objectiveIndex returns -1 for an unknown objective")
 
 	var emptyDefinition := _makeDefinition("", "", "", 0, [])
-	_check(emptyDefinition.validate().size() == 4, "empty id/title/summary/objectives report four errors, got %d" % emptyDefinition.validate().size())
+	var emptyErrors := emptyDefinition.validate()
+	_check(_hasError(emptyErrors, "must be a non-empty identifier"), "an empty quest id is rejected")
+	_check(_hasError(emptyErrors, "has an empty title"), "an empty quest title is rejected")
+	_check(_hasError(emptyErrors, "has an empty summary"), "an empty quest summary is rejected")
+	_check(_hasError(emptyErrors, "has no objectives"), "a quest with no objectives is rejected")
 
 	var badObjective := _makeObjective("bad id", "", "", "")
 	var badObjectiveDefinition := _makeDefinition("quest_one", "Quest One", "Summary.", 0, [badObjective])
-	_check(badObjectiveDefinition.validate().size() == 3, "invalid objective id plus empty texts report three errors, got %d" % badObjectiveDefinition.validate().size())
+	var badObjectiveErrors := badObjectiveDefinition.validate()
+	_check(_hasError(badObjectiveErrors, "invalid objective_id"), "an invalid objective id is rejected")
+	_check(_hasError(badObjectiveErrors, "empty objective_text"), "an empty objective text is rejected")
+	_check(_hasError(badObjectiveErrors, "empty history_text"), "an empty objective history text is rejected")
 
 	var duplicateObjectiveDefinition := _makeDefinition("quest_two", "Quest Two", "Summary.", 0, [validObjective, validObjective])
 	_check(_hasError(duplicateObjectiveDefinition.validate(), "duplicate objective_id"), "duplicate objective ids are rejected")

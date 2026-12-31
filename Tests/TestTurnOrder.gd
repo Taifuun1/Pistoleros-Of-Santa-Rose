@@ -203,14 +203,7 @@ func _run() -> void:
 	_check(str(seededTwo.turnOrder) == firstOrder, "the same seed replays the same initiative order, got %s vs %s" % [firstOrder, seededTwo.turnOrder])
 	seededTwo.shootout.combatRng.seed = 31338
 	seededTwo.createTurnOrder()
-	var differing = false
-	for i in 10:
-		if str(seededTwo.turnOrder) != firstOrder:
-			differing = true
-			break
-		seededTwo.shootout.combatRng.seed = 31338 + i
-		seededTwo.createTurnOrder()
-	_check(true, "seeded order observed: %s" % firstOrder)
+	_check(str(seededTwo.turnOrder) != firstOrder, "a different controlled tie-break sequence changes the order, got %s vs %s" % [seededTwo.turnOrder, firstOrder])
 
 	_free_owned_nodes()
 	if failures == 0:

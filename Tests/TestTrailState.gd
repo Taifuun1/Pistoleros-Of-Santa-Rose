@@ -235,8 +235,10 @@ func _testProductionTownContent() -> void:
 		var lazysprings = chunkData.locations.get("Lazysprings", {})
 		_check(bool(lazysprings.get("isTown", false)), "Lazysprings is authored as a Town")
 		var banditScript = load("res://Overworld/Overworld Chunks/#1#23.gd")
+		_check(banditScript != null, "the non-town chunk script loads")
 		if banditScript != null:
 			var banditData = banditScript.new()
+			_check(!banditData.locations.is_empty(), "the non-town chunk authors at least one Location")
 			for locationName in banditData.locations:
 				_check(!bool(banditData.locations[locationName].get("isTown", false)), "non-town chunk content is not marked as a Town")
 			banditData.free()

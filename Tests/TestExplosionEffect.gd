@@ -54,21 +54,31 @@ func _run() -> void:
 			emittingLayers += 1
 	_check(effect.isEmitting(), "restart() starts the burst")
 	_check(emittingLayers == emitters, "restart() starts every layer")
-	await get_tree().process_frame
+	_check(await _waitForFinished(finished, 1, effect.burstDuration() + 1.0), "the first burst completes within its duration")
+	_check(finished[0] == 1, "exactly one finished signal lands for the first burst, got %d" % finished[0])
+	_check(!effect.isEmitting(), "the effect reports silent after the first burst")
 	effect.restart()
-	_check(effect.isEmitting(), "a second restart replays the burst")
-	await get_tree().create_timer(effect.burstDuration() + 0.4).timeout
-	_check(finished[0] == 1, "exactly one finished signal lands per burst, got %d" % finished[0])
-	_check(!effect.isEmitting(), "the effect reports silent after the burst")
+	_check(effect.isEmitting(), "a second restart re-arms and starts a new burst")
+	_check(await _waitForFinished(finished, 2, effect.burstDuration() + 1.0), "the second burst completes within its duration")
+	_check(finished[0] == 2, "exactly one finished signal lands for the second burst, got %d" % finished[0])
+	_check(!effect.isEmitting(), "the effect reports silent after the second burst")
 
 	effect.emitting = true
 	await get_tree().process_frame
 	_check(effect.isEmitting(), "the cutscene emitting setter starts the burst")
 	effect.emitting = false
 	_check(!effect.isEmitting(), "the cutscene emitting setter stops the burst")
-	_check(finished[0] == 1, "a manual stop does not emit finished")
+	await get_tree().create_timer(effect.burstDuration() + 0.2).timeout
+	_check(finished[0] == 2, "a manual stop does not emit an extra finished signal, got %d" % finished[0])
 	effect.queue_free()
 	await get_tree().process_frame
+
+
+func _waitForFinished(counter: Array, target: int, timeout: float) -> bool:
+	var deadline := Time.get_ticks_msec() + int(timeout * 1000.0)
+	while counter[0] < target and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	return counter[0] >= target
 
 
 func _check(condition: bool, message: String) -> void:

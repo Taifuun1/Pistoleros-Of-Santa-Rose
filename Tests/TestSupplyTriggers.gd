@@ -205,8 +205,7 @@ func _test_event_settlement() -> void:
 	var supplies: Node = context.supplies
 	var accepted_id := "window_1"
 	var result: Dictionary = supplies.onEventSettled(accepted_id, { "success": true, "resolution": "committed" })
-	_check(bool(result.get("ok", false)) and supplies.settledTriggerIds.has("event:window_1"), "committed Event window settles once")
-	_check(supplies.settledTriggerIds.has("event:window_1"), "settled key uses event:<settlementId>, got %s" % [supplies.settledTriggerIds])
+	_check(bool(result.get("ok", false)) and supplies.settledTriggerIds.has("event:window_1"), "committed Event window settles once with key event:<settlementId>, got %s" % [supplies.settledTriggerIds])
 	var repeat: Dictionary = supplies.onEventSettled(accepted_id, { "success": true, "resolution": "committed" })
 	_check(str(repeat.get("code", "")) == "already_settled", "the same Event settlement id cannot roll twice")
 	var abandoned: Dictionary = supplies.onEventSettled("window_2", { "success": true, "resolution": "reward_abandoned" })

@@ -440,7 +440,6 @@ func _testMealPreview() -> void:
 
 	var emptyPreview: Dictionary = SupplyRulesScript.previewMeal([], 1)
 	_check(bool(emptyPreview.get("ok", false)) and int(emptyPreview.ingredientTotals.get("mxHp", -1)) == 0 and int(emptyPreview.effects.get("mxHp", -1)) == 0, "empty selection is a valid zero-effect meal")
-	_check(int(emptyPreview.ingredientTotals.get("mxHp", -1)) == 0, "empty selection starts at zero")
 	_check(SupplyRulesScript.previewMeal([], 0).partyLevel == 1, "preview clamps party level below 1 to level 1")
 
 	_check(str(SupplyRulesScript.previewMeal([{ "definitionId": "missing", "quantity": 1 }], 1).get("reason", "")) == "unknown_item", "unknown meal item is rejected")

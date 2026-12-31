@@ -94,7 +94,7 @@ func _test_level_capture_and_canonical_projection() -> void:
 	_check(cook.get("targetMemberKeys", []) == preview.get("targetMemberKeys", []), "cooked meal snapshots all recruited member keys")
 	_check(int(Supplies.activeMeal.remainingTiles) == 100 and int(Supplies.activeMeal.remainingShootouts) == 4, "cooked meal starts with both duration counters")
 	_check(_quantity("ham") == 0 and _quantity("carrot") == 0 and _quantity("bread") == 0 and _quantity("beans") == 0 and _quantity("salt") == 0 and _quantity("barley") == 0 and _quantity("corn") == 0, "cook consumes the exact selected ingredient stacks")
-	_check(Supplies.getCampAvailability().reason == "camp_in_progress" or Supplies.getCampAvailability().reason == "active_meal", "a cooked meal/camp flow blocks another camp")
+	_check(Supplies.getCampAvailability().reason == "active_meal", "a cooked meal blocks another camp until it expires")
 
 	# Canonical derived paths and resistance projection for both active members.
 	for memberKey in ["Walker Langley", "Morrison Branson"]:

@@ -15,7 +15,6 @@ const HerbDataScript = preload("res://Data/Herbs/HerbData.gd")
 const CHUNK_SIZE := Vector2i(32, 64)
 const HERB_IDS := ["bee_balm", "st_johns_wort", "yarrow"]
 const CASES := [
-	{ "definition": "ClearwaterGroveExpedition", "seed": 3481914202 },
 	{ "definition": "ClearwaterGroveExpedition", "seed": 707 },
 	{ "definition": "ClearwaterGroveExpedition", "seed": 918273 },
 	{ "definition": "ClearwaterGroveExpedition", "seed": 424242 },

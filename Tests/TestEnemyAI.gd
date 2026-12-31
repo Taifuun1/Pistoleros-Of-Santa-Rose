@@ -402,10 +402,9 @@ func _run() -> void:
 	duel.turnManager.setEncounterKind("showdown")
 	var showdownAct = duel.enemyAI.chooseAct("Duelist")
 	_check(str(showdownAct.get("name", "")) == "Blast", "a Showdown always takes the best-scored act, got %s" % [showdownAct])
-	_check(str(dustupAct.get("name", "")) == showdownAct.get("name", "") or dustupAct.get("name", "") == "Duck Down", "the Dust-up pool can still pick the runner-up")
+	_check(str(dustupAct.get("name", "")) == "Duck Down", "the Dust-up pool picks the runner-up for the controlled probe, got %s" % [dustupAct])
 	duelist.ai = { "archetype": "damage", "pickFromTop": 1 }
 	duel.turnManager.setEncounterKind("dustup")
-	duel.fake.combatRng.seed = probe + 1
 	duel.fake.combatRng.seed = probe
 	var narrowed = duel.enemyAI.chooseAct("Duelist")
 	_check(str(narrowed.get("name", "")) == "Blast", "an authored pickFromTop narrows the Dust-up to the best act")
@@ -413,11 +412,16 @@ func _run() -> void:
 
 	print("\n--- Unknown AI script falls through to scoring ---")
 	ctx = makeFight()
-	ctx.fake.aiData = {}
+	ctx.fake.movesData = {
+		"Strike": { "name": "Strike", "category": "attack_ability", "side": "enemy", "baseAmount": 4,
+			"positions": { "actorUser": [1, 2, 3, 4], "targets": { "columns": [1, 2, 3, 4] } } },
+	}
 	var lost = addActor(ctx, "Lost", "enemy team", 1)
+	lost.moves = ["Strike"]
 	lost.ai = { "script": "Missing Script" }
+	addActor(ctx, "LostTarget", "player team", 1)
 	var fallbackAct = ctx.enemyAI.chooseAct("Lost")
-	_check(fallbackAct.is_empty() or fallbackAct.get("type", "") != "", "an unknown script warns and falls back instead of failing the turn")
+	_check(str(fallbackAct.get("type", "")) == "Reposition" and str(fallbackAct.get("direction", "")) == "backward", "an unknown script falls through to a concrete legal scored act, got %s" % [fallbackAct])
 
 	print("\n--- Seeded combat RNG makes picks reproducible ---")
 	ctx = makeFight()

@@ -175,7 +175,7 @@ func _run() -> void:
 	ownedCoordinates.dispose()
 	_check(!is_instance_valid(ownedChunkMap) and !is_instance_valid(ownedTemplateMap), "disposing headless coordinates frees both owned maps")
 	ownedCoordinates.dispose()
-	_check(true, "disposing headless coordinates twice is safe")
+	_check(ownedCoordinates._chunkMap == null and ownedCoordinates._templateMap == null, "a second dispose leaves headless coordinates without owned maps")
 	var borrowedChunkMap := TileMap.new()
 	var borrowedTemplateMap := TileMap.new()
 	var borrowedCoordinates := OverworldCoordinates.new(borrowedChunkMap, borrowedTemplateMap)

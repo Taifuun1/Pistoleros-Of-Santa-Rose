@@ -11,6 +11,7 @@ extends Node
 
 const ShootoutScene = preload("res://Shootout/Shootout.tscn")
 const PartyEncounterProjectorScript = preload("res://Globals/PartyEncounterProjector.gd")
+const BaselineFixture = preload("res://Tests/Support/BaselineFixture.gd")
 const WildWestRaidersScript = preload("res://Data/Shootout/Encounters/WildWestRaiders.gd")
 const BASELINE_PATH := "res://Tests/EncounterMetricsBaseline.json"
 const MAX_TURNS := 400
@@ -39,6 +40,22 @@ func _check(condition: bool, message: String) -> void:
 		printerr("FAIL: ", message)
 
 
+func _baselineEntry(baseline: Dictionary, key: String, measured: Dictionary) -> Dictionary:
+	var existing = baseline.get(key, {})
+	if existing is Dictionary and !(existing as Dictionary).is_empty():
+		return existing
+	if !BaselineFixture.updatesRequested():
+		_check(false, "the baseline contains '%s' (use -- --update-baseline to record it explicitly)" % key)
+		return {}
+	baseline[key] = measured.duplicate(true)
+	var write := BaselineFixture.writeRequested(BASELINE_PATH, baseline)
+	_check(write.success, "the explicit baseline update records '%s': %s" % [key, str(write.reason)])
+	if write.success:
+		print("UPDATED: baseline entry '%s'" % key)
+		return baseline[key]
+	return {}
+
+
 func _run() -> void:
 	var wildWestRaidersHolder = WildWestRaidersScript.new()
 	var wildWestRaiders: Dictionary = wildWestRaidersHolder.data
@@ -62,22 +79,15 @@ func _run() -> void:
 	_check(first == replay, "the same seed and request replay identical metrics")
 
 	print("\n--- Baseline fixture: stored metrics stay reproducible ---")
-	var baseline := _readBaseline()
-	var baselineRun: Dictionary = baseline.get("wildWestRaiders", {})
-	if baselineRun.is_empty():
-		# First run on a fresh checkout: record the fixture from the verified
-		# replay above rather than asserting a handpicked outcome.
-		baselineRun = first.duplicate(true)
-		baseline["wildWestRaiders"] = baselineRun
-		var file := FileAccess.open(BASELINE_PATH, FileAccess.WRITE)
-		if file != null:
-			file.store_string(JSON.stringify(baseline, "  "))
-			file.close()
-		print("NOTE: recorded a new metric baseline from seed %s" % str(baselineRun.get("seed", "?")))
-	_check(not baselineRun.is_empty(), "the machine-readable baseline exists")
-	_check(str(baselineRun.get("encounter", "")) == "Wild West Raiders" and int(baselineRun.get("seed", -1)) >= 0, "the baseline records real source data")
-	var measured := await measureEncounter(wildWestRaiders, int(baselineRun.get("seed", 20261117)), MAX_TURNS, "wild_west")
-	_check(measured == baselineRun, "the baseline replays exactly")
+	var baselineRead := _readBaseline()
+	_check(baselineRead.success, "the encounter baseline is readable: %s" % str(baselineRead.reason))
+	var baseline: Dictionary = baselineRead.data
+	var baselineRun := _baselineEntry(baseline, "wildWestRaiders", first)
+	_check(!baselineRun.is_empty(), "the machine-readable baseline contains wildWestRaiders")
+	if !baselineRun.is_empty():
+		_check(str(baselineRun.get("encounter", "")) == "Wild West Raiders" and int(baselineRun.get("seed", -1)) >= 0, "the baseline records real source data")
+		var measured := await measureEncounter(wildWestRaiders, int(baselineRun.get("seed", 20261117)), MAX_TURNS, "wild_west")
+		_check(measured == baselineRun, "the baseline replays exactly")
 
 	print("\n--- Commit 17 fixture: the new classes field real loadouts ---")
 	var kipleyWildsWaylayScript = preload("res://Data/Shootout/Encounters/KipleyWildsWaylay.gd")
@@ -90,19 +100,10 @@ func _run() -> void:
 	_check(str(firstWaylay.get("outcome", "")) in ["victory", "vamoose"], "the bandit fight reports a real outcome, got '%s'" % str(firstWaylay.get("outcome")))
 	var waylayReplay := await measureEncounter(kipleyWildsWaylay, 20261119, MAX_TURNS, "kipley_wilds", waylayPath)
 	_check(firstWaylay == waylayReplay, "the same seed replays the bandit fight identically")
-	var baselineWaylay: Dictionary = baseline.get("kipleyWildsWaylay", {})
-	if baselineWaylay.is_empty():
-		# First run on a fresh checkout: record the fixture from the verified
-		# replay above rather than asserting a handpicked outcome.
-		baselineWaylay = firstWaylay.duplicate(true)
-		baseline["kipleyWildsWaylay"] = baselineWaylay
-		var file := FileAccess.open(BASELINE_PATH, FileAccess.WRITE)
-		if file != null:
-			file.store_string(JSON.stringify(baseline, "  "))
-			file.close()
-		print("NOTE: recorded a new Kipley Wilds metric fixture from seed %s" % str(baselineWaylay.get("seed", "?")))
-	var measuredWaylay := await measureEncounter(kipleyWildsWaylay, int(baselineWaylay.get("seed", 20261119)), MAX_TURNS, "kipley_wilds", waylayPath)
-	_check(measuredWaylay == baselineWaylay, "the Kipley Wilds fixture replays exactly")
+	var baselineWaylay := _baselineEntry(baseline, "kipleyWildsWaylay", firstWaylay)
+	if !baselineWaylay.is_empty():
+		var measuredWaylay := await measureEncounter(kipleyWildsWaylay, int(baselineWaylay.get("seed", 20261119)), MAX_TURNS, "kipley_wilds", waylayPath)
+		_check(measuredWaylay == baselineWaylay, "the Kipley Wilds fixture replays exactly")
 
 	print("\n--- Commit 20: the measurement batch covers Cassidy Hills ---")
 	var cassidyStandoffScript = preload("res://Data/Shootout/Encounters/CassidyHillsStandoff.gd")
@@ -115,19 +116,10 @@ func _run() -> void:
 	_check(str(firstCassidyStandoff.get("outcome", "")) in ["victory", "vamoose"], "the Cassidy Hills standoff reports a real outcome, got '%s'" % str(firstCassidyStandoff.get("outcome")))
 	var cassidyStandoffReplay := await measureEncounter(cassidyStandoff, 20261122, MAX_TURNS, "cassidy_hills", cassidyStandoffPath)
 	_check(firstCassidyStandoff == cassidyStandoffReplay, "the same seed replays the Cassidy Hills standoff identically")
-	var baselineCassidyStandoff: Dictionary = baseline.get("cassidyHillsStandoff", {})
-	if baselineCassidyStandoff.is_empty():
-		# First run on a fresh checkout: record the fixture from the verified
-		# replay above rather than asserting a handpicked outcome.
-		baselineCassidyStandoff = firstCassidyStandoff.duplicate(true)
-		baseline["cassidyHillsStandoff"] = baselineCassidyStandoff
-		var file := FileAccess.open(BASELINE_PATH, FileAccess.WRITE)
-		if file != null:
-			file.store_string(JSON.stringify(baseline, "  "))
-			file.close()
-		print("NOTE: recorded a new Cassidy Hills standoff fixture from seed %s" % str(baselineCassidyStandoff.get("seed", "?")))
-	var measuredCassidyStandoff := await measureEncounter(cassidyStandoff, int(baselineCassidyStandoff.get("seed", 20261122)), MAX_TURNS, "cassidy_hills", cassidyStandoffPath)
-	_check(measuredCassidyStandoff == baselineCassidyStandoff, "the Cassidy Hills standoff fixture replays exactly")
+	var baselineCassidyStandoff := _baselineEntry(baseline, "cassidyHillsStandoff", firstCassidyStandoff)
+	if !baselineCassidyStandoff.is_empty():
+		var measuredCassidyStandoff := await measureEncounter(cassidyStandoff, int(baselineCassidyStandoff.get("seed", 20261122)), MAX_TURNS, "cassidy_hills", cassidyStandoffPath)
+		_check(measuredCassidyStandoff == baselineCassidyStandoff, "the Cassidy Hills standoff fixture replays exactly")
 
 	var cassidyPatrolScript = preload("res://Data/Shootout/Encounters/CassidyHillsPatrol.gd")
 	var cassidyPatrolHolder = cassidyPatrolScript.new()
@@ -152,17 +144,10 @@ func _run() -> void:
 	_check(str(firstOakleyStandoff.get("outcome", "")) in ["victory", "vamoose"], "the Oakley Peak standoff reports a real outcome, got '%s'" % str(firstOakleyStandoff.get("outcome")))
 	var oakleyStandoffReplay := await measureEncounter(oakleyStandoff, 20261221, MAX_TURNS, "oakley_peak", oakleyStandoffPath)
 	_check(firstOakleyStandoff == oakleyStandoffReplay, "the same seed replays the Oakley Peak standoff identically")
-	var baselineOakleyStandoff: Dictionary = baseline.get("oakleyPeakStandoff", {})
-	if baselineOakleyStandoff.is_empty():
-		baselineOakleyStandoff = firstOakleyStandoff.duplicate(true)
-		baseline["oakleyPeakStandoff"] = baselineOakleyStandoff
-		var oakleyFile := FileAccess.open(BASELINE_PATH, FileAccess.WRITE)
-		if oakleyFile != null:
-			oakleyFile.store_string(JSON.stringify(baseline, "  "))
-			oakleyFile.close()
-		print("NOTE: recorded a new Oakley Peak metric fixture from seed %s" % str(baselineOakleyStandoff.get("seed", "?")))
-	var measuredOakleyStandoff := await measureEncounter(oakleyStandoff, int(baselineOakleyStandoff.get("seed", 20261221)), MAX_TURNS, "oakley_peak", oakleyStandoffPath)
-	_check(measuredOakleyStandoff == baselineOakleyStandoff, "the Oakley Peak standoff fixture replays exactly")
+	var baselineOakleyStandoff := _baselineEntry(baseline, "oakleyPeakStandoff", firstOakleyStandoff)
+	if !baselineOakleyStandoff.is_empty():
+		var measuredOakleyStandoff := await measureEncounter(oakleyStandoff, int(baselineOakleyStandoff.get("seed", 20261221)), MAX_TURNS, "oakley_peak", oakleyStandoffPath)
+		_check(measuredOakleyStandoff == baselineOakleyStandoff, "the Oakley Peak standoff fixture replays exactly")
 
 	var oakleyPatrolScript = preload("res://Data/Shootout/Encounters/OakleyPeakPatrol.gd")
 	var oakleyPatrolHolder = oakleyPatrolScript.new()
@@ -187,17 +172,10 @@ func _run() -> void:
 	_check(str(firstUrieStandoff.get("outcome", "")) in ["victory", "vamoose"], "the Urie Prairie standoff reports a real outcome, got '%s'" % str(firstUrieStandoff.get("outcome")))
 	var urieStandoffReplay := await measureEncounter(urieStandoff, 20261222, MAX_TURNS, "urie_prairie", urieStandoffPath)
 	_check(firstUrieStandoff == urieStandoffReplay, "the same seed replays the Urie Prairie standoff identically")
-	var baselineUrieStandoff: Dictionary = baseline.get("uriePrairieStandoff", {})
-	if baselineUrieStandoff.is_empty():
-		baselineUrieStandoff = firstUrieStandoff.duplicate(true)
-		baseline["uriePrairieStandoff"] = baselineUrieStandoff
-		var urieFile := FileAccess.open(BASELINE_PATH, FileAccess.WRITE)
-		if urieFile != null:
-			urieFile.store_string(JSON.stringify(baseline, "  "))
-			urieFile.close()
-		print("NOTE: recorded a new Urie Prairie metric fixture from seed %s" % str(baselineUrieStandoff.get("seed", "?")))
-	var measuredUrieStandoff := await measureEncounter(urieStandoff, int(baselineUrieStandoff.get("seed", 20261222)), MAX_TURNS, "urie_prairie", urieStandoffPath)
-	_check(measuredUrieStandoff == baselineUrieStandoff, "the Urie Prairie standoff fixture replays exactly")
+	var baselineUrieStandoff := _baselineEntry(baseline, "uriePrairieStandoff", firstUrieStandoff)
+	if !baselineUrieStandoff.is_empty():
+		var measuredUrieStandoff := await measureEncounter(urieStandoff, int(baselineUrieStandoff.get("seed", 20261222)), MAX_TURNS, "urie_prairie", urieStandoffPath)
+		_check(measuredUrieStandoff == baselineUrieStandoff, "the Urie Prairie standoff fixture replays exactly")
 
 	var uriePatrolScript = preload("res://Data/Shootout/Encounters/UriePrairiePatrol.gd")
 	var uriePatrolHolder = uriePatrolScript.new()
@@ -222,17 +200,10 @@ func _run() -> void:
 	_check(str(firstTillhillStandoff.get("outcome", "")) in ["victory", "vamoose"], "the Tillhill Marsh standoff reports a real outcome, got '%s'" % str(firstTillhillStandoff.get("outcome")))
 	var tillhillStandoffReplay := await measureEncounter(tillhillStandoff, 20261223, MAX_TURNS, "tillhill_marsh", tillhillStandoffPath)
 	_check(firstTillhillStandoff == tillhillStandoffReplay, "the same seed replays the Tillhill Marsh standoff identically")
-	var baselineTillhillStandoff: Dictionary = baseline.get("tillhillMarshStandoff", {})
-	if baselineTillhillStandoff.is_empty():
-		baselineTillhillStandoff = firstTillhillStandoff.duplicate(true)
-		baseline["tillhillMarshStandoff"] = baselineTillhillStandoff
-		var tillhillFile := FileAccess.open(BASELINE_PATH, FileAccess.WRITE)
-		if tillhillFile != null:
-			tillhillFile.store_string(JSON.stringify(baseline, "  "))
-			tillhillFile.close()
-		print("NOTE: recorded a new Tillhill Marsh metric fixture from seed %s" % str(baselineTillhillStandoff.get("seed", "?")))
-	var measuredTillhillStandoff := await measureEncounter(tillhillStandoff, int(baselineTillhillStandoff.get("seed", 20261223)), MAX_TURNS, "tillhill_marsh", tillhillStandoffPath)
-	_check(measuredTillhillStandoff == baselineTillhillStandoff, "the Tillhill Marsh standoff fixture replays exactly")
+	var baselineTillhillStandoff := _baselineEntry(baseline, "tillhillMarshStandoff", firstTillhillStandoff)
+	if !baselineTillhillStandoff.is_empty():
+		var measuredTillhillStandoff := await measureEncounter(tillhillStandoff, int(baselineTillhillStandoff.get("seed", 20261223)), MAX_TURNS, "tillhill_marsh", tillhillStandoffPath)
+		_check(measuredTillhillStandoff == baselineTillhillStandoff, "the Tillhill Marsh standoff fixture replays exactly")
 
 	var tillhillPatrolScript = preload("res://Data/Shootout/Encounters/TillhillMarshPatrol.gd")
 	var tillhillPatrolHolder = tillhillPatrolScript.new()
@@ -262,19 +233,10 @@ func _run() -> void:
 	_check(!deputyHealth.is_empty() and int(deputyHealth.get("hp", 0)) > 0, "the break-off leaves the second enemy standing (non-rout), got %s" % [deputyHealth])
 	var bossReplay := await measureEncounter(bossEncounter, 20261123, MAX_TURNS, "wild_west", bossPath)
 	_check(firstBoss == bossReplay, "the same seed replays the boss fight identically")
-	var baselineBoss: Dictionary = baseline.get("wyattGarrettShowdown", {})
-	if baselineBoss.is_empty():
-		# First run on a fresh checkout: record the fixture from the verified
-		# replay above rather than asserting a handpicked outcome.
-		baselineBoss = firstBoss.duplicate(true)
-		baseline["wyattGarrettShowdown"] = baselineBoss
-		var bossFile := FileAccess.open(BASELINE_PATH, FileAccess.WRITE)
-		if bossFile != null:
-			bossFile.store_string(JSON.stringify(baseline, "  "))
-			bossFile.close()
-		print("NOTE: recorded a new boss fixture from seed %s" % str(baselineBoss.get("seed", "?")))
-	var measuredBoss := await measureEncounter(bossEncounter, int(baselineBoss.get("seed", 20261123)), MAX_TURNS, "wild_west", bossPath)
-	_check(measuredBoss == baselineBoss, "the boss fixture replays exactly")
+	var baselineBoss := _baselineEntry(baseline, "wyattGarrettShowdown", firstBoss)
+	if !baselineBoss.is_empty():
+		var measuredBoss := await measureEncounter(bossEncounter, int(baselineBoss.get("seed", 20261123)), MAX_TURNS, "wild_west", bossPath)
+		_check(measuredBoss == baselineBoss, "the boss fixture replays exactly")
 
 	print("\n--- Commit 18: the measurement batch covers the new Zone ---")
 	var kipleyWildsStandoffScript = preload("res://Data/Shootout/Encounters/KipleyWildsStandoff.gd")
@@ -287,19 +249,10 @@ func _run() -> void:
 	_check(str(firstStandoff.get("outcome", "")) in ["victory", "vamoose"], "the standoff reports a real outcome, got '%s'" % str(firstStandoff.get("outcome")))
 	var standoffReplay := await measureEncounter(kipleyWildsStandoff, 20261121, MAX_TURNS, "kipley_wilds", standoffPath)
 	_check(firstStandoff == standoffReplay, "the same seed replays the standoff identically")
-	var baselineStandoff: Dictionary = baseline.get("kipleyWildsStandoff", {})
-	if baselineStandoff.is_empty():
-		# First run on a fresh checkout: record the fixture from the verified
-		# replay above rather than asserting a handpicked outcome.
-		baselineStandoff = firstStandoff.duplicate(true)
-		baseline["kipleyWildsStandoff"] = baselineStandoff
-		var file := FileAccess.open(BASELINE_PATH, FileAccess.WRITE)
-		if file != null:
-			file.store_string(JSON.stringify(baseline, "  "))
-			file.close()
-		print("NOTE: recorded a new Kipley Wilds standoff fixture from seed %s" % str(baselineStandoff.get("seed", "?")))
-	var measuredStandoff := await measureEncounter(kipleyWildsStandoff, int(baselineStandoff.get("seed", 20261121)), MAX_TURNS, "kipley_wilds", standoffPath)
-	_check(measuredStandoff == baselineStandoff, "the Kipley Wilds standoff fixture replays exactly")
+	var baselineStandoff := _baselineEntry(baseline, "kipleyWildsStandoff", firstStandoff)
+	if !baselineStandoff.is_empty():
+		var measuredStandoff := await measureEncounter(kipleyWildsStandoff, int(baselineStandoff.get("seed", 20261121)), MAX_TURNS, "kipley_wilds", standoffPath)
+		_check(measuredStandoff == baselineStandoff, "the Kipley Wilds standoff fixture replays exactly")
 
 	var kipleyWildsPatrolScript = preload("res://Data/Shootout/Encounters/KipleyWildsPatrol.gd")
 	var kipleyWildsPatrolHolder = kipleyWildsPatrolScript.new()
@@ -498,14 +451,12 @@ func sampleChoices(encounterData: Dictionary, draws: int) -> Dictionary:
 
 
 func _readBaseline() -> Dictionary:
-	if not FileAccess.file_exists(BASELINE_PATH):
-		return {}
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(BASELINE_PATH))
-	if !(parsed is Dictionary):
-		return {}
+	var read := BaselineFixture.readRequired(BASELINE_PATH)
+	if !read.success:
+		return read
 	# JSON has no int type: coerce the numeric counters of every fixture row
 	# back so the comparison is against the measured integer metrics.
-	var baseline: Dictionary = parsed
+	var baseline: Dictionary = read.data
 	for fixtureName in baseline.keys():
 		var run: Dictionary = baseline[fixtureName] if baseline[fixtureName] is Dictionary else {}
 		if run.is_empty():
@@ -519,4 +470,4 @@ func _readBaseline() -> Dictionary:
 				(remaining[actorName] as Dictionary)["mxHp"] = int((remaining[actorName] as Dictionary).get("mxHp", 0))
 		run["remainingHealth"] = remaining
 		baseline[fixtureName] = run
-	return baseline
+	return { "success": true, "data": baseline, "reason": "" }

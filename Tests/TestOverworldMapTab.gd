@@ -763,7 +763,7 @@ func testSecretDiscovery() -> void:
 	check(secretTab._locationMarkers["Alpha"].visible and secretTab._locationMarkers["Beta"].visible, "always-visible Locations are unaffected")
 	check(!secretTab._poiFocusOrder.has("Gamma"), "hidden Locations are excluded from POI cycling")
 	check(secretTab._poiFocusOrder.size() == 2, "the POI cycle lists only visible POIs")
-	check(secretTab.focusTarget("Gamma") == null or !secretTab._locationMarkers["Gamma"].visible, "a hidden secret cannot be focused")
+	check(secretTab.focusTarget("Gamma") == null and !secretTab._locationMarkers["Gamma"].visible, "a hidden secret cannot be focused or shown")
 	check(secretTab._secretItemMarkers.is_empty(), "unrevealed secret items add no markers")
 
 	discovery.reveal("Gamma")

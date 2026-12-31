@@ -336,8 +336,6 @@ func _run() -> void:
 	var ratResolved: Dictionary = EncounterProjectorScript.projectEncounter(rat, TEST_FORMATION)
 	var legacyTeams = ratResolved.get("teams", ratResolved)
 	_check(legacyTeams.has("player team") and legacyTeams.has("enemy team"), "teams extraction works for the projected format")
-	var legacy = { "player team": {}, "enemy team": {} }
-	_check(legacy.get("teams", legacy) == legacy, "legacy format (teams at root) still resolves")
 	ratInstance.free()
 
 	print("\n--- Same actor name on both teams stays unique ---")

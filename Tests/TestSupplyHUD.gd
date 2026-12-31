@@ -176,8 +176,12 @@ func _run() -> void:
 			break
 	_check(not trigger_result.is_empty(), "an automatic Prog trigger consumes a carried item for feedback")
 	_check(!hud.activeFeedback.is_empty(), "consumed item feedback appears immediately")
+	var feedbackStartPosition := Vector2.ZERO
+	var feedbackStartAlpha := 1.0
 	if !hud.activeFeedback.is_empty():
 		var feedback: Control = hud.activeFeedback[0]
+		feedbackStartPosition = feedback.position
+		feedbackStartAlpha = feedback.modulate.a
 		var labelText := ""
 		var hasSprite := false
 		for child in feedback.get_children():
@@ -194,9 +198,10 @@ func _run() -> void:
 	var settled_after_trigger: Array = Supplies.settledTriggerIds.duplicate()
 	var inventory_after_trigger: Array = Party.inventory.duplicate(true)
 	await get_tree().create_timer(0.35).timeout
+	_check(!hud.activeFeedback.is_empty(), "feedback remains active midway through its one-second duration")
 	if !hud.activeFeedback.is_empty():
-		var mid = hud.activeFeedback[0]
-		_check(mid.position.y < -0.01 or mid.modulate.a < 0.99, "feedback floats upward/fades while active")
+		var mid: Control = hud.activeFeedback[0]
+		_check(mid.position.y < feedbackStartPosition.y - 0.01 or mid.modulate.a < feedbackStartAlpha - 0.01, "feedback floats upward or fades while active")
 	await get_tree().create_timer(0.8).timeout
 	_check(hud.activeFeedback.is_empty(), "feedback is removed after its 1-second duration")
 	Supplies.supplyConsumed.emit([{ "definitionId": "whiskey", "quantity": 2, "unitPrice": 5 }])
@@ -223,8 +228,20 @@ func _run() -> void:
 	var scroll: ScrollContainer = hud.campScreen.ingredientsScroll
 	_check(scroll != null and scroll.visible, "embedded CampScreen exposes ingredient scrolling")
 	var scrollBar: VScrollBar = scroll.get_v_scroll_bar()
+	await get_tree().process_frame
 	_check(scroll.get_combined_minimum_size().y <= 360.0, "embedded camping screen fits the 640x360 viewport height")
-	_check(scrollBar.max_value > scrollBar.page or scroll.get_child_count() > 0, "ingredient scroll region is present for keyboard/controller use")
+	var lastPlus: Button = null
+	var rows: Array = hud.campScreen._rowNodes
+	if !rows.is_empty():
+		var lastRow := rows[-1] as Control
+		lastPlus = lastRow.get_child(lastRow.get_child_count() - 1) as Button
+	_check(lastPlus != null, "the final ingredient row exposes its increment control")
+	if lastPlus != null:
+		lastPlus.grab_focus()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_check(lastPlus.has_focus(), "keyboard/controller focus reaches the final ingredient control")
+		_check(scroll.get_global_rect().encloses(lastPlus.get_global_rect()), "the final ingredient row stays visible in the scroll viewport")
 	hud.campScreen._adjustSelection(apple_id, "apple", 1)
 	hud.campScreen.cookButton.pressed.emit()
 	await get_tree().process_frame

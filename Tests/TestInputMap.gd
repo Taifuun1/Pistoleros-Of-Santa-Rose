@@ -5,10 +5,10 @@ extends SceneTree
 ## in project settings, not scene nodes.
 
 const MOVEMENT_ACTIONS := {
-	"MOVE_UP": [11, 1],
-	"MOVE_DOWN": [12, 1],
-	"MOVE_LEFT": [13, 0],
-	"MOVE_RIGHT": [14, 0],
+	"MOVE_UP": [11, 1, -1.0],
+	"MOVE_DOWN": [12, 1, 1.0],
+	"MOVE_LEFT": [13, 0, -1.0],
+	"MOVE_RIGHT": [14, 0, 1.0],
 }
 
 var failures := 0
@@ -18,8 +18,9 @@ func _init() -> void:
 	for action in MOVEMENT_ACTIONS:
 		var buttonIndex: int = MOVEMENT_ACTIONS[action][0]
 		var axisIndex: int = MOVEMENT_ACTIONS[action][1]
+		var direction: float = MOVEMENT_ACTIONS[action][2]
 		_check_has_action(action)
-		_check(_has_joystick_motion(action, axisIndex), "%s accepts left-stick axis %d" % [action, axisIndex])
+		_check(_has_joystick_motion(action, axisIndex, direction), "%s accepts left-stick axis %d in direction %s" % [action, axisIndex, str(direction)])
 		_check(_has_joystick_button(action, buttonIndex), "%s accepts D-pad button %d" % [action, buttonIndex])
 	_check_has_action("INTERACT")
 	_check(_has_joystick_button("INTERACT", 0), "INTERACT accepts the controller A button")
@@ -43,7 +44,13 @@ func _check(condition: bool, message: String) -> void:
 
 func _check_has_action(action: String) -> void:
 	_check(InputMap.has_action(action), "%s is registered" % action)
-	_check(InputMap.action_get_events(action).size() >= 2, "%s has keyboard and controller events" % action)
+	var hasKeyboard := false
+	var hasController := false
+	for event in InputMap.action_get_events(action):
+		hasKeyboard = hasKeyboard or event is InputEventKey
+		hasController = hasController or event is InputEventJoypadButton or event is InputEventJoypadMotion
+	_check(hasKeyboard, "%s has a keyboard binding" % action)
+	_check(hasController, "%s has a controller binding" % action)
 
 
 func _has_joystick_button(action: String, buttonIndex: int) -> bool:
@@ -53,9 +60,9 @@ func _has_joystick_button(action: String, buttonIndex: int) -> bool:
 	return false
 
 
-func _has_joystick_motion(action: String, axisIndex: int) -> bool:
+func _has_joystick_motion(action: String, axisIndex: int, direction: float) -> bool:
 	for event in InputMap.action_get_events(action):
-		if event is InputEventJoypadMotion and int(event.axis) == axisIndex:
+		if event is InputEventJoypadMotion and int(event.axis) == axisIndex and signf(event.axis_value) == signf(direction):
 			return true
 	return false
 

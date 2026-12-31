@@ -22,37 +22,11 @@ var failures := 0
 
 
 func _ready() -> void:
-	await _test_camera_footprint()
 	_test_scene_hooks()
 	_test_arrival_action_contract()
 	_test_tileset_diagnostic()
 	await _test_clearwater_traversal()
 	_finish()
-
-
-func _test_camera_footprint() -> void:
-	print("--- Camera footprint characterization ---")
-	var probe := _make_tile_map()
-	add_child(probe)
-	await get_tree().process_frame
-	for sizeValue in [SMALL, LARGE]:
-		var size: Vector2i = sizeValue
-		var current := _current_four_corner_bounds(probe, size)
-		var full := _full_tile_bounds(probe, _all_cells(size))
-		print("camera %s: four_corner=%s full_logical=%s bottom_delta=%d right_delta=%d" % [
-			str(size), str(current), str(full),
-			ceili(full.end.y) - ceili(current.end.y),
-			ceili(full.end.x) - ceili(current.end.x),
-		])
-		_check(
-			floori(current.position.x) == floori(full.position.x) and
-			floori(current.position.y) == floori(full.position.y) and
-			ceili(current.end.x) == ceili(full.end.x) and
-			ceili(current.end.y) == ceili(full.end.y),
-			"%s four-corner bounds equal the full logical footprint" % str(size)
-		)
-	probe.queue_free()
-	await get_tree().process_frame
 
 
 func _test_scene_hooks() -> void:
@@ -118,10 +92,10 @@ func _test_tileset_diagnostic() -> void:
 		2: [Vector2i(1, 5), Vector2i(2, 5), Vector2i(1, 6)],
 		3: [Vector2i(5, 5), Vector2i(6, 5), Vector2i(5, 6)],
 	}
-	map.setTerrainTiles(semanticCells[1], 0, 0)
-	map.setTerrainTiles(semanticCells[0], 0, 1)
-	map.setTerrainTiles(semanticCells[2], 0, 2)
-	map.setTerrainTiles(semanticCells[3], 0, 3)
+	map.setTerrainTiles(semanticCells[1], 1, 0)
+	map.setTerrainTiles(semanticCells[0], 1, 1)
+	map.setTerrainTiles(semanticCells[2], 1, 2)
+	map.setTerrainTiles(semanticCells[3], 1, 3)
 	print("tileset shape=%d tile_size=%s terrain_sets=%d set0_terrains=%d" % [
 		TILESET.tile_shape, str(TILESET.tile_size),
 		TILESET.get_terrain_sets_count(), TILESET.get_terrains_count(0),
@@ -138,10 +112,12 @@ func _test_tileset_diagnostic() -> void:
 			print("semantic=%d cell=%s source=%d atlas=%s terrain=%s" % [
 				semantic, str(cell), source, str(atlas), terrainText,
 			])
-	_check(
-		map.get_cell_source_id(0, Vector2i(5, 5)) == -1,
-		"the current terrain-set-0 dispatch leaves semantic wall cells unpainted"
-	)
+	var allSemanticPainted := true
+	for semantic in [1, 0, 2, 3]:
+		for cellValue in semanticCells[semantic]:
+			if map.get_cell_source_id(0, Vector2i(cellValue)) == -1:
+				allSemanticPainted = false
+	_check(allSemanticPainted, "the authored four-terrain set paints every semantic cell")
 	_check(
 		TILESET.get_terrains_count(0) == 3 and TILESET.get_terrains_count(1) == 4,
 		"terrain set 0 has three terrains while terrain set 1 is the authored four-terrain set"
@@ -176,6 +152,17 @@ func _test_clearwater_traversal() -> void:
 	var paddingMinimum: Vector2i = padding.minimum
 	var paddingMaximum: Vector2i = padding.maximum
 	var record: Dictionary = map.generatedChunks.get(map.currentChunk, {})
+	var footprint := GeometryScript.playableWorldBounds(terrainMap, LARGE)
+	var expectedBottom := ceili(footprint.end.y + map._bottomTreeSpriteOverhang(record))
+	_check(
+		footprint.has_area() and
+		camera.limit_left == floori(footprint.position.x) and
+		camera.limit_top == floori(footprint.position.y) and
+		camera.limit_right == ceili(footprint.end.x) and
+		camera.limit_bottom == expectedBottom and
+		cameraRect.encloses(footprint),
+		"Camera2D limits match ChunkGeometry.playableWorldBounds plus the bottom sprite overhang, got %s expected %s" % [str(cameraRect), str(footprint)]
+	)
 	var recordTiles: Dictionary = record.get("tiles", {})
 	var everyCellPlayableOrTreePadding := true
 	var hasGroundCorridor := false
@@ -335,27 +322,8 @@ func _make_tile_map() -> TileMap:
 	return map
 
 
-func _current_four_corner_bounds(map: TileMap, size: Vector2i) -> Rect2:
-	var halfTile := Vector2(TILESET.tile_size) * 0.5
-	var minimum := Vector2(INF, INF)
-	var maximum := Vector2(-INF, -INF)
-	for cell in GeometryScript.playableCorners(size):
-		var point := Vector2(map.map_to_local(cell))
-		minimum = Vector2(minf(minimum.x, point.x - halfTile.x), minf(minimum.y, point.y - halfTile.y))
-		maximum = Vector2(maxf(maximum.x, point.x + halfTile.x), maxf(maximum.y, point.y + halfTile.y))
-	return Rect2(minimum, maximum - minimum)
-
-
 func _isInsideLarge(cell: Vector2i) -> bool:
 	return cell.x >= 0 and cell.y >= 0 and cell.x < LARGE.x and cell.y < LARGE.y
-
-
-func _all_cells(size: Vector2i) -> Array[Vector2i]:
-	var cells: Array[Vector2i] = []
-	for x in size.x:
-		for y in size.y:
-			cells.append(Vector2i(x, y))
-	return cells
 
 
 func _full_tile_bounds(map: TileMap, cells: Array) -> Rect2:

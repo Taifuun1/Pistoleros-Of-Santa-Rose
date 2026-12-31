@@ -33,7 +33,7 @@ var events = {
 						"outcome":
 						{
 							"kind": "loot",
-							"table": "res://Data/Shootout/LootTables/KipleyWildsWeaponOrEquipmentDouble.gd"
+							"table": "res://Data/Shootout/LootTables/KipleyWildsWeaponOrEquipment.gd"
 						},
 						"result_text": "The Pistoleros search the storage building outside the cabin. They find some old equipment."
 					}
@@ -83,7 +83,7 @@ var events = {
 									"outcome":
 									{
 										"kind": "loot",
-										"table": "res://Data/Shootout/LootTables/KipleyWildsWeaponOrEquipmentDouble.gd"
+										"table": "res://Data/Shootout/LootTables/KipleyWildsWeaponOrEquipment.gd"
 									}
 								},
 								{

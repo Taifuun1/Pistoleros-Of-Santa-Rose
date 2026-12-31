@@ -5,7 +5,8 @@ extends Node
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
 const ResolverScript = preload("res://Events/EventOutcomeResolver.gd")
 const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
-const CAMP_LOOT_TABLE := "res://Data/Shootout/LootTables/KipleyWildsWeaponOrEquipmentDouble.gd"
+const CAMP_LOOT_TABLE := "res://Data/Shootout/LootTables/KipleyWildsWeaponOrEquipment.gd"
+const CAMP_LOOT_TABLE_SCRIPT = preload("res://Data/Shootout/LootTables/KipleyWildsWeaponOrEquipment.gd")
 const OUTLAW_ENCOUNTER := "res://Data/Shootout/Encounters/KipleyWildsOutlaw.gd"
 
 var failures := 0
@@ -104,13 +105,16 @@ func _testLootTableTransaction() -> void:
 		bool(result.success) and Party.money == 25 + int(prepared.transaction.money),
 		"the rolled table money commits exactly once"
 	)
+	var tableHolder = CAMP_LOOT_TABLE_SCRIPT.new()
+	var expectedItems := int(tableHolder.data.get("rolls", 0))
+	tableHolder.free()
 	_check(
 		(
-			Party.inventory.size() == 2
-			and ["weapon", "equipment"].has(str(Party.inventory[0].get("itemType", "")))
-			and ["weapon", "equipment"].has(str(Party.inventory[1].get("itemType", "")))
+			Party.inventory.size() == expectedItems
+			and expectedItems > 0
+			and Party.inventory.all(func(item): return ["weapon", "equipment"].has(str(item.get("itemType", ""))))
 		),
-		"both generated gear items enter inventory through the atomic event transaction"
+		"every generated gear roll enters inventory through the atomic event transaction"
 	)
 
 

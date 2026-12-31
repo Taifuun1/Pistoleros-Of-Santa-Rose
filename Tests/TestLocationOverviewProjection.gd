@@ -5,6 +5,7 @@ extends SceneTree
 
 const OverviewProjection = preload("res://UI/Locations/LocationOverviewProjection.gd")
 const Characterization = preload("res://Location/Location Generation/Test/GenerationCharacterization.gd")
+const BaselineFixture = preload("res://Tests/Support/BaselineFixture.gd")
 const BASELINE_PATH := "res://Tests/LocationOverviewProjectionBaseline.json"
 const INSTANCE := "static:clearwater_grove"
 const OTHER_INSTANCE := "static:donnafolk_cave"
@@ -177,14 +178,18 @@ func _testCrossProcessBaseline() -> void:
 	var projection = OverviewProjection.new()
 	projection.rebuild(INSTANCE, LAYOUT, _fullDiscovery(), SPACING)
 	var canonical := Characterization.canonical(_snapshot(projection, INSTANCE))
-	var stored := Characterization.readBaseline(BASELINE_PATH)
-	if stored.is_empty():
-		_check(Characterization.writeBaseline(BASELINE_PATH, {
-			"formatVersion": 1,
-			"canonical": canonical,
-		}), "a missing projection fixture is recorded")
-		print("RECORDED: ", BASELINE_PATH)
+	var read := BaselineFixture.readRequired(BASELINE_PATH)
+	if BaselineFixture.updatesRequested():
+		var data := { "formatVersion": 1, "canonical": canonical }
+		var write := BaselineFixture.writeRequested(BASELINE_PATH, data)
+		_check(write.success, "the projection fixture is updated explicitly: %s" % str(write.reason))
+		if write.success:
+			print("UPDATED: ", BASELINE_PATH)
 		return
+	_check(read.success, "the projection fixture is readable: %s" % str(read.reason))
+	if !read.success:
+		return
+	var stored: Dictionary = read.data
 	_check(int(stored.get("formatVersion", -1)) == 1, "the projection fixture has a supported version")
 	_check(str(stored.get("canonical", "")) == canonical, "the projection matches its cross-process fixture")
 	if str(stored.get("canonical", "")) != canonical:

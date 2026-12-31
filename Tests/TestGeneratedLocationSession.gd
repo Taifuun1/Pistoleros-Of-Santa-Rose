@@ -173,9 +173,11 @@ func testChunkEvents() -> void:
 	_check(session.getChunkEventState(Vector2i(0, 0)).is_empty(), "a fresh chunk has no arrival record")
 	var pending := { "arrival_action": "event", "event_id": "quiet_spring", "allows_shootout": true, "resolved": false }
 	_check(bool(session.setChunkEventState(Vector2i(0, 0), pending).get("success", false)), "the first plan is appended")
-	_check(!bool(session.setChunkEventState(Vector2i(0, 0), { "arrival_action": "event", "event_id": "other", "allows_shootout": false, "resolved": false }).get("success", true)), "an existing plan cannot be overwritten")
+	var overwriteAttempt: Dictionary = session.setChunkEventState(Vector2i(0, 0), { "arrival_action": "event", "event_id": "other", "allows_shootout": false, "resolved": false })
+	_check(!bool(overwriteAttempt.get("success", true)) and str(overwriteAttempt.get("reason", "")) == "already_planned", "an existing plan cannot be overwritten")
 	_check(str(session.getChunkEventState(Vector2i(0, 0)).event_id) == "quiet_spring", "the original plan survives a refused overwrite")
-	_check(!bool(session.setChunkEventState(Vector2i(9, 9), pending).get("success", true)), "a plan outside the layout is refused")
+	var outsideAttempt: Dictionary = session.setChunkEventState(Vector2i(9, 9), pending)
+	_check(!bool(outsideAttempt.get("success", true)) and str(outsideAttempt.get("reason", "")) == "invalid_chunk", "a plan outside the layout is refused as invalid_chunk")
 	_check(!session.markChunkEventResolved(Vector2i(0, 0), "other"), "resolution requires the matching event id")
 	_check(!session.markChunkArrivalResolved(Vector2i(0, 0), "shootout"), "an event plan cannot resolve as a Shootout")
 	_check(session.markChunkEventResolved(Vector2i(0, 0), "quiet_spring"), "the pending event plan resolves once")
@@ -207,7 +209,8 @@ func testChunkEvents() -> void:
 		{ "arrival_action": "event", "event_id": 7, "allows_shootout": false, "resolved": false },
 	]
 	for malformed_plan in malformed_plans:
-		_check(!bool(validation_session.setChunkEventState(Vector2i(1, 0), malformed_plan).get("success", true)), "malformed arrival plan is refused: %s" % str(malformed_plan))
+		var invalidPlan: Dictionary = validation_session.setChunkEventState(Vector2i(1, 0), malformed_plan)
+		_check(!bool(invalidPlan.get("success", true)) and str(invalidPlan.get("reason", "")) == "invalid_state", "malformed arrival plan is refused as invalid_state: %s" % str(malformed_plan))
 
 	var exported: Dictionary = session.exportState()
 	_check(int(exported.formatVersion) == SessionScript.FORMAT_VERSION and SessionScript.FORMAT_VERSION == 3, "the session snapshot advances to format 3")
@@ -254,7 +257,8 @@ func testChunkEvents() -> void:
 		var broken: Dictionary = JSON.parse_string(JSON.stringify(exported))
 		for keyValue in change:
 			broken[keyValue] = change[keyValue]
-		_check(!bool(restored.importState(broken).get("success", true)), "malformed format-3 arrival state is refused: %s" % [str(change)])
+		var importAttempt: Dictionary = restored.importState(broken)
+		_check(!bool(importAttempt.get("success", true)) and str(importAttempt.get("reason", "")) == "invalid_state", "malformed format-3 arrival state is refused as invalid_state: %s" % [str(change)])
 	var legacyWithAction: Dictionary = legacy2.duplicate(true)
 	legacyWithAction.chunkEventStates["0,0"]["arrival_action"] = "event"
 	_check(!bool(restored.importState(legacyWithAction).get("success", true)), "a version-2 snapshot cannot smuggle a format-3 action field")

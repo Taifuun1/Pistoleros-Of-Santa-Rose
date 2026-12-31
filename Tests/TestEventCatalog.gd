@@ -301,32 +301,34 @@ func _testRandomOutcomes() -> void:
 		discovered.get("outcome", {}) == attackOutcome,
 		"discovery launches the exact attack_outlaws encounter"
 	)
+	var expectedTablePath := "res://Data/Shootout/LootTables/KipleyWildsWeaponOrEquipment.gd"
 	_check(
-		(
-			str((strongbox.get("outcome", {}) as Dictionary).get("table", ""))
-			== "res://Data/Shootout/LootTables/KipleyWildsWeaponOrEquipmentDouble.gd"
-		),
+		str((strongbox.get("outcome", {}) as Dictionary).get("table", "")) == expectedTablePath,
 		"strongbox success uses the weapon or equipment loot table"
 	)
 	var reward: Dictionary = resolver.prepare(
 		{"outcome": strongbox.outcome}, {"rng": rng, "zoneId": "kipley_wilds"}
 	)
+	_check(bool(reward.get("success", false)), "strongbox preparation succeeds: %s" % str(reward.get("reason", "")))
+	if !bool(reward.get("success", false)):
+		return
+	var transaction: Dictionary = reward.get("transaction", {})
 	_check(
-		(
-			bool(reward.success)
-			and int(reward.transaction.money) >= 18
-			and int(reward.transaction.money) <= 28
-		),
+		int(transaction.get("money", -1)) >= 18 and int(transaction.get("money", -1)) <= 28,
 		"strongbox preparation rolls its guaranteed money"
 	)
-	var items: Array = reward.transaction.items
+	var items: Array = transaction.get("items", [])
 	var gearCount := 0
 	for item in items:
 		if item is Dictionary and ["weapon", "equipment"].has(str(item.get("itemType", ""))):
 			gearCount += 1
+	var tableScript = load(expectedTablePath)
+	var tableHolder = tableScript.new()
+	var expectedRolls := int(tableHolder.data.get("rolls", 0))
+	tableHolder.free()
 	_check(
-		items.size() == 2 and gearCount == 2,
-		"strongbox preparation generates exactly two random gear items"
+		expectedRolls > 0 and items.size() == expectedRolls and gearCount == expectedRolls,
+		"strongbox preparation generates one random gear item per authored table roll (expected %d, got %d)" % [expectedRolls, items.size()]
 	)
 
 

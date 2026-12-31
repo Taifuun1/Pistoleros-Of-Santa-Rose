@@ -114,6 +114,7 @@ func _init() -> void:
 
 
 func _run() -> void:
+	_testEffectListSchemaTeeth()
 	_testDuplicateNames()
 	_testReferenceIntegrity()
 	_testZoneReferences()
@@ -2145,8 +2146,19 @@ func _effectStatPathErrors(effect: Dictionary) -> Array:
 	return [error] if !error.is_empty() else []
 
 
+func _testEffectListSchemaTeeth() -> void:
+	_check(!_effectListTypeError({ "not": "an array" }).is_empty(), "a non-Array effects field is rejected by the schema")
+	_check(_effectListTypeError([]).is_empty(), "an Array effects field passes the type rule")
+
+
+func _effectListTypeError(effects) -> String:
+	return "effects must be an Array" if !(effects is Array) else ""
+
+
 func _validateEffectList(label: String, effects, allowedOps: Array, effectTypes: Array) -> void:
-	if !(effects is Array):
+	var typeError := _effectListTypeError(effects)
+	if !typeError.is_empty():
+		_check(false, "%s: %s" % [label, typeError])
 		return
 	for effect in effects:
 		if !(effect is Dictionary):
@@ -2338,7 +2350,7 @@ func _testEventOutcomeLintTeeth() -> void:
 		{ "id": "three", "weight": 1, "outcome": { "kind": "loot", "money": 1 } },
 	] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "three weighted random branches pass the audit")
 	_check(!_eventOutcomeErrors({ "kind": "random", "outcomes": [{ "weight": 0, "outcome": { "kind": "none" } }] }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "invalid random branches are rejected")
-	_check(_eventOutcomeErrors({ "kind": "loot", "table": "res://Data/Shootout/LootTables/KipleyWildsWeaponOrEquipmentDouble.gd" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a table-backed event loot outcome passes the audit")
+	_check(_eventOutcomeErrors({ "kind": "loot", "table": "res://Data/Shootout/LootTables/KipleyWildsWeaponOrEquipment.gd" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a table-backed event loot outcome passes the audit")
 	_check(!_eventOutcomeErrors({ "kind": "loot", "table": "res://Data/Shootout/LootTables/Missing.gd" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "a missing event loot table is rejected")
 	_check(_eventOutcomeErrors(null, zoneCatalog, itemCatalog, questCatalog, mapData).has("missing outcome"), "a missing outcome is rejected")
 	_check(!_eventOutcomeErrors({ "kind": "teleport" }, zoneCatalog, itemCatalog, questCatalog, mapData).is_empty(), "an unsupported outcome kind is rejected")

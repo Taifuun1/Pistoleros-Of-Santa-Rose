@@ -343,18 +343,25 @@ func testRealTabs() -> void:
 			check(tab._inventoryButtons.has("starter_paregoric"), "the inventory tab reads the real starter stack")
 			check(tab.equipmentGrid.get_child_count() == 7, "the inventory tab renders the real seven equipment slots")
 		elif tabId == "quests":
-			check(tab.find_child("ContentView", true, false) != null, "the quests tab has its master/detail content view")
-			check(tab.find_child("StateView", true, false) != null, "the quests tab has its empty/unavailable state view")
+			var questContent = tab.find_child("ContentView", true, false) as Control
+			var questState = tab.find_child("StateView", true, false) as Control
+			check(questContent != null, "the quests tab has its master/detail content view")
+			check(questState != null, "the quests tab has its empty/unavailable state view")
 			check(tab.find_child("StateTabSprite", true, false) != null, "the quests tab identifies its empty state with its tab sprite")
-			check(tab.get_child_count() > 0, "the quests tab shows its empty/unavailable state")
+			check(questContent != null and questState != null and questContent.visible != questState.visible, "the quests tab shows exactly one of content or empty/unavailable state")
+			if questState != null and questState.visible:
+				var stateSprite = questState.find_child("StateTabSprite", true, false)
+				check(stateSprite is Control and stateSprite.visible, "the visible quests empty state renders its identifying sprite")
 		elif tabId == "character":
-			check(tab.find_child("ContentView", true, false) != null, "the character tab has its read-only content view")
-			check(tab.find_child("StateView", true, false) != null, "the character tab has its unavailable state view")
+			var characterContent = tab.find_child("ContentView", true, false) as Control
+			var characterState = tab.find_child("StateView", true, false) as Control
+			check(characterContent != null, "the character tab has its read-only content view")
+			check(characterState != null, "the character tab has its unavailable state view")
 			check(tab.find_child("StateTabSprite", true, false) != null, "the character tab identifies its empty state with its tab sprite")
-			check(tab.get_child_count() > 0, "the character tab shows its content or empty/unavailable state")
+			check(characterContent != null and characterState != null and characterContent.visible != characterState.visible, "the character tab shows exactly one of content or empty/unavailable state")
 		else:
 			check(tab.find_child("TabSprite", true, false) != null, "the %s tab identifies its empty state with its tab sprite" % tabId)
-			check(tab.get_child_count() > 0, "the %s tab shows its empty/unavailable state" % tabId)
+			check(tab.visible, "the active %s tab is visible" % tabId)
 	journal.close()
 	check(!journal.isOpen, "the real tabs close cleanly")
 

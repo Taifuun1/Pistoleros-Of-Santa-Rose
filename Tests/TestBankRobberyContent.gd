@@ -136,6 +136,8 @@ func _testCutsceneData() -> void:
 			_check(completed == [expected], "'%s' completes only '%s', got %s" % [displayName, expected, completed])
 		if displayName == "Outside Bank":
 			_check(wyatt_lines > 0 and labeled == wyatt_lines, "'%s' labels every Wyatt line ????" % displayName)
+		elif displayName == "After Fight":
+			_check(reveal_seen, "'%s' includes the Deputy Marshal reveal line" % displayName)
 		if CHAINS.has(displayName):
 			var chain: Dictionary = data.get("nextCutscene", {})
 			_check(str(chain.get("name", "")) == str(CHAINS[displayName]), "'%s' chains to '%s'" % [displayName, CHAINS[displayName]])

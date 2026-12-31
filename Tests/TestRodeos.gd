@@ -132,6 +132,7 @@ func _run() -> void:
 	enemyWalker.position = Vector2(100, 0)
 	var thug = addActor(manager, "Thug0", null, 1, "enemy team")
 	var rotation = [friendlyWalker, enemyWalker, thug]
+	var popupTotal := 0
 	for turn in range(9):
 		var current = rotation[turn % 3]
 		manager.trigger("turn_end", { "actor": current })
@@ -141,9 +142,11 @@ func _run() -> void:
 		else:
 			_check(popupCount <= 1, "turn end fired %d popup(s) for one Rodeo owner" % popupCount)
 			if popupCount == 1:
+				popupTotal += 1
 				var ownerX = current.position.x - 4.0
 				_check(abs(manager.shootout.popups[0].position.x - ownerX) < 0.5, "the Rodeo popup spawned on the acting owner, got x=%s" % manager.shootout.popups[0].position.x)
 		manager.shootout.popups.clear()
+	_check(popupTotal == 2, "each every-other-turn Rodeo advance produced one activation popup, got %d" % popupTotal)
 	_check(manager.rodeos["Walker0"].column == 3, "friendly Leaders Duck did not advance on its every-other cadence, column %s" % manager.rodeos["Walker0"].column)
 	_check(manager.rodeos["Walker1"].column == 3, "enemy Leaders Duck did not advance on its every-other cadence, column %s" % manager.rodeos["Walker1"].column)
 
