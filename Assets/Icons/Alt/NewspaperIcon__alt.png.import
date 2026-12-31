@@ -2,21 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://teh2275ylplo"
-path="res://.godot/imported/CheckedRadio.png-d344800ead931f1c6571d4367488e6f2.ctex"
+uid="uid://bfydycgryjvac"
+path="res://.godot/imported/NewspaperIcon__alt.png-5d9e11af097b5004669baa63c18dd0e2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Icons/CheckedRadio.png"
-dest_files=["res://.godot/imported/CheckedRadio.png-d344800ead931f1c6571d4367488e6f2.ctex"]
+source_file="res://Assets/Icons/Alt/NewspaperIcon__alt.png"
+dest_files=["res://.godot/imported/NewspaperIcon__alt.png-5d9e11af097b5004669baa63c18dd0e2.ctex"]
 
 [params]
 
 compress/mode=0
 compress/high_quality=false
+compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
@@ -25,6 +26,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=false
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0
