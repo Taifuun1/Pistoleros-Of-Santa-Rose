@@ -15,13 +15,13 @@ var data = {
 	"teams": {
 		"enemy team": {
 			"Bandits": {
-				"Cassidy Bulldozer": {
+				"Cassidy Hills Bulldozer": {
 					"positions": [1]
 				},
-				"Cassidy Line Rider": {
+				"Cassidy Hills Line Rider": {
 					"positions": [2]
 				},
-				"Cassidy Whisperer": {
+				"Cassidy Hills Whisperer": {
 					"positions": [3]
 				}
 			}

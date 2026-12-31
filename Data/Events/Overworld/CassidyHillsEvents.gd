@@ -31,7 +31,7 @@ var events = {
 						"label": "Look around",
 						"outcome": {
 							"kind": "loot",
-							"table": "res://Data/Shootout/LootTables/VariedSupplies.gd"
+									"table": "res://Data/Shootout/LootTables/GenericVariedSupplies.gd"
 						},
 						"result_text": "The Pistoleros look around the shaft for any valuables. They find supplies scattered about."
 					},
@@ -250,7 +250,7 @@ var events = {
 						{
 							"kind": "encounter",
 							"encounter": "res://Data/Shootout/Encounters/CassidyHillsOutlaw.gd",
-							"zoneId": "kipley_wilds"
+							"zoneId": "cassidy_hills"
 						},
 						"result_text": "The Pistoleros pull their six-shooters out, and run in guns a' blazin."
 					},
@@ -282,7 +282,7 @@ var events = {
 									{
 										"kind": "encounter",
 										"encounter": "res://Data/Shootout/Encounters/CassidyHillsOutlaw.gd",
-										"zoneId": "kipley_wilds"
+										"zoneId": "cassidy_hills"
 									}
 								}
 							]

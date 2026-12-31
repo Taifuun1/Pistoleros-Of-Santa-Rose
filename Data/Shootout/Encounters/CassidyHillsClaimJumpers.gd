@@ -14,7 +14,7 @@ var data = {
 		{
 			"Bandits":
 			{
-				"Cassidy Hills Pistolero Lead Slinger": {"positions": [1, 2]},
+				"Cassidy Hills Pistolero (Lead slinger)": {"positions": [1, 2]},
 				"Cassidy Hills Bobtail Guard": {"positions": [3]},
 				"Cassidy Hills Line Rider": {"positions": [4]}
 			}

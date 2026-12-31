@@ -227,6 +227,16 @@ var definitions = {
 		"droppable": true,
 		"sprite": "res://Assets/Bear Hunt/Hunting/Pelt.png",
 	},
+	"shovel": {
+		"definitionId": "shovel",
+		"itemType": "resources",
+		"name": "Shovel",
+		"category": "tools",
+		"description": "A sturdy digging shovel used to clear collapsed mine shafts.",
+		"stackLimit": 1,
+		"droppable": true,
+		"sprite": "res://Assets/Tools/Shovel.png",
+	},
 	"frontier_cache_map": {
 		"definitionId": "frontier_cache_map",
 		"itemType": "map",

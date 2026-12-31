@@ -14,7 +14,7 @@ var data = {
 		{
 			"Bandits":
 			{
-				"Cassidy Hills Whiskey Bulldozer": {"positions": [1]},
+				"Cassidy Hills Bulldozer (weathered)": {"positions": [1]},
 				"Cassidy Hills Line Rider": {"positions": [2, 4]},
 				"Cassidy Hills Bobtail Guard": {"positions": [3]}
 			}

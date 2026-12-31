@@ -16,7 +16,7 @@ overview_image_size = Vector2i(192, 384)
 chunk_grid = Rect2i(0, 0, 12, 24)
 cell_min = Vector2i(-2, -2)
 cell_max = Vector2i(765, 1533)
-source_fingerprint = "fdfd3d32062ecd7d0c6660b2110381bc"
+source_fingerprint = "51db652b169bdc58862fe51d7e6f8cd9"
 locations = Array[Dictionary]([{
 "cell": Vector2i(71, 1437),
 "chunk": Vector2i(1, 22),

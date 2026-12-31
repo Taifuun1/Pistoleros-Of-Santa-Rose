@@ -16,7 +16,7 @@ var data = {
 	"teams": {
 		"enemy team": {
 			"Bandits": {
-				"Cassidy Pistolero": {
+				"Cassidy Hills Pistolero": {
 					"positions": [1, 2, 3]
 				}
 			}
