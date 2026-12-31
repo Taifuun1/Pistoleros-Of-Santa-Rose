@@ -14,7 +14,6 @@ const Geometry = preload("res://Location/Location Generation/Chunk Generation/Ch
 const EventModifierProjectorScript = preload("res://Shootout/EventModifierProjector.gd")
 const QUEST_ID := "pistoleros_regroup"
 const MEMBER_ORDER := ["Walker Langley", "Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
-const RESTART_VEGETATION_PATH := "user://generated_restart_vegetation.json"
 
 var failures := 0
 var lines := []
@@ -23,8 +22,16 @@ var saveGame: Node
 
 func _ready() -> void:
 	saveGame = get_tree().root.get_node_or_null("SaveGame")
+	var savePath := _expectString("save", "")
+	var slotDirectory := _expectString("slots", "")
+	var activeSlot := _expectString("activeSlot", "")
+	var logPath := _expectString("log", "")
 	_check(saveGame != null, "the save service autoload exists in the fresh process")
+	_check(savePath.begins_with("user://test-runs/") and slotDirectory.begins_with("user://test-runs/"), "the verify process receives isolated test storage paths")
+	_check(logPath.begins_with("user://test-runs/"), "the verify process writes its log under the test storage root")
 	if saveGame != null:
+		saveGame.configure({}, { "savePath": savePath, "slotDirectory": slotDirectory, "activeSlot": activeSlot })
+		_check(saveGame.getActivePath().begins_with("user://test-runs/"), "the verify process's active save path is test-owned")
 		_check(saveGame.hasValidSave(), "the file written by the previous process is valid")
 		var restored: Dictionary = saveGame.loadSave()
 		_check(bool(restored.get("success", false)), "the restore succeeds: %s" % str(restored))
@@ -190,8 +197,10 @@ func _cleanup() -> void:
 ## the restored session and compares the freshly generated chunk.
 func _verifyGeneratedContinue() -> void:
 	var expected = null
-	if FileAccess.file_exists(RESTART_VEGETATION_PATH):
-		expected = JSON.parse_string(FileAccess.get_file_as_string(RESTART_VEGETATION_PATH))
+	var vegetationPath := _expectString("vegetation", "")
+	_check(vegetationPath.begins_with("user://test-runs/"), "the vegetation reference path is test-owned")
+	if FileAccess.file_exists(vegetationPath):
+		expected = JSON.parse_string(FileAccess.get_file_as_string(vegetationPath))
 	_check(expected is Dictionary and !str(expected.get("canonical", "")).is_empty(), "the pre-restart vegetation reference is readable")
 	if !(expected is Dictionary):
 		return
@@ -315,8 +324,13 @@ func _partyResourceQuantity(definitionId: String) -> int:
 
 
 func _writeLog() -> void:
-	var file := FileAccess.open(OS.get_user_data_dir() + "/save_restart_verify_child.log", FileAccess.WRITE)
+	var path := _expectString("log", "")
+	if path.is_empty():
+		_check(false, "the verify process has a test-owned log path")
+		return
+	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
+		_check(false, "the verify process can write its test-owned log: %s" % path)
 		return
 	for line in lines:
 		file.store_line(line)

@@ -7,12 +7,17 @@ extends Node
 ## Location. Run as TestNewGameReset.tscn.
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
+const TestStorage = preload("res://Tests/Support/TestStorage.gd")
 
 var failures := 0
 var sceneManager: Node
+var storage = null
 
 
 func _ready() -> void:
+	storage = TestStorage.new("TestNewGameReset")
+	storage.configure(SaveGame)
+	_check(storage.isIsolated(SaveGame), "new game reset uses the isolated test storage root")
 	sceneManager = SceneManagerScene.instantiate()
 	sceneManager.initialScene = ""
 	# A scene-run test is not the live session, so Overworld save checkpoints
@@ -283,6 +288,7 @@ func _cleanup() -> void:
 		Overworld._coordinates = null
 	await get_tree().process_frame
 	await get_tree().create_timer(0.1).timeout
+	storage.cleanup()
 
 
 func _check(condition: bool, message: String) -> void:

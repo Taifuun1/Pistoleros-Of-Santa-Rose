@@ -14,19 +14,21 @@ const TrailDepartureScene = preload("res://Location/Entities/Trail/TrailDepartur
 const ClearwaterGroveExpeditionPlan = preload("res://Data/Location Generation/ClearwaterGroveExpeditionPlan.gd")
 const HerbDataScript = preload("res://Data/Herbs/HerbData.gd")
 const Reachability = preload("res://Location/Location Generation/Chunk Generation/ChunkReachability.gd")
+const TestStorage = preload("res://Tests/Support/TestStorage.gd")
 const CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
 const MAP_MANIFEST := "res://Data/Overworld/OverworldMapData.tres"
-const SAVE_PATH := "user://expedition_locations_test.json"
 const QUEST_ID := "bank_robbery"
 
 var failures := 0
 var sceneManager: Node
 var departure: Node
+var storage = null
 
 
 func _ready() -> void:
-	SaveGame.savePath = SAVE_PATH
-	SaveGame.activeSlot = ""
+	storage = TestStorage.new("TestExpeditionLocations")
+	storage.configure(SaveGame)
+	_check(storage.isIsolated(SaveGame), "expedition locations uses the isolated test storage root")
 	SaveGame.deleteSave()
 	_resetSession()
 	sceneManager = SceneManagerScene.instantiate()
@@ -836,6 +838,7 @@ func _cleanup() -> void:
 		Overworld._coordinates = null
 	await get_tree().process_frame
 	await get_tree().create_timer(0.1).timeout
+	storage.cleanup()
 
 
 func _check(condition: bool, message: String) -> bool:

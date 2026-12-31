@@ -23,15 +23,17 @@ const ItemGenerationScript = preload("res://Globals/ItemGeneration.gd")
 const VendorCatalogScript = preload("res://Data/Vendors/VendorCatalog.gd")
 const VendorPricingScript = preload("res://Data/Vendors/VendorPricing.gd")
 const SecretMapDataScript = preload("res://Data/Overworld/SecretMapData.gd")
+const TestStorage = preload("res://Tests/Support/TestStorage.gd")
 
 const QUEST_ID := "pistoleros_regroup"
 const QUEST_CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
 const MAP_MANIFEST := "res://Data/Overworld/OverworldMapData.tres"
 const ROOM_SCENE := "res://UI/Journal/Journal.tscn"
-const SAVE_PATH := "user://savegame_service_test.json"
 const PLAYER_POSITION := Vector2(1200.5, 2400.25)
 
 var failures := 0
+var storage = null
+var contextNumber := 0
 
 
 func _ready() -> void:
@@ -39,6 +41,10 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	storage = TestStorage.new("TestSaveGame")
+	storage.configure(SaveGame)
+	_check(storage.isIsolated(SaveGame), "test save service uses the isolated test storage root")
+	testStorageGuard()
 	testPayloadAssembly()
 	testVendorFixedOfferSave()
 	testRoundTrip()
@@ -47,13 +53,31 @@ func _run() -> void:
 	testResumeAndNarrative()
 	testAtomicReplacementAndDelete()
 	testSaveSlots()
+	testSlotDirectoryIsolation()
 
 	print("")
 	if failures == 0:
 		print("ALL CHECKS PASSED")
 	else:
 		print("%d CHECK(S) FAILED" % failures)
+	storage.cleanup()
 	get_tree().quit(failures)
+
+
+func testStorageGuard() -> void:
+	print("--- Test storage deletion guard ---")
+	var probe = TestStorage.new("Guard")
+	_check(probe.isSafeRoot(), "a normal test root is safe to delete")
+	var ownPath: String = str(probe.path("slots"))
+	_check(probe.owns(ownPath), "the helper owns paths beneath its test root")
+	_check(!probe.owns("user://saves/slot1.json"), "the helper does not own production slot paths")
+	var originalRoot: String = str(probe.root)
+	probe.root = "user://saves"
+	_check(!probe.isSafeRoot(), "the production slot directory is not a safe test root")
+	_check(!probe.removeOwned("user://saves"), "the helper refuses to remove production slot storage")
+	probe.root = "user://test-runs/../saves"
+	_check(!probe.isSafeRoot(), "path traversal cannot turn a test root into a production path")
+	probe.root = originalRoot
 
 
 func testPayloadAssembly() -> void:
@@ -316,9 +340,9 @@ func testRoundTrip() -> void:
 	var context := _makeContext()
 	_dirtySession(context)
 	_check(context.saveGame.save().success, "a dirty session saves without errors")
-	_check(FileAccess.file_exists(SAVE_PATH), "save() writes the payload to the injected path")
+	_check(FileAccess.file_exists(_savePath()), "save() writes the payload to the injected path")
 	_check(context.saveGame.hasValidSave(), "the written save reads back as valid")
-	_check(!FileAccess.file_exists(SAVE_PATH + ".tmp") and !FileAccess.file_exists(SAVE_PATH + ".bak"), "a completed save leaves no temp or backup file")
+	_check(!FileAccess.file_exists(_savePath() + ".tmp") and !FileAccess.file_exists(_savePath() + ".bak"), "a completed save leaves no temp or backup file")
 	var savedCapture := _capture(context)
 	_check((savedCapture.party.members["Walker Langley"].moves as Array).size() == 3, "the saved session carries the activated class grant")
 	var savedPayload: Dictionary = context.saveGame.exportPayload()
@@ -647,29 +671,28 @@ func testAtomicReplacementAndDelete() -> void:
 	_dirtySession(context)
 	_check(context.saveGame.save().success, "a second save replaces the file")
 	_check(_readRaw() != firstText, "the replacement holds the newer payload")
-	_check(!FileAccess.file_exists(SAVE_PATH + ".tmp") and !FileAccess.file_exists(SAVE_PATH + ".bak"), "the replacement cleans up its temp and backup files")
+	_check(!FileAccess.file_exists(_savePath() + ".tmp") and !FileAccess.file_exists(_savePath() + ".bak"), "the replacement cleans up its temp and backup files")
 
 	# A crash between the backup rename and the replacement leaves only the
 	# backup; the service recovers from it instead of reporting no save.
-	DirAccess.rename_absolute(SAVE_PATH, SAVE_PATH + ".bak")
+	DirAccess.rename_absolute(_savePath(), _savePath() + ".bak")
 	_check(!context.saveGame.readPayload(false).success, "the main file is gone before the recovery check")
 	_check(context.saveGame.hasValidSave(), "a leftover backup counts as a valid save")
 	_check(context.saveGame.loadSave().success, "the leftover backup restores")
-	DirAccess.remove_absolute(SAVE_PATH + ".bak")
+	DirAccess.remove_absolute(_savePath() + ".bak")
 
 	_check(context.saveGame.save().success, "a new save writes the file again")
 	_check(context.saveGame.deleteSave(), "deleteSave removes the save")
-	_check(!FileAccess.file_exists(SAVE_PATH) and !context.saveGame.hasValidSave(), "a deleted save reports no valid save")
+	_check(!FileAccess.file_exists(_savePath()) and !context.saveGame.hasValidSave(), "a deleted save reports no valid save")
 	_check(!context.saveGame.deleteSave(), "deleting a missing save is a no-op")
 	_release(context)
 
 
-## Save slots live under user://saves with an active-slot index. The payload
-## schema is untouched; the slot directory is cleaned before and after the test.
+## Save slots live under the injected slotDirectory with an active-slot index.
+## The payload schema is untouched; each context owns a private slot directory.
 func testSaveSlots() -> void:
 	print("")
 	print("--- Save slots ---")
-	_wipeSlots()
 	var context := _makeContext()
 	var saveGame = context.saveGame
 	_check(saveGame.listSlots().is_empty(), "no slots exist before the first save")
@@ -677,11 +700,11 @@ func testSaveSlots() -> void:
 
 	var created: Dictionary = saveGame.createSlot()
 	_check(bool(created.get("success", false)) and str(created.get("activeSlot", "")) == "slot1", "createSlot picks the first free id")
-	_check(saveGame.getActivePath().ends_with("saves/slot1.json"), "the active path points into the slot directory")
+	_check(saveGame.getActivePath().ends_with("slot1.json"), "the active path points into the slot directory")
 	_check(saveGame.listSlots().is_empty(), "a created slot appears in listings only after its first save")
 	_check(!saveGame.hasValidSave(), "a fresh slot has no valid save yet")
 	_check(bool(saveGame.save().get("success", false)), "a checkpoint save writes into the active slot")
-	_check(FileAccess.file_exists("user://saves/slot1.json"), "the slot file exists under user://saves")
+	_check(FileAccess.file_exists(saveGame.getActivePath()), "the slot file exists under the injected slot directory")
 	var slots: Array = saveGame.listSlots()
 	_check(slots.size() == 1 and str(slots[0].id) == "slot1" and bool(slots[0].valid), "the saved slot lists as valid, got %s" % [slots])
 	var moneyA: int = context.party.money
@@ -703,7 +726,7 @@ func testSaveSlots() -> void:
 	_check(str(saveGame.createSlot("slot1").get("reason", "")) == "slot_exists", "creating over an existing slot file is rejected")
 
 	var deleted: Dictionary = saveGame.deleteSlot("run B")
-	_check(bool(deleted.get("success", false)) and !FileAccess.file_exists("user://saves/run B.json"), "deleting a slot removes its file")
+	_check(bool(deleted.get("success", false)) and !FileAccess.file_exists(saveGame.slotDirectory.path_join("run B.json")), "deleting a slot removes its file")
 	_check(saveGame.getActivePath().ends_with("slot1.json"), "deleting a non-active slot keeps the selection")
 	deleted = saveGame.deleteSlot("slot1")
 	_check(bool(deleted.get("success", false)) and str(saveGame.activeSlot) == "", "deleting the active slot clears the selection")
@@ -724,24 +747,29 @@ func testSaveSlots() -> void:
 	_check(bool(importer.saveGame.loadSave().get("success", false)), "the imported slot restores")
 	_release(importer)
 	_release(legacy)
-	_wipeSlots()
-	_check(!FileAccess.file_exists(SAVE_PATH), "the legacy test file is cleaned up")
+	_check(!FileAccess.file_exists(_savePath()), "the legacy test file is cleaned up")
 
 
-func _wipeSlots() -> void:
-	if !DirAccess.dir_exists_absolute("user://saves"):
-		return
-	var directory := DirAccess.open("user://saves")
-	if directory == null:
-		return
-	directory.list_dir_begin()
-	var fileName := directory.get_next()
-	while fileName != "":
-		if !directory.current_is_dir():
-			DirAccess.remove_absolute("user://saves/" + fileName)
-		fileName = directory.get_next()
-	directory.list_dir_end()
-	DirAccess.remove_absolute("user://saves")
+func testSlotDirectoryIsolation() -> void:
+	print("")
+	print("--- Slot directories are isolated between service instances ---")
+	var first := _makeContext()
+	var second := _makeContext()
+	_check(first.saveGame.slotDirectory != second.saveGame.slotDirectory, "the two services use distinct slot directories")
+	_check(first.saveGame.getSlotIndexPath() != second.saveGame.getSlotIndexPath(), "the two services use distinct active-slot indexes")
+	_check(bool(first.saveGame.createSlot("slot1").get("success", false)), "the first service creates a slot")
+	_check(bool(first.saveGame.save().get("success", false)), "the first service writes its slot")
+	var firstFile: String = str(first.saveGame.getActivePath())
+	_check(second.saveGame.listSlots().is_empty(), "the second service cannot see the first service's slot")
+	_check(second.saveGame.createSlot("slot1").success, "the second service can create the same slot id independently")
+	_check(bool(second.saveGame.save().get("success", false)), "the second service writes its own slot")
+	_check(first.saveGame.listSlots().size() == 1 and FileAccess.file_exists(firstFile), "the second write does not replace the first slot")
+	_check(bool(second.saveGame.deleteSlot("slot1").get("success", false)), "the second service deletes its own slot")
+	_check(FileAccess.file_exists(firstFile) and str(first.saveGame.activeSlot) == "slot1", "deleting the second slot leaves the first service's slot and selection intact")
+	_check(first.saveGame.listSlots().size() == 1, "the first service still lists its slot after the other service cleanup")
+	_release(second)
+	_check(FileAccess.file_exists(firstFile), "cleaning the second context leaves the first slot file")
+	_release(first)
 
 
 
@@ -795,6 +823,8 @@ func _makeContext() -> Dictionary:
 	var generated = GeneratedLocationsScript.new()
 	generated.expeditionProvider = expedition
 	var saveGame = SaveGameScript.new()
+	contextNumber += 1
+	var contextSlotDirectory: String = str(storage.path("slots-%d" % contextNumber))
 	saveGame.configure({
 		"party": party,
 		"poker": poker,
@@ -808,7 +838,8 @@ func _makeContext() -> Dictionary:
 		"supplies": supplies,
 		"discovery": discovery,
 		"overworld": overworld,
-	}, { "savePath": SAVE_PATH })
+	}, { "savePath": _savePath(), "slotDirectory": contextSlotDirectory })
+	_check(storage.isIsolated(saveGame), "save context %d uses isolated disk paths" % contextNumber)
 	return {
 		"party": party,
 		"poker": poker,
@@ -825,6 +856,7 @@ func _makeContext() -> Dictionary:
 		"saveGame": saveGame,
 		"itemGenerator": itemGenerator,
 		"coordinates": coordinates,
+		"slotDirectory": contextSlotDirectory,
 	}
 
 
@@ -887,14 +919,16 @@ func _dirtySession(context: Dictionary, changeRoster := true) -> void:
 	# resolvable against the real Gunslinger grants.
 	context.party.setInventoryManagementAllowed(true)
 	var activation: Dictionary = context.party.activateMove("Walker Langley", "Duck Down")
+	_check(bool(activation.get("success", false)) or str(activation.get("reason", "")) == "already_active", "dirty setup activates the class grant: %s" % str(activation))
 	if !bool(activation.get("success", false)) and str(activation.get("reason", "")) != "already_active":
-		push_warning("TestSaveGame: could not activate the class grant: %s" % str(activation))
+		return
 	var locations = context.locations
 	locations.enterTown("Lazysprings")
 	locations.startTrail()
 	var dirtySupplies: Dictionary = context.supplies.importState(_dirtySuppliesState(int(locations.trailDepartureId)))
+	_check(bool(dirtySupplies.get("success", false)), "dirty setup imports the Supply state: %s" % str(dirtySupplies))
 	if !bool(dirtySupplies.get("success", false)):
-		push_warning("TestSaveGame: could not set dirty Supply state: %s" % str(dirtySupplies))
+		return
 	var dirtyModifiers: Array[Dictionary] = [{
 		"instance_id": "event_modifier_1",
 		"definition_id": "steady_hands",
@@ -909,8 +943,9 @@ func _dirtySession(context: Dictionary, changeRoster := true) -> void:
 	# are session state and must survive the round trip untouched.
 	var started: Dictionary = context.expedition.startExpedition(
 		"bank_robbery", 2468, ["ClearwaterGroveExpedition1", "ClearwaterGroveExpedition2", "ClearwaterGroveExpedition3"])
-	if !bool(started.get("success", false)):
-		push_warning("TestSaveGame: could not start the expedition: %s" % str(started))
+	_check(bool(started.get("success", false)) or str(started.get("reason", "")) == "already_active", "dirty setup starts the expedition: %s" % str(started))
+	if !bool(started.get("success", false)) and str(started.get("reason", "")) != "already_active":
+		return
 	context.expedition.markLocationVisited("ClearwaterGroveExpedition1")
 	context.expedition.markLocationCleared("ClearwaterGroveExpedition1")
 	context.expedition.recordLoot("bank_robbery", 7, "herb_gathering")
@@ -950,8 +985,9 @@ func _dirtySession(context: Dictionary, changeRoster := true) -> void:
 		resourceCatalog.makeStackable("pelt", 5),
 		resourceCatalog.makeStackable("golden_alexander", 1),
 	])
+	_check(bool(resourceResult.get("success", false)), "dirty setup adds every resource stack: %s" % str(resourceResult))
 	if !bool(resourceResult.get("success", false)):
-		push_warning("TestSaveGame: could not add resource stacks: %s" % str(resourceResult))
+		return
 	context.overworld.storeLastKnownPlayerPosition(PLAYER_POSITION)
 	# One static generated Location with a recorded layout, discovery, depletion
 	# and safe resume; the session is persisted by the generated_locations domain.
@@ -1068,13 +1104,17 @@ func _withoutSavedAt(payload: Dictionary) -> Dictionary:
 
 
 func _writeRaw(text: String) -> void:
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var file := FileAccess.open(_savePath(), FileAccess.WRITE)
 	file.store_string(text)
 	file.close()
 
 
 func _readRaw() -> String:
-	return FileAccess.get_file_as_string(SAVE_PATH)
+	return FileAccess.get_file_as_string(_savePath())
+
+
+func _savePath() -> String:
+	return storage.savePath
 
 
 func _release(context: Dictionary) -> void:
@@ -1091,11 +1131,14 @@ func _release(context: Dictionary) -> void:
 	var coordinateService = context.get("coordinates", null)
 	if coordinateService != null:
 		coordinateService.dispose()
+	var slotDirectory := str(context.get("slotDirectory", ""))
+	if !slotDirectory.is_empty():
+		storage.removeOwned(slotDirectory)
 	_removeSaveFiles()
 
 
 func _removeSaveFiles() -> void:
-	for path in [SAVE_PATH, SAVE_PATH + ".tmp", SAVE_PATH + ".bak"]:
+	for path in [_savePath(), _savePath() + ".tmp", _savePath() + ".bak"]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 

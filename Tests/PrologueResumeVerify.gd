@@ -13,8 +13,10 @@ var sceneManager: Node
 
 
 func _ready() -> void:
-	SaveGame.savePath = _expectString("save", "")
-	SaveGame.activeSlot = ""
+	var savePath := _expectString("save", "")
+	var slotDirectory := _expectString("slots", "")
+	_check(savePath.begins_with("user://test-runs/") and slotDirectory.begins_with("user://test-runs/"), "the verify process receives isolated test storage paths")
+	SaveGame.configure({}, { "savePath": savePath, "slotDirectory": slotDirectory, "activeSlot": "" })
 	sceneManager = SceneManagerScene.instantiate()
 	sceneManager.initialScene = ""
 	sceneManager.autosaveEnabled = false

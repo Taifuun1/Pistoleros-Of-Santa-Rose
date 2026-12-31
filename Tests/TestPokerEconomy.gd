@@ -6,13 +6,17 @@ extends Node
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const PokerScene = preload("res://Minigames/Poker/Poker.tscn")
-const POKER_SAVE_PATH := "user://poker_economy_test.json"
+const TestStorage = preload("res://Tests/Support/TestStorage.gd")
 
 var failures := 0
 var sceneManager: Node
+var storage = null
 
 
 func _ready() -> void:
+	storage = TestStorage.new("TestPokerEconomy")
+	storage.configure(SaveGame)
+	_check(storage.isIsolated(SaveGame), "poker economy uses the isolated test storage root")
 	sceneManager = SceneManagerScene.instantiate()
 	sceneManager.initialScene = ""
 	sceneManager.autosaveEnabled = false
@@ -231,10 +235,6 @@ func _testSettlementCancellationAndBust() -> void:
 
 func _testPersistence() -> void:
 	print("\n--- Poker persistence ---")
-	var previousPath: String = SaveGame.savePath
-	var previousSlot: String = SaveGame.activeSlot
-	SaveGame.activeSlot = ""
-	SaveGame.savePath = POKER_SAVE_PATH
 	SaveGame.deleteSave()
 	Party.resetForNewGame()
 	Poker.resetForNewGame()
@@ -266,18 +266,10 @@ func _testPersistence() -> void:
 	_check(int(Party.money) == 123, "Party money survives the Poker save and restore")
 	Poker.resetForNewGame()
 	Locations.resetForNewGame()
-	SaveGame.savePath = POKER_SAVE_PATH
-	SaveGame.activeSlot = ""
 	SaveGame.deleteSave()
-	SaveGame.savePath = previousPath
-	SaveGame.activeSlot = previousSlot
 
 
 func _cleanup() -> void:
-	SaveGame.savePath = POKER_SAVE_PATH
-	SaveGame.activeSlot = ""
-	SaveGame.deleteSave()
-	SaveGame.savePath = SaveGame.DEFAULT_SAVE_PATH
 	Poker.resetForNewGame()
 	Party.resetForNewGame()
 	Locations.resetForNewGame()
@@ -293,3 +285,4 @@ func _cleanup() -> void:
 		music.shutdown()
 	await get_tree().process_frame
 	await get_tree().create_timer(0.1).timeout
+	storage.cleanup()

@@ -6,8 +6,8 @@ extends Node
 ## story progress. Run as TestPrologueFlow.tscn.
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
+const TestStorage = preload("res://Tests/Support/TestStorage.gd")
 const VERIFY_SCENE := "res://Tests/PrologueResumeVerify.tscn"
-const SAVE_PATH := "user://prologue_flow_test.json"
 const QUEST_ID := "pistoleros_regroup"
 const RECRUIT_ORDER := ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
 const FINAL_CHUNK := Vector2i(8, 18)
@@ -21,11 +21,13 @@ var resumeObjective := ""
 var resumePosition := Vector2.ZERO
 var resumeMembers := []
 var resumePlayed := []
+var storage = null
 
 
 func _ready() -> void:
-	SaveGame.savePath = SAVE_PATH
-	SaveGame.activeSlot = ""
+	storage = TestStorage.new("TestPrologueFlow")
+	storage.configure(SaveGame)
+	_check(storage.isIsolated(SaveGame), "prologue flow uses the isolated test storage root")
 	SaveGame.deleteSave()
 	sceneManager = SceneManagerScene.instantiate()
 	sceneManager.initialScene = ""
@@ -200,17 +202,20 @@ func _verifyMidPrologueResume() -> bool:
 
 func _runVerifyProcess() -> int:
 	var arguments := [
-		"save=%s" % SAVE_PATH,
+		"save=%s" % storage.savePath,
+		"slots=%s" % storage.slotDirectory,
 		"location=%s" % resumeLocation,
 		"objective=%s" % resumeObjective,
 		"position=%s,%s" % [String.num(resumePosition.x, 6), String.num(resumePosition.y, 6)],
 		"members=%s" % "|".join(resumeMembers),
 		"played=%s" % "|".join(resumePlayed),
 	]
-	var logDir := OS.get_user_data_dir() + "/runall"
+	var logDir: String = str(storage.path("logs"))
 	DirAccess.make_dir_recursive_absolute(logDir)
-	var logPath := logDir + "/prologue_resume_verify.log"
-	var launcherPath := logDir + "/prologue_resume_verify.cmd"
+	var logPath := logDir.path_join("prologue_resume_verify.log")
+	var launcherPath := logDir.path_join("prologue_resume_verify.cmd")
+	var logOsPath := ProjectSettings.globalize_path(logPath)
+	var launcherOsPath := ProjectSettings.globalize_path(launcherPath)
 	var quoted := [
 		"\"%s\"" % OS.get_executable_path(),
 		"\"--headless\"",
@@ -225,12 +230,12 @@ func _runVerifyProcess() -> int:
 	if OS.get_name() == "Windows":
 		var batch := FileAccess.open(launcherPath, FileAccess.WRITE)
 		batch.store_line("@echo off")
-		batch.store_line(" ".join(quoted) + " > \"%s\" 2>&1" % logPath)
+		batch.store_line(" ".join(quoted) + " > \"%s\" 2>&1" % logOsPath)
 		batch.store_line("exit /B %ERRORLEVEL%")
 		batch.close()
-		pid = OS.create_process("cmd", ["/C", launcherPath])
+		pid = OS.create_process("cmd", ["/C", launcherOsPath])
 	else:
-		pid = OS.create_process("sh", ["-c", " ".join(quoted) + " > \"%s\" 2>&1" % logPath])
+		pid = OS.create_process("sh", ["-c", " ".join(quoted) + " > \"%s\" 2>&1" % logOsPath])
 	if pid <= 0:
 		printerr("TestPrologueFlow: could not spawn the verifying process.")
 		return -1
@@ -243,8 +248,8 @@ func _runVerifyProcess() -> int:
 		await get_tree().create_timer(0.2).timeout
 	var exitCode := OS.get_process_exit_code(pid)
 	print(FileAccess.get_file_as_string(logPath))
-	DirAccess.remove_absolute(logPath)
-	DirAccess.remove_absolute(launcherPath)
+	DirAccess.remove_absolute(logOsPath)
+	DirAccess.remove_absolute(launcherOsPath)
 	return exitCode
 
 
@@ -379,6 +384,7 @@ func _cleanup() -> void:
 		Overworld._coordinates = null
 	await get_tree().process_frame
 	await get_tree().create_timer(0.1).timeout
+	storage.cleanup()
 
 
 func _check(condition: bool, message: String) -> void:

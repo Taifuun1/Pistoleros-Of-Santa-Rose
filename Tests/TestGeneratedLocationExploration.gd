@@ -10,7 +10,7 @@ extends Node
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const Characterization = preload("res://Location/Location Generation/Test/GenerationCharacterization.gd")
-const SAVE_PATH := "user://generated_location_exploration_test.json"
+const TestStorage = preload("res://Tests/Support/TestStorage.gd")
 const LOCATION := "Clearwater Grove"
 const DEFINITION := "ClearwaterGrove"
 const INPUT_SET := "Clearwater Grove"
@@ -34,11 +34,13 @@ var session = null
 var discoveryEvents := []
 var discoveryObservations := []
 var arrivalEvents := []
+var storage = null
 
 
 func _ready() -> void:
-	SaveGame.savePath = SAVE_PATH
-	SaveGame.activeSlot = ""
+	storage = TestStorage.new("TestGeneratedLocationExploration")
+	storage.configure(SaveGame)
+	_check(storage.isIsolated(SaveGame), "generated exploration uses the isolated test storage root")
 	SaveGame.deleteSave()
 	Locations.resetForNewGame()
 	GeneratedLocations.releaseAllStaticSessions()
@@ -558,6 +560,7 @@ func _cleanup() -> void:
 		Overworld._coordinates = null
 	await get_tree().process_frame
 	await get_tree().create_timer(0.1).timeout
+	storage.cleanup()
 
 
 func _check(condition: bool, message: String) -> bool:

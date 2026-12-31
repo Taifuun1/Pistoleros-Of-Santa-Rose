@@ -12,9 +12,9 @@ const ItemGenerationScript = preload("res://Globals/ItemGeneration.gd")
 const NewGameCoordinatorScript = preload("res://Globals/NewGameCoordinator.gd")
 const SupplyBalanceScript = preload("res://Data/Supplies/SupplyBalance.gd")
 const SuppliesScript = preload("res://Globals/Supplies.gd")
+const TestStorage = preload("res://Tests/Support/TestStorage.gd")
 
 const VENDOR_ID := "lazysprings_general"
-const TEST_SAVE_PATH := "user://test_supply_persistence.json"
 
 
 class FakeSceneManager:
@@ -26,9 +26,13 @@ class FakeSceneManager:
 var failures := 0
 var fake_scene_manager = null
 var item_generator = null
+var storage = null
 
 
 func _ready() -> void:
+	storage = TestStorage.new("TestSupplyPersistence")
+	storage.configure(SaveGame)
+	_check(storage.isIsolated(SaveGame), "supply persistence uses the isolated test storage root")
 	await get_tree().process_frame
 	fake_scene_manager = FakeSceneManager.new()
 	fake_scene_manager.name = "SceneManager"
@@ -204,7 +208,7 @@ func _test_malformed_supply_payloads(base_state: Dictionary) -> void:
 
 
 func _prepare_save() -> void:
-	SaveGame.configure({}, { "savePath": TEST_SAVE_PATH, "activeSlot": "" })
+	_check(storage.isIsolated(SaveGame), "supply persistence save path remains test-owned")
 	SaveGame.deleteSave()
 
 
@@ -275,9 +279,9 @@ func _modifier(journal: Dictionary, memberKey: String, modifierName: String) -> 
 
 func _cleanup() -> void:
 	SaveGame.deleteSave()
-	SaveGame.configure({}, { "savePath": SaveGame.DEFAULT_SAVE_PATH, "activeSlot": "" })
 	if fake_scene_manager != null and is_instance_valid(fake_scene_manager):
 		fake_scene_manager.free()
 	if item_generator != null and is_instance_valid(item_generator):
 		item_generator.free()
 	NewGameCoordinatorScript.resetDomains(get_tree().root, 4242)
+	storage.cleanup()

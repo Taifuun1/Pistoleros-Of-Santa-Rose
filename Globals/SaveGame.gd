@@ -63,7 +63,7 @@ const BACKUP_SUFFIX := ".bak"
 ## legacy single-file behavior (`savePath`) so existing saves and call sites
 ## are untouched until a slot is created or selected.
 const SLOT_DIRECTORY := "user://saves"
-const SLOT_INDEX_PATH := "user://saves/index.json"
+const SLOT_INDEX_FILE := "index.json"
 ## Required domain keys; also the commit order. Party commits first because the
 ## vendor Bank validation reads the restored carried ids, and the Trail state
 ## commits before the expedition that is bound to it.
@@ -87,6 +87,10 @@ const META_KEYS := ["formatVersion", "savedAt"]
 
 var savePath := DEFAULT_SAVE_PATH
 
+## Directory holding slot files and the active-slot index. Production uses
+## SLOT_DIRECTORY; tests inject a private root through configure().
+var slotDirectory := SLOT_DIRECTORY
+
 ## The selected save slot id, or "" for the legacy single-file path.
 var activeSlot := ""
 
@@ -105,6 +109,7 @@ func configure(domains: Dictionary = {}, options: Dictionary = {}) -> void:
 		if domains[key] != null:
 			_injectedDomains[str(key)] = domains[key]
 	savePath = str(options.get("savePath", savePath))
+	slotDirectory = str(options.get("slotDirectory", SLOT_DIRECTORY))
 	activeSlot = str(options.get("activeSlot", ""))
 	_lastWrittenJson = ""
 	_lastWrittenCoreJson = ""
@@ -119,6 +124,10 @@ func getSavePath() -> String:
 ## otherwise the legacy single-file path.
 func getActivePath() -> String:
 	return _slotPath(activeSlot) if _isValidSlotId(activeSlot) else savePath
+
+
+func getSlotIndexPath() -> String:
+	return slotDirectory.path_join(SLOT_INDEX_FILE)
 
 
 ## Stable reason of the last failed save/load, or "" when it succeeded.
@@ -202,7 +211,7 @@ func deleteSave() -> bool:
 
 ## --- Save slots -------------------------------------------------------------
 ##
-## Slots are plain payload files under `SLOT_DIRECTORY`; the index file carries
+## Slots are plain payload files under `slotDirectory`; the index file carries
 ## only the active slot id. No payload schema changes: every slot is a complete
 ## versioned save validated by the same audit, and an empty `activeSlot` keeps
 ## the legacy single-file path fully functional.
@@ -225,7 +234,7 @@ func _isValidSlotId(slotId: String) -> bool:
 
 
 func _slotPath(slotId: String) -> String:
-	return SLOT_DIRECTORY + "/" + slotId + ".json"
+	return slotDirectory.path_join(slotId + ".json")
 
 
 ## One entry per slot file: { id, savedAt, formatVersion, valid, notice }.
@@ -234,15 +243,15 @@ func _slotPath(slotId: String) -> String:
 func listSlots() -> Array:
 	_ensureLegacyImported()
 	var slots := []
-	if !DirAccess.dir_exists_absolute(SLOT_DIRECTORY):
+	if !DirAccess.dir_exists_absolute(slotDirectory):
 		return slots
-	var directory := DirAccess.open(SLOT_DIRECTORY)
+	var directory := DirAccess.open(slotDirectory)
 	if directory == null:
 		return slots
 	directory.list_dir_begin()
 	var fileName := directory.get_next()
 	while fileName != "":
-		if !directory.current_is_dir() and fileName.ends_with(".json") and fileName != "index.json":
+		if !directory.current_is_dir() and fileName.ends_with(".json") and fileName != SLOT_INDEX_FILE:
 			slots.append(_slotEntry(slotIdFromFileName(fileName)))
 		fileName = directory.get_next()
 	directory.list_dir_end()
@@ -331,9 +340,9 @@ func migrationNotice(reason: String) -> String:
 
 
 func _restoreSlotIndex() -> void:
-	if !FileAccess.file_exists(SLOT_INDEX_PATH):
+	if !FileAccess.file_exists(getSlotIndexPath()):
 		return
-	var file := FileAccess.open(SLOT_INDEX_PATH, FileAccess.READ)
+	var file := FileAccess.open(getSlotIndexPath(), FileAccess.READ)
 	if file == null:
 		return
 	var parsed = JSON.parse_string(file.get_as_text())
@@ -345,9 +354,9 @@ func _restoreSlotIndex() -> void:
 
 
 func _persistSlotIndex() -> void:
-	if !DirAccess.dir_exists_absolute(SLOT_DIRECTORY):
-		DirAccess.make_dir_recursive_absolute(SLOT_DIRECTORY)
-	var file := FileAccess.open(SLOT_INDEX_PATH, FileAccess.WRITE)
+	if !DirAccess.dir_exists_absolute(slotDirectory):
+		DirAccess.make_dir_recursive_absolute(slotDirectory)
+	var file := FileAccess.open(getSlotIndexPath(), FileAccess.WRITE)
 	if file == null:
 		return
 	file.store_string(JSON.stringify({ "activeSlot": activeSlot }, "  "))
@@ -358,16 +367,16 @@ func _persistSlotIndex() -> void:
 func _ensureLegacyImported() -> void:
 	if activeSlot != "":
 		return
-	if !DirAccess.dir_exists_absolute(SLOT_DIRECTORY):
-		DirAccess.make_dir_recursive_absolute(SLOT_DIRECTORY)
-	var directory := DirAccess.open(SLOT_DIRECTORY)
+	if !DirAccess.dir_exists_absolute(slotDirectory):
+		DirAccess.make_dir_recursive_absolute(slotDirectory)
+	var directory := DirAccess.open(slotDirectory)
 	if directory == null:
 		return
 	directory.list_dir_begin()
 	var fileName := directory.get_next()
 	var hasSlots := false
 	while fileName != "":
-		if !directory.current_is_dir() and fileName.ends_with(".json") and fileName != "index.json":
+		if !directory.current_is_dir() and fileName.ends_with(".json") and fileName != SLOT_INDEX_FILE:
 			hasSlots = true
 		fileName = directory.get_next()
 	directory.list_dir_end()

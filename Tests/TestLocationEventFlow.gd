@@ -2,7 +2,7 @@ extends Node
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const ClearwaterGroveExpeditionPlan = preload("res://Data/Location Generation/ClearwaterGroveExpeditionPlan.gd")
-const SAVE_PATH := "user://location_event_flow_test.json"
+const TestStorage = preload("res://Tests/Support/TestStorage.gd")
 const LOCATION := "Event Test Grove"
 const PENDING_LOCATION := "Clearwater Grove"
 const SCENE_PATH := "res://Location/Location Generation/Clearwater Grove/ClearwaterGrove.tscn"
@@ -12,12 +12,14 @@ const WILD_WEST_ANCHOR := Vector2i(8, 12)
 var failures := 0
 var sceneManager: Node
 var _production_pool: Dictionary = {}
+var storage = null
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	SaveGame.savePath = SAVE_PATH
-	SaveGame.activeSlot = ""
+	storage = TestStorage.new("TestLocationEventFlow")
+	storage.configure(SaveGame)
+	_check(storage.isIsolated(SaveGame), "location event flow uses the isolated test storage root")
 	SaveGame.deleteSave()
 	Locations.resetForNewGame()
 	GeneratedLocations.releaseAllStaticSessions()
@@ -672,6 +674,7 @@ func _cleanup() -> void:
 		Overworld._coordinates = null
 	await get_tree().process_frame
 	await get_tree().create_timer(0.1).timeout
+	storage.cleanup()
 
 
 func _check(condition: bool, message: String) -> bool:

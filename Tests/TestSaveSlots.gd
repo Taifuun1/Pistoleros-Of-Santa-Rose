@@ -8,12 +8,16 @@ extends Node
 ## proven by TestSaveRestart's slot section. Run as TestSaveSlots.tscn.
 
 const MainMenuScene = preload("res://UI/Main Menu/MainMenu.tscn")
-const TEST_SAVE_PATH := "user://savegame_slots_test.json"
+const TestStorage = preload("res://Tests/Support/TestStorage.gd")
 
 var failures := 0
+var storage = null
 
 
 func _ready() -> void:
+	storage = TestStorage.new("TestSaveSlots")
+	storage.configure(SaveGame)
+	_check(storage.isIsolated(SaveGame), "save slots use the isolated test storage root")
 	await _run()
 	_cleanup()
 	get_tree().quit(failures)
@@ -28,9 +32,6 @@ func _check(condition: bool, message: String) -> void:
 
 
 func _run() -> void:
-	_wipeSlots()
-	SaveGame.activeSlot = ""
-	SaveGame.savePath = TEST_SAVE_PATH
 	SaveGame.deleteSave()
 
 	var menu = MainMenuScene.instantiate()
@@ -70,10 +71,10 @@ func _run() -> void:
 
 	print("\n--- Delete needs a confirmation and then removes the slot ---")
 	delete.pressed.emit()
-	_check(FileAccess.file_exists("user://saves/slot1.json"), "the first press only arms the confirmation")
+	_check(FileAccess.file_exists(storage.slotDirectory.path_join("slot1.json")), "the first press only arms the confirmation")
 	_check(str(delete.text).contains("Really delete"), "the armed button asks for confirmation")
 	delete.pressed.emit()
-	_check(!FileAccess.file_exists("user://saves/slot1.json"), "the confirmed press removes the slot file")
+	_check(!FileAccess.file_exists(storage.slotDirectory.path_join("slot1.json")), "the confirmed press removes the slot file")
 	_check(str(SaveGame.activeSlot) == "", "deleting the active slot clears the selection")
 	_check(str(menu.get_node("SavesPanel/MarginContainer/VBoxContainer/Status").text).contains("Deleted save"), "the deletion is reported")
 
@@ -91,24 +92,4 @@ func _run() -> void:
 
 
 func _cleanup() -> void:
-	SaveGame.activeSlot = ""
-	SaveGame.savePath = SaveGame.DEFAULT_SAVE_PATH
-	SaveGame.deleteSave()
-	_wipeSlots()
-	if FileAccess.file_exists(TEST_SAVE_PATH):
-		DirAccess.remove_absolute(TEST_SAVE_PATH)
-
-
-func _wipeSlots() -> void:
-	if !DirAccess.dir_exists_absolute("user://saves"):
-		return
-	var directory := DirAccess.open("user://saves")
-	if directory != null:
-		directory.list_dir_begin()
-		var fileName := directory.get_next()
-		while fileName != "":
-			if !directory.current_is_dir():
-				DirAccess.remove_absolute("user://saves/" + fileName)
-			fileName = directory.get_next()
-		directory.list_dir_end()
-	DirAccess.remove_absolute("user://saves")
+	storage.cleanup()

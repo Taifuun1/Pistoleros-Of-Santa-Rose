@@ -14,6 +14,7 @@ const ClearwaterGroveExpeditionPlanScript = preload("res://Data/Location Generat
 const ClearwaterScene = preload("res://Location/Location Generation/Clearwater Grove/ClearwaterGrove.tscn")
 const Characterization = preload("res://Location/Location Generation/Test/GenerationCharacterization.gd")
 const PanningScene = preload("res://Minigames/Gold Rush/Panning.tscn")
+const TestStorage = preload("res://Tests/Support/TestStorage.gd")
 
 const VERIFY_SCENE := "res://Tests/SaveRestartVerify.tscn"
 const QUEST_ID := "pistoleros_regroup"
@@ -25,7 +26,6 @@ const EXPECTED_REVEAL := "Snowline Cache"
 const EXPECTED_SESSION_SEED := 864209
 const EXPECTED_HARVEST := "static:clearwater_grove|0,0|12,7"
 const EXPECTED_GENERATED_CHUNK := Vector2i(1, 0)
-const RESTART_VEGETATION_PATH := "user://generated_restart_vegetation.json"
 const EXPECTED_RECRUITS := ["Gwyneth Remington", "Aiyana", "Manuel Cárdenas", "Morrison Branson"]
 const EXPECTED_POKER_PLAYER2 := 84
 const EXPECTED_POKER_ROTATION := "1,2,3"
@@ -44,10 +44,13 @@ var failures := 0
 var sceneManager: Node
 var expectedObjective := ""
 var expectedPosition := Vector2.ZERO
+var storage = null
 
 
 func _ready() -> void:
-	_prepareSaveStorage()
+	storage = TestStorage.new("TestSaveRestart")
+	storage.configure(SaveGame)
+	_check(storage.isIsolated(SaveGame), "save restart uses the isolated test storage root")
 	# A deterministic vendor seed makes the verified payload reproducible.
 	Vendors.baseSeed = TEST_VENDOR_SEED
 	sceneManager = SceneManagerScene.instantiate()
@@ -320,8 +323,8 @@ func _playSession() -> void:
 ## Generates the restored chunk through the production scene and writes its exact
 ## vegetation to a file the fresh process compares after Continue.
 func _captureRestartVegetation() -> void:
-	if FileAccess.file_exists(RESTART_VEGETATION_PATH):
-		DirAccess.remove_absolute(RESTART_VEGETATION_PATH)
+	if FileAccess.file_exists(_restartVegetationPath()):
+		DirAccess.remove_absolute(_restartVegetationPath())
 	var previousLocation = Locations.currentLocation
 	Locations.currentLocation = "Clearwater Grove"
 	var map = ClearwaterScene.instantiate()
@@ -339,7 +342,7 @@ func _captureRestartVegetation() -> void:
 	_check(!vegetation.is_empty(), "the production scene produces the recorded vegetation before restart")
 	var stored := false
 	if !vegetation.is_empty():
-		var file := FileAccess.open(RESTART_VEGETATION_PATH, FileAccess.WRITE)
+		var file := FileAccess.open(_restartVegetationPath(), FileAccess.WRITE)
 		if file != null:
 			file.store_string(JSON.stringify({
 				"chunk": GeneratedLocationSession.cellKey(EXPECTED_GENERATED_CHUNK),
@@ -353,14 +356,8 @@ func _captureRestartVegetation() -> void:
 	Locations.currentLocation = previousLocation
 
 
-## Isolates the restart suite from an interrupted prior run's active slot.
-func _prepareSaveStorage() -> void:
-	SaveGame.activeSlot = ""
-	if FileAccess.file_exists(SaveGame.SLOT_INDEX_PATH):
-		DirAccess.remove_absolute(SaveGame.SLOT_INDEX_PATH)
-	SaveGame.deleteSave()
-	for slotId in ["run a", "run b", "slot1", "generated", "expedition-resume"]:
-		SaveGame.deleteSlot(slotId)
+func _restartVegetationPath() -> String:
+	return str(storage.path("generated_restart_vegetation.json"))
 
 
 func _resourceArgument() -> String:
@@ -394,6 +391,11 @@ func _awaitSceneKey(sceneKey: String, maxFrames := 900) -> bool:
 ## (a `cmd /C` one-liner breaks the quoted Godot path on Windows).
 func _runVerifyProcess(generatedResume := false, expeditionContext := {}) -> int:
 	var arguments := [
+		"save=%s" % storage.savePath,
+		"slots=%s" % storage.slotDirectory,
+		"activeSlot=%s" % str(SaveGame.activeSlot),
+		"vegetation=%s" % _restartVegetationPath(),
+		"log=%s" % storage.path("logs/save_restart_verify_child.log"),
 		"money=%d" % EXPECTED_MONEY,
 		"departure=1",
 		"objective=%s" % expectedObjective,
@@ -425,10 +427,12 @@ func _runVerifyProcess(generatedResume := false, expeditionContext := {}) -> int
 		arguments.append("resume_session=%s" % str(expeditionContext.session_id))
 		arguments.append("resume_chunk=%s" % GeneratedLocationSession.cellKey(expeditionContext.chunk))
 		arguments.append("resume_harvest=%s" % str(expeditionContext.harvested))
-	var logDir := OS.get_user_data_dir() + "/runall"
+	var logDir: String = str(storage.path("logs"))
 	DirAccess.make_dir_recursive_absolute(logDir)
-	var logPath := logDir + "/save_restart_verify.log"
-	var launcherPath := logDir + "/save_restart_verify.cmd"
+	var logPath := logDir.path_join("save_restart_verify.log")
+	var launcherPath := logDir.path_join("save_restart_verify.cmd")
+	var logOsPath := ProjectSettings.globalize_path(logPath)
+	var launcherOsPath := ProjectSettings.globalize_path(launcherPath)
 	var quoted := [
 		"\"%s\"" % OS.get_executable_path(),
 		"\"--headless\"",
@@ -443,12 +447,12 @@ func _runVerifyProcess(generatedResume := false, expeditionContext := {}) -> int
 	if OS.get_name() == "Windows":
 		var batch := FileAccess.open(launcherPath, FileAccess.WRITE)
 		batch.store_line("@echo off")
-		batch.store_line(" ".join(quoted) + " > \"%s\" 2>&1" % logPath)
+		batch.store_line(" ".join(quoted) + " > \"%s\" 2>&1" % logOsPath)
 		batch.store_line("exit /B %ERRORLEVEL%")
 		batch.close()
-		pid = OS.create_process("cmd", ["/C", launcherPath])
+		pid = OS.create_process("cmd", ["/C", launcherOsPath])
 	else:
-		pid = OS.create_process("sh", ["-c", " ".join(quoted) + " > \"%s\" 2>&1" % logPath])
+		pid = OS.create_process("sh", ["-c", " ".join(quoted) + " > \"%s\" 2>&1" % logOsPath])
 	if pid <= 0:
 		printerr("TestSaveRestart: could not spawn the verifying process.")
 		return -1
@@ -461,8 +465,8 @@ func _runVerifyProcess(generatedResume := false, expeditionContext := {}) -> int
 		await get_tree().create_timer(0.2).timeout
 	var exitCode := OS.get_process_exit_code(pid)
 	print(FileAccess.get_file_as_string(logPath))
-	DirAccess.remove_absolute(logPath)
-	DirAccess.remove_absolute(launcherPath)
+	DirAccess.remove_absolute(logOsPath)
+	DirAccess.remove_absolute(launcherOsPath)
 	return exitCode
 
 
@@ -491,11 +495,9 @@ func _cleanup() -> void:
 		Overworld._coordinates = null
 	await get_tree().process_frame
 	await get_tree().create_timer(0.1).timeout
-	var childLog := OS.get_user_data_dir() + "/save_restart_verify_child.log"
-	if FileAccess.file_exists(childLog):
-		DirAccess.remove_absolute(childLog)
-	if FileAccess.file_exists(RESTART_VEGETATION_PATH):
-		DirAccess.remove_absolute(RESTART_VEGETATION_PATH)
+	if FileAccess.file_exists(_restartVegetationPath()):
+		DirAccess.remove_absolute(_restartVegetationPath())
+	storage.cleanup()
 
 
 func _check(condition: bool, message: String) -> void:

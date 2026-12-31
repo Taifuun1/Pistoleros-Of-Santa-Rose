@@ -9,8 +9,8 @@ extends Node
 ## the prologue prerequisite is pre-completed by its own suite.
 
 const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
+const TestStorage = preload("res://Tests/Support/TestStorage.gd")
 const CATALOG_PATH := "res://Data/Quests/QuestCatalog.tres"
-const SAVE_PATH := "user://bank_robbery_flow_test.json"
 const QUEST_ID := "bank_robbery"
 const PROLOGUE_ID := "pistoleros_regroup"
 const LAZYSPRINGS_CHUNK := Vector2i(8, 17)
@@ -20,11 +20,13 @@ const Reachability = preload("res://Location/Location Generation/Chunk Generatio
 
 var failures := 0
 var sceneManager: Node
+var storage = null
 
 
 func _ready() -> void:
-	SaveGame.savePath = SAVE_PATH
-	SaveGame.activeSlot = ""
+	storage = TestStorage.new("TestBankRobberyFlow")
+	storage.configure(SaveGame)
+	_check(storage.isIsolated(SaveGame), "bank robbery flow uses the isolated test storage root")
 	SaveGame.deleteSave()
 	sceneManager = SceneManagerScene.instantiate()
 	sceneManager.initialScene = ""
@@ -717,6 +719,7 @@ func _cleanup() -> void:
 		Overworld._coordinates = null
 	await get_tree().process_frame
 	await get_tree().create_timer(0.1).timeout
+	storage.cleanup()
 
 
 func _check(condition: bool, message: String) -> bool:

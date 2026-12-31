@@ -7,12 +7,17 @@ extends Node
 ## spent cache refuses a second attempt. Run as TestSecretClaims.tscn.
 
 const OverworldCoordinatesScript = preload("res://Overworld/OverworldCoordinates.gd")
+const TestStorage = preload("res://Tests/Support/TestStorage.gd")
 
 var failures := 0
 var sceneManager: Node
+var storage = null
 
 
 func _ready() -> void:
+	storage = TestStorage.new("TestSecretClaims")
+	storage.configure(SaveGame)
+	_check(storage.isIsolated(SaveGame), "secret claims uses the isolated test storage root")
 	await _run()
 	await _cleanup()
 	if failures == 0:
@@ -138,3 +143,4 @@ func _cleanup() -> void:
 		Overworld._coordinates = null
 	await get_tree().process_frame
 	await get_tree().create_timer(0.1).timeout
+	storage.cleanup()
