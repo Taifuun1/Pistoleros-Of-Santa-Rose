@@ -2679,4 +2679,3 @@ func _duplicateArray(value) -> Array:
 
 func _stateFailure(reason: String) -> Dictionary:
 	return { "success": false, "reason": reason }
-
