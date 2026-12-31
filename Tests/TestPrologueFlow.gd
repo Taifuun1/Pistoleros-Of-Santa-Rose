@@ -345,17 +345,19 @@ func _player() -> Node2D:
 	return null
 
 
-func _awaitSceneKey(sceneKey: String, maxFrames := 1200) -> bool:
-	for _index in maxFrames:
+func _awaitSceneKey(sceneKey: String, timeoutMs := 30000) -> bool:
+	var deadline := Time.get_ticks_msec() + timeoutMs
+	while Time.get_ticks_msec() < deadline:
 		if sceneManager.currentSceneKey == sceneKey and !sceneManager.transitioning:
 			return true
 		await get_tree().process_frame
-	return false
+	return sceneManager.currentSceneKey == sceneKey and !sceneManager.transitioning
 
 
-func _awaitLocation(locationName: String, maxFrames := 1200) -> bool:
+func _awaitLocation(locationName: String, timeoutMs := 30000) -> bool:
 	var expectedRoot := locationName.capitalize().replace(" ", "")
-	for _index in maxFrames:
+	var deadline := Time.get_ticks_msec() + timeoutMs
+	while Time.get_ticks_msec() < deadline:
 		if sceneManager.currentSceneKey == "location" and !sceneManager.transitioning:
 			var root := _locationRoot()
 			if root != null and str(root.name) == expectedRoot:

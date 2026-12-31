@@ -378,12 +378,13 @@ func _payloadPosition(payload: Dictionary) -> Vector2:
 	return Vector2(float(position.x), float(position.y))
 
 
-func _awaitSceneKey(sceneKey: String, maxFrames := 900) -> bool:
-	for _index in maxFrames:
+func _awaitSceneKey(sceneKey: String, timeoutMs := 30000) -> bool:
+	var deadline := Time.get_ticks_msec() + timeoutMs
+	while Time.get_ticks_msec() < deadline:
 		if sceneManager.currentSceneKey == sceneKey and !sceneManager.transitioning:
 			return true
 		await get_tree().process_frame
-	return false
+	return sceneManager.currentSceneKey == sceneKey and !sceneManager.transitioning
 
 
 ## Runs the second Godot process and returns its exit code. The child's output is

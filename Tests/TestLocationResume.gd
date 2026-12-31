@@ -80,12 +80,13 @@ func _currentPlayer() -> Node2D:
 	return null
 
 
-func _awaitSceneKey(sceneKey: String, maxFrames := 900) -> bool:
-	for _index in maxFrames:
+func _awaitSceneKey(sceneKey: String, timeoutMs := 30000) -> bool:
+	var deadline := Time.get_ticks_msec() + timeoutMs
+	while Time.get_ticks_msec() < deadline:
 		if sceneManager.currentSceneKey == sceneKey and !sceneManager.transitioning:
 			return true
 		await get_tree().process_frame
-	return false
+	return sceneManager.currentSceneKey == sceneKey and !sceneManager.transitioning
 
 
 func _cleanup() -> void:

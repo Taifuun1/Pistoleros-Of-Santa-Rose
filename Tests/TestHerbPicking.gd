@@ -10,10 +10,13 @@ const HerbPickingScene = preload("res://Minigames/Herb Picking/HerbPicking.tscn"
 const QUEST_ID := "bank_robbery"
 
 var failures := 0
+var _initial_time_scale := 1.0
 
 
 func _ready() -> void:
+	_initial_time_scale = Engine.time_scale
 	await _run()
+	Engine.time_scale = _initial_time_scale
 	if failures == 0:
 		print("\nALL CHECKS PASSED")
 	else:
@@ -127,7 +130,8 @@ func _testOpeningPause() -> void:
 	game._unhandled_input(_actionEvent("INTERACT"))
 	_check(game._scores.size() == 1, "input resolves the cut once the sweep starts")
 	Engine.time_scale = priorScale
-	game.queue_free()
+	if game != null and is_instance_valid(game):
+		game.queue_free()
 	await get_tree().process_frame
 
 

@@ -56,6 +56,7 @@ var _orientationOverride := -1
 ## Writes comparison previews under res://.godot/ without touching the
 ## committed outputs, so candidate orientations can be judged side by side.
 var _preview := false
+var _preview_dir := PREVIEW_DIR
 ## Set when the command line itself is invalid; _run refuses to bake or write
 ## anything and exits nonzero.
 var _cliError := ""
@@ -71,6 +72,13 @@ func _init() -> void:
 				}))
 				continue
 			_orientationOverride = requested
+			continue
+		if argument.begins_with("--preview-dir="):
+			var previewDirectory := argument.substr("--preview-dir=".length()).strip_edges()
+			if previewDirectory.is_empty():
+				_setCliError("empty --preview-dir")
+				continue
+			_preview_dir = previewDirectory
 			continue
 		match argument:
 			"--survey":
@@ -354,10 +362,10 @@ func _savePng(image: Image, path: String) -> String:
 func _writePreviews(baked: Dictionary, mapProjection: OverworldMapProjection) -> void:
 	var image: Image = baked["image"]
 	var orientationLabel := OverworldMapProjection.orientationName(mapProjection.orientation)
-	var fullPath := "{dir}/overworld_map_preview_{name}.png".format({ "dir": PREVIEW_DIR, "name": orientationLabel })
-	var fitPath := "{dir}/overworld_map_preview_{name}_fit.png".format({ "dir": PREVIEW_DIR, "name": orientationLabel })
-	var overviewFitPath := "{dir}/overworld_map_preview_{name}_overview_fit.png".format({ "dir": PREVIEW_DIR, "name": orientationLabel })
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(PREVIEW_DIR))
+	var fullPath := "{dir}/overworld_map_preview_{name}.png".format({ "dir": _preview_dir, "name": orientationLabel })
+	var fitPath := "{dir}/overworld_map_preview_{name}_fit.png".format({ "dir": _preview_dir, "name": orientationLabel })
+	var overviewFitPath := "{dir}/overworld_map_preview_{name}_overview_fit.png".format({ "dir": _preview_dir, "name": orientationLabel })
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_preview_dir) if _preview_dir.begins_with("res://") else _preview_dir)
 	_writePng(image, fullPath)
 	_writePng(_fitPreview(image, Vector2(image.get_size())), fitPath)
 	_writePng(_fitPreview(baked["overview"], Vector2(image.get_size())), overviewFitPath)

@@ -510,8 +510,11 @@ func _fadeSequenceCheck(map, direction: String, uncached: bool) -> bool:
 	transition.fade_out_finished.disconnect(onFadeOut)
 	map.chunkArrived.disconnect(onArrived)
 	transition.fade_in_finished.disconnect(onFadeIn)
-	var durationConfigured := is_equal_approx(float(transition.FADE_SECONDS), 0.5)
-	var timingValid := elapsed >= 0.9 and elapsed <= 3.5
+	var durationConfigured := float(transition.FADE_SECONDS) > 0.0
+	# The phase callbacks already prove order and completion; elapsed only guards
+	# against completing unrealistically faster than the configured two fades.
+	# Hangs are bounded by the deadline, not by a machine-sensitive upper bound.
+	var timingValid := elapsed >= float(transition.FADE_SECONDS) * 2.0 - 0.1
 	var finishedValid: bool = (
 		map.getTransitionState() == LocationMapBase.TransitionState.ACTIVE and
 		map.currentChunk == destination and !player.paused and

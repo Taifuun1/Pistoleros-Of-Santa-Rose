@@ -23,9 +23,11 @@ var failures := 0
 var sceneManager: Node
 var departure: Node
 var storage = null
+var _prior_generation_seed_override := 0
 
 
 func _ready() -> void:
+	_prior_generation_seed_override = int(Locations.generationSeedOverride)
 	storage = TestStorage.new("TestExpeditionLocations")
 	storage.configure(SaveGame)
 	_check(storage.isIsolated(SaveGame), "expedition locations uses the isolated test storage root")
@@ -838,6 +840,7 @@ func _cleanup() -> void:
 		Overworld._coordinates = null
 	await get_tree().process_frame
 	await get_tree().create_timer(0.1).timeout
+	Locations.generationSeedOverride = _prior_generation_seed_override
 	storage.cleanup()
 
 

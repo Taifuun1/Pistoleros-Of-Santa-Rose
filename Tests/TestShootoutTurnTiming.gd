@@ -45,6 +45,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	var priorScale = Engine.time_scale
 	print("\n--- Shootout between-act timing ---")
 	var shootout = ShootoutScene.instantiate()
 	add_child(shootout)
@@ -91,6 +92,7 @@ func _run() -> void:
 		music.shutdown()
 	await get_tree().process_frame
 	await get_tree().create_timer(0.1).timeout
+	Engine.time_scale = priorScale
 	if failures == 0:
 		print("ALL CHECKS PASSED")
 	else:
@@ -140,6 +142,12 @@ func _check_reposition_slide(shootout: Node) -> void:
 	var priorScale = Engine.time_scale
 	Engine.time_scale = minf(priorScale, 0.1)
 	shootout.playRepositionSlide(walker, fromPosition)
+	await get_tree().process_frame
+	if walker.position != fromPosition:
+		_check(false, "the slide starts from the old column (got %s)" % walker.position)
+		Engine.time_scale = priorScale
+		walker.free()
+		return
 	_check(walker.position == fromPosition, "the slide starts from the old column (got %s)" % walker.position)
 	await get_tree().create_timer(0.15).timeout
 	var midSlide = walker.position

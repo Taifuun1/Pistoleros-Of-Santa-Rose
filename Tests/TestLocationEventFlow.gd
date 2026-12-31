@@ -610,39 +610,33 @@ func _finish_shootout(shootout) -> void:
 	shootout._on_end_screen_continue_pressed()
 
 
-func _await_scene_key(sceneKey: String, maxFrames := 1800) -> bool:
-	var deadline := Time.get_ticks_msec() + 30000
-	for _index in maxFrames:
+func _await_scene_key(sceneKey: String, timeoutMs := 30000) -> bool:
+	var deadline := Time.get_ticks_msec() + timeoutMs
+	while Time.get_ticks_msec() < deadline:
 		if sceneManager != null and sceneManager.currentSceneKey == sceneKey and !sceneManager.transitioning:
 			return true
-		if Time.get_ticks_msec() >= deadline:
-			return false
 		await get_tree().process_frame
 	return false
 
 
-func _await_ready(map, maxFrames := 1800) -> bool:
-	var deadline := Time.get_ticks_msec() + 30000
-	for _index in maxFrames:
+func _await_ready(map, timeoutMs := 30000) -> bool:
+	var deadline := Time.get_ticks_msec() + timeoutMs
+	while Time.get_ticks_msec() < deadline:
 		if !is_instance_valid(map):
 			return false
 		if map.isResumeReady():
 			return true
-		if Time.get_ticks_msec() >= deadline:
-			return false
 		await get_tree().process_frame
 	return false
 
 
-func _await_chunk(map, target: Vector2i, maxFrames := 1800) -> bool:
-	var deadline := Time.get_ticks_msec() + 30000
-	for _index in maxFrames:
+func _await_chunk(map, target: Vector2i, timeoutMs := 30000) -> bool:
+	var deadline := Time.get_ticks_msec() + timeoutMs
+	while Time.get_ticks_msec() < deadline:
 		if !is_instance_valid(map):
 			return false
 		if map.currentChunk == target and map.getTransitionState() == 0 and map.isResumeReady():
 			return true
-		if Time.get_ticks_msec() >= deadline:
-			return false
 		await get_tree().process_frame
 	return false
 
