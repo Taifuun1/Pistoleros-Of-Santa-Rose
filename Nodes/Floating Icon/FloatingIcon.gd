@@ -10,7 +10,7 @@ extends Node2D
 		if is_node_ready():
 			_applyIcon()
 
-@export var bobHeight := 3.0
+@export var bobHeight := 2.0
 @export var bobDuration := 0.8
 
 var _baseY := 0.0
