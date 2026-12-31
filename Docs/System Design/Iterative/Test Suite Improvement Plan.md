@@ -1,6 +1,6 @@
 # Test Suite Improvement Implementation Plan
 
-**Status: Phases 0-6 implemented and verified. Phase 1 retains two explicitly deferred checks (CLI synthetic chunk fixtures and a real overflowing Supply HUD fixture). The clean unfiltered 2026-12-31 run executed 132 tests in 301.6s with 4 workers: 116 passed and 16 existing content/fixture/defect suites remain tracked in [Issues](../../../Issues.md) and [Testing](../Testing.md).** This plan converts the [test suite review and testing baseline](../Test%20Suite%20Review%20and%20Testing%20Baseline.md) into code-level changes. Agent-facing limits and acceptance rules live in [Tests/AGENTS.md](../../../Tests/AGENTS.md). Test invocation and current subsystem ownership remain in [Testing](../Testing.md).
+**Status: Phases 0-6 implemented and verified. Phase 1 retains two explicitly deferred checks (CLI synthetic chunk fixtures and a real overflowing Supply HUD fixture). The clean unfiltered 2026-12-31 run executed 132 tests in 284.8s with 4 workers: all 132 passed.** This plan converts the [test suite review and testing baseline](../Test%20Suite%20Review%20and%20Testing%20Baseline.md) into code-level changes. Agent-facing limits and acceptance rules live in [Tests/AGENTS.md](../../../Tests/AGENTS.md). Test invocation and current subsystem ownership remain in [Testing](../Testing.md).
 
 **Parallel runner follow-up (implemented):** `Tests/RunAll.gd` now runs a bounded dynamic worker pool (`--jobs=N`, default `min(4, processor count)`), schedules slow tests first from a user-data timing profile, tracks independent per-child deadlines, writes logs under `user://test-runs/runall-<pid>/`, and reports summaries in original discovery order. Fixed settings, malformed-map, and Robbing output paths were moved to test-owned temporary roots. `--jobs=1` remains available for sequential debugging; focused sequential and parallel vendor subsets produced matching pass/fail results.
 
@@ -274,7 +274,7 @@ static func visibleInViewport(control: Control, viewport: Rect2) -> bool
 
 ### Phase 6 — Final verification and documentation
 
-**Status: implemented.** Static audits found and removed the last tautological `_check(true)` in content lint; mutation spot-checks for damage fixture, slot path, inventory capacity, baseline version, and UI close route each failed their intended suite and were reverted. Committed baseline files remained unchanged. The clean unfiltered parallel run executed 132 tests in 301.6s with 116 passing and 16 existing failures recorded in [Testing](../Testing.md) and [Issues](../../../Issues.md).
+**Status: implemented.** The first clean full run exposed 16 existing content/actor/event/encounter defects; all were fixed (canonical actor loading/names, DebugEncounter default, Cassidy event/shovel/loot data, animation registry mapping, encounter termination, approved metric baseline, regenerated overworld manifest). Final clean run: **132/132 tests passed in 284.8s with 4 workers**.
 
 - [ ] Run focused suites after each file group, then the unfiltered command:
 

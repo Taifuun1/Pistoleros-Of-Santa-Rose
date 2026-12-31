@@ -5,12 +5,6 @@ Markdown file for listing issues that pop up.
 
 ## Open
 
-- Unresolved content/catalog reference gaps are exposed by `TestContentLint`, `TestEventCatalog`, `TestOverworldEvents`, `TestLoot`, `TestNewspaper`, `TestVendorData`, `TestVendorUI` and `TestPartyRoster`; resolve the authored definitions/references rather than weakening those checks.
-- `TestEncounters` times out instead of terminating within its bounded battle-turn contract.
-- `TestShootoutTurnTiming` still fails its real-scene two-fighter focus-staging setup; the reposition-slide timing check is passing.
-- `TestMoveGrantFlow` and `TestEncounterFlow` still expose production flow/setup failures around their launch paths.
-- Committed overworld map outputs are stale relative to the generator; `TestOverworldMapCli --check` fails until the outputs are regenerated and reviewed.
-- `TestEncounterMetrics`, `TestFlairs` and `TestMultiTargetFlow` expose stale or mismatched approved fixtures that require explicit review; ordinary test runs must not auto-record them.
 - ItemStats node should take up all the vertical space it can, at least in stores
 - Music
     - Music doesn't loop in the store

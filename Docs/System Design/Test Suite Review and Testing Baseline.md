@@ -303,7 +303,7 @@ The review did not find a suite that should be broadly reduced to simple smoke t
 
 ## 10. Remediation status and recommended order
 
-**Status (2026-12-31):** Phases 0-6 of the [improvement plan](Iterative/Test%20Suite%20Improvement%20Plan.md) have been implemented. Storage isolation, fail-closed baselines, mechanics/content separation, consolidation, real-input UI coverage, bounded waits/processes, and the parallel runner are in place. Two Phase 1 checks remain explicitly deferred: synthetic generator input fixtures for `TestOverworldMapCli`, and a true overflowing Supply HUD fixture for focus-driven scrolling. The clean unfiltered run executed 132 tests in 301.6s with 4 workers: 116 passed and 16 existing content/fixture/defect suites remain tracked in [Issues](../Issues.md) and [Testing](Testing.md).
+**Status (2026-12-31):** Phases 0-6 of the [improvement plan](Iterative/Test%20Suite%20Improvement%20Plan.md) have been implemented. Storage isolation, fail-closed baselines, mechanics/content separation, consolidation, real-input UI coverage, bounded waits/processes, and the parallel runner are in place. Two Phase 1 checks remain explicitly deferred: synthetic generator input fixtures for `TestOverworldMapCli`, and a true overflowing Supply HUD fixture for focus-driven scrolling. After resolving the remaining content/actor/event/encounter defects, the clean unfiltered run executed **132 tests in 284.8s with 4 workers: all 132 passed**.
 
 The original remediation order was:
 
