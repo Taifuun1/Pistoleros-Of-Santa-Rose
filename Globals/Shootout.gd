@@ -94,7 +94,7 @@ func _exclaim(text: String) -> String:
 		return FLAIR_FALLBACK
 	return trimmed if trimmed.ends_with("!") else trimmed + "!"
 
-const DEFAULT_ENCOUNTER_PATH := "res://Data/Shootout/Encounters/RatAmbush.gd"
+const DEFAULT_ENCOUNTER_PATH := "res://Data/Shootout/Encounters/DebugEncounter.gd"
 const FLAIR_FALLBACK := "Shootout!"
 ## Canonical pre-Shootout flair pools (Docs/Names.md#shootout-flair-names).
 ## Kept here as the sole runtime copy; Names.md remains the content source.

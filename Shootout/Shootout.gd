@@ -285,13 +285,11 @@ func spawnActor(actorSide: String, actorType: String, actorName: String, actorPo
 	if isPartyActor:
 		newShootoutActor.init(Party.getFightData(actorName))
 	else:
-		var actorHolder = load("res://Data/Actors/{actorType}/{actorName}.gd".format({
-			"actorType": actorType,
-			"actorName": actorName.capitalize().replace(" ", "")
-		})).new()
-		actorData = actorHolder.get("data")
-		if actorHolder is Node:
-			actorHolder.free()
+		actorData = ActorDefinitions.byName(actorName)
+		if actorData.is_empty():
+			push_error("Shootout: no authored actor data for '%s' (%s)" % [actorName, actorType])
+			newShootoutActor.free()
+			return
 		newShootoutActor.init(actorData)
 	newShootoutActor.initShootoutActor(actorType, actorNameIndexed, actorPosition, actorSide)
 	# World-space HP bar below the actor (Docs/System Design/Shootout/Shootout UI.md).

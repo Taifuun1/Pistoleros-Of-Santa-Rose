@@ -294,6 +294,12 @@ func _wireSignals(node: Node2D, sprite: AnimatedSprite2D, player: AnimationPlaye
 ## Shootout spawns append index suffixes ("Pistolero0"); the registry keys on
 ## the un-indexed actor id, so trailing digits are stripped for the lookup.
 func _actorId(actorName: String) -> String:
+	var baseName := str(actorName)
+	while baseName.length() > 0 and baseName.right(1).is_valid_int():
+		baseName = baseName.left(baseName.length() - 1)
+	var authoredId := ActorDefinitions.animationId(baseName)
+	if authoredId != "":
+		return authoredId
 	var id := str(actorName).capitalize().replace(" ", "")
 	while id.length() > 0 and id.right(1).is_valid_int():
 		id = id.left(id.length() - 1)

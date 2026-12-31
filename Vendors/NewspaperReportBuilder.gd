@@ -12,12 +12,11 @@ const ENEMY_SIDE := "enemy team"
 
 ## Default actor resolver: the same file layout Shootout.spawnActor() uses, so a
 ## published report can never describe an actor the fight would not load.
-static func defaultActorResolver(actorType: String, actorName: String) -> Dictionary:
-	var actorPath := "res://Data/Actors/{actorType}/{actorName}.gd".format({
-		"actorType": actorType,
-		"actorName": actorName.capitalize().replace(" ", ""),
-	})
-	return _loadActorData(actorPath)
+static func defaultActorResolver(_actorType: String, actorName: String) -> Dictionary:
+	var data: Dictionary = ActorDefinitions.byName(actorName)
+	if data.is_empty():
+		return { "success": false, "reason": "missing_actor" }
+	return { "success": true, "data": data }
 
 
 ## Any resolver returning { success, data } works; a bare Dictionary is accepted

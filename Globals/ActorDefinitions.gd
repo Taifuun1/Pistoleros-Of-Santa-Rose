@@ -11,6 +11,7 @@ const ACTOR_FOLDERS := [
 ]
 
 static var _cache := {}
+static var _animationIds := {}
 
 
 ## Every authored actor keyed by actorName, scanned once per process.
@@ -33,6 +34,7 @@ static func all() -> Dictionary:
 				var actorName := str((entry as Dictionary).get("actorName", ""))
 				if actorName != "":
 					definitions[actorName] = entry
+					_animationIds[actorName] = fileName.get_basename()
 			if holder is Node:
 				holder.free()
 	_cache = definitions
@@ -50,6 +52,14 @@ static func hasName(actorName: String) -> bool:
 	return all().has(actorName)
 
 
+## Registry id for the authored actor's source file (the animation registry uses
+## file basenames for bandit variants whose spoken `actorName` differs).
+static func animationId(actorName: String) -> String:
+	all()
+	return str(_animationIds.get(actorName, ""))
+
+
 ## Test seam: forget the scan so a fixture folder can be re-read.
 static func clearCache() -> void:
 	_cache = {}
+	_animationIds = {}

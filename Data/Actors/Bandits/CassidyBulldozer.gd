@@ -32,7 +32,7 @@ var data = {
 	},
 	"characterClass": "Bottle Courage Bulldozer",
 	"moves": ["Sharp Shot", "Bottle Up", "Cylinder Boost", "Duck Down"],
-	"items": [],
+	"items": ["Paregoric"],
 	"magazine": [0, 2, 0, -1],
 	"weapon": {
 		"type": "lead",
