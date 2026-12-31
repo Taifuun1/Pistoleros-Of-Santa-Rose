@@ -41,10 +41,10 @@ func _check(condition: bool, message: String) -> void:
 
 
 func _baselineEntry(baseline: Dictionary, key: String, measured: Dictionary) -> Dictionary:
-	var existing = baseline.get(key, {})
-	if existing is Dictionary and !(existing as Dictionary).is_empty():
-		return existing
 	if !BaselineFixture.updatesRequested():
+		var existing = baseline.get(key, {})
+		if existing is Dictionary and !(existing as Dictionary).is_empty():
+			return existing
 		_check(false, "the baseline contains '%s' (use -- --update-baseline to record it explicitly)" % key)
 		return {}
 	baseline[key] = measured.duplicate(true)
@@ -67,7 +67,7 @@ func _run() -> void:
 		"winCondition": { "type": "rout" },
 		"teams": {
 			"player team": { "Named People": { "Walker Langley": { "positions": [2] } } },
-			"enemy team": { "Bandits": { "Kipley Pistolero": { "positions": [2] } } },
+			"enemy team": { "Bandits": { "Kipley Wilds Pistolero": { "positions": [2] } } },
 		},
 	}
 

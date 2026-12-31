@@ -278,7 +278,7 @@ func _testEnabledOutcomes() -> void:
 					if expectsEncounter:
 						_check(launches.size() == 1, "one launch per enabled encounter choice")
 						if launches.size() == 1:
-							_check(launches[0].isValid() and launches[0].zoneId == zoneId, "the launched request keeps its canonical Zone")
+							_check(launches[0].isValid() and launches[0].zoneId == zoneId, "the launched request keeps its canonical Zone: event=%s choice=%s expectedZone=%s requestZone=%s path=%s" % [eventId, str(choice.get("label", "")), zoneId, launches[0].zoneId, launches[0].encounterPath])
 							_check(launches[0].source == "overworld_event", "the launched request keeps its source")
 					else:
 						_check(launches.is_empty(), "a non-encounter choice launches no Shootout")
@@ -315,7 +315,7 @@ func _seed_production_party() -> void:
 	Party._nextInstanceNumber = 1
 	Party.money = 25
 	var item_catalog = ItemCatalogScript.new()
-	for definitionId in ["pelt", "soil", "gold_nugget", "rock"]:
+	for definitionId in ["pelt", "soil", "gold_nugget", "rock", "shovel"]:
 		Party.addItems([item_catalog.makeStackable(definitionId, 1)])
 	Party.applyEventTransaction({
 		"money": 0, "items": [], "consume_resources": [],

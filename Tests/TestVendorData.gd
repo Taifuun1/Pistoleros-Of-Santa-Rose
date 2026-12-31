@@ -152,11 +152,12 @@ func _testEncounterPools(zoneCatalog) -> void:
 	_check(productionPools.getEntries("unpublished_zone").is_empty() and productionPools.getPublicEntries("unpublished_zone").is_empty(), "missing pools never fall back to a default encounter")
 
 	var pools = EncounterPoolDataScript.new()
+	var validEncounterId := "WildWestRaiders"
 	pools.pools["wild_west"] = { "zoneId": "wild_west", "entries": [
-		{ "encounter": "res://Data/Shootout/Encounters/RatAmbush.gd", "weight": 1 },
-		{ "encounter": "res://Data/Shootout/Encounters/RatAmbush.gd", "weight": 2, "newspaperPublic": false },
+		{ "encounter": "res://Data/Shootout/Encounters/WildWestRaiders.gd", "weight": 1 },
+		{ "encounter": "res://Data/Shootout/Encounters/WildWestRaiders.gd", "weight": 2, "newspaperPublic": false },
 	] }
-	_check(pools.validate(zoneCatalog, ["RatAmbush"]).is_empty(), "valid pool fixture passes lint")
+	_check(pools.validate(zoneCatalog, [validEncounterId]).is_empty(), "valid pool fixture passes lint")
 	_check(pools.getPublicEntries("wild_west").size() == 1, "newspaperPublic=false entries are excluded from reports")
 
 	var badPools = EncounterPoolDataScript.new()

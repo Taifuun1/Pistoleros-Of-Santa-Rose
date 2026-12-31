@@ -15,7 +15,7 @@ const NEW_HERBS := ["bee_balm", "st_johns_wort", "yarrow"]
 const EXPECTED_RESOURCES := [
 	"gold_nugget", "tiny_gold_nugget", "golden_alexander", "bee_balm",
 	"st_johns_wort", "yarrow", "rock", "soil", "emerald", "sapphire",
-	"morganite", "rose_quartz", "pelt",
+	"morganite", "rose_quartz", "pelt", "shovel",
 ]
 
 var failures := 0

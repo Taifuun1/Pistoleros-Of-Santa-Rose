@@ -346,7 +346,7 @@ func _testEventOutcomeDispatch() -> void:
 	var cassidyHillsResult: Dictionary = resolver.resolve("claim_jumpers", claimData, claimChoice, cassidyHillsContext)
 	_check(cassidyHillsResult.success and cassidyHillsResult.launched, "the Cassidy Hills claim-jumper choice launches")
 	_check(cassidyHillsLaunches.size() == 1 and cassidyHillsLaunches[0].isValid(), "the launched Cassidy Hills request is valid")
-	_check(cassidyHillsLaunches[0].encounterPath in [CASSIDY_HILLS_PATROL, CASSIDY_HILLS_WAYLAY, CASSIDY_HILLS_STANDOFF], "the request resolves through the Cassidy Hills pool")
+	_check(cassidyHillsLaunches[0].encounterPath == "res://Data/Shootout/Encounters/CassidyHillsClaimJumpers.gd", "the request resolves to the authored Cassidy Hills claim-jumper encounter")
 	_check(cassidyHillsLaunches[0].zoneId == CASSIDY_HILLS_ZONE and cassidyHillsLaunches[0].source == "overworld_event", "the Cassidy Hills request keeps Zone and source")
 	_check(cassidyHillsLaunches[0].sourceId == "claim_jumpers", "the Cassidy Hills request keeps the event identity")
 	var leaveClaim: Dictionary = resolver.resolve("claim_jumpers", claimData, leaveClaimChoice, cassidyHillsContext)
@@ -469,7 +469,7 @@ func _testKipleyWildsRoute() -> void:
 	_check(shootout.encounterName == "Kipley Wilds Waylay", "the authored Kipley Wilds encounter initializes instead of the debug fallback")
 	_check(shootout.encounterZoneId == KIPLEY_WILDS_ZONE and shootout.encounterSeed == 1357, "the Shootout keeps the Kipley Wilds Zone and seed")
 	_checkSelectedFormation(shootout)
-	var rifleGuard = shootout.getActor("Kipley Bobtail Guard0")
+	var rifleGuard = shootout.getActor("Kipley Wilds Bobtail Guard0")
 	_check(rifleGuard != null and rifleGuard.getAnimations() != null, "the rifle bandit spawns with animations")
 	if rifleGuard != null and rifleGuard.getAnimations() != null:
 		_check(rifleGuard.getAnimations().get_node("AnimationSprite").animation == &"Idle Rifle", "the rifle bandit starts on its weapon-specific idle")

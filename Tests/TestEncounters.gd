@@ -6,6 +6,7 @@ extends SceneTree
 const TurnManagerScript = preload("res://Shootout/ShootoutTurnManager.gd")
 const LoadoutProjectorScript = preload("res://Globals/CombatLoadoutProjector.gd")
 const EncounterProjectorScript = preload("res://Globals/PartyEncounterProjector.gd")
+const ActorDefinitionsScript = preload("res://Globals/ActorDefinitions.gd")
 
 const SIDES = ["player team", "enemy team"]
 const TEST_FORMATION = [
@@ -150,21 +151,8 @@ func loadClassData(actorData: Dictionary) -> Dictionary:
 	return classData if classData is Dictionary else {}
 
 
-func loadActorData(actorType: String, actorName: String) -> Dictionary:
-	var path = "res://Data/Actors/{actorType}/{actorName}.gd".format({
-		"actorType": actorType,
-		"actorName": actorName.capitalize().replace(" ", ""),
-	})
-	if !ResourceLoader.exists(path):
-		# Party members are starter Party data, mirrored by their actor file.
-		path = "res://Data/Actors/Named People/{actorName}.gd".format({ "actorName": actorName.capitalize().replace(" ", "") })
-	if !ResourceLoader.exists(path):
-		return {}
-	var holder = load(path).new()
-	var data = holder.data if holder != null and ("data" in holder) else {}
-	if holder is Node:
-		holder.free()
-	return data
+func loadActorData(_actorType: String, actorName: String) -> Dictionary:
+	return ActorDefinitionsScript.byName(actorName)
 
 
 func validateWinCondition(condition: Dictionary, teams: Dictionary, fileName: String) -> void:
@@ -249,7 +237,7 @@ func testPartyEncounterProjection() -> void:
 		"kind": "dustup",
 		"playerTeamMode": "party",
 		"teams": {
-			"enemy team": { "Bandits": { "Kipley Pistolero": { "positions": [1, 3] } } },
+			"enemy team": { "Bandits": { "Kipley Wilds Pistolero": { "positions": [1, 3] } } },
 		},
 	}
 	var partyBefore := partyEncounter.duplicate(true)
@@ -329,14 +317,14 @@ func _run() -> void:
 	_check(fileCount > 0, "expected at least one encounter file")
 
 	print("\n--- Metadata and legacy defaults ---")
-	var ratInstance = load("res://Data/Shootout/Encounters/RatAmbush.gd").new()
-	var rat = ratInstance.data
-	_check(rat.has("name") and rat.has("kind") and rat.has("teams"), "RatAmbush carries encounter metadata")
-	_check(str(rat.get("playerTeamMode", "")) == EncounterProjectorScript.MODE_PARTY, "RatAmbush uses the Party formation")
-	var ratResolved: Dictionary = EncounterProjectorScript.projectEncounter(rat, TEST_FORMATION)
-	var legacyTeams = ratResolved.get("teams", ratResolved)
+	var debugInstance = load("res://Data/Shootout/Encounters/DebugEncounter.gd").new()
+	var debugEncounter = debugInstance.data
+	_check(debugEncounter.has("name") and debugEncounter.has("kind") and debugEncounter.has("teams"), "DebugEncounter carries encounter metadata")
+	_check(str(debugEncounter.get("playerTeamMode", "")) == EncounterProjectorScript.MODE_PARTY, "DebugEncounter uses the Party formation")
+	var debugResolved: Dictionary = EncounterProjectorScript.projectEncounter(debugEncounter, TEST_FORMATION)
+	var legacyTeams = debugResolved.get("teams", debugResolved)
 	_check(legacyTeams.has("player team") and legacyTeams.has("enemy team"), "teams extraction works for the projected format")
-	ratInstance.free()
+	debugInstance.free()
 
 	print("\n--- Same actor name on both teams stays unique ---")
 	var plan = shootoutScript.actorSpawnPlan({

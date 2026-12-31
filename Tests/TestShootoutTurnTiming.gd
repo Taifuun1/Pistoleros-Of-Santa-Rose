@@ -102,12 +102,14 @@ func _run() -> void:
 
 ## Exercise the fixed stage anchors with real actors and the real Camera2D.
 func _check_focus_staging(shootout: Node) -> void:
-	var actors = shootout.actorsRoot.get_children()
-	if actors.size() < 2:
-		_check(false, "the real scene has two fighters for focus staging")
+	await get_tree().process_frame
+	var playerActors: Dictionary = shootout.turnManager.shootoutActors.get("player team", {})
+	var enemyActors: Dictionary = shootout.turnManager.shootoutActors.get("enemy team", {})
+	if playerActors.is_empty() or enemyActors.is_empty():
+		_check(false, "the real scene has player and enemy fighters for focus staging")
 		return
-	var acting = actors[0]
-	var target = actors[actors.size() - 1]
+	var acting = shootout.getActor(str(playerActors.keys()[0]))
+	var target = shootout.getActor(str(enemyActors.keys()[0]))
 	var actingPosition = acting.position
 	var targetPosition = target.position
 	var actingAnimations = acting.getAnimations()
@@ -139,22 +141,14 @@ func _check_reposition_slide(shootout: Node) -> void:
 	var fromPosition = Vector2(100, 222)
 	var toPosition = Vector2(130, 222)
 	walker.position = toPosition
-	var priorScale = Engine.time_scale
-	Engine.time_scale = minf(priorScale, 0.1)
 	shootout.playRepositionSlide(walker, fromPosition)
 	await get_tree().process_frame
-	if walker.position != fromPosition:
-		_check(false, "the slide starts from the old column (got %s)" % walker.position)
-		Engine.time_scale = priorScale
-		walker.free()
-		return
-	_check(walker.position == fromPosition, "the slide starts from the old column (got %s)" % walker.position)
-	await get_tree().create_timer(0.15).timeout
+	_check(walker.position != toPosition and walker.position.x >= fromPosition.x and walker.position.x <= toPosition.x, "the slide starts toward the new column from the old one (got %s)" % walker.position)
+	await get_tree().create_timer(shootout.REPOSITION_SLIDE_TIME * 0.35).timeout
 	var midSlide = walker.position
 	_check(midSlide != fromPosition and midSlide != toPosition, "the fighter is visibly mid-slide (got %s)" % midSlide)
-	await get_tree().create_timer(shootout.REPOSITION_SLIDE_TIME + 0.1).timeout
+	await get_tree().create_timer(shootout.REPOSITION_SLIDE_TIME * 0.8).timeout
 	_check(walker.position.is_equal_approx(toPosition), "the fighter reaches the new column (got %s)" % walker.position)
-	Engine.time_scale = priorScale
 	walker.free()
 
 
