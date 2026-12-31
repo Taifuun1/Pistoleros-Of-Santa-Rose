@@ -201,19 +201,19 @@ Views are deep copies. UI code never receives the live session Dictionary or Par
 Data/Events/
 ├── Overworld/
 │   ├── GenericEvents.gd
-│   ├── ForestEvents.gd
-│   ├── HillEvents.gd
-│   ├── MountainEvents.gd
-│   ├── DesertEvents.gd
-│   ├── SwampEvents.gd
+│   ├── KipleyWildsEvents.gd
+│   ├── CassidyHillsEvents.gd
+│   ├── OakleyPeakEvents.gd
+│   ├── UriePrairieEvents.gd
+│   ├── TillhillMarshEvents.gd
 │   └── WildWestEvents.gd
 └── Locations/
     ├── GenericLocationEvents.gd
-    ├── ForestLocationEvents.gd
-    ├── HillLocationEvents.gd
-    ├── MountainLocationEvents.gd
-    ├── DesertLocationEvents.gd
-    ├── SwampLocationEvents.gd
+    ├── KipleyWildsLocationEvents.gd
+    ├── CassidyHillsLocationEvents.gd
+    ├── OakleyPeakLocationEvents.gd
+    ├── UriePrairieLocationEvents.gd
+    ├── TillhillMarshLocationEvents.gd
     └── WildWestLocationEvents.gd
 ```
 

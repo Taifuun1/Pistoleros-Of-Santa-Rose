@@ -1,7 +1,7 @@
 extends Node
 
 
-# Oakley Peak bandit: the Bottle Courage Bulldozer tank of the mountain crew.
+# Oakley Peak bandit: the Bottle Courage Bulldozer tank of the Oakley Peak crew.
 # Holds the pass at the front and buffs itself; the authored rifle loadout
 # decides the carried weapon.
 var data = {

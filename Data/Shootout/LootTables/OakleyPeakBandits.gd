@@ -3,7 +3,7 @@ extends Node
 
 # Loot table (Docs/System Design/Shootout/Rewards.md), keyed by enemy party:
 # the Oakley Peak mountain parties. Values are balance placeholders like the
-# other early-band tables; morganite is the peak's mountain-flavored resource.
+# other early-band tables; morganite is the peak's Oakley Peak-flavored resource.
 var data = {
 	"name": "Oakley Peak Bandits",
 	"band": "early",

@@ -430,7 +430,7 @@ These are excluded from new rolls and stock. Existing items remain importable/we
 
 Party scope projects onto each recruited member at fight setup. Member scope requires a current recruited member. `Party.consumeCompletedShootout()` decrements every active instance once per acknowledged completed Shootout, including departed/archived members; expired instances are removed. `shaken_less` fails with `modifier_not_active` when its replacement target is absent.
 
-Sources: `Data/Events/ModifierData.gd:9–89`; `Data/Events/Overworld/GenericEvents.gd:334–361,377–449`; `Data/Events/Overworld/ForestEvents.gd:277–296`; `Data/Events/Locations/ForestLocationEvents.gd:113–120,172–197`; `Data/Events/Locations/GenericLocationEvents.gd:265–272`; `Globals/Party.gd:937–959,1020–1086`; `Shootout/EventModifierProjector.gd:8–24`.
+Sources: `Data/Events/ModifierData.gd:9–89`; `Data/Events/Overworld/GenericEvents.gd:334–361,377–449`; `Data/Events/Overworld/KipleyWildsEvents.gd:277–296`; `Data/Events/Locations/KipleyWildsLocationEvents.gd:113–120,172–197`; `Data/Events/Locations/GenericLocationEvents.gd:265–272`; `Globals/Party.gd:937–959,1020–1086`; `Shootout/EventModifierProjector.gd:8–24`.
 
 ### 8.3 Current Rodeos
 

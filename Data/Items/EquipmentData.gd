@@ -165,9 +165,9 @@ var zones = {
 			{ "id": "sun_bleached_stetson", "name": "Sun-Bleached Stetson", "slot": "headwear", "dropsAnywhere": false },
 			{ "id": "dust_devil_duster", "name": "Dust Devil Duster", "slot": "duster", "dropsAnywhere": false },
 			{ "id": "cracked_leather_boots", "name": "Cracked-Leather Boots", "slot": "justins", "dropsAnywhere": false },
-			# Prairie-themed items grouped with Urie Prairie;
+			# Urie Prairie-themed items grouped with Urie Prairie;
 			# placement is placeholder until the boundary pass.
-			{ "id": "prairie_rider_duster", "name": "Urie Prairie Rider Duster", "slot": "duster", "dropsAnywhere": false },
+			{ "id": "urie_prairie_rider_duster", "name": "Urie Prairie Rider Duster", "slot": "duster", "dropsAnywhere": false },
 			{ "id": "green_hollow_bandana", "name": "Green Hollow Bandana", "slot": "bandana", "dropsAnywhere": false },
 			{ "id": "meadowlark_boots", "name": "Meadowlark Boots", "slot": "justins", "dropsAnywhere": false },
 		],
@@ -185,7 +185,7 @@ var zones = {
 		"items": [
 			{ "id": "mudder_work_boots", "name": "Mudder Work Boots", "slot": "justins", "dropsAnywhere": false },
 			{ "id": "gator_hide_belt", "name": "Gator-Hide Belt", "slot": "belt", "dropsAnywhere": false },
-			{ "id": "swamp_rat_poncho", "name": "Tillhill Marsh Rat Poncho", "slot": "duster", "dropsAnywhere": false },
+			{ "id": "tillhill_marsh_rat_poncho", "name": "Tillhill Marsh Rat Poncho", "slot": "duster", "dropsAnywhere": false },
 			{ "id": "mossy_bandolier", "name": "Mossy Bandolier", "slot": "belt", "dropsAnywhere": false },
 		],
 	},
@@ -194,7 +194,7 @@ var zones = {
 		"items": [
 			{ "id": "echo_walker_boots", "name": "Echo Walker Boots", "slot": "justins", "dropsAnywhere": false },
 			{ "id": "red_rock_duster", "name": "Red Rock Duster", "slot": "duster", "dropsAnywhere": false },
-			{ "id": "canyon_wind_bandana", "name": "Canyon Wind Bandana", "slot": "bandana", "dropsAnywhere": false },
+			{ "id": "wild_west_wind_bandana", "name": "Wild West Wind Bandana", "slot": "bandana", "dropsAnywhere": false },
 			# Ghost-town-themed items grouped with the Wild West;
 			# placement is placeholder until the boundary pass.
 			{ "id": "undertaker_black_coat", "name": "Undertaker Black Coat", "slot": "duster", "dropsAnywhere": false },
@@ -223,7 +223,7 @@ var baseValues = {
 	"belt": 20,
 	"trousers": 30,
 	"justins": 25,
-	"prairie_rider_duster": 60,
+	"urie_prairie_rider_duster": 60,
 	"green_hollow_bandana": 30,
 	"meadowlark_boots": 40,
 	"prospector_britches": 55,
@@ -242,11 +242,11 @@ var baseValues = {
 	"needle_stitched_boots": 50,
 	"mudder_work_boots": 45,
 	"gator_hide_belt": 55,
-	"swamp_rat_poncho": 65,
+	"tillhill_marsh_rat_poncho": 65,
 	"mossy_bandolier": 60,
 	"echo_walker_boots": 50,
 	"red_rock_duster": 65,
-	"canyon_wind_bandana": 40,
+	"wild_west_wind_bandana": 40,
 	"undertaker_black_coat": 75,
 	"hangman_neckerchief": 45,
 	"phantom_rider_spurs": 55,

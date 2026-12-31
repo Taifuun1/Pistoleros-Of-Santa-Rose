@@ -7,8 +7,8 @@ extends Node
 # enemy composition exists are listed.
 var data = {
 	"entries": [
-		{ "encounter": "res://Data/Shootout/Encounters/PinesPatrol.gd", "weight": 3 },
-		{ "encounter": "res://Data/Shootout/Encounters/PinesWaylay.gd", "weight": 2 },
-		{ "encounter": "res://Data/Shootout/Encounters/PinesStandoff.gd", "weight": 1 },
+		{ "encounter": "res://Data/Shootout/Encounters/KipleyWildsPatrol.gd", "weight": 3 },
+		{ "encounter": "res://Data/Shootout/Encounters/KipleyWildsWaylay.gd", "weight": 2 },
+		{ "encounter": "res://Data/Shootout/Encounters/KipleyWildsStandoff.gd", "weight": 1 },
 	]
 }

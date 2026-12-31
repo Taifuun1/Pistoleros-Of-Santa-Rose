@@ -36,11 +36,11 @@ const UNKNOWN_STYLE := { "color": Color(1, 0, 1), "feature": FEATURE_GROUND, "pr
 const SOURCE_GROUND := {
 	0: Color("9c8f76"), # Overworld Locations: entrance props
 	1: Color("d08a3a"), # Grande Cañón: warm canyon sand
-	2: Color("7c8a5e"), # Rocky Hills: grass over rock
+	2: Color("7c8a5e"), # Cassidy Hills: grass over rock
 	3: Color("86a03a"), # Grasslands: green grass
-	4: Color("c9717a"), # Prairie: dusty rose
+	4: Color("c9717a"), # Urie Prairie: dusty rose
 	5: Color("a89a33"), # Wild West: dry yellow plains
-	6: Color("c9dcea"), # Snowy Mountains: snow and ice
+	6: Color("c9dcea"), # Oakley Peak: snow and ice
 }
 const FALLBACK_GROUND := Color("6f6a5f")
 
@@ -81,8 +81,8 @@ const TERRAIN_FEATURES := {
 }
 
 ## Audited atlas rows (atlasY -> feature) per source; unlisted rows are ground.
-## Sources: 0 Locations, 1 Grande Cañón, 2 Rocky Hills, 3 Grasslands,
-## 4 Prairie, 5 Wild West, 6 Snowy Mountains. This mirrors
+## Sources: 0 Locations, 1 Grande Cañón, 2 Cassidy Hills, 3 Grasslands,
+## 4 Urie Prairie, 5 Wild West, 6 Oakley Peak. This mirrors
 ## Docs/System Design/Journal/Tileset Classification.md, which is the authored
 ## reference for what each row depicts (rows there are 1-based).
 const SOURCE_ROW_FEATURES := {

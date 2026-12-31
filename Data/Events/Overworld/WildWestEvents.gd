@@ -39,9 +39,9 @@ var events = {
 		"title": "Abandoned Stage Line",
 		"weight": 1
 	},
-	"canyon_cache_raiders":
+	"wild_west_cache_raiders":
 	{
-		"id": "canyon_cache_raiders",
+		"id": "wild_west_cache_raiders",
 		"start_step": "start",
 		"steps":
 		{
@@ -67,7 +67,7 @@ var events = {
 				"Three armed raiders are dragging supplies out of a trail cache. They freeze when they see you, hands dropping toward their irons."
 			}
 		},
-		"title": "Canyon Cache Raiders",
+		"title": "Wild West Cache Raiders",
 		"weight": 1
 	}
 }

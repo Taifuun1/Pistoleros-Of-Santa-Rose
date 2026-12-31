@@ -169,8 +169,8 @@ func _testNewspaperData(zoneCatalog, encounterPools) -> void:
 	var copy = NewspaperDataScript.new()
 	var errors := copy.validate(zoneCatalog, encounterPools)
 	_check(errors.is_empty(), "authored newspaper copy validates: %s" % [errors])
-	_check(copy.hasZone("wild_west") and copy.getHeadline("wild_west") != "" and copy.getEditorial("wild_west") != "", "the canyon Zone has a headline and editorial")
-	_check(!copy.getGeneralTips("wild_west").is_empty(), "the canyon Zone has general tips")
+	_check(copy.hasZone("wild_west") and copy.getHeadline("wild_west") != "" and copy.getEditorial("wild_west") != "", "the Wild West Zone has a headline and editorial")
+	_check(!copy.getGeneralTips("wild_west").is_empty(), "the Wild West Zone has general tips")
 	for entry in encounterPools.getPublicEntries("wild_west"):
 		var encounterId := str(entry.get("encounter", "")).get_file().get_basename()
 		_check(!copy.getEncounterTips("wild_west", encounterId).is_empty(), "published encounter '%s' has authored tips" % encounterId)

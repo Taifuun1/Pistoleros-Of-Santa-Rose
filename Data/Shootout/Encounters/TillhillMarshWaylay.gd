@@ -1,7 +1,7 @@
 extends Node
 
 
-# Tillhill Marsh regular encounter: a waylay where the marsh guard anchors the
+# Tillhill Marsh regular encounter: a waylay where the Tillhill Marsh guard anchors the
 # back column behind two Pistoleros. Aiyana and Gwyneth use live Party data when
 # recruited, otherwise their authored Data/Actors files.
 var data = {

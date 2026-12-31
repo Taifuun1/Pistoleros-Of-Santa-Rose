@@ -2,7 +2,7 @@ extends Node
 
 
 # Tillhill Marsh bandit grunt: a causeway revolver Gunslinger working the
-# foggy marsh roads. Animations resolve through the shared registry.
+# foggy Tillhill Marsh roads. Animations resolve through the shared registry.
 var data = {
 	"actorName": "Tillhill Pistolero",
 	"hp": 12,

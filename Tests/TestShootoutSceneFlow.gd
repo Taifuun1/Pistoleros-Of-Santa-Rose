@@ -11,7 +11,7 @@ const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
 const CoordinatesScript = preload("res://Overworld/OverworldCoordinates.gd")
 const PartyScript = preload("res://Globals/Party.gd")
 
-const CANYON_RATS := "res://Data/Shootout/Encounters/CanyonRaiders.gd"
+const WILD_WEST_RAIDERS := "res://Data/Shootout/Encounters/WildWestRaiders.gd"
 
 var failures := 0
 var sceneManager: Node
@@ -192,7 +192,7 @@ func _prepareOverworldTrail(money: int) -> Vector2:
 
 func _launchFight(seedValue: int):
 	var request = RequestScript.make({
-		"encounterPath": CANYON_RATS,
+		"encounterPath": WILD_WEST_RAIDERS,
 		"zoneId": "wild_west",
 		"source": "overworld_event",
 		"sourceId": "scene_flow_test",

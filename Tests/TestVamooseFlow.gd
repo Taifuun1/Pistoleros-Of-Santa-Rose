@@ -14,7 +14,7 @@ const QuestCatalogScript = preload("res://Data/Quests/QuestCatalog.gd")
 const QuestDefinitionScript = preload("res://Data/Quests/QuestDefinition.gd")
 const QuestObjectiveDefinitionScript = preload("res://Data/Quests/QuestObjectiveDefinition.gd")
 
-const CANYON_RATS := "res://Data/Shootout/Encounters/CanyonRaiders.gd"
+const WILD_WEST_RAIDERS := "res://Data/Shootout/Encounters/WildWestRaiders.gd"
 const PRODUCTION_QUEST_CATALOG := "res://Data/Quests/QuestCatalog.tres"
 
 var failures := 0
@@ -195,12 +195,12 @@ func _testCheckpointRouting() -> void:
 	_check(Overworld.spawnChunk == Vector2i(8, 18) and Overworld.spawnTile == Vector2i(27, 63), "the party lands at the checkpoint's authored Overworld entrance")
 
 
-## Launches the real canyon encounter from the Overworld, presents a Vamoose
+## Launches the real Wild West encounter from the Overworld, presents a Vamoose
 ## result and acknowledges the end screen so the router owns the return.
 func _launchVamooseFight() -> bool:
 	var catalog = ZoneCatalogScript.new()
 	var request = RequestScript.make({
-		"encounterPath": CANYON_RATS,
+		"encounterPath": WILD_WEST_RAIDERS,
 		"zoneId": "wild_west",
 		"source": "overworld_event",
 		"sourceId": "vamoose_test",

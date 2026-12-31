@@ -20,11 +20,11 @@ var zones = {
 			"Watch the turn order strip; being last in the round is how a graze becomes a funeral.",
 		],
 		"encounterTips": {
-			"CanyonRaiders": [
+			"WildWestRaiders": [
 				"Three of them, and all three close the distance on their own turn.",
 				"Each raider carries a light revolver, so cover and focus fire end them quickly.",
 			],
-			"CanyonRaiderCamp": [
+			"WildWestRaiderCamp": [
 				"A full camp means four separate attackers, so expect to be outnumbered early.",
 				"Raiders shoot from every column: break their formation before they surround you.",
 			],
@@ -40,15 +40,15 @@ var zones = {
 			"When a big man walks to the front and dares you to shoot, the whisperer behind him is the real problem.",
 		],
 		"encounterTips": {
-			"PinesPatrol": [
+			"KipleyWildsPatrol": [
 				"Three revolvers, no tricks: they shoot sharp and duck when hurt.",
 				"Each carries one paregoric, so a wounded Pistolero can undo your best shot.",
 			],
-			"PinesWaylay": [
+			"KipleyWildsWaylay": [
 				"Two pistols keep your front busy while the guard marks and poisons from column three.",
 				"His Cylinder Drop rattles your shots; reload beats fighting a dead cylinder.",
 			],
-			"PinesStandoff": [
+			"KipleyWildsStandoff": [
 				"The bulldozer taunts and hardens his Sand — aim around him or pierce him.",
 				"The rider spurs his own shots through armor; drop him before he settles in.",
 				"The whisperer weakens and poisons from the rear; she barely fights, so she dies last or first, your choice.",

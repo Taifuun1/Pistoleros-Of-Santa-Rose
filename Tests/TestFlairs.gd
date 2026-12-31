@@ -8,7 +8,7 @@ extends Node
 const SceneManagerScene := preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const RequestScript = preload("res://Shootout/EncounterRequest.gd")
 const ZoneCatalogScript := preload("res://Overworld/OverworldZoneCatalog.gd")
-const ENCOUNTER_PATH := "res://Data/Shootout/Encounters/CanyonRaiders.gd"
+const ENCOUNTER_PATH := "res://Data/Shootout/Encounters/WildWestRaiders.gd"
 const MISSING_SCENE := "res://Tests/DoesNotExistFlairScene.tscn"
 
 var failures := 0
@@ -56,7 +56,7 @@ func _testSelection() -> void:
 	}, ZoneCatalogScript.new(), Locations)
 	_check(Shootout.setPendingRequest(request), "a valid request can be pending")
 	var pendingData: Dictionary = Shootout.loadPendingEncounterData()
-	_check(str(pendingData.get("name", "")) == "Canyon Raiders", "pending request resolves its authored encounter data")
+	_check(str(pendingData.get("name", "")) == "Wild West Raiders", "pending request resolves its authored encounter data")
 	_check(Shootout.pendingRequest == request, "flair lookup does not consume or clear the pending request")
 	Shootout.clearPendingRequest()
 

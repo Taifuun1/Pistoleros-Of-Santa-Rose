@@ -223,9 +223,9 @@ var events = {
 		"title": "Sunken Chest",
 		"weight": 1
 	},
-	"swamp_witch":
+	"tillhill_marsh_witch":
 	{
-		"id": "swamp_witch",
+		"id": "tillhill_marsh_witch",
 		"start_step": "start",
 		"steps":
 		{
@@ -257,7 +257,7 @@ var events = {
 				"An old woman in ragged clothes stands knee-deep in the water, stirring something in a pot. She looks up at you with sharp, knowing eyes. 'I been expecting you.'"
 			}
 		},
-		"title": "Swamp Witch",
+		"title": "Tillhill Marsh Witch",
 		"weight": 1
 	}
 }

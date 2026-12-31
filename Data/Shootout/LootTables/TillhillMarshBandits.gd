@@ -3,7 +3,7 @@ extends Node
 
 # Loot table (Docs/System Design/Shootout/Rewards.md), keyed by enemy party:
 # the Tillhill Marsh causeway parties. Values are balance placeholders like the
-# other early-band tables; emerald is the marsh's treasure resource.
+# other early-band tables; emerald is the Tillhill Marsh treasure resource.
 var data = {
 	"name": "Tillhill Marsh Bandits",
 	"band": "early",

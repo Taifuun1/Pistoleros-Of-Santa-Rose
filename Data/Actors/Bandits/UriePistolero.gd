@@ -2,7 +2,7 @@ extends Node
 
 
 # Urie Prairie bandit grunt: a dust-road revolver Gunslinger working the
-# open prairie. Animations resolve through the shared registry.
+# open Urie Prairie. Animations resolve through the shared registry.
 var data = {
 	"actorName": "Urie Pistolero",
 	"hp": 12,

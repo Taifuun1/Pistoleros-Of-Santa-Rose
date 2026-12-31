@@ -123,8 +123,8 @@ func testAuthoredPalette() -> void:
 	_check(canyonGround["color"] != canyonRock["color"], "Grande Cañón ground and rock read differently")
 
 	# Forest cover follows the classification doc: Grasslands rows 1-3, Wild West
-	# row 3 (tiles 5-9), Snowy Mountains row 3 (tiles 5-9) and Prairie row 3.
-	# Rocky Hills' green rows are grass, not forest.
+	# row 3 (tiles 5-9), Oakley Peak row 3 (tiles 5-9) and Urie Prairie row 3.
+	# Cassidy Hills' green rows are grass, not forest.
 	var grassForest := styles.styleForId(styles.styleIdFor(3, 5, 0))
 	var grassGround := styles.styleForId(styles.styleIdFor(3, 1, 0))
 	var grassCliff := styles.styleForId(styles.styleIdFor(3, 11, 0))
@@ -143,9 +143,9 @@ func testAuthoredPalette() -> void:
 	var rockyGrass := styles.styleForId(styles.styleIdFor(2, 0, 0))
 	var rockyRock := styles.styleForId(styles.styleIdFor(2, 0, 2))
 	var rockyCliff := styles.styleForId(styles.styleIdFor(2, 3, 2))
-	_check(rockyGrass["feature"] == MapTileStyles.FEATURE_GROUND and rockyRock["feature"] == MapTileStyles.FEATURE_MOUNTAIN, "Rocky Hills grass and rock rows classify differently")
-	_check(rockyCliff["feature"] == MapTileStyles.FEATURE_CLIFF, "the Rocky Hills solid tiles classify as cliffs")
-	_check(styles.styleIdFor(2, 0, 0) != styles.styleIdFor(2, 0, 2) and rockyGrass["color"] != rockyRock["color"], "Rocky Hills grass and rock read differently")
+	_check(rockyGrass["feature"] == MapTileStyles.FEATURE_GROUND and rockyRock["feature"] == MapTileStyles.FEATURE_MOUNTAIN, "Cassidy Hills grass and rock rows classify differently")
+	_check(rockyCliff["feature"] == MapTileStyles.FEATURE_CLIFF, "the Cassidy Hills solid tiles classify as cliffs")
+	_check(styles.styleIdFor(2, 0, 0) != styles.styleIdFor(2, 0, 2) and rockyGrass["color"] != rockyRock["color"], "Cassidy Hills grass and rock read differently")
 
 	var canyonCliff := styles.styleForId(styles.styleIdFor(1, 6, 2))
 	_check(canyonCliff["feature"] == MapTileStyles.FEATURE_CLIFF and canyonCliff["color"] != canyonGround["color"], "the Grande Cañón cliff row classifies as cliff")
@@ -153,25 +153,25 @@ func testAuthoredPalette() -> void:
 	var prairieForest := styles.styleForId(styles.styleIdFor(4, 1, 2))
 	var prairieCliff := styles.styleForId(styles.styleIdFor(4, 7, 2))
 	var prairieTileTen := styles.styleForId(styles.styleIdFor(4, 9, 2))
-	_check(prairieForest["feature"] == MapTileStyles.FEATURE_FOREST and prairieCliff["feature"] == MapTileStyles.FEATURE_CLIFF, "the Prairie forest and cliff tiles split correctly")
-	_check(prairieTileTen["feature"] == MapTileStyles.FEATURE_GROUND, "Prairie tile 10 is grass, not forest")
+	_check(prairieForest["feature"] == MapTileStyles.FEATURE_FOREST and prairieCliff["feature"] == MapTileStyles.FEATURE_CLIFF, "the Urie Prairie forest and cliff tiles split correctly")
+	_check(prairieTileTen["feature"] == MapTileStyles.FEATURE_GROUND, "Urie Prairie tile 10 is grass, not forest")
 
-	# Snowy Mountains: rock row, tents/forest row, cliff/water row, water row.
+	# Oakley Peak: rock row, tents/forest row, cliff/water row, water row.
 	var snowyRock := styles.styleForId(styles.styleIdFor(6, 0, 1))
 	var snowyGround := styles.styleForId(styles.styleIdFor(6, 3, 0))
 	var snowyTent := styles.styleForId(styles.styleIdFor(6, 0, 2))
 	var snowyForest := styles.styleForId(styles.styleIdFor(6, 4, 2))
 	var snowyCliff := styles.styleForId(styles.styleIdFor(6, 0, 3))
 	var snowyWater := styles.styleForId(styles.styleIdFor(6, 0, 4))
-	_check(snowyRock["feature"] == MapTileStyles.FEATURE_MOUNTAIN and snowyRock["color"] != snowyGround["color"], "Snowy Mountains rock reads differently from the ice ground")
-	_check(snowyGround["feature"] == MapTileStyles.FEATURE_GROUND, "the Snowy Mountains ground row stays ground")
-	_check(snowyTent["feature"] == MapTileStyles.FEATURE_STRUCTURE, "the Snowy Mountains tent tiles classify as structure")
-	_check(snowyForest["feature"] == MapTileStyles.FEATURE_FOREST, "the Snowy Mountains forest tiles classify as forest")
-	_check(snowyCliff["feature"] == MapTileStyles.FEATURE_CLIFF, "the Snowy Mountains cliff tiles classify as cliff")
-	_check(snowyWater["feature"] == MapTileStyles.FEATURE_WATER, "the Snowy Mountains water row classifies as water")
+	_check(snowyRock["feature"] == MapTileStyles.FEATURE_MOUNTAIN and snowyRock["color"] != snowyGround["color"], "Oakley Peak rock reads differently from the ice ground")
+	_check(snowyGround["feature"] == MapTileStyles.FEATURE_GROUND, "the Oakley Peak ground row stays ground")
+	_check(snowyTent["feature"] == MapTileStyles.FEATURE_STRUCTURE, "the Oakley Peak tent tiles classify as structure")
+	_check(snowyForest["feature"] == MapTileStyles.FEATURE_FOREST, "the Oakley Peak forest tiles classify as forest")
+	_check(snowyCliff["feature"] == MapTileStyles.FEATURE_CLIFF, "the Oakley Peak cliff tiles classify as cliff")
+	_check(snowyWater["feature"] == MapTileStyles.FEATURE_WATER, "the Oakley Peak water row classifies as water")
 
 	# Tileset terrain authoring outranks the atlas tables.
-	_check(styles.styleForId(styles.styleIdFor(2, 0, 5))["feature"] == MapTileStyles.FEATURE_WATER, "the Rocky Hills water row classifies as water")
+	_check(styles.styleForId(styles.styleIdFor(2, 0, 5))["feature"] == MapTileStyles.FEATURE_WATER, "the Cassidy Hills water row classifies as water")
 	_check(styles.styleForId(styles.styleIdFor(3, 0, 8))["feature"] == MapTileStyles.FEATURE_WATER, "the Grasslands water row classifies as water")
 	var swamp := styles.styleForId(styles.styleIdFor(3, 0, 9))
 	_check(swamp["feature"] == MapTileStyles.FEATURE_SWAMP, "the Grasslands swamp row classifies as swamp")

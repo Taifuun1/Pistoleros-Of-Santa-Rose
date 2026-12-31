@@ -205,7 +205,7 @@ var actors = {
 		},
 	},
 	# Cassidy Hills bandits: the same five bandit templates drawn
-	# for the hill Zone, authored as data only. The rifle fighters carry the
+	# for Cassidy Hills, authored as data only. The rifle fighters carry the
 	# rifle pair, the revolver-carrying Pistolero the revolver pair; draw
 	# timings match every actor whose sheets slice the same frame counts.
 	"CassidyPistolero": {
@@ -271,7 +271,7 @@ var actors = {
 			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/WhiskeyBulldozerAnimationCassidyHillsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
 		},
 	},
-	# Oakley Peak bandits: data-only mountain variants reusing the existing
+	# Oakley Peak bandits: data-only Oakley Peak variants reusing the existing
 	# Kipley Wilds sheets through the registry (no new art). The revolver
 	# Pistolero carries the revolver pair; the four rifle fighters carry the
 	# shared rifle pair and recovered draw timings.
@@ -320,7 +320,7 @@ var actors = {
 			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Kipley Wilds/WhiskeyBulldozerAnimationKipleyWildsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
 		},
 	},
-	# Urie Prairie bandits: data-only prairie variants reusing the existing
+	# Urie Prairie bandits: data-only Urie Prairie variants reusing the existing
 	# Cassidy Hills sheets through the registry (no new art). The revolver
 	# Pistolero carries the revolver pair; the four rifle fighters carry the
 	# shared rifle pair and recovered draw timings.
@@ -369,7 +369,7 @@ var actors = {
 			"Shoot Rifle": { "sheet": "res://Assets/Characters/Bandits/Cassidy Hills/WhiskeyBulldozerAnimationCassidyHillsDrawRifle.png", "frames": 9, "sequence": [0, 1, 2, 3, 4, 5, 6, 7, 8, 0], "frameTimes": [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.35, 0.05, 0.05, 0.25] },
 		},
 	},
-	# Tillhill Marsh bandits: data-only marsh variants reusing the existing
+	# Tillhill Marsh bandits: data-only Tillhill Marsh variants reusing the existing
 	# Kipley Wilds sheets through the registry (no new art). The revolver
 	# Pistolero carries the revolver pair; the four rifle fighters carry the
 	# shared rifle pair and recovered draw timings.

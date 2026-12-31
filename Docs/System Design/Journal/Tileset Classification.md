@@ -11,7 +11,7 @@ Numbered rows indicate the tileset row. Grass is always passable. Rocks, cliffs,
 
 The rest of the rows are houses, fences, powerlines etc. Rows 9 and 11 are water. Row 10 is swamp, which needs to recognized as its separate tile.
 
-## Rocky Hills
+## Cassidy Hills
 
 1. Grass
 2. Impassable rocks
@@ -20,7 +20,7 @@ The rest of the rows are houses, fences, powerlines etc. Rows 9 and 11 are water
 5. Impassable rocks with minerals in them
 6. Water
 
-## Snowy Mountains
+## Oakley Peak
 
 1. Snowy ground
 2. Impassable rocks
@@ -29,7 +29,7 @@ The rest of the rows are houses, fences, powerlines etc. Rows 9 and 11 are water
 5. Water
 6. Power lines
 
-## Prairie
+## Urie Prairie
 
 1. Grass
 2. Rocks

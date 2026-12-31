@@ -1,7 +1,7 @@
 extends Node
 
 
-# Cassidy Hills bandit: the support/affliction class of the hill
+# Cassidy Hills bandit: the support/affliction class of the Cassidy Hills
 # crew. Offense is the actor's own authored Sharp Shot; the class list is
 # utility-only (see Data/Shootout/Classes/DustWhisperer.gd).
 var data = {

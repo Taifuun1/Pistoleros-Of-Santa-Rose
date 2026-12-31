@@ -1,7 +1,7 @@
 {
-  "canyonRaiders": {
-    "encounter": "Canyon Raiders",
-    "encounterPath": "res://Data/Shootout/Encounters/CanyonRaiders.gd",
+  "wildWestRaiders": {
+    "encounter": "Wild West Raiders",
+    "encounterPath": "res://Data/Shootout/Encounters/WildWestRaiders.gd",
     "guardTripped": false,
     "hits": 5,
     "kind": "dustup",
@@ -118,9 +118,9 @@
     "turns": 8,
     "zoneId": "oakley_peak"
   },
-  "pinesStandoff": {
-    "encounter": "Whiskey Bend Standoff",
-    "encounterPath": "res://Data/Shootout/Encounters/PinesStandoff.gd",
+  "kipleyWildsStandoff": {
+    "encounter": "Kipley Wilds Standoff",
+    "encounterPath": "res://Data/Shootout/Encounters/KipleyWildsStandoff.gd",
     "guardTripped": false,
     "hits": 6,
     "kind": "showdown",
@@ -159,9 +159,9 @@
     "turns": 9,
     "zoneId": "kipley_wilds"
   },
-  "pinesWaylay": {
-    "encounter": "Whispering Pines Waylay",
-    "encounterPath": "res://Data/Shootout/Encounters/PinesWaylay.gd",
+  "kipleyWildsWaylay": {
+    "encounter": "Kipley Wilds Waylay",
+    "encounterPath": "res://Data/Shootout/Encounters/KipleyWildsWaylay.gd",
     "guardTripped": false,
     "hits": 7,
     "kind": "dustup",

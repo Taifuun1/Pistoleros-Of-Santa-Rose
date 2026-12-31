@@ -430,12 +430,12 @@ Shootouts happen in three ways: in Overworld events, in Locations as ambushes, a
 		- Enemies are weaker and have balanced party compositions
 		- Low difficulty since it's the starting area
 		- Enemies have compositions that lean on Pistoleros
-	- Prairie
+	- Urie Prairie
 		- Middle portion of the map, where the player spends time throughout the game
 		- Has varied enemies and compositions
-	- Rocky Hills
+	- Cassidy Hills
 		- Enemies have compositions that lean on Dust Whisperers
-	- Snowy Mountains
+	- Oakley Peak
 		- Enemies have compositions that lean on Line Riders
 	- Wild West
 		- Enemies have compositions that lean on Bottle Courage Bulldozers

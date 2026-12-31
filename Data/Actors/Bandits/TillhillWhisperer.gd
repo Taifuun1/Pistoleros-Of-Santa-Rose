@@ -1,7 +1,7 @@
 extends Node
 
 
-# Tillhill Marsh bandit: the support/affliction class of the marsh crew.
+# Tillhill Marsh bandit: the support/affliction class of the Tillhill Marsh crew.
 # Offense is the actor's own authored Sharp Shot; the class list is
 # utility-only (see Data/Shootout/Classes/DustWhisperer.gd).
 var data = {

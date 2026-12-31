@@ -5,7 +5,7 @@ extends Node
 # the back column behind two Pistoleros. Aiyana uses live Party data when
 # recruited, otherwise her authored Data/Actors file.
 var data = {
-	"name": "Whispering Pines Waylay",
+	"name": "Kipley Wilds Waylay",
 	"kind": "dustup",
 	"flair": "Hold-up",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",

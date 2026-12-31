@@ -424,7 +424,7 @@ func _test_expedition_combat_return() -> void:
 	session.currentChunk = event_chunk
 	var pending: Dictionary = session.setChunkEventState(event_chunk, {
 		"arrival_action": "event",
-		"event_id": "canyon_waylayers",
+		"event_id": "wild_west_waylayers",
 		"allows_shootout": true,
 		"resolved": false,
 	})
@@ -436,7 +436,7 @@ func _test_expedition_combat_return() -> void:
 		return
 	_check(map.name == "ClearwaterGroveExpedition", "the runtime id resolves through the descriptor scene path")
 	_check(map.session == session and map.session.instanceId == str(descriptor.session_id), "the map binds the expedition-owned session")
-	_check(map.isLocationEventOpen() and str(Events.getView().get("event_id", "")) == "canyon_waylayers", "the pending expedition event opens")
+	_check(map.isLocationEventOpen() and str(Events.getView().get("event_id", "")) == "wild_west_waylayers", "the pending expedition event opens")
 	var context: Dictionary = map.getShootoutOriginContext()
 	var context_descriptor: Dictionary = context.get("descriptor", {})
 	_check(str(context_descriptor.get("location_id", "")) == location_id and str(context_descriptor.get("session_id", "")) == str(descriptor.session_id), "the origin context carries the saved expedition descriptor")

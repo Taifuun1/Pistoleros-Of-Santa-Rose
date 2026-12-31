@@ -12,8 +12,8 @@ const EncounterPoolDataScript = preload("res://Data/Shootout/EncounterPoolData.g
 const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
 const MAP_MANIFEST := "res://Data/Overworld/OverworldMapData.tres"
 
-const RAT_ENCOUNTER := "res://Data/Shootout/Encounters/CanyonRaiders.gd"
-const QUEST_ENCOUNTER := "res://Data/Shootout/Encounters/CanyonRaiderCamp.gd"
+const RAT_ENCOUNTER := "res://Data/Shootout/Encounters/WildWestRaiders.gd"
+const QUEST_ENCOUNTER := "res://Data/Shootout/Encounters/WildWestRaiderCamp.gd"
 
 var failures = 0
 
@@ -31,7 +31,7 @@ func _run() -> void:
 	var poolErrors := pools.validateAuthoredPools(zoneCatalog, _encounterNames())
 	_check(poolErrors.is_empty(), "authored pools validate: %s" % [poolErrors])
 	_check(!pools.pools.is_empty(), "at least one Zone publishes a pool")
-	_check(pools.hasZone("wild_west") and !pools.getPublicEntries("wild_west").is_empty(), "the canyon Zone publishes entries")
+	_check(pools.hasZone("wild_west") and !pools.getPublicEntries("wild_west").is_empty(), "the Wild West Zone publishes entries")
 	var copy = NewspaperDataScript.new()
 	var copyErrors := copy.validate(zoneCatalog, pools)
 	_check(copyErrors.is_empty(), "authored newspaper copy validates: %s" % [copyErrors])
@@ -40,7 +40,7 @@ func _run() -> void:
 	print("\n--- Every production report matches its own Zone and pool ---")
 	var manifest = load(MAP_MANIFEST)
 	var report = builder.buildReport("wild_west", pools, _resolver(), copy)
-	_check(report.success and report.available, "the canyon report is available")
+	_check(report.success and report.available, "the Wild West report is available")
 	_check(report.zoneId == "wild_west", "the report keeps the requested Zone")
 	_check(str(report.headline) == copy.getHeadline("wild_west") and str(report.editorial) == copy.getEditorial("wild_west"), "headline and editorial come from the authored copy")
 	_check(report.generalTips == copy.getGeneralTips("wild_west"), "general tips come from the authored copy")
@@ -75,41 +75,41 @@ func _run() -> void:
 	_check(!names.has("Testing Encounter"), "the debug RatAmbush encounter is never published as news")
 
 	print("\n--- The second authored Zone projects real news ---")
-	var pinesReport = builder.buildReport("kipley_wilds", productionPools, _resolver(), productionCopy)
-	_check(pinesReport.success and pinesReport.available, "the Kipley Wilds report is available")
-	_check(pinesReport.zoneId == "kipley_wilds", "the pines report keeps its Zone")
-	_check(str(pinesReport.headline) == productionCopy.getHeadline("kipley_wilds"), "the pines headline comes from the authored copy")
-	_check(pinesReport.parties.size() == productionPools.getPublicEntries("kipley_wilds").size(), "every published Kipley Wilds entry is projected")
-	for party in pinesReport.parties:
-		_check(!party.composition.is_empty(), "pines party '%s' lists at least one enemy" % party.encounterId)
-		_check(!party.damageTypes.is_empty(), "pines party '%s' names its damage types" % party.encounterId)
-		_check(party.mechanics == productionCopy.getEncounterTips("kipley_wilds", str(party.encounterId)) and !party.mechanics.is_empty(), "pines party '%s' carries its authored tips" % party.encounterId)
-	var pinesNames := []
-	for party in pinesReport.parties:
-		pinesNames.append(str(party.encounterId))
-	pinesNames.sort()
-	_check(pinesNames == ["PinesPatrol", "PinesStandoff", "PinesWaylay"], "the three authored pines encounters are published, got %s" % [pinesNames])
+	var kipleyWildsReport = builder.buildReport("kipley_wilds", productionPools, _resolver(), productionCopy)
+	_check(kipleyWildsReport.success and kipleyWildsReport.available, "the Kipley Wilds report is available")
+	_check(kipleyWildsReport.zoneId == "kipley_wilds", "the Kipley Wilds report keeps its Zone")
+	_check(str(kipleyWildsReport.headline) == productionCopy.getHeadline("kipley_wilds"), "the Kipley Wilds headline comes from the authored copy")
+	_check(kipleyWildsReport.parties.size() == productionPools.getPublicEntries("kipley_wilds").size(), "every published Kipley Wilds entry is projected")
+	for party in kipleyWildsReport.parties:
+		_check(!party.composition.is_empty(), "Kipley Wilds party '%s' lists at least one enemy" % party.encounterId)
+		_check(!party.damageTypes.is_empty(), "Kipley Wilds party '%s' names its damage types" % party.encounterId)
+		_check(party.mechanics == productionCopy.getEncounterTips("kipley_wilds", str(party.encounterId)) and !party.mechanics.is_empty(), "Kipley Wilds party '%s' carries its authored tips" % party.encounterId)
+	var kipleyWildsNames := []
+	for party in kipleyWildsReport.parties:
+		kipleyWildsNames.append(str(party.encounterId))
+	kipleyWildsNames.sort()
+	_check(kipleyWildsNames == ["KipleyWildsPatrol", "KipleyWildsStandoff", "KipleyWildsWaylay"], "the three authored Kipley Wilds encounters are published, got %s" % [kipleyWildsNames])
 
 	print("\n--- The third authored Zone projects real news ---")
-	var hillsReport = builder.buildReport("cassidy_hills", productionPools, _resolver(), productionCopy)
-	_check(hillsReport.success and hillsReport.available, "the Cassidy Hills report is available")
-	_check(hillsReport.zoneId == "cassidy_hills", "the hills report keeps its Zone")
-	_check(str(hillsReport.headline) == productionCopy.getHeadline("cassidy_hills"), "the hills headline comes from the authored copy")
-	_check(hillsReport.parties.size() == productionPools.getPublicEntries("cassidy_hills").size(), "every published Cassidy Hills entry is projected")
-	for party in hillsReport.parties:
-		_check(!party.composition.is_empty(), "hills party '%s' lists at least one enemy" % party.encounterId)
-		_check(!party.damageTypes.is_empty(), "hills party '%s' names its damage types" % party.encounterId)
-		_check(party.mechanics == productionCopy.getEncounterTips("cassidy_hills", str(party.encounterId)) and !party.mechanics.is_empty(), "hills party '%s' carries its authored tips" % party.encounterId)
-		var hillsEntry := _findPoolEntry(productionPools, "cassidy_hills", str(party.encounterId))
-		_check(!hillsEntry.is_empty(), "hills party '%s' is published by the Zone pool" % party.encounterId)
-		if !hillsEntry.is_empty():
-			var hillsEncounter = _loadEncounter(str(hillsEntry.encounter))
-			_check(_compositionMatches(party.composition, hillsEncounter.get("teams", {})), "hills party '%s' composition matches the authored enemy team" % party.encounterId)
-	var hillsNames := []
-	for party in hillsReport.parties:
-		hillsNames.append(str(party.encounterId))
-	hillsNames.sort()
-	_check(hillsNames == ["CassidyHillsPatrol", "CassidyHillsStandoff", "CassidyHillsWaylay"], "the three authored hills encounters are published, got %s" % [hillsNames])
+	var cassidyHillsReport = builder.buildReport("cassidy_hills", productionPools, _resolver(), productionCopy)
+	_check(cassidyHillsReport.success and cassidyHillsReport.available, "the Cassidy Hills report is available")
+	_check(cassidyHillsReport.zoneId == "cassidy_hills", "the Cassidy Hills report keeps its Zone")
+	_check(str(cassidyHillsReport.headline) == productionCopy.getHeadline("cassidy_hills"), "the Cassidy Hills headline comes from the authored copy")
+	_check(cassidyHillsReport.parties.size() == productionPools.getPublicEntries("cassidy_hills").size(), "every published Cassidy Hills entry is projected")
+	for party in cassidyHillsReport.parties:
+		_check(!party.composition.is_empty(), "Cassidy Hills party '%s' lists at least one enemy" % party.encounterId)
+		_check(!party.damageTypes.is_empty(), "Cassidy Hills party '%s' names its damage types" % party.encounterId)
+		_check(party.mechanics == productionCopy.getEncounterTips("cassidy_hills", str(party.encounterId)) and !party.mechanics.is_empty(), "Cassidy Hills party '%s' carries its authored tips" % party.encounterId)
+		var cassidyHillsEntry := _findPoolEntry(productionPools, "cassidy_hills", str(party.encounterId))
+		_check(!cassidyHillsEntry.is_empty(), "Cassidy Hills party '%s' is published by the Zone pool" % party.encounterId)
+		if !cassidyHillsEntry.is_empty():
+			var cassidyHillsEncounter = _loadEncounter(str(cassidyHillsEntry.encounter))
+			_check(_compositionMatches(party.composition, cassidyHillsEncounter.get("teams", {})), "Cassidy Hills party '%s' composition matches the authored enemy team" % party.encounterId)
+	var cassidyHillsNames := []
+	for party in cassidyHillsReport.parties:
+		cassidyHillsNames.append(str(party.encounterId))
+	cassidyHillsNames.sort()
+	_check(cassidyHillsNames == ["CassidyHillsPatrol", "CassidyHillsStandoff", "CassidyHillsWaylay"], "the three authored Cassidy Hills encounters are published, got %s" % [cassidyHillsNames])
 
 	print("\n--- The fourth authored Zone projects real news ---")
 	var oakleyReport = builder.buildReport("oakley_peak", productionPools, _resolver(), productionCopy)
@@ -184,8 +184,8 @@ func _run() -> void:
 	var fixture = builder.buildReport("wild_west", fixturePools, _resolver(), fixtureCopy)
 	_check(fixture.success and fixture.available, "a pool with public entries reports")
 	_check(fixture.parties.size() == 1, "quest/private entries are excluded from reports")
-	_check(str(fixture.parties[0].encounterId) == "CanyonRaiders", "the remaining party is the public encounter")
-	_check(fixture.parties[0].mechanics == fixtureCopy.getEncounterTips("wild_west", "CanyonRaiders"), "the party carries the authored mechanics")
+	_check(str(fixture.parties[0].encounterId) == "WildWestRaiders", "the remaining party is the public encounter")
+	_check(fixture.parties[0].mechanics == fixtureCopy.getEncounterTips("wild_west", "WildWestRaiders"), "the party carries the authored mechanics")
 
 	var duplicatePools = EncounterPoolDataScript.new()
 	duplicatePools.pools["wild_west"] = { "zoneId": "wild_west", "entries": [

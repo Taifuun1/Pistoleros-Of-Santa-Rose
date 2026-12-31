@@ -670,7 +670,7 @@ Recorded **before production formula changes**:
 - Actor weapon bases (`revolver`/`rifle`/`shotgun`) +5 across all 41 actor files; generated weapon ranges apply the same +5 defense offset and Lasso remains fixed damage 3.
 - Authored actor Style/Sand capped at 2; Bottle Courage Bulldozer and Bobtail Guard class Sand capped at 2; Dust Whisperer Explosive base remains 2.
 - AI `scoreMove()` evaluates non-consuming attack previews at Hit quality, avoiding the Miss-Chamber score deadlock while real actions still roll the actual Chamber.
-- Approved D-16 baselines: Canyon Raiders 5 turns/1 round, PinesWaylay 19/4, CassidyHillsStandoff 12/3, OakleyPeakStandoff 8/2, UriePrairieStandoff 10/2, TillhillMarshStandoff 14/3, Wyatt boss 6/1 victory, PinesStandoff 9/2; all batches terminate and deterministic replay passes.
+- Approved D-16 baselines: Wild West Raiders 5 turns/1 round, KipleyWildsWaylay 19/4, CassidyHillsStandoff 12/3, OakleyPeakStandoff 8/2, UriePrairieStandoff 10/2, TillhillMarshStandoff 14/3, Wyatt boss 6/1 victory, KipleyWildsStandoff 9/2; all batches terminate and deterministic replay passes.
 - Combat **23/23**; progression **14/14**; content lint and vendor/item suites pass. Full unfiltered run limitation is recorded above.
 
 **Depends on:** all prior phases selected for the closure gate.

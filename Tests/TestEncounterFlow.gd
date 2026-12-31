@@ -10,8 +10,8 @@ const SceneManagerScene = preload("res://Nodes/Scene Manager/SceneManager.tscn")
 const RequestScript = preload("res://Shootout/EncounterRequest.gd")
 const PoolScript = preload("res://Data/Shootout/EncounterPoolData.gd")
 const ResolverScript = preload("res://Events/EventOutcomeResolver.gd")
-const CanyonEventsScript = preload("res://Data/Events/Overworld/WildWestEvents.gd")
-const ForestEventsScript = preload("res://Data/Events/Overworld/ForestEvents.gd")
+const WildWestEventsScript = preload("res://Data/Events/Overworld/WildWestEvents.gd")
+const KipleyWildsEventsScript = preload("res://Data/Events/Overworld/KipleyWildsEvents.gd")
 const ZoneCatalogScript = preload("res://Overworld/OverworldZoneCatalog.gd")
 const CoordinatesScript = preload("res://Overworld/OverworldCoordinates.gd")
 const ItemCatalogScript = preload("res://Data/Items/ItemCatalog.gd")
@@ -22,33 +22,34 @@ const SceneReferencesScript = preload("res://Globals/SceneReferences.gd")
 const BuilderScript = preload("res://Location/Location Generation/LocationEncounterRequestBuilder.gd")
 const SessionScript = preload("res://Location/Location Generation/GeneratedLocationSession.gd")
 
-const CANYON_RATS := "res://Data/Shootout/Encounters/CanyonRaiders.gd"
-const CANYON_RAT_NEST := "res://Data/Shootout/Encounters/CanyonRaiderCamp.gd"
+const WILD_WEST_RAIDERS := "res://Data/Shootout/Encounters/WildWestRaiders.gd"
+const WILD_WEST_RAIDER_CAMP := "res://Data/Shootout/Encounters/WildWestRaiderCamp.gd"
 const LITTLEHILL_APPROACH := "res://Data/Shootout/Encounters/LittlehillApproach.gd"
-const PINES_PATROL := "res://Data/Shootout/Encounters/PinesPatrol.gd"
-const PINES_WAYLAY := "res://Data/Shootout/Encounters/PinesWaylay.gd"
-const PINES_STANDOFF := "res://Data/Shootout/Encounters/PinesStandoff.gd"
-const PINES_ZONE := "kipley_wilds"
-const HILLS_PATROL := "res://Data/Shootout/Encounters/CassidyHillsPatrol.gd"
-const HILLS_WAYLAY := "res://Data/Shootout/Encounters/CassidyHillsWaylay.gd"
-const HILLS_STANDOFF := "res://Data/Shootout/Encounters/CassidyHillsStandoff.gd"
-const HILLS_ZONE := "cassidy_hills"
-const HILL_EVENTS := "res://Data/Events/Overworld/HillEvents.gd"
+const KIPLEY_WILDS_PATROL := "res://Data/Shootout/Encounters/KipleyWildsPatrol.gd"
+const KIPLEY_WILDS_WAYLAY := "res://Data/Shootout/Encounters/KipleyWildsWaylay.gd"
+const KIPLEY_WILDS_STANDOFF := "res://Data/Shootout/Encounters/KipleyWildsStandoff.gd"
+const KIPLEY_WILDS_OUTLAW := "res://Data/Shootout/Encounters/KipleyWildsOutlaw.gd"
+const KIPLEY_WILDS_ZONE := "kipley_wilds"
+const CASSIDY_HILLS_PATROL := "res://Data/Shootout/Encounters/CassidyHillsPatrol.gd"
+const CASSIDY_HILLS_WAYLAY := "res://Data/Shootout/Encounters/CassidyHillsWaylay.gd"
+const CASSIDY_HILLS_STANDOFF := "res://Data/Shootout/Encounters/CassidyHillsStandoff.gd"
+const CASSIDY_HILLS_ZONE := "cassidy_hills"
+const CASSIDY_HILLS_EVENTS := "res://Data/Events/Overworld/CassidyHillsEvents.gd"
 const OAKLEY_PATROL := "res://Data/Shootout/Encounters/OakleyPeakPatrol.gd"
 const OAKLEY_WAYLAY := "res://Data/Shootout/Encounters/OakleyPeakWaylay.gd"
 const OAKLEY_STANDOFF := "res://Data/Shootout/Encounters/OakleyPeakStandoff.gd"
 const OAKLEY_ZONE := "oakley_peak"
-const OAKLEY_EVENTS := "res://Data/Events/Overworld/MountainEvents.gd"
+const OAKLEY_EVENTS := "res://Data/Events/Overworld/OakleyPeakEvents.gd"
 const URIE_PATROL := "res://Data/Shootout/Encounters/UriePrairiePatrol.gd"
 const URIE_WAYLAY := "res://Data/Shootout/Encounters/UriePrairieWaylay.gd"
 const URIE_STANDOFF := "res://Data/Shootout/Encounters/UriePrairieStandoff.gd"
 const URIE_ZONE := "urie_prairie"
-const URIE_EVENTS := "res://Data/Events/Overworld/DesertEvents.gd"
+const URIE_EVENTS := "res://Data/Events/Overworld/UriePrairieEvents.gd"
 const TILLHILL_PATROL := "res://Data/Shootout/Encounters/TillhillMarshPatrol.gd"
 const TILLHILL_WAYLAY := "res://Data/Shootout/Encounters/TillhillMarshWaylay.gd"
 const TILLHILL_STANDOFF := "res://Data/Shootout/Encounters/TillhillMarshStandoff.gd"
 const TILLHILL_ZONE := "tillhill_marsh"
-const TILLHILL_EVENTS := "res://Data/Events/Overworld/SwampEvents.gd"
+const TILLHILL_EVENTS := "res://Data/Events/Overworld/TillhillMarshEvents.gd"
 const BOSS_ENCOUNTER := "res://Data/Shootout/Encounters/WyattGarrettShowdown.gd"
 const PRODUCTION_QUEST_CATALOG := "res://Data/Quests/QuestCatalog.tres"
 const QUEST_ID := "pistoleros_regroup"
@@ -95,7 +96,7 @@ func _run() -> void:
 func _testRequestValidation() -> void:
 	print("--- Encounter request validation ---")
 	var validOptions := {
-		"encounterPath": CANYON_RATS,
+		"encounterPath": WILD_WEST_RAIDERS,
 		"zoneId": "wild_west",
 		"source": "overworld_event",
 		"sourceId": "fight_cache_raiders",
@@ -116,7 +117,7 @@ func _testRequestValidation() -> void:
 	locationChunkOptions.sourceId = "Event Test Grove:1,0:direct_shootout"
 	_check(RequestScript.make(locationChunkOptions, catalog, Locations).isValid(), "a generated-Location direct chunk source validates")
 	var dictionary: Dictionary = request.toDictionary()
-	_check(dictionary.encounterPath == CANYON_RATS and dictionary.zoneId == "wild_west", "the snapshot keeps the encounter and Zone")
+	_check(dictionary.encounterPath == WILD_WEST_RAIDERS and dictionary.zoneId == "wild_west", "the snapshot keeps the encounter and Zone")
 	_check(dictionary.source == "overworld_event" and dictionary.seed == 7, "the snapshot keeps source and seed")
 
 	var badPath = validOptions.duplicate(true)
@@ -165,7 +166,7 @@ func _testDirectLocationChunkBuilder() -> void:
 		var request = built.request
 		_check(request.source == "location_chunk", "the request uses the direct location_chunk source")
 		_check(request.zoneId == "wild_west" and request.sourceId == sourceId, "the request keeps the Zone and exact source id")
-		_check(request.encounterPath in [CANYON_RATS, CANYON_RAT_NEST], "the request selects from the canonical Zone pool")
+		_check(request.encounterPath in [WILD_WEST_RAIDERS, WILD_WEST_RAIDER_CAMP], "the request selects from the canonical Zone pool")
 		_check(request.seedValue >= 0, "the request carries a nonnegative combat seed")
 		_check(str(request.origin.get("sceneKey", "")) == "wfc_location", "the request keeps the captured Location origin")
 	var replay: Dictionary = BuilderScript.build(session, Vector2i(1, 0), "wild_west", sourceId, origin, pools, catalog, Locations)
@@ -179,10 +180,10 @@ func _testDirectLocationChunkBuilder() -> void:
 
 
 func _testPoolSelection() -> void:
-	print("\n--- Deterministic canyon pool selection ---")
+	print("\n--- Deterministic Wild West pool selection ---")
 	var pools = PoolScript.new()
 	_check(pools.loadProductionPools().is_empty(), "production pools load without errors")
-	_check(pools.hasZone("wild_west"), "the canyon pool is authored")
+	_check(pools.hasZone("wild_west"), "the Wild West pool is authored")
 	var catalog = ZoneCatalogScript.new()
 
 	var firstRng := RandomNumberGenerator.new()
@@ -193,7 +194,7 @@ func _testPoolSelection() -> void:
 	var second: Dictionary = pools.selectEncounter("wild_west", secondRng, catalog)
 	_check(first.success and second.success, "valid pools select an encounter")
 	_check(first.encounterPath == second.encounterPath, "the same seed selects the same encounter")
-	_check(first.encounterPath in [CANYON_RATS, CANYON_RAT_NEST], "selection returns an authored canyon encounter")
+	_check(first.encounterPath in [WILD_WEST_RAIDERS, WILD_WEST_RAIDER_CAMP], "selection returns an authored Wild West encounter")
 
 	var seen := {}
 	var rng := RandomNumberGenerator.new()
@@ -202,7 +203,7 @@ func _testPoolSelection() -> void:
 		var selected: Dictionary = pools.selectEncounter("wild_west", rng, catalog)
 		_check(selected.success, "random selection %d succeeds" % index)
 		seen[selected.encounterPath] = true
-	_check(seen.size() == 2, "both weighted canyon encounters can be selected")
+	_check(seen.size() == 2, "both weighted Wild West encounters can be selected")
 
 	var emptyPools = PoolScript.new()
 	_check(emptyPools.selectEncounter("tillhill_marsh", rng, catalog).reason == "no_pool", "a Zone with no authored pool fails closed")
@@ -210,34 +211,34 @@ func _testPoolSelection() -> void:
 	_check(pools.selectEncounter("wild_west", null, catalog).reason == "invalid_rng", "selection requires an injected RNG")
 
 	print("\n--- Deterministic Kipley Wilds pool selection ---")
-	_check(pools.hasZone(PINES_ZONE), "the Kipley Wilds pool is authored")
-	var pinesFirst: Dictionary = pools.selectEncounter(PINES_ZONE, _seededRng(12345), catalog)
-	var pinesSecond: Dictionary = pools.selectEncounter(PINES_ZONE, _seededRng(12345), catalog)
-	_check(pinesFirst.success and pinesSecond.success, "valid pines pools select an encounter")
-	_check(pinesFirst.encounterPath == pinesSecond.encounterPath, "the same seed selects the same pines encounter")
-	_check(pinesFirst.encounterPath in [PINES_PATROL, PINES_WAYLAY, PINES_STANDOFF], "selection returns an authored pines encounter")
-	var pinesSeen := {}
-	var pinesRng := _seededRng(999)
+	_check(pools.hasZone(KIPLEY_WILDS_ZONE), "the Kipley Wilds pool is authored")
+	var kipleyWildsFirst: Dictionary = pools.selectEncounter(KIPLEY_WILDS_ZONE, _seededRng(12345), catalog)
+	var kipleyWildsSecond: Dictionary = pools.selectEncounter(KIPLEY_WILDS_ZONE, _seededRng(12345), catalog)
+	_check(kipleyWildsFirst.success and kipleyWildsSecond.success, "valid Kipley Wilds pools select an encounter")
+	_check(kipleyWildsFirst.encounterPath == kipleyWildsSecond.encounterPath, "the same seed selects the same Kipley Wilds encounter")
+	_check(kipleyWildsFirst.encounterPath in [KIPLEY_WILDS_PATROL, KIPLEY_WILDS_WAYLAY, KIPLEY_WILDS_STANDOFF], "selection returns an authored Kipley Wilds encounter")
+	var kipleyWildsSeen := {}
+	var kipleyWildsRng := _seededRng(999)
 	for index in 90:
-		var pinesSelected: Dictionary = pools.selectEncounter(PINES_ZONE, pinesRng, catalog)
-		_check(pinesSelected.success, "pines random selection %d succeeds" % index)
-		pinesSeen[pinesSelected.encounterPath] = true
-	_check(pinesSeen.size() == 3, "all three weighted pines encounters can be selected, got %s" % [pinesSeen])
+		var kipleyWildsSelected: Dictionary = pools.selectEncounter(KIPLEY_WILDS_ZONE, kipleyWildsRng, catalog)
+		_check(kipleyWildsSelected.success, "pines random selection %d succeeds" % index)
+		kipleyWildsSeen[kipleyWildsSelected.encounterPath] = true
+	_check(kipleyWildsSeen.size() == 3, "all three weighted Kipley Wilds encounters can be selected, got %s" % [kipleyWildsSeen])
 
 	print("\n--- Deterministic Cassidy Hills pool selection ---")
-	_check(pools.hasZone(HILLS_ZONE), "the Cassidy Hills pool is authored")
-	var hillsFirst: Dictionary = pools.selectEncounter(HILLS_ZONE, _seededRng(12345), catalog)
-	var hillsSecond: Dictionary = pools.selectEncounter(HILLS_ZONE, _seededRng(12345), catalog)
-	_check(hillsFirst.success and hillsSecond.success, "valid hills pools select an encounter")
-	_check(hillsFirst.encounterPath == hillsSecond.encounterPath, "the same seed selects the same hills encounter")
-	_check(hillsFirst.encounterPath in [HILLS_PATROL, HILLS_WAYLAY, HILLS_STANDOFF], "selection returns an authored hills encounter")
-	var hillsSeen := {}
-	var hillsRng := _seededRng(999)
+	_check(pools.hasZone(CASSIDY_HILLS_ZONE), "the Cassidy Hills pool is authored")
+	var cassidyHillsFirst: Dictionary = pools.selectEncounter(CASSIDY_HILLS_ZONE, _seededRng(12345), catalog)
+	var cassidyHillsSecond: Dictionary = pools.selectEncounter(CASSIDY_HILLS_ZONE, _seededRng(12345), catalog)
+	_check(cassidyHillsFirst.success and cassidyHillsSecond.success, "valid Cassidy Hills pools select an encounter")
+	_check(cassidyHillsFirst.encounterPath == cassidyHillsSecond.encounterPath, "the same seed selects the same Cassidy Hills encounter")
+	_check(cassidyHillsFirst.encounterPath in [CASSIDY_HILLS_PATROL, CASSIDY_HILLS_WAYLAY, CASSIDY_HILLS_STANDOFF], "selection returns an authored Cassidy Hills encounter")
+	var cassidyHillsSeen := {}
+	var cassidyHillsRng := _seededRng(999)
 	for index in 90:
-		var hillsSelected: Dictionary = pools.selectEncounter(HILLS_ZONE, hillsRng, catalog)
-		_check(hillsSelected.success, "hills random selection %d succeeds" % index)
-		hillsSeen[hillsSelected.encounterPath] = true
-	_check(hillsSeen.size() == 3, "all three weighted hills encounters can be selected, got %s" % [hillsSeen])
+		var cassidyHillsSelected: Dictionary = pools.selectEncounter(CASSIDY_HILLS_ZONE, cassidyHillsRng, catalog)
+		_check(cassidyHillsSelected.success, "Cassidy Hills random selection %d succeeds" % index)
+		cassidyHillsSeen[cassidyHillsSelected.encounterPath] = true
+	_check(cassidyHillsSeen.size() == 3, "all three weighted Cassidy Hills encounters can be selected, got %s" % [cassidyHillsSeen])
 
 	print("\n--- Deterministic Oakley Peak pool selection ---")
 	_check(pools.hasZone(OAKLEY_ZONE), "the Oakley Peak pool is authored")
@@ -288,15 +289,15 @@ func _testEventOutcomeDispatch() -> void:
 	print("\n--- Canonical Zone pools and event outcomes ---")
 	var catalog = ZoneCatalogScript.new()
 	_check(OverworldEvents.get_zone_for_chunk(Vector2i(8, 12)) == "wild_west", "the spawn chunk resolves through the shared Zone catalog")
-	var canyonPool: Dictionary = OverworldEvents.get_event_pool_for_zone("wild_west")
-	_check(canyonPool.has("canyon_cache_raiders"), "the canyon event pool includes its authored event")
-	_check(canyonPool.has("rattlesnake"), "generic events are merged into every Zone pool")
+	var wildWestPool: Dictionary = OverworldEvents.get_event_pool_for_zone("wild_west")
+	_check(wildWestPool.has("wild_west_cache_raiders"), "the Wild West event pool includes its authored event")
+	_check(wildWestPool.has("rattlesnake"), "generic events are merged into every Zone pool")
 	var swampPool: Dictionary = OverworldEvents.get_event_pool_for_zone("tillhill_marsh")
 	_check(swampPool.has("quicksand"), "the swamp pool includes its authored event")
-	_check(!swampPool.has("canyon_cache_raiders"), "a Zone never receives another Zone's event")
+	_check(!swampPool.has("wild_west_cache_raiders"), "a Zone never receives another Zone's event")
 
-	var canyonData = CanyonEventsScript.new()
-	var eventData: Dictionary = canyonData.events["canyon_cache_raiders"]
+	var wildWestData = WildWestEventsScript.new()
+	var eventData: Dictionary = wildWestData.events["wild_west_cache_raiders"]
 	var fightChoice: Dictionary = _choice_named(eventData, "fight_cache_raiders")
 	var leaveChoice: Dictionary = _choice_named(eventData, "leave_cache_raiders")
 	_check(!fightChoice.is_empty() and !leaveChoice.is_empty(), "canonical event choices resolve by stable id")
@@ -319,86 +320,86 @@ func _testEventOutcomeDispatch() -> void:
 		"encounterPools": pools,
 		"launchEncounter": func(request): launches.append(request); return true,
 	}
-	var fightResult: Dictionary = resolver.resolve("canyon_cache_raiders", eventData, fightChoice, context)
+	var fightResult: Dictionary = resolver.resolve("wild_west_cache_raiders", eventData, fightChoice, context)
 	_check(fightResult.success and fightResult.launched, "the encounter choice launches")
 	_check(launches.size() == 1, "exactly one request is launched")
 	var launched = launches[0]
 	_check(launched.isValid(), "the launched request is valid")
-	_check(launched.encounterPath in [CANYON_RATS, CANYON_RAT_NEST], "the request resolves through the canyon pool")
+	_check(launched.encounterPath in [WILD_WEST_RAIDERS, WILD_WEST_RAIDER_CAMP], "the request resolves through the Wild West pool")
 	_check(launched.zoneId == "wild_west" and launched.source == "overworld_event", "the request keeps Zone and source")
-	_check(launched.sourceId == "canyon_cache_raiders", "the request keeps the event identity")
+	_check(launched.sourceId == "wild_west_cache_raiders", "the request keeps the event identity")
 	_check(launched.trailState.onTrail == false, "the request captures the Off-Trail state")
 
-	var noneResult: Dictionary = resolver.resolve("canyon_cache_raiders", eventData, leaveChoice, context)
+	var noneResult: Dictionary = resolver.resolve("wild_west_cache_raiders", eventData, leaveChoice, context)
 	_check(noneResult.success and !noneResult.launched, "the flavor choice closes without launching")
 	_check(launches.size() == 1, "the flavor choice adds no request")
 
 	var failingContext = context.duplicate(true)
 	failingContext.launchEncounter = func(_request): return false
-	_check(resolver.resolve("canyon_cache_raiders", eventData, fightChoice, failingContext).reason == "launch_failed", "a refused launch reports failure")
+	_check(resolver.resolve("wild_west_cache_raiders", eventData, fightChoice, failingContext).reason == "launch_failed", "a refused launch reports failure")
 
 	var autoloadLaunches := []
 	OverworldEvents.encounterLauncher = func(request): autoloadLaunches.append(request); return true
 	OverworldEvents.resetEventState()
-	var autoloadResult: Dictionary = OverworldEvents.resolve_event_choice("canyon_cache_raiders", eventData, fightChoice)
+	var autoloadResult: Dictionary = OverworldEvents.resolve_event_choice("wild_west_cache_raiders", eventData, fightChoice)
 	_check(autoloadResult.success and autoloadLaunches.size() == 1, "the production popup path launches through the dispatcher")
 	OverworldEvents.encounterLauncher = Callable()
-	canyonData.free()
+	wildWestData.free()
 
-	print("\n--- The Kipley Wilds event outcome launches its pool ---")
-	var pinesPool = PoolScript.new()
-	pinesPool.loadProductionPools()
-	var forestData = ForestEventsScript.new()
-	var trapperData: Dictionary = forestData.events["hidden_trapper"]
-	var trapperChoice: Dictionary = _choice_named(trapperData, "ignore_trapper")
-	_check(resolver.canResolve(trapperChoice, catalog).success, "the pines encounter choice validates")
-	var pinesLaunches := []
-	var pinesContext := {
-		"zoneId": PINES_ZONE,
+	print("\n--- The Kipley Wilds event outcome launches its encounter ---")
+	var kipleyWildsPool = PoolScript.new()
+	kipleyWildsPool.loadProductionPools()
+	var kipleyWildsData = KipleyWildsEventsScript.new()
+	var outlawData: Dictionary = kipleyWildsData.events["kipley_wilds_outlaw_camp"]
+	var outlawChoice: Dictionary = _choice_named(outlawData, "attack_outlaws")
+	_check(resolver.canResolve(outlawChoice, catalog).success, "the Kipley Wilds encounter choice validates")
+	var kipleyWildsLaunches := []
+	var kipleyWildsContext := {
+		"zoneId": KIPLEY_WILDS_ZONE,
 		"zoneCatalog": catalog,
 		"origin": { "sceneKey": "overworld" },
 		"trailState": Locations.exportState(),
 		"progression": {},
 		"rng": _seededRng(8642),
-		"encounterPools": pinesPool,
-		"launchEncounter": func(request): pinesLaunches.append(request); return true,
+		"encounterPools": kipleyWildsPool,
+		"launchEncounter": func(request): kipleyWildsLaunches.append(request); return true,
 	}
-	var pinesResult: Dictionary = resolver.resolve("hidden_trapper", trapperData, trapperChoice, pinesContext)
-	_check(pinesResult.success and pinesResult.launched, "the trapper encounter choice launches")
-	_check(pinesLaunches.size() == 1 and pinesLaunches[0].isValid(), "the launched pines request is valid")
-	_check(pinesLaunches[0].encounterPath in [PINES_PATROL, PINES_WAYLAY, PINES_STANDOFF], "the request resolves through the Kipley Wilds pool")
-	_check(pinesLaunches[0].zoneId == PINES_ZONE and pinesLaunches[0].source == "overworld_event", "the request keeps Zone and source")
-	_check(pinesLaunches[0].sourceId == "hidden_trapper", "the request keeps the event identity")
-	forestData.free()
+	var kipleyWildsResult: Dictionary = resolver.resolve("kipley_wilds_outlaw_camp", outlawData, outlawChoice, kipleyWildsContext)
+	_check(kipleyWildsResult.success and kipleyWildsResult.launched, "the Kipley Wilds encounter choice launches")
+	_check(kipleyWildsLaunches.size() == 1 and kipleyWildsLaunches[0].isValid(), "the launched Kipley Wilds request is valid")
+	_check(kipleyWildsLaunches[0].encounterPath == KIPLEY_WILDS_OUTLAW, "the request resolves to the authored Kipley Wilds outlaw encounter")
+	_check(kipleyWildsLaunches[0].zoneId == KIPLEY_WILDS_ZONE and kipleyWildsLaunches[0].source == "overworld_event", "the request keeps Zone and source")
+	_check(kipleyWildsLaunches[0].sourceId == "kipley_wilds_outlaw_camp", "the request keeps the event identity")
+	kipleyWildsData.free()
 
 	print("\n--- The Cassidy Hills event outcome launches its pool ---")
-	var hillsPool = PoolScript.new()
-	hillsPool.loadProductionPools()
-	var hillEvents = load(HILL_EVENTS).new()
-	var claimData: Dictionary = hillEvents.events["claim_jumpers"]
+	var cassidyHillsPool = PoolScript.new()
+	cassidyHillsPool.loadProductionPools()
+	var cassidyHillsEvents = load(CASSIDY_HILLS_EVENTS).new()
+	var claimData: Dictionary = cassidyHillsEvents.events["claim_jumpers"]
 	var claimChoice: Dictionary = _choice_named(claimData, "fight_claim_jumpers")
 	var leaveClaimChoice: Dictionary = _choice_named(claimData, "leave_claim_jumpers")
-	_check(resolver.canResolve(claimChoice, catalog).success, "the hills encounter choice validates")
-	var hillsLaunches := []
-	var hillsContext := {
-		"zoneId": HILLS_ZONE,
+	_check(resolver.canResolve(claimChoice, catalog).success, "the Cassidy Hills encounter choice validates")
+	var cassidyHillsLaunches := []
+	var cassidyHillsContext := {
+		"zoneId": CASSIDY_HILLS_ZONE,
 		"zoneCatalog": catalog,
 		"origin": { "sceneKey": "overworld" },
 		"trailState": Locations.exportState(),
 		"progression": {},
 		"rng": _seededRng(5317),
-		"encounterPools": hillsPool,
-		"launchEncounter": func(request): hillsLaunches.append(request); return true,
+		"encounterPools": cassidyHillsPool,
+		"launchEncounter": func(request): cassidyHillsLaunches.append(request); return true,
 	}
-	var hillsResult: Dictionary = resolver.resolve("claim_jumpers", claimData, claimChoice, hillsContext)
-	_check(hillsResult.success and hillsResult.launched, "the hills claim-jumper choice launches")
-	_check(hillsLaunches.size() == 1 and hillsLaunches[0].isValid(), "the launched hills request is valid")
-	_check(hillsLaunches[0].encounterPath in [HILLS_PATROL, HILLS_WAYLAY, HILLS_STANDOFF], "the request resolves through the Cassidy Hills pool")
-	_check(hillsLaunches[0].zoneId == HILLS_ZONE and hillsLaunches[0].source == "overworld_event", "the hills request keeps Zone and source")
-	_check(hillsLaunches[0].sourceId == "claim_jumpers", "the hills request keeps the event identity")
-	var leaveClaim: Dictionary = resolver.resolve("claim_jumpers", claimData, leaveClaimChoice, hillsContext)
-	_check(leaveClaim.success and !leaveClaim.launched and hillsLaunches.size() == 1, "the hills flavor choice closes without launching")
-	hillEvents.free()
+	var cassidyHillsResult: Dictionary = resolver.resolve("claim_jumpers", claimData, claimChoice, cassidyHillsContext)
+	_check(cassidyHillsResult.success and cassidyHillsResult.launched, "the Cassidy Hills claim-jumper choice launches")
+	_check(cassidyHillsLaunches.size() == 1 and cassidyHillsLaunches[0].isValid(), "the launched Cassidy Hills request is valid")
+	_check(cassidyHillsLaunches[0].encounterPath in [CASSIDY_HILLS_PATROL, CASSIDY_HILLS_WAYLAY, CASSIDY_HILLS_STANDOFF], "the request resolves through the Cassidy Hills pool")
+	_check(cassidyHillsLaunches[0].zoneId == CASSIDY_HILLS_ZONE and cassidyHillsLaunches[0].source == "overworld_event", "the Cassidy Hills request keeps Zone and source")
+	_check(cassidyHillsLaunches[0].sourceId == "claim_jumpers", "the Cassidy Hills request keeps the event identity")
+	var leaveClaim: Dictionary = resolver.resolve("claim_jumpers", claimData, leaveClaimChoice, cassidyHillsContext)
+	_check(leaveClaim.success and !leaveClaim.launched and cassidyHillsLaunches.size() == 1, "the Cassidy Hills flavor choice closes without launching")
+	cassidyHillsEvents.free()
 
 	print("\n--- The Oakley Peak event outcome launches its pool ---")
 	var oakleyPool = PoolScript.new()
@@ -492,16 +493,16 @@ func _testEventOutcomeDispatch() -> void:
 ## fight loot rolls through the production generator with the Zone propagated
 ## into equipment selection.
 func _testKipleyWildsRoute() -> void:
-	print("\n--- Whispering Pines Reach launch, loot and return ---")
+	print("\n--- Kipley Wilds launch, loot and return ---")
 	var catalog = ZoneCatalogScript.new()
 	sceneManager.change_scene("overworld")
-	_check(await _awaitSceneKey("overworld"), "the Overworld loads for the pines launch")
+	_check(await _awaitSceneKey("overworld"), "the Overworld loads for the Kipley Wilds launch")
 	await get_tree().process_frame
 	await get_tree().process_frame
 
 	var request = RequestScript.make({
-		"encounterPath": PINES_WAYLAY,
-		"zoneId": PINES_ZONE,
+		"encounterPath": KIPLEY_WILDS_WAYLAY,
+		"zoneId": KIPLEY_WILDS_ZONE,
 		"source": "overworld_event",
 		"sourceId": "ignore_trapper",
 		"origin": { "sceneKey": "overworld" },
@@ -509,12 +510,12 @@ func _testKipleyWildsRoute() -> void:
 		"trailState": Locations.exportState(),
 		"seed": 1357,
 	}, catalog, Locations)
-	_check(request.isValid(), "the seeded pines request validates")
-	_check(sceneManager.launchShootout(request), "the router accepts the pines request")
-	_check(await _awaitSceneKey("shootout"), "the pines Shootout scene loads")
+	_check(request.isValid(), "the seeded Kipley Wilds request validates")
+	_check(sceneManager.launchShootout(request), "the router accepts the Kipley Wilds request")
+	_check(await _awaitSceneKey("shootout"), "the Kipley Wilds Shootout scene loads")
 	var shootout = sceneManager.get_current_scene()
-	_check(shootout.encounterName == "Whispering Pines Waylay", "the authored pines encounter initializes instead of the debug fallback")
-	_check(shootout.encounterZoneId == PINES_ZONE and shootout.encounterSeed == 1357, "the Shootout keeps the pines Zone and seed")
+	_check(shootout.encounterName == "Kipley Wilds Waylay", "the authored Kipley Wilds encounter initializes instead of the debug fallback")
+	_check(shootout.encounterZoneId == KIPLEY_WILDS_ZONE and shootout.encounterSeed == 1357, "the Shootout keeps the Kipley Wilds Zone and seed")
 	_checkSelectedFormation(shootout)
 	var rifleGuard = shootout.getActor("Kipley Bobtail Guard0")
 	_check(rifleGuard != null and rifleGuard.getAnimations() != null, "the rifle bandit spawns with animations")
@@ -531,41 +532,41 @@ func _testKipleyWildsRoute() -> void:
 			if baseValue is Dictionary:
 				weaponIds[str(baseValue.get("id", ""))] = true
 	var loot: Dictionary = shootout.generateLootForFight({}, Shootout.TEAM_PLAYER)
-	_check(int(loot.get("money", -1)) >= 0, "the pines fight rolls valid money")
+	_check(int(loot.get("money", -1)) >= 0, "the Kipley Wilds fight rolls valid money")
 	for item in loot.get("items", []):
 		var lootId := str(item.get("definitionId", ""))
 		var lootType := str(item.get("itemType", ""))
 		if lootType == "equipment":
 			# Equipment ids live in EquipmentData, not the ItemCatalog; the
 			# Zone-lock check below owns their validity.
-			_check(str(item.get("zone", "")) in [PINES_ZONE, "anywhere"], "pines fight equipment '%s' drops in-Zone or anywhere" % str(item.get("baseName", "")))
+			_check(str(item.get("zone", "")) in [KIPLEY_WILDS_ZONE, "anywhere"], "Kipley Wilds fight equipment '%s' drops in-Zone or anywhere" % str(item.get("baseName", "")))
 		else:
-			_check(itemCatalog.hasDefinition(lootId) or weaponIds.has(lootId), "pines fight loot '%s' resolves in the item catalogs" % lootId)
+			_check(itemCatalog.hasDefinition(lootId) or weaponIds.has(lootId), "Kipley Wilds fight loot '%s' resolves in the item catalogs" % lootId)
 
 	# Seeded sweep: Zone propagation restricts equipment rolls to the authored
-	# Whispering Pines Reach items and the generic bases.
+	# Kipley Wilds items and the generic bases.
 	var generator = ItemGenerationScript.new()
 	var banditsHolder = load("res://Data/Shootout/LootTables/Bandits.gd").new()
 	var banditsTable: Dictionary = banditsHolder.data
 	banditsHolder.free()
 	var equipmentData = EquipmentDataScript.new()
-	var pinesEquipmentIds := {}
-	for entry in equipmentData.zones[PINES_ZONE]["items"]:
-		pinesEquipmentIds[str(entry["id"])] = true
+	var kipleyWildsEquipmentIds := {}
+	for entry in equipmentData.zones[KIPLEY_WILDS_ZONE]["items"]:
+		kipleyWildsEquipmentIds[str(entry["id"])] = true
 	for slot in equipmentData.slots:
-		pinesEquipmentIds[str(equipmentData.genericBases[slot]["id"])] = true
+		kipleyWildsEquipmentIds[str(equipmentData.genericBases[slot]["id"])] = true
 	var sweepRng := _seededRng(24680)
 	var sawEquipment := false
 	for roll in 30:
-		var rolled: Dictionary = generator.generateLoot(banditsTable, {}, sweepRng, PINES_ZONE)
+		var rolled: Dictionary = generator.generateLoot(banditsTable, {}, sweepRng, KIPLEY_WILDS_ZONE)
 		for item in rolled.get("items", []):
 			var rolledId := str(item.get("definitionId", ""))
 			var rolledType := str(item.get("itemType", ""))
 			if rolledType == "equipment":
 				sawEquipment = true
-				_check(pinesEquipmentIds.has(rolledId), "seeded pines equipment '%s' stays Zone-locked" % str(item.get("baseName", "")))
+				_check(kipleyWildsEquipmentIds.has(rolledId), "seeded Kipley Wilds equipment '%s' stays Zone-locked" % str(item.get("baseName", "")))
 			else:
-				_check(itemCatalog.hasDefinition(rolledId) or weaponIds.has(rolledId), "seeded pines loot '%s' resolves in the item catalogs" % rolledId)
+				_check(itemCatalog.hasDefinition(rolledId) or weaponIds.has(rolledId), "seeded Kipley Wilds loot '%s' resolves in the item catalogs" % rolledId)
 	_check(sawEquipment, "the seeded sweep rolls at least one equipment item")
 	generator.free()
 
@@ -579,8 +580,8 @@ func _testKipleyWildsRoute() -> void:
 		"loot": { "money": 0, "items": [] },
 	})
 	shootout._on_end_screen_continue_pressed()
-	_check(await _awaitSceneKey("overworld"), "the pines result returns to the launch origin")
-	_check(!sceneManager.hasPendingShootout(), "the pines return context is consumed once")
+	_check(await _awaitSceneKey("overworld"), "the Kipley Wilds result returns to the launch origin")
+	_check(!sceneManager.hasPendingShootout(), "the Kipley Wilds return context is consumed once")
 
 
 ## Cassidy Hills runs the same proven launch/return route on its canonical
@@ -589,13 +590,13 @@ func _testCassidyHillsRoute() -> void:
 	print("\n--- Cassidy Hills launch, loot and return ---")
 	var catalog = ZoneCatalogScript.new()
 	sceneManager.change_scene("overworld")
-	_check(await _awaitSceneKey("overworld"), "the Overworld loads for the hills launch")
+	_check(await _awaitSceneKey("overworld"), "the Overworld loads for the Cassidy Hills launch")
 	await get_tree().process_frame
 	await get_tree().process_frame
 
 	var request = RequestScript.make({
-		"encounterPath": HILLS_WAYLAY,
-		"zoneId": HILLS_ZONE,
+		"encounterPath": CASSIDY_HILLS_WAYLAY,
+		"zoneId": CASSIDY_HILLS_ZONE,
 		"source": "overworld_event",
 		"sourceId": "fight_claim_jumpers",
 		"origin": { "sceneKey": "overworld" },
@@ -603,13 +604,13 @@ func _testCassidyHillsRoute() -> void:
 		"trailState": Locations.exportState(),
 		"seed": 9753,
 	}, catalog, Locations)
-	_check(request.isValid(), "the seeded hills request validates")
-	_check(sceneManager.launchShootout(request), "the router accepts the hills request")
-	_check(await _awaitSceneKey("shootout"), "the hills Shootout scene loads")
+	_check(request.isValid(), "the seeded Cassidy Hills request validates")
+	_check(sceneManager.launchShootout(request), "the router accepts the Cassidy Hills request")
+	_check(await _awaitSceneKey("shootout"), "the Cassidy Hills Shootout scene loads")
 	var shootout = sceneManager.get_current_scene()
-	_check(shootout.encounterName == "Cassidy Hills Waylay", "the authored hills encounter initializes instead of the debug fallback")
-	_check(shootout.encounterZoneId == HILLS_ZONE and shootout.encounterSeed == 9753, "the Shootout keeps the hills Zone and seed")
-	_check(shootout.combatRng.seed == 9753, "the hills request seed drives the combat RNG")
+	_check(shootout.encounterName == "Cassidy Hills Waylay", "the authored Cassidy Hills encounter initializes instead of the debug fallback")
+	_check(shootout.encounterZoneId == CASSIDY_HILLS_ZONE and shootout.encounterSeed == 9753, "the Shootout keeps the Cassidy Hills Zone and seed")
+	_check(shootout.combatRng.seed == 9753, "the Cassidy Hills request seed drives the combat RNG")
 
 	# Real fight loot through the production generator.
 	var itemCatalog = ItemCatalogScript.new()
@@ -620,44 +621,44 @@ func _testCassidyHillsRoute() -> void:
 			if baseValue is Dictionary:
 				weaponIds[str(baseValue.get("id", ""))] = true
 	var loot: Dictionary = shootout.generateLootForFight({}, Shootout.TEAM_PLAYER)
-	_check(int(loot.get("money", -1)) >= 0, "the hills fight rolls valid money")
+	_check(int(loot.get("money", -1)) >= 0, "the Cassidy Hills fight rolls valid money")
 	for item in loot.get("items", []):
 		var lootId := str(item.get("definitionId", ""))
 		var lootType := str(item.get("itemType", ""))
 		if lootType == "equipment":
-			_check(str(item.get("zone", "")) in [HILLS_ZONE, "anywhere"], "hills fight equipment '%s' drops in-Zone or anywhere" % str(item.get("baseName", "")))
+			_check(str(item.get("zone", "")) in [CASSIDY_HILLS_ZONE, "anywhere"], "Cassidy Hills fight equipment '%s' drops in-Zone or anywhere" % str(item.get("baseName", "")))
 		else:
-			_check(itemCatalog.hasDefinition(lootId) or weaponIds.has(lootId), "hills fight loot '%s' resolves in the item catalogs" % lootId)
+			_check(itemCatalog.hasDefinition(lootId) or weaponIds.has(lootId), "Cassidy Hills fight loot '%s' resolves in the item catalogs" % lootId)
 
 	# Seeded sweep: Zone propagation restricts equipment rolls to the authored
 	# Cassidy Hills items and the generic bases.
 	var generator = ItemGenerationScript.new()
 	var hillsLootHolder = load("res://Data/Shootout/LootTables/CassidyHillsBandits.gd").new()
-	var hillsTable: Dictionary = hillsLootHolder.data
+	var cassidyHillsTable: Dictionary = hillsLootHolder.data
 	hillsLootHolder.free()
 	var equipmentData = EquipmentDataScript.new()
-	var hillsEquipmentIds := {}
-	for entry in equipmentData.zones[HILLS_ZONE]["items"]:
-		hillsEquipmentIds[str(entry["id"])] = true
+	var cassidyHillsEquipmentIds := {}
+	for entry in equipmentData.zones[CASSIDY_HILLS_ZONE]["items"]:
+		cassidyHillsEquipmentIds[str(entry["id"])] = true
 	for slot in equipmentData.slots:
-		hillsEquipmentIds[str(equipmentData.genericBases[slot]["id"])] = true
+		cassidyHillsEquipmentIds[str(equipmentData.genericBases[slot]["id"])] = true
 	var sweepRng := _seededRng(13579)
 	var sawEquipment := false
 	var sawGold := false
 	for roll in 30:
-		var rolled: Dictionary = generator.generateLoot(hillsTable, {}, sweepRng, HILLS_ZONE)
+		var rolled: Dictionary = generator.generateLoot(cassidyHillsTable, {}, sweepRng, CASSIDY_HILLS_ZONE)
 		for item in rolled.get("items", []):
 			var rolledId := str(item.get("definitionId", ""))
 			var rolledType := str(item.get("itemType", ""))
 			if rolledType == "equipment":
 				sawEquipment = true
-				_check(hillsEquipmentIds.has(rolledId), "seeded hills equipment '%s' stays Zone-locked" % str(item.get("baseName", "")))
+				_check(cassidyHillsEquipmentIds.has(rolledId), "seeded Cassidy Hills equipment '%s' stays Zone-locked" % str(item.get("baseName", "")))
 			else:
-				_check(itemCatalog.hasDefinition(rolledId) or weaponIds.has(rolledId), "seeded hills loot '%s' resolves in the item catalogs" % rolledId)
+				_check(itemCatalog.hasDefinition(rolledId) or weaponIds.has(rolledId), "seeded Cassidy Hills loot '%s' resolves in the item catalogs" % rolledId)
 			if rolledId == "gold_nugget":
 				sawGold = true
 	_check(sawEquipment, "the seeded sweep rolls at least one equipment item")
-	_check(sawGold, "the hills loot table rolls its mining resource")
+	_check(sawGold, "the Cassidy Hills loot table rolls its mining resource")
 	generator.free()
 
 	shootout.battleOver = true
@@ -670,8 +671,8 @@ func _testCassidyHillsRoute() -> void:
 		"loot": { "money": 0, "items": [] },
 	})
 	shootout._on_end_screen_continue_pressed()
-	_check(await _awaitSceneKey("overworld"), "the hills result returns to the launch origin")
-	_check(!sceneManager.hasPendingShootout(), "the hills return context is consumed once")
+	_check(await _awaitSceneKey("overworld"), "the Cassidy Hills result returns to the launch origin")
+	_check(!sceneManager.hasPendingShootout(), "the Cassidy Hills return context is consumed once")
 
 
 ## Oakley Peak runs the same proven launch/return route on its canonical Zone
@@ -1033,7 +1034,7 @@ func _testSceneRouter() -> void:
 	var originPosition: Vector2 = originPlayer.global_position if originPlayer != null else Vector2.ZERO
 
 	var request = RequestScript.make({
-		"encounterPath": CANYON_RATS,
+		"encounterPath": WILD_WEST_RAIDERS,
 		"zoneId": "wild_west",
 		"source": "overworld_event",
 		"sourceId": "fight_cache_raiders",
@@ -1045,14 +1046,14 @@ func _testSceneRouter() -> void:
 	_check(sceneManager.launchShootout(request), "the router accepts the request")
 	_check(sceneManager.hasPendingShootout(), "the router keeps a pending return context")
 	var repeated = RequestScript.make({
-		"encounterPath": CANYON_RATS, "zoneId": "wild_west", "source": "overworld_event",
+		"encounterPath": WILD_WEST_RAIDERS, "zoneId": "wild_west", "source": "overworld_event",
 	}, catalog, Locations)
 	_check(!sceneManager.launchShootout(repeated), "a second launch during transition is rejected")
 
 	_check(await _awaitSceneKey("shootout"), "the Shootout scene loads")
 	var shootout = sceneManager.get_current_scene()
-	_check(shootout.encounterName == "Canyon Raiders", "the selected encounter initializes instead of the debug fallback")
-	_check(shootout.encounterRequest != null and shootout.encounterRequest.encounterPath == CANYON_RATS, "the Shootout consumes the request once")
+	_check(shootout.encounterName == "Wild West Raiders", "the selected encounter initializes instead of the debug fallback")
+	_check(shootout.encounterRequest != null and shootout.encounterRequest.encounterPath == WILD_WEST_RAIDERS, "the Shootout consumes the request once")
 	_check(shootout.encounterZoneId == "wild_west" and shootout.encounterSourceId == "fight_cache_raiders", "the Shootout keeps request context")
 	_check(shootout.encounterSeed == 2468 and shootout.combatRng.seed == 2468, "the request seed drives the combat RNG")
 	_check(Shootout.pendingRequest == null, "the global pending request is cleared after consumption")
@@ -1147,17 +1148,17 @@ func _testEventPopupEncounterReturn() -> void:
 	var originPlayer = overworld.get_node_or_null("Actors/PlayerOverworldActor")
 	_check(originPlayer != null, "the Overworld player exists before the popup event")
 	var originPosition: Vector2 = originPlayer.global_position if originPlayer != null else Vector2.ZERO
-	var definition: Dictionary = Events.catalog.getEvent("overworld", "wild_west", "canyon_cache_raiders")
-	_check(!definition.is_empty(), "the production canyon event resolves from the catalog")
+	var definition: Dictionary = Events.catalog.getEvent("overworld", "wild_west", "wild_west_cache_raiders")
+	_check(!definition.is_empty(), "the production Wild West event resolves from the catalog")
 	if Events.isActive():
 		Events.cancelActive()
 	OverworldEvents.resetEventState()
 	OverworldEvents.rng = _seededRng(424242)
 	var started: Dictionary = Events.start({
 		"surface": "overworld",
-		"event_id": "canyon_cache_raiders",
+		"event_id": "wild_west_cache_raiders",
 		"zone_id": "wild_west",
-		"source_id": "overworld:canyon_cache_raiders",
+		"source_id": "overworld:wild_west_cache_raiders",
 		"origin": { "sceneKey": "overworld" },
 		"definition": definition,
 		"runtime_context": {
@@ -1183,7 +1184,7 @@ func _testEventPopupEncounterReturn() -> void:
 	_check(await _awaitSceneKey("shootout"), "the popup encounter opens the Shootout")
 	var shootout = sceneManager.get_current_scene()
 	_check(shootout != null and shootout.encounterSource == "overworld_event", "the Shootout keeps the overworld_event source")
-	_check(str(shootout.encounterSourceId) == "overworld:canyon_cache_raiders:fight_cache_raiders", "the Shootout keeps the production event source id")
+	_check(str(shootout.encounterSourceId) == "overworld:wild_west_cache_raiders:fight_cache_raiders", "the Shootout keeps the production event source id")
 	shootout.battleOver = true
 	shootout.presentFightResults({
 		"winningSide": Shootout.TEAM_PLAYER,
@@ -1307,7 +1308,7 @@ func _testLocationAmbushRoute() -> void:
 	await get_tree().physics_frame
 
 	var request = RequestScript.make({
-		"encounterPath": CANYON_RATS,
+		"encounterPath": WILD_WEST_RAIDERS,
 		"zoneId": "wild_west",
 		"source": "location_ambush",
 		"sourceId": "location_ambush_phase_a",

@@ -11,7 +11,7 @@ extends Node
 
 const ShootoutScene = preload("res://Shootout/Shootout.tscn")
 const PartyEncounterProjectorScript = preload("res://Globals/PartyEncounterProjector.gd")
-const CanyonRaidersScript = preload("res://Data/Shootout/Encounters/CanyonRaiders.gd")
+const WildWestRaidersScript = preload("res://Data/Shootout/Encounters/WildWestRaiders.gd")
 const BASELINE_PATH := "res://Tests/EncounterMetricsBaseline.json"
 const MAX_TURNS := 400
 
@@ -40,12 +40,12 @@ func _check(condition: bool, message: String) -> void:
 
 
 func _run() -> void:
-	var canyonRaidersHolder = CanyonRaidersScript.new()
-	var canyonRaiders: Dictionary = canyonRaidersHolder.data
-	canyonRaidersHolder.free()
+	var wildWestRaidersHolder = WildWestRaidersScript.new()
+	var wildWestRaiders: Dictionary = wildWestRaidersHolder.data
+	wildWestRaidersHolder.free()
 	var showdownDuel := {
 		"name": "Metrics Duel", "kind": "showdown", "flavor": "High Noon",
-		"background": str(canyonRaiders.get("background", "")),
+		"background": str(wildWestRaiders.get("background", "")),
 		"playerTeamMode": "authored",
 		"winCondition": { "type": "rout" },
 		"teams": {
@@ -55,54 +55,54 @@ func _run() -> void:
 	}
 
 	print("\n--- Determinism: the same seed replays the same encounter ---")
-	var first := await measureEncounter(canyonRaiders, 20261117, MAX_TURNS, "wild_west")
-	var replay := await measureEncounter(canyonRaiders, 20261117, MAX_TURNS, "wild_west")
-	_check(not bool(first.get("guardTripped", true)), "CanyonRaiders terminates inside the turn budget (%s turns, %s rounds)" % [str(first.get("turns")), str(first.get("rounds"))])
+	var first := await measureEncounter(wildWestRaiders, 20261117, MAX_TURNS, "wild_west")
+	var replay := await measureEncounter(wildWestRaiders, 20261117, MAX_TURNS, "wild_west")
+	_check(not bool(first.get("guardTripped", true)), "WildWestRaiders terminates inside the turn budget (%s turns, %s rounds)" % [str(first.get("turns")), str(first.get("rounds"))])
 	_check(str(first.get("outcome", "")) in ["victory", "vamoose"], "the fight reports a real outcome, got '%s'" % str(first.get("outcome")))
 	_check(first == replay, "the same seed and request replay identical metrics")
 
 	print("\n--- Baseline fixture: stored metrics stay reproducible ---")
 	var baseline := _readBaseline()
-	var baselineRun: Dictionary = baseline.get("canyonRaiders", {})
+	var baselineRun: Dictionary = baseline.get("wildWestRaiders", {})
 	if baselineRun.is_empty():
 		# First run on a fresh checkout: record the fixture from the verified
 		# replay above rather than asserting a handpicked outcome.
 		baselineRun = first.duplicate(true)
-		baseline["canyonRaiders"] = baselineRun
+		baseline["wildWestRaiders"] = baselineRun
 		var file := FileAccess.open(BASELINE_PATH, FileAccess.WRITE)
 		if file != null:
 			file.store_string(JSON.stringify(baseline, "  "))
 			file.close()
 		print("NOTE: recorded a new metric baseline from seed %s" % str(baselineRun.get("seed", "?")))
 	_check(not baselineRun.is_empty(), "the machine-readable baseline exists")
-	_check(str(baselineRun.get("encounter", "")) == "Canyon Raiders" and int(baselineRun.get("seed", -1)) >= 0, "the baseline records real source data")
-	var measured := await measureEncounter(canyonRaiders, int(baselineRun.get("seed", 20261117)), MAX_TURNS, "wild_west")
+	_check(str(baselineRun.get("encounter", "")) == "Wild West Raiders" and int(baselineRun.get("seed", -1)) >= 0, "the baseline records real source data")
+	var measured := await measureEncounter(wildWestRaiders, int(baselineRun.get("seed", 20261117)), MAX_TURNS, "wild_west")
 	_check(measured == baselineRun, "the baseline replays exactly")
 
 	print("\n--- Commit 17 fixture: the new classes field real loadouts ---")
-	var pinesWaylayScript = preload("res://Data/Shootout/Encounters/PinesWaylay.gd")
-	var pinesWaylayHolder = pinesWaylayScript.new()
-	var pinesWaylay: Dictionary = pinesWaylayHolder.data
-	pinesWaylayHolder.free()
-	var pinesPath := "res://Data/Shootout/Encounters/PinesWaylay.gd"
-	var firstPines := await measureEncounter(pinesWaylay, 20261119, MAX_TURNS, "kipley_wilds", pinesPath)
-	_check(not bool(firstPines.get("guardTripped", true)), "PinesWaylay terminates inside the turn budget (%s turns, %s rounds)" % [str(firstPines.get("turns")), str(firstPines.get("rounds"))])
-	_check(str(firstPines.get("outcome", "")) in ["victory", "vamoose"], "the bandit fight reports a real outcome, got '%s'" % str(firstPines.get("outcome")))
-	var pinesReplay := await measureEncounter(pinesWaylay, 20261119, MAX_TURNS, "kipley_wilds", pinesPath)
-	_check(firstPines == pinesReplay, "the same seed replays the bandit fight identically")
-	var baselinePines: Dictionary = baseline.get("pinesWaylay", {})
-	if baselinePines.is_empty():
+	var kipleyWildsWaylayScript = preload("res://Data/Shootout/Encounters/KipleyWildsWaylay.gd")
+	var kipleyWildsWaylayHolder = kipleyWildsWaylayScript.new()
+	var kipleyWildsWaylay: Dictionary = kipleyWildsWaylayHolder.data
+	kipleyWildsWaylayHolder.free()
+	var waylayPath := "res://Data/Shootout/Encounters/KipleyWildsWaylay.gd"
+	var firstWaylay := await measureEncounter(kipleyWildsWaylay, 20261119, MAX_TURNS, "kipley_wilds", waylayPath)
+	_check(not bool(firstWaylay.get("guardTripped", true)), "KipleyWildsWaylay terminates inside the turn budget (%s turns, %s rounds)" % [str(firstWaylay.get("turns")), str(firstWaylay.get("rounds"))])
+	_check(str(firstWaylay.get("outcome", "")) in ["victory", "vamoose"], "the bandit fight reports a real outcome, got '%s'" % str(firstWaylay.get("outcome")))
+	var waylayReplay := await measureEncounter(kipleyWildsWaylay, 20261119, MAX_TURNS, "kipley_wilds", waylayPath)
+	_check(firstWaylay == waylayReplay, "the same seed replays the bandit fight identically")
+	var baselineWaylay: Dictionary = baseline.get("kipleyWildsWaylay", {})
+	if baselineWaylay.is_empty():
 		# First run on a fresh checkout: record the fixture from the verified
 		# replay above rather than asserting a handpicked outcome.
-		baselinePines = firstPines.duplicate(true)
-		baseline["pinesWaylay"] = baselinePines
+		baselineWaylay = firstWaylay.duplicate(true)
+		baseline["kipleyWildsWaylay"] = baselineWaylay
 		var file := FileAccess.open(BASELINE_PATH, FileAccess.WRITE)
 		if file != null:
 			file.store_string(JSON.stringify(baseline, "  "))
 			file.close()
-		print("NOTE: recorded a new Whispering Pines Reach metric fixture from seed %s" % str(baselinePines.get("seed", "?")))
-	var measuredPines := await measureEncounter(pinesWaylay, int(baselinePines.get("seed", 20261119)), MAX_TURNS, "kipley_wilds", pinesPath)
-	_check(measuredPines == baselinePines, "the Kipley Wilds fixture replays exactly")
+		print("NOTE: recorded a new Kipley Wilds metric fixture from seed %s" % str(baselineWaylay.get("seed", "?")))
+	var measuredWaylay := await measureEncounter(kipleyWildsWaylay, int(baselineWaylay.get("seed", 20261119)), MAX_TURNS, "kipley_wilds", waylayPath)
+	_check(measuredWaylay == baselineWaylay, "the Kipley Wilds fixture replays exactly")
 
 	print("\n--- Commit 20: the measurement batch covers Cassidy Hills ---")
 	var cassidyStandoffScript = preload("res://Data/Shootout/Encounters/CassidyHillsStandoff.gd")
@@ -112,9 +112,9 @@ func _run() -> void:
 	var cassidyStandoffPath := "res://Data/Shootout/Encounters/CassidyHillsStandoff.gd"
 	var firstCassidyStandoff := await measureEncounter(cassidyStandoff, 20261122, MAX_TURNS, "cassidy_hills", cassidyStandoffPath)
 	_check(not bool(firstCassidyStandoff.get("guardTripped", true)), "CassidyHillsStandoff terminates inside the turn budget (%s turns, %s rounds)" % [str(firstCassidyStandoff.get("turns")), str(firstCassidyStandoff.get("rounds"))])
-	_check(str(firstCassidyStandoff.get("outcome", "")) in ["victory", "vamoose"], "the hills standoff reports a real outcome, got '%s'" % str(firstCassidyStandoff.get("outcome")))
+	_check(str(firstCassidyStandoff.get("outcome", "")) in ["victory", "vamoose"], "the Cassidy Hills standoff reports a real outcome, got '%s'" % str(firstCassidyStandoff.get("outcome")))
 	var cassidyStandoffReplay := await measureEncounter(cassidyStandoff, 20261122, MAX_TURNS, "cassidy_hills", cassidyStandoffPath)
-	_check(firstCassidyStandoff == cassidyStandoffReplay, "the same seed replays the hills standoff identically")
+	_check(firstCassidyStandoff == cassidyStandoffReplay, "the same seed replays the Cassidy Hills standoff identically")
 	var baselineCassidyStandoff: Dictionary = baseline.get("cassidyHillsStandoff", {})
 	if baselineCassidyStandoff.is_empty():
 		# First run on a fresh checkout: record the fixture from the verified
@@ -137,9 +137,9 @@ func _run() -> void:
 	var cassidyBatch := []
 	for seedValue in [41, 42, 43]:
 		cassidyBatch.append(await measureEncounter(cassidyPatrol, seedValue, MAX_TURNS, "cassidy_hills", cassidyPatrolPath))
-	_check(cassidyBatch.size() == 3 and not cassidyBatch.any(func(entry): return bool(entry.get("guardTripped", true))), "every batched hills fight terminates on its own")
+	_check(cassidyBatch.size() == 3 and not cassidyBatch.any(func(entry): return bool(entry.get("guardTripped", true))), "every batched Cassidy Hills fight terminates on its own")
 	for entry in cassidyBatch:
-		_check(str(entry.get("encounterPath", "")) == cassidyPatrolPath and str(entry.get("zoneId", "")) == "cassidy_hills", "each hills batch row records its request path and Zone")
+		_check(str(entry.get("encounterPath", "")) == cassidyPatrolPath and str(entry.get("zoneId", "")) == "cassidy_hills", "each Cassidy Hills batch row records its request path and Zone")
 
 	print("\n--- Phase D item 5: the Oakley Peak fixtures ---")
 	var oakleyStandoffScript = preload("res://Data/Shootout/Encounters/OakleyPeakStandoff.gd")
@@ -277,58 +277,58 @@ func _run() -> void:
 	_check(measuredBoss == baselineBoss, "the boss fixture replays exactly")
 
 	print("\n--- Commit 18: the measurement batch covers the new Zone ---")
-	var pinesStandoffScript = preload("res://Data/Shootout/Encounters/PinesStandoff.gd")
-	var pinesStandoffHolder = pinesStandoffScript.new()
-	var pinesStandoff: Dictionary = pinesStandoffHolder.data
-	pinesStandoffHolder.free()
-	var standoffPath := "res://Data/Shootout/Encounters/PinesStandoff.gd"
-	var firstStandoff := await measureEncounter(pinesStandoff, 20261121, MAX_TURNS, "kipley_wilds", standoffPath)
-	_check(not bool(firstStandoff.get("guardTripped", true)), "PinesStandoff terminates inside the turn budget (%s turns, %s rounds)" % [str(firstStandoff.get("turns")), str(firstStandoff.get("rounds"))])
+	var kipleyWildsStandoffScript = preload("res://Data/Shootout/Encounters/KipleyWildsStandoff.gd")
+	var kipleyWildsStandoffHolder = kipleyWildsStandoffScript.new()
+	var kipleyWildsStandoff: Dictionary = kipleyWildsStandoffHolder.data
+	kipleyWildsStandoffHolder.free()
+	var standoffPath := "res://Data/Shootout/Encounters/KipleyWildsStandoff.gd"
+	var firstStandoff := await measureEncounter(kipleyWildsStandoff, 20261121, MAX_TURNS, "kipley_wilds", standoffPath)
+	_check(not bool(firstStandoff.get("guardTripped", true)), "KipleyWildsStandoff terminates inside the turn budget (%s turns, %s rounds)" % [str(firstStandoff.get("turns")), str(firstStandoff.get("rounds"))])
 	_check(str(firstStandoff.get("outcome", "")) in ["victory", "vamoose"], "the standoff reports a real outcome, got '%s'" % str(firstStandoff.get("outcome")))
-	var standoffReplay := await measureEncounter(pinesStandoff, 20261121, MAX_TURNS, "kipley_wilds", standoffPath)
+	var standoffReplay := await measureEncounter(kipleyWildsStandoff, 20261121, MAX_TURNS, "kipley_wilds", standoffPath)
 	_check(firstStandoff == standoffReplay, "the same seed replays the standoff identically")
-	var baselineStandoff: Dictionary = baseline.get("pinesStandoff", {})
+	var baselineStandoff: Dictionary = baseline.get("kipleyWildsStandoff", {})
 	if baselineStandoff.is_empty():
 		# First run on a fresh checkout: record the fixture from the verified
 		# replay above rather than asserting a handpicked outcome.
 		baselineStandoff = firstStandoff.duplicate(true)
-		baseline["pinesStandoff"] = baselineStandoff
+		baseline["kipleyWildsStandoff"] = baselineStandoff
 		var file := FileAccess.open(BASELINE_PATH, FileAccess.WRITE)
 		if file != null:
 			file.store_string(JSON.stringify(baseline, "  "))
 			file.close()
 		print("NOTE: recorded a new Kipley Wilds standoff fixture from seed %s" % str(baselineStandoff.get("seed", "?")))
-	var measuredStandoff := await measureEncounter(pinesStandoff, int(baselineStandoff.get("seed", 20261121)), MAX_TURNS, "kipley_wilds", standoffPath)
+	var measuredStandoff := await measureEncounter(kipleyWildsStandoff, int(baselineStandoff.get("seed", 20261121)), MAX_TURNS, "kipley_wilds", standoffPath)
 	_check(measuredStandoff == baselineStandoff, "the Kipley Wilds standoff fixture replays exactly")
 
-	var pinesPatrolScript = preload("res://Data/Shootout/Encounters/PinesPatrol.gd")
-	var pinesPatrolHolder = pinesPatrolScript.new()
-	var pinesPatrol: Dictionary = pinesPatrolHolder.data
-	pinesPatrolHolder.free()
-	var patrolPath := "res://Data/Shootout/Encounters/PinesPatrol.gd"
-	var pinesBatch := []
+	var kipleyWildsPatrolScript = preload("res://Data/Shootout/Encounters/KipleyWildsPatrol.gd")
+	var kipleyWildsPatrolHolder = kipleyWildsPatrolScript.new()
+	var kipleyWildsPatrol: Dictionary = kipleyWildsPatrolHolder.data
+	kipleyWildsPatrolHolder.free()
+	var patrolPath := "res://Data/Shootout/Encounters/KipleyWildsPatrol.gd"
+	var kipleyWildsBatch := []
 	for seedValue in [31, 32, 33]:
-		pinesBatch.append(await measureEncounter(pinesPatrol, seedValue, MAX_TURNS, "kipley_wilds", patrolPath))
-	_check(pinesBatch.size() == 3 and not pinesBatch.any(func(entry): return bool(entry.get("guardTripped", true))), "every batched pines fight terminates on its own")
-	for entry in pinesBatch:
-		_check(str(entry.get("encounterPath", "")) == patrolPath and str(entry.get("zoneId", "")) == "kipley_wilds", "each pines batch row records its request path and Zone")
+		kipleyWildsBatch.append(await measureEncounter(kipleyWildsPatrol, seedValue, MAX_TURNS, "kipley_wilds", patrolPath))
+	_check(kipleyWildsBatch.size() == 3 and not kipleyWildsBatch.any(func(entry): return bool(entry.get("guardTripped", true))), "every batched Kipley Wilds fight terminates on its own")
+	for entry in kipleyWildsBatch:
+		_check(str(entry.get("encounterPath", "")) == patrolPath and str(entry.get("zoneId", "")) == "kipley_wilds", "each Kipley Wilds batch row records its request path and Zone")
 
 	print("\n--- Batch with a max-turn guard ---")
 	var batch := []
 	for seedValue in [11, 12, 13]:
-		batch.append(await measureEncounter(canyonRaiders, seedValue, MAX_TURNS, "wild_west"))
+		batch.append(await measureEncounter(wildWestRaiders, seedValue, MAX_TURNS, "wild_west"))
 	_check(batch.size() == 3 and not batch.any(func(entry): return bool(entry.get("guardTripped", true))), "every batched fight terminates on its own")
-	var guarded := await measureEncounter(canyonRaiders, 11, 1, "wild_west")
+	var guarded := await measureEncounter(wildWestRaiders, 11, 1, "wild_west")
 	_check(int(guarded.get("turns", 0)) == 1 and bool(guarded.get("guardTripped", false)), "the explicit max-turn guard terminates the driver")
 
 	print("\n--- Metrics carry real source data ---")
 	for entry in batch:
-		_check(str(entry.get("encounterPath", "")).ends_with("CanyonRaiders.gd") and str(entry.get("zoneId", "")) == "wild_west", "each metric row records its request path and Zone")
+		_check(str(entry.get("encounterPath", "")).ends_with("WildWestRaiders.gd") and str(entry.get("zoneId", "")) == "wild_west", "each metric row records its request path and Zone")
 		_check(int(entry.get("hits", -1)) >= 0 and int(entry.get("knockdowns", -1)) >= 0, "each metric row records combat counters")
 		_check(not (entry.get("remainingHealth", {}) as Dictionary).is_empty(), "each metric row records remaining health")
 
 	print("\n--- Profiles measurably differ (commit 13) ---")
-	var dustupChoices := await sampleChoices(canyonRaiders, 6)
+	var dustupChoices := await sampleChoices(wildWestRaiders, 6)
 	var showdownChoices := await sampleChoices(showdownDuel, 6)
 	_check(int(showdownChoices.get("total", 0)) > 0 and showdownChoices.size() == 2, "the Showdown profile always takes one deterministic best act, got %s" % [showdownChoices])
 	_check(int(dustupChoices.get("total", 0)) > 0 and dustupChoices.size() > 2, "the wide Dust-up profile spreads its candidates, got %s" % [dustupChoices])
@@ -341,7 +341,7 @@ func _run() -> void:
 
 
 ## Drives one full fight with the production turn sequence, minus presentation.
-func measureEncounter(encounterData: Dictionary, seedValue: int, maxTurns: int, zoneId: String, encounterPath := "res://Data/Shootout/Encounters/CanyonRaiders.gd") -> Dictionary:
+func measureEncounter(encounterData: Dictionary, seedValue: int, maxTurns: int, zoneId: String, encounterPath := "res://Data/Shootout/Encounters/WildWestRaiders.gd") -> Dictionary:
 	var shootout = ShootoutScene.instantiate()
 	shootout.autoInit = false
 	add_child(shootout)

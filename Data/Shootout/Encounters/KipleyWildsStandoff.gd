@@ -5,7 +5,7 @@ extends Node
 # support and rider — against three Pistoleros of Santa Rose. The support and
 # tank archetypes play their authored per-family weights in a real fight.
 var data = {
-	"name": "Whiskey Bend Standoff",
+	"name": "Kipley Wilds Standoff",
 	"kind": "showdown",
 	"flair": "Gunfight",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",

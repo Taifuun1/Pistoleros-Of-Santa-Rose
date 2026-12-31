@@ -397,7 +397,7 @@ func _fitPreview(image: Image, fitSize: Vector2) -> Image:
 ## Semantic palette audit (Docs/System Design/Journal/Overworld Map.md): reports
 ## the authored classification per source so collapsed terrain is visible before
 ## it reaches the map. A source whose encountered keys all share one style is
-## flagged — the check the flat Grande Cañón/Rocky Hills regions failed. Returns
+## flagged — the check the flat Grande Cañón/Cassidy Hills regions failed. Returns
 ## false when a source collapses or an unknown key is encountered, so
 ## --palette-report can fail closed.
 static func _paletteReport(chunkCells: Dictionary, styles: MapTileStyles, missingChunks: Array) -> bool:

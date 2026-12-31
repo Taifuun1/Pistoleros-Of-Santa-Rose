@@ -2,7 +2,7 @@ extends Node
 
 
 # Oakley Peak bandit: the anti-Sand rider. Hits hard from the mid columns,
-# keeps its own shots piercing and patrols the mountain switchbacks.
+# keeps its own shots piercing and patrols the Oakley Peak switchbacks.
 var data = {
 	"actorName": "Oakley Rider",
 	"hp": 11,

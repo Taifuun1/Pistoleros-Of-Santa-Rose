@@ -1,7 +1,7 @@
 extends Node
 
 
-# Urie Prairie bandit: the Bottle Courage Bulldozer tank of the prairie
+# Urie Prairie bandit: the Bottle Courage Bulldozer tank of the Urie Prairie
 # crew. Holds the road at the front and buffs itself; the authored rifle
 # loadout decides the carried weapon.
 var data = {

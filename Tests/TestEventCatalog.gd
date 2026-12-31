@@ -41,7 +41,7 @@ func _testProductionCatalog() -> void:
 	var wild_pool: Dictionary = catalog.getPool("overworld", "wild_west")
 	_check(wild_pool.has("rattlesnake"), "generic ids are canonical snake_case")
 	_check(wild_pool.has("abandoned_wagon"), "generic events are pooled by id")
-	_check(wild_pool.has("canyon_cache_raiders"), "Zone-specific canonical ids are preserved")
+	_check(wild_pool.has("wild_west_cache_raiders"), "Zone-specific canonical ids are preserved")
 	var definition: Dictionary = wild_pool.get("rattlesnake", {})
 	_check(str(definition.get("title", "")) == "Rattlesnake", "the display title is retained")
 	_check(
@@ -68,7 +68,7 @@ func _testProductionCatalog() -> void:
 	_check(
 		(
 			!location_pool.is_empty()
-			and location_pool.has("canyon_waylayers")
+			and location_pool.has("wild_west_waylayers")
 			and location_pool.has("quiet_spring")
 		),
 		"Location catalog authors its own generic and Zone pool"
@@ -265,7 +265,7 @@ func _testRandomOutcomes() -> void:
 	_check(!bool(resolver.canResolve(nested).success), "nested random outcomes are rejected")
 
 	var catalog = CatalogScript.new()
-	var camp: Dictionary = catalog.getEvent("overworld", "kipley_wilds", "forest_outlaw_camp")
+	var camp: Dictionary = catalog.getEvent("overworld", "kipley_wilds", "kipley_wilds_outlaw_camp")
 	var attackOutcome := {}
 	var sneakOutcome := {}
 	for stepValue in camp.get("steps", {}).values():
@@ -797,11 +797,11 @@ func _testPoolIsolationAndCopies() -> void:
 	var wild: Dictionary = catalog.getPool("overworld", "wild_west")
 	var kipley: Dictionary = catalog.getPool("overworld", "kipley_wilds")
 	_check(
-		wild.has("canyon_cache_raiders") and !kipley.has("canyon_cache_raiders"),
+		wild.has("wild_west_cache_raiders") and !kipley.has("wild_west_cache_raiders"),
 		"wild_west content does not leak into Kipley"
 	)
 	_check(
-		kipley.has("forest_outlaw_camp") and !wild.has("forest_outlaw_camp"),
+		kipley.has("kipley_wilds_outlaw_camp") and !wild.has("kipley_wilds_outlaw_camp"),
 		"Kipley content does not leak into wild_west"
 	)
 	wild["rattlesnake"].title = "Mutated"

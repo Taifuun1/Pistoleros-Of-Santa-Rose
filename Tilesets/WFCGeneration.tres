@@ -18,7 +18,7 @@ texture_region_size = Vector2i(24, 48)
 0:0/0 = 0
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_xcmh2"]
-resource_name = "Forest"
+resource_name = "Kipley Wilds"
 texture = ExtResource("3_daupg")
 texture_region_size = Vector2i(24, 48)
 0:0/0 = 0

@@ -2,7 +2,7 @@ extends Node
 
 
 # Urie Prairie bandit: the anti-Sand rider. Hits hard from the mid columns,
-# keeps its own shots piercing and patrols the prairie road.
+# keeps its own shots piercing and patrols the Urie Prairie road.
 var data = {
 	"actorName": "Urie Rider",
 	"hp": 11,

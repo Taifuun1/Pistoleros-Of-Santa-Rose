@@ -10,13 +10,13 @@ var data = {
 	# end blending into the next song.
 	"zone_tracks": {
 		"cassidy_hills": [
-			"Overworld/RockyHills1",
-			"Overworld/RockyHills2"
+			"Overworld/CassidyHills1",
+			"Overworld/CassidyHills2"
 		],
 		"urie_prairie": [
-			"Overworld/Prairie1",
-			"Overworld/Prairie2",
-			"Overworld/Prairie3"
+			"Overworld/UriePrairie1",
+			"Overworld/UriePrairie2",
+			"Overworld/UriePrairie3"
 		],
 		"wild_west": [
 			"Overworld/WildWest1",

@@ -2,10 +2,10 @@ extends Node
 
 
 # Kipley Wilds regular encounter: a Pistolero patrol.
-# Same rout win condition and shared background as the canyon encounters, so
+# Same rout win condition and shared background as the Wild West encounters, so
 # the newspaper projection matches real content.
 var data = {
-	"name": "Whispering Pines Patrol",
+	"name": "Kipley Wilds Patrol",
 	"kind": "dustup",
 	"flair": "Scuffle",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",

@@ -1,7 +1,7 @@
 extends Node
 
 
-# Oakley Peak bandit: the support/affliction class of the mountain crew.
+# Oakley Peak bandit: the support/affliction class of the Oakley Peak crew.
 # Offense is the actor's own authored Sharp Shot; the class list is
 # utility-only (see Data/Shootout/Classes/DustWhisperer.gd).
 var data = {

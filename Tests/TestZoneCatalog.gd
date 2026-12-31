@@ -46,7 +46,7 @@ func _testGeography(catalog) -> void:
 	_check(catalog.zoneForChunk(Vector2i(4, 14)) == "cassidy_hills", "rocky hills widens to x=4 on row 14")
 	_check(catalog.zoneForChunk(Vector2i(5, 15)) == "kipley_wilds", "Kipley Wilds starts at x=5 on row 15")
 	_check(catalog.zoneForChunk(Vector2i(10, 16)) == "kipley_wilds", "Kipley Wilds reaches x=10 above the swamp")
-	_check(catalog.zoneForChunk(Vector2i(11, 16)) == "wild_west", "the wild west keeps the southeast corner above the pines' end")
+	_check(catalog.zoneForChunk(Vector2i(11, 16)) == "wild_west", "the wild west keeps the southeast corner above the Kipley Wilds' end")
 	_check(catalog.zoneForChunk(Vector2i(11, 18)) == "kipley_wilds", "Kipley Wilds spans to the east edge below the wild west")
 	_check(catalog.zoneForChunk(Vector2i(7, 20)) == "kipley_wilds", "Kipley Wilds narrows to x=7 in the south")
 	_check(catalog.zoneForChunk(Vector2i(8, 20)) == "tillhill_marsh", "the swamp fills the southeast below row 20")

@@ -3,7 +3,7 @@ extends Node
 
 # Loot table (Docs/System Design/Shootout/Rewards.md), keyed by enemy party:
 # the Urie Prairie dust-road parties. Values are balance placeholders like the
-# other early-band tables; the tiny gold nugget is the prairie's trail resource.
+# other early-band tables; the tiny gold nugget is the Urie Prairie trail resource.
 var data = {
 	"name": "Urie Prairie Bandits",
 	"band": "early",

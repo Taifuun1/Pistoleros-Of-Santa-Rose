@@ -1,12 +1,12 @@
 extends Node
 
 
-# A full raider camp, four separate attackers. Same existing bandit actor and
-# rout win condition as CanyonRaiders, so published compositions stay accurate.
+# Regular Wild West encounter: a small raider gang working the trail caches.
+# Uses the existing Pistolero bandit actor and the default rout win condition.
 var data = {
-	"name": "Canyon Raider Camp",
+	"name": "Wild West Raiders",
 	"kind": "dustup",
-	"flair": "Ruckus",
+	"flair": "Scuffle",
 	"background": "res://Assets/Shootout Backgrounds/GrassLandsShootoutBackground.png",
 	"playerTeamMode": "party",
 	"lootTable": "Bandits",
@@ -15,7 +15,7 @@ var data = {
 		"enemy team": {
 			"Bandits": {
 				"Kipley Pistolero": {
-					"positions": [1, 2, 3, 4]
+					"positions": [1, 2, 3]
 				}
 			}
 		}

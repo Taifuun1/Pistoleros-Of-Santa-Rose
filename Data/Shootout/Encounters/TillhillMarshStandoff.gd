@@ -1,7 +1,7 @@
 extends Node
 
 
-# Tillhill Marsh showdown: the marsh crew's core — tank, rider and support —
+# Tillhill Marsh showdown: the Tillhill Marsh crew's core — tank, rider and support —
 # against three Pistoleros of Santa Rose. The support and tank archetypes play
 # their per-family weights in a real fight.
 var data = {

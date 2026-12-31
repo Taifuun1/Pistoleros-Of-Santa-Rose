@@ -478,7 +478,7 @@ func _testProductionNewspaper() -> void:
 	print("\n--- Production newspaper vendor ---")
 	sceneManager.currentSceneKey = "vendor_room"
 	_check(sceneManager.openVendor("lazysprings_newspaper"), "the production newspaper opens through the real vendor service")
-	_check(menu.newspaperView.visible and menu.headlineLabel.text != "", "the real service renders the canyon report headline")
+	_check(menu.newspaperView.visible and menu.headlineLabel.text != "", "the real service renders the Wild West report headline")
 	var bodyText := _reportBodyText(menu)
 	_check(bodyText.contains("Pistolero"), "the real report names the authored enemy actor")
 	_check(bodyText.contains("Local wisdom"), "the real report ends with the authored tips")

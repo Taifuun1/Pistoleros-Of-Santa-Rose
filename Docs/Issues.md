@@ -206,7 +206,7 @@ Markdown file for listing issues that pop up.
 
 - Fixed — Squeky Rat Shootout actors and related files were removed
     - Deleted the Squeky Rat actor data, assets and registry entry
-    - Replaced the Wild West rat encounters/pool/newspaper/event text with existing Pistolero raiders (`Canyon Raiders`, `Canyon Raider Camp`) and the shared `Bandits` loot table
+    - Replaced the Wild West rat encounters/pool/newspaper/event text with existing Pistolero raiders (`Wild West Raiders`, `Wild West Raider Camp`) and the shared `Bandits` loot table
     - `TestContentLint`, `TestActorAnimations`, `TestEncounterFlow`, `TestEncounterMetrics`, `TestNewspaper`, `TestVendorUI`, `TestVamooseFlow` and the prologue flow cover the replacement content
 
 - Fixed — Shootout actors used base idle instead of their weapon idle

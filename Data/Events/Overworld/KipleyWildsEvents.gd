@@ -46,9 +46,9 @@ var events = {
 		"title": "Abandoned cabin",
 		"weight": 1
 	},
-	"forest_outlaw_camp":
+	"kipley_wilds_outlaw_camp":
 	{
-		"id": "forest_outlaw_camp",
+		"id": "kipley_wilds_outlaw_camp",
 		"start_step": "start",
 		"steps":
 		{
@@ -113,7 +113,7 @@ var events = {
 				"The Pistoleros come across a camp of outlaws in the woods. As the party approaches from the bushes, Aiyana points out a strongbox resting in the middle of the camp."
 			}
 		},
-		"title": "Forest outlaw camp",
+		"title": "Kipley Wilds outlaw camp",
 		"weight": 1
 	},
 	"fallen_tree":

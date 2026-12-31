@@ -3,11 +3,11 @@ extends RefCounted
 
 const OVERWORLD_GENERIC_FILE := "res://Data/Events/Overworld/GenericEvents.gd"
 const OVERWORLD_ZONE_FILES: Dictionary = {
-	"kipley_wilds": "res://Data/Events/Overworld/ForestEvents.gd",
-	"cassidy_hills": "res://Data/Events/Overworld/HillEvents.gd",
-	"oakley_peak": "res://Data/Events/Overworld/MountainEvents.gd",
-	"urie_prairie": "res://Data/Events/Overworld/DesertEvents.gd",
-	"tillhill_marsh": "res://Data/Events/Overworld/SwampEvents.gd",
+	"kipley_wilds": "res://Data/Events/Overworld/KipleyWildsEvents.gd",
+	"cassidy_hills": "res://Data/Events/Overworld/CassidyHillsEvents.gd",
+	"oakley_peak": "res://Data/Events/Overworld/OakleyPeakEvents.gd",
+	"urie_prairie": "res://Data/Events/Overworld/UriePrairieEvents.gd",
+	"tillhill_marsh": "res://Data/Events/Overworld/TillhillMarshEvents.gd",
 	"wild_west": "res://Data/Events/Overworld/WildWestEvents.gd",
 }
 const SURFACE_FILES := {
@@ -21,11 +21,11 @@ const SURFACE_FILES := {
 		"generic": "res://Data/Events/Locations/GenericLocationEvents.gd",
 		"zones":
 		{
-			"kipley_wilds": "res://Data/Events/Locations/ForestLocationEvents.gd",
-			"cassidy_hills": "res://Data/Events/Locations/HillLocationEvents.gd",
-			"oakley_peak": "res://Data/Events/Locations/MountainLocationEvents.gd",
-			"urie_prairie": "res://Data/Events/Locations/DesertLocationEvents.gd",
-			"tillhill_marsh": "res://Data/Events/Locations/SwampLocationEvents.gd",
+			"kipley_wilds": "res://Data/Events/Locations/KipleyWildsLocationEvents.gd",
+			"cassidy_hills": "res://Data/Events/Locations/CassidyHillsLocationEvents.gd",
+			"oakley_peak": "res://Data/Events/Locations/OakleyPeakLocationEvents.gd",
+			"urie_prairie": "res://Data/Events/Locations/UriePrairieLocationEvents.gd",
+			"tillhill_marsh": "res://Data/Events/Locations/TillhillMarshLocationEvents.gd",
 			"wild_west": "res://Data/Events/Locations/WildWestLocationEvents.gd",
 		},
 	},

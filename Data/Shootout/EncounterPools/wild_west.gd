@@ -7,7 +7,7 @@ extends Node
 # Only encounters whose enemy composition really exists are listed here.
 var data = {
 	"entries": [
-		{ "encounter": "res://Data/Shootout/Encounters/CanyonRaiders.gd", "weight": 3 },
-		{ "encounter": "res://Data/Shootout/Encounters/CanyonRaiderCamp.gd", "weight": 1 },
+		{ "encounter": "res://Data/Shootout/Encounters/WildWestRaiders.gd", "weight": 3 },
+		{ "encounter": "res://Data/Shootout/Encounters/WildWestRaiderCamp.gd", "weight": 1 },
 	]
 }

@@ -1,7 +1,7 @@
 extends Node
 
 
-# Urie Prairie bandit: the support/affliction class of the prairie crew.
+# Urie Prairie bandit: the support/affliction class of the Urie Prairie crew.
 # Offense is the actor's own authored Sharp Shot; the class list is
 # utility-only (see Data/Shootout/Classes/DustWhisperer.gd).
 var data = {

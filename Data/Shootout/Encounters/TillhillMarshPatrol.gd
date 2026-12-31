@@ -1,7 +1,7 @@
 extends Node
 
 
-# Tillhill Marsh regular encounter: a causeway patrol working the foggy marsh
+# Tillhill Marsh regular encounter: a causeway patrol working the foggy Tillhill Marsh
 # roads. Same rout win condition and shared background as the other Zone
 # encounters, so the newspaper projection matches real content.
 var data = {

@@ -3,10 +3,10 @@
 [ext_resource type="Texture2D" uid="uid://xelj5vck4g5d" path="res://Assets/Tilesets/Grande Cañón/GrandeCañónOverworld.png" id="1_c6vsd"]
 [ext_resource type="Texture2D" uid="uid://cu78o0nttb5uq" path="res://Assets/Tilesets/Locations/LocationsOverworld.png" id="1_u4umg"]
 [ext_resource type="Texture2D" uid="uid://b4bs4s77mr3el" path="res://Assets/Tilesets/Grass Lands/GrassLandsOverworld.png" id="2_gdfq2"]
-[ext_resource type="Texture2D" uid="uid://dg0eclh66jky" path="res://Assets/Tilesets/Prairie/PrairieOverworld.png" id="3_ppvsy"]
-[ext_resource type="Texture2D" uid="uid://m6sc6o8jpjy8" path="res://Assets/Tilesets/Rocky Hills/RockyHillsOverworld.png" id="4_vx1e8"]
+[ext_resource type="Texture2D" uid="uid://dg0eclh66jky" path="res://Assets/Tilesets/Urie Prairie/UriePrairieOverworld.png" id="3_ppvsy"]
+[ext_resource type="Texture2D" uid="uid://m6sc6o8jpjy8" path="res://Assets/Tilesets/Cassidy Hills/CassidyHillsOverworld.png" id="4_vx1e8"]
 [ext_resource type="Texture2D" uid="uid://bdn5wsc5cvbh8" path="res://Assets/Tilesets/Wild West/WildWestOverworld.png" id="5_3u4ad"]
-[ext_resource type="Texture2D" uid="uid://cnkkry68qwfpe" path="res://Assets/Tilesets/Snowy Mountains/SnowyMountainsOverworld.png" id="7_te5vj"]
+[ext_resource type="Texture2D" uid="uid://cnkkry68qwfpe" path="res://Assets/Tilesets/Oakley Peak/OakleyPeakOverworld.png" id="7_te5vj"]
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_w3oht"]
 resource_name = "Overworld Locations"
@@ -76,7 +76,7 @@ texture_region_size = Vector2i(24, 48)
 6:0/0/probability = 32.0
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_6o0hd"]
-resource_name = "Rocky Hills"
+resource_name = "Cassidy Hills"
 texture = ExtResource("4_vx1e8")
 texture_region_size = Vector2i(24, 48)
 0:0/0 = 0
@@ -467,7 +467,7 @@ texture_region_size = Vector2i(24, 48)
 diffuse_texture = ExtResource("3_ppvsy")
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_cqs2a"]
-resource_name = "Prairie"
+resource_name = "Urie Prairie"
 texture = SubResource("CanvasTexture_lg313")
 texture_region_size = Vector2i(24, 48)
 0:0/0 = 0
@@ -698,7 +698,7 @@ texture_region_size = Vector2i(24, 48)
 0:6/0 = 0
 
 [sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_pwewa"]
-resource_name = "Snowy Mountains"
+resource_name = "Oakley Peak"
 texture = ExtResource("7_te5vj")
 texture_region_size = Vector2i(24, 48)
 0:0/0 = 0
@@ -795,7 +795,7 @@ terrain_set_2/terrain_1/color = Color(0.850551, 0.665343, 0.588506, 1)
 terrain_set_3/mode = 0
 terrain_set_3/terrain_0/name = "Water"
 terrain_set_3/terrain_0/color = Color(0, 0.831373, 0.92549, 1)
-custom_data_layer_0/name = "Swamp"
+custom_data_layer_0/name = "Tillhill Marsh"
 custom_data_layer_0/type = 1
 sources/1 = SubResource("TileSetAtlasSource_e8fap")
 sources/3 = SubResource("TileSetAtlasSource_66pqy")

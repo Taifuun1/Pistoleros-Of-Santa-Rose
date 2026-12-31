@@ -109,7 +109,7 @@ Dusty - Silence immunity
 ...of the Tinkerers - Damage piercing
 ...of the Quickdraw — High tailin'
 ...of the Hangman - Bonus vs. marked
-...of the Prairie Wolf - Damage versus marked
+...of the Urie Prairie Wolf - Damage versus marked
 ...of the Iron Horse - Damage reduction
 ...of the Lonesome Trail - Rifle damage
 ...of the High Roller - Cylinder increase
@@ -177,22 +177,22 @@ W.W. Greener
 
 Zone-tiered item names are purely flavour, they have no impact on the equipments stats or look. They are either tied to only dropping in their respective zones or anywhere.
 
-### Rocky Hills
+### Cassidy Hills
 
 Prospector's Britches
 Silver Vein Belt
 Coal-Dusted Stetson
 
-### Snowy Mountain
+### Oakley Peak
 
 Angora Winter Chaps
 Frostbit Duster
 Snowshoe Trail Boots
 Ice-Crusted Bandolier
 
-### Prairie
+### Urie Prairie
 
-Prairie Rider's Duster
+Urie Prairie Rider's Duster
 Green Hollow Bandana
 Meadowlark Boots
 Sandstorm Veil
@@ -200,7 +200,7 @@ Sun-Bleached Stetson
 Dust Devil's Duster
 Cracked-Leather Boots
 
-### Whispering Pines Reach
+### Kipley Wilds
 
 Woodsman's Flannel Coat
 Needle-Stitched Boots

@@ -1,9 +1,9 @@
 extends Node
 
 var events = {
-	"canyon_waylayers":
+	"wild_west_waylayers":
 	{
-		"id": "canyon_waylayers",
+		"id": "wild_west_waylayers",
 		"start_step": "start",
 		"steps":
 		{
@@ -12,13 +12,13 @@ var events = {
 				"choices":
 				[
 					{
-						"id": "fight_canyon_waylayers",
+						"id": "fight_wild_west_waylayers",
 						"label": "Draw and dare them down",
 						"outcome": {"kind": "encounter", "poolZone": "wild_west"},
 						"result_text": "Draw and dare them down"
 					},
 					{
-						"id": "avoid_canyon_waylayers",
+						"id": "avoid_wild_west_waylayers",
 						"label": "Dismount and step back",
 						"outcome": {"kind": "none"},
 						"result_text": "Dismount and step back"
@@ -29,7 +29,7 @@ var events = {
 				"A rope stretches low across the canyon track. On the ledge above, armed riders wait for you to notice them."
 			}
 		},
-		"title": "Canyon Waylayers",
+		"title": "Wild West Waylayers",
 		"weight": 1
 	},
 	"tracks_in_red_dust":

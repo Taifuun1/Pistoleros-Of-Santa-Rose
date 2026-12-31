@@ -1,7 +1,7 @@
 extends Node
 
 
-# Tillhill Marsh bandit: the Bottle Courage Bulldozer tank of the marsh
+# Tillhill Marsh bandit: the Bottle Courage Bulldozer tank of the Tillhill Marsh
 # crew. Holds the causeway at the front and buffs itself; the authored rifle
 # loadout decides the carried weapon.
 var data = {
