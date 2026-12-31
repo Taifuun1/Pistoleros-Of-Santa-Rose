@@ -449,6 +449,8 @@ func _expeditionEntranceGeometryValid(overworld: Node, descriptors: Array) -> bo
 			return false
 		if markerSprite.texture.resource_path != "res://Assets/Icons/ClearwaterGroveIcon.png":
 			return false
+		if !marker.scale.is_equal_approx(Vector2.ONE):
+			return false
 		var authoredDiamond := false
 		var bodyDiamond := false
 		var diamondCount := 0

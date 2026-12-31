@@ -386,7 +386,7 @@ func _createExpeditionArea(descriptor: Dictionary, signature: String) -> void:
 	var marker := FLOATING_ICON_SCENE.instantiate()
 	marker.name = "Marker"
 	marker.position = Vector2(0, -30)
-	marker.scale = Vector2(1.5, 1.5)
+	marker.scale = Vector2.ONE
 	marker.z_index = 20
 	marker.icon = EXPEDITION_ENTRANCE_ICON
 	area.add_child(marker)
