@@ -29,8 +29,16 @@ The available bundles are `@animations`, `@combat`, `@overworld`, `@vendors`,
 `@progression` and `@ui`. A bundle matches a test when any of its fragments
 matches, and multiple selected bundles are ORed. Plain fragments are ANDed and
 narrow a bundle selection further. Each test runs in its own isolated Godot
-process, and `RunAll` exits nonzero if any test fails. The unfiltered command
-above remains the CI gate.
+process; `RunAll` runs up to four tests concurrently by default and exits
+nonzero if any test fails. Override concurrency with `--jobs=N`, or use
+`--jobs=1` for sequential debugging:
+
+```sh
+godot --headless --path . --script res://Tests/RunAll.gd -- --jobs=4
+godot --headless --path . --script res://Tests/RunAll.gd -- --jobs=1 @combat
+```
+
+The unfiltered command above remains the CI gate.
 
 ## Exports
 

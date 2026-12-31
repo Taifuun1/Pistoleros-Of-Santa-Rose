@@ -30,7 +30,24 @@ godot --headless --path . --script res://Tests/RunAll.gd -- Music
 godot --headless --path . --script res://Tests/RunAll.gd -- @combat Targeting
 ```
 
+Ordinary runs never create or update committed characterization baselines; missing or malformed fixtures fail. Update a baseline explicitly by running its suite directly with `--update-baseline` and reviewing the diff:
+
+```sh
+godot --headless --path . --script res://Tests/TestEncounterMetrics.gd -- --update-baseline
+godot --headless --path . --script res://Tests/TestLocationOverviewProjection.gd -- --update-baseline
+godot --headless --path . --script res://Tests/TestLocationOverviewDecoration.gd -- --update-baseline
+```
+
 Plain name fragments are case-insensitive and ANDed. Named bundles are ORed, and a plain fragment still narrows a bundle selection. The current bundles are `@animations`, `@combat`, `@overworld`, `@vendors`, `@progression` and `@ui`; [README](../../README.md#development) lists the supported command forms. During maintenance, run only suites affected by the change. The unfiltered command remains the CI and merge gate.
+
+`RunAll` uses a bounded process pool, defaulting to `min(4, processor count)`. Override concurrency with `--jobs=N`; use `--jobs=1` for debugging or comparing a parallel run against sequential execution:
+
+```sh
+godot --headless --path . --script res://Tests/RunAll.gd -- --jobs=4
+godot --headless --path . --script res://Tests/RunAll.gd -- --jobs=1 @combat Targeting
+```
+
+Jobs are flags, not name filters. Longest-running suites are scheduled first using durations recorded from the previous run in `user://test-runs/runall-durations.json`, with initial hints for known slow suites. A test timeout is tracked independently per active child, so one hung suite does not block other workers.
 
 ## Discovery and automation contract
 
@@ -41,9 +58,11 @@ Plain name fragments are case-insensitive and ANDed. Named bundles are ORed, and
 - When a test has both forms, only the scene runs. Scene invocation is canonical because it loads the project autoloads.
 - `EXTRA_SCENE_TESTS` adds in-tree tests that return meaningful exit codes. It includes `WFCSolverTest`, `WFCIntegrationTest`, `ClearwaterGroveSceneTest`, `RobbingTest`, `PokerHandTest`, `PokerFlowTest` and `SceneManagerTest`.
 - `TestSaveGame.tscn` is that suite's canonical invocation (D0): `TestSaveGame.gd` follows the `Node`/`_ready()` scene pattern, so its assertions execute with project autoloads and report a real exit code instead of aborting during `--script` compilation. `TestItemGeneration.tscn`, `TestCutsceneState.tscn` and `TestUserSettings.tscn` use the same canonical scene form; `TestVendorNavigation.tscn` remains the scene form and the dead interactive `ItemGenerationTest` block was removed.
-- Each child's output is captured under the project's user-data directory in `runall/<Test>.log`, echoed after completion, and then removed on a best-effort basis.
-- A test that exceeds its script or scene timeout is killed and counted as a failure.
-- `RunAll` exits nonzero when any discovered test fails or times out.
+- Each child's output is captured in a runner-unique, test-owned directory at `user://test-runs/runall-<runner pid>/<Test>.log`, echoed when that test completes, and removed on a best-effort basis. Using the PID keeps concurrent runner invocations from cleaning each other's logs.
+- Child processes remain isolated: save/slot storage uses per-test `user://test-runs/` roots, settings and generated fixtures use test-owned paths, and committed baselines are read-only during ordinary runs. Parallel workers therefore do not share mutable test inputs.
+- `--jobs=N` bounds active children from 1 to 32; the default is `min(4, processor count)`. Scheduling is dynamic (a worker takes the next queued test when it finishes), with slow tests first to shorten the tail. Each child has an independent script or scene timeout; a timed-out child is killed and counted as a failure.
+- Run summary output stays in discovery order even though completion output can arrive in any order.
+- `RunAll` exits nonzero when any discovered test fails, times out, or cannot spawn.
 
 `Tests/SaveRestartVerify.tscn` and `Tests/PrologueResumeVerify.tscn` are deliberately not named `Test*`. They are second-process verifiers launched with prepared save state by `TestSaveRestart` and `TestPrologueFlow`, so the runner must not execute them independently.
 
