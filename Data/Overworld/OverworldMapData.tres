@@ -16,7 +16,7 @@ overview_image_size = Vector2i(192, 384)
 chunk_grid = Rect2i(0, 0, 12, 24)
 cell_min = Vector2i(-2, -2)
 cell_max = Vector2i(765, 1533)
-source_fingerprint = "51db652b169bdc58862fe51d7e6f8cd9"
+source_fingerprint = "5964a8e41bebdce8a2a77e0de9bcd279"
 locations = Array[Dictionary]([{
 "cell": Vector2i(71, 1437),
 "chunk": Vector2i(1, 22),
@@ -75,14 +75,6 @@ locations = Array[Dictionary]([{
 "id": "Lazysprings",
 "image_position": Vector2(2136, 1126),
 "tile": Vector2i(22, 38)
-}, {
-"cell": Vector2i(537, 1213),
-"chunk": Vector2i(8, 18),
-"display_name": "Clearwater Grove",
-"icon": "location",
-"id": "Clearwater Grove",
-"image_position": Vector2(2156, 1215),
-"tile": Vector2i(27, 63)
 }, {
 "cell": Vector2i(577, 1090),
 "chunk": Vector2i(9, 17),
